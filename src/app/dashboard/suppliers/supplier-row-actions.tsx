@@ -1,6 +1,6 @@
 "use client";
 
-import { useTransition } from "react";
+import { useState, useTransition } from "react";
 import { MoreHorizontal } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { toast } from "sonner";
@@ -27,6 +27,7 @@ export function SupplierRowActions({ supplier }: { supplier: Supplier }) {
   const t = useTranslations("Suppliers");
   const tCommon = useTranslations("Common");
   const [isPending, startTransition] = useTransition();
+  const [editOpen, setEditOpen] = useState(false);
 
   function handleDelete() {
     if (!confirm(t("confirmDelete"))) return;
@@ -37,27 +38,25 @@ export function SupplierRowActions({ supplier }: { supplier: Supplier }) {
   }
 
   return (
-    <DropdownMenu>
-      <DropdownMenuTrigger
-        render={
-          <Button variant="ghost" size="icon" disabled={isPending}>
-            <MoreHorizontal className="h-4 w-4" />
-          </Button>
-        }
-      />
-      <DropdownMenuContent align="end">
-        <SupplierFormDialog
-          supplier={supplier}
-          trigger={
-            <DropdownMenuItem onSelect={(e) => e.preventDefault()}>
-              {tCommon("edit")}
-            </DropdownMenuItem>
+    <>
+      <DropdownMenu>
+        <DropdownMenuTrigger
+          render={
+            <Button variant="ghost" size="icon" disabled={isPending}>
+              <MoreHorizontal className="h-4 w-4" />
+            </Button>
           }
         />
-        <DropdownMenuItem variant="destructive" onSelect={handleDelete}>
-          {tCommon("delete")}
-        </DropdownMenuItem>
-      </DropdownMenuContent>
-    </DropdownMenu>
+        <DropdownMenuContent align="end">
+          <DropdownMenuItem onClick={() => setEditOpen(true)}>
+            {tCommon("edit")}
+          </DropdownMenuItem>
+          <DropdownMenuItem variant="destructive" onClick={handleDelete}>
+            {tCommon("delete")}
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+      <SupplierFormDialog supplier={supplier} open={editOpen} onOpenChange={setEditOpen} />
+    </>
   );
 }

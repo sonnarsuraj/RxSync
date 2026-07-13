@@ -48,25 +48,31 @@ const errorKeys: Record<string, string> = {
 export function MedicineFormDialog({
   medicine,
   trigger,
+  open: controlledOpen,
+  onOpenChange: setControlledOpen,
 }: {
   medicine?: Medicine;
-  trigger: React.ReactElement;
+  trigger?: React.ReactElement;
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
 }) {
   const t = useTranslations("Inventory");
   const tCommon = useTranslations("Common");
-  const [open, setOpen] = useState(false);
+  const [internalOpen, setInternalOpen] = useState(false);
+  const open = controlledOpen ?? internalOpen;
+  const setOpen = setControlledOpen ?? setInternalOpen;
   const action = medicine
     ? updateMedicine.bind(null, medicine.id)
     : createMedicine;
   const [state, formAction, pending] = useActionState(action, initialState);
 
-  useAutoClose(state.success, () => setOpen(false));
+  useAutoClose(state, () => setOpen(false));
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger render={trigger} />
+      {trigger ? <DialogTrigger render={trigger} /> : null}
       <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
-        <form action={formAction} className="flex flex-col gap-4">
+        <form key={open ? `open-${medicine?.id ?? "new"}` : "closed"} action={formAction} className="flex flex-col gap-4">
           <DialogHeader>
             <DialogTitle>{medicine ? t("editTitle") : t("addTitle")}</DialogTitle>
             <DialogDescription>{t("formDescription")}</DialogDescription>
@@ -172,8 +178,9 @@ export function MedicineFormDialog({
             </div>
           </div>
 
-          <label className="flex items-center gap-2 text-sm">
+          <label htmlFor="prescriptionRequired" className="flex items-center gap-2 text-sm">
             <input
+              id="prescriptionRequired"
               type="checkbox"
               name="prescriptionRequired"
               defaultChecked={medicine?.prescription_required}

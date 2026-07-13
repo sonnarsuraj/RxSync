@@ -33,17 +33,24 @@ export function BatchesDialog({
   medicineId,
   medicineName,
   trigger,
+  open: controlledOpen,
+  onOpenChange: setControlledOpen,
 }: {
   medicineId: number;
   medicineName: string;
-  trigger: React.ReactElement;
+  trigger?: React.ReactElement;
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
 }) {
   const t = useTranslations("Inventory");
   const [batches, setBatches] = useState<Batch[] | null>(null);
   const [loading, setLoading] = useState(false);
+  const [internalOpen, setInternalOpen] = useState(false);
+  const open = controlledOpen ?? internalOpen;
 
-  async function handleOpenChange(open: boolean) {
-    if (!open || batches) return;
+  async function handleOpenChange(nextOpen: boolean) {
+    (setControlledOpen ?? setInternalOpen)(nextOpen);
+    if (!nextOpen || batches) return;
     setLoading(true);
     const supabase = createClient();
     const { data } = await supabase
@@ -59,8 +66,8 @@ export function BatchesDialog({
   const in30Days = new Date(today.getTime() + 30 * 24 * 60 * 60 * 1000);
 
   return (
-    <Dialog onOpenChange={handleOpenChange}>
-      <DialogTrigger render={trigger} />
+    <Dialog open={open} onOpenChange={handleOpenChange}>
+      {trigger ? <DialogTrigger render={trigger} /> : null}
       <DialogContent>
         <DialogHeader>
           <DialogTitle>{t("batchesTitle")}</DialogTitle>

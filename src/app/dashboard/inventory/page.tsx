@@ -11,9 +11,9 @@ import {
 } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { MedicineFormDialog } from "./medicine-form-dialog";
 import { MedicineRowActions } from "./medicine-row-actions";
+import { InventorySearch } from "./inventory-search";
 
 export default async function InventoryPage({
   searchParams,
@@ -52,9 +52,7 @@ export default async function InventoryPage({
         ) : null}
       </div>
 
-      <form className="max-w-sm">
-        <Input type="search" name="q" placeholder={t("searchPlaceholder")} defaultValue={q} />
-      </form>
+      <InventorySearch initialQuery={q ?? ""} />
 
       {medicines && medicines.length > 0 ? (
         <Table>

@@ -40,13 +40,13 @@ export function CustomerFormDialog({
     : createCustomer;
   const [state, formAction, pending] = useActionState(action, initialState);
 
-  useAutoClose(state.success, () => setOpen(false));
+  useAutoClose(state, () => setOpen(false));
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger render={trigger} />
       <DialogContent>
-        <form action={formAction} className="flex flex-col gap-4">
+        <form key={open ? `open-${customer?.id ?? "new"}` : "closed"} action={formAction} className="flex flex-col gap-4">
           <DialogHeader>
             <DialogTitle>{customer ? t("editTitle") : t("addTitle")}</DialogTitle>
             <DialogDescription>{t("formDescription")}</DialogDescription>

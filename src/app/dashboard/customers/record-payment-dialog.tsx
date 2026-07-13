@@ -32,13 +32,13 @@ export function RecordPaymentDialog({
   const action = recordPayment.bind(null, customerId);
   const [state, formAction, pending] = useActionState(action, initialState);
 
-  useAutoClose(state.success, () => setOpen(false));
+  useAutoClose(state, () => setOpen(false));
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger render={trigger} />
       <DialogContent>
-        <form action={formAction} className="flex flex-col gap-4">
+        <form key={open ? "open" : "closed"} action={formAction} className="flex flex-col gap-4">
           <DialogHeader>
             <DialogTitle>{t("recordPaymentTitle")}</DialogTitle>
             <DialogDescription>{t("recordPaymentDescription")}</DialogDescription>

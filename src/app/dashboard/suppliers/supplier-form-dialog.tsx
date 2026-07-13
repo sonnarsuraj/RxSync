@@ -35,25 +35,31 @@ const initialState: SupplierFormState = {};
 export function SupplierFormDialog({
   supplier,
   trigger,
+  open: controlledOpen,
+  onOpenChange: setControlledOpen,
 }: {
   supplier?: Supplier;
-  trigger: React.ReactElement;
+  trigger?: React.ReactElement;
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
 }) {
   const t = useTranslations("Suppliers");
   const tCommon = useTranslations("Common");
-  const [open, setOpen] = useState(false);
+  const [internalOpen, setInternalOpen] = useState(false);
+  const open = controlledOpen ?? internalOpen;
+  const setOpen = setControlledOpen ?? setInternalOpen;
   const action = supplier
     ? updateSupplier.bind(null, supplier.id)
     : createSupplier;
   const [state, formAction, pending] = useActionState(action, initialState);
 
-  useAutoClose(state.success, () => setOpen(false));
+  useAutoClose(state, () => setOpen(false));
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger render={trigger} />
+      {trigger ? <DialogTrigger render={trigger} /> : null}
       <DialogContent>
-        <form action={formAction} className="flex flex-col gap-4">
+        <form key={open ? `open-${supplier?.id ?? "new"}` : "closed"} action={formAction} className="flex flex-col gap-4">
           <DialogHeader>
             <DialogTitle>{supplier ? t("editTitle") : t("addTitle")}</DialogTitle>
             <DialogDescription>{t("formDescription")}</DialogDescription>

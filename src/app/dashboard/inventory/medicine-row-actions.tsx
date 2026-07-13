@@ -1,6 +1,6 @@
 "use client";
 
-import { useTransition } from "react";
+import { useState, useTransition } from "react";
 import { MoreHorizontal } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { toast } from "sonner";
@@ -21,6 +21,8 @@ export function MedicineRowActions({ medicine }: { medicine: NonNullable<Medicin
   const t = useTranslations("Inventory");
   const tCommon = useTranslations("Common");
   const [isPending, startTransition] = useTransition();
+  const [batchesOpen, setBatchesOpen] = useState(false);
+  const [editOpen, setEditOpen] = useState(false);
 
   function handleDeactivate() {
     if (!confirm(t("confirmDeactivate"))) return;
@@ -31,36 +33,34 @@ export function MedicineRowActions({ medicine }: { medicine: NonNullable<Medicin
   }
 
   return (
-    <DropdownMenu>
-      <DropdownMenuTrigger
-        render={
-          <Button variant="ghost" size="icon" disabled={isPending}>
-            <MoreHorizontal className="h-4 w-4" />
-          </Button>
-        }
+    <>
+      <DropdownMenu>
+        <DropdownMenuTrigger
+          render={
+            <Button variant="ghost" size="icon" disabled={isPending}>
+              <MoreHorizontal className="h-4 w-4" />
+            </Button>
+          }
+        />
+        <DropdownMenuContent align="end">
+          <DropdownMenuItem onClick={() => setBatchesOpen(true)}>
+            {t("viewBatches")}
+          </DropdownMenuItem>
+          <DropdownMenuItem onClick={() => setEditOpen(true)}>
+            {tCommon("edit")}
+          </DropdownMenuItem>
+          <DropdownMenuItem variant="destructive" onClick={handleDeactivate}>
+            {t("deactivate")}
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+      <BatchesDialog
+        medicineId={medicine.id}
+        medicineName={medicine.name}
+        open={batchesOpen}
+        onOpenChange={setBatchesOpen}
       />
-      <DropdownMenuContent align="end">
-        <BatchesDialog
-          medicineId={medicine.id}
-          medicineName={medicine.name}
-          trigger={
-            <DropdownMenuItem onSelect={(e) => e.preventDefault()}>
-              {t("viewBatches")}
-            </DropdownMenuItem>
-          }
-        />
-        <MedicineFormDialog
-          medicine={medicine}
-          trigger={
-            <DropdownMenuItem onSelect={(e) => e.preventDefault()}>
-              {tCommon("edit")}
-            </DropdownMenuItem>
-          }
-        />
-        <DropdownMenuItem variant="destructive" onSelect={handleDeactivate}>
-          {t("deactivate")}
-        </DropdownMenuItem>
-      </DropdownMenuContent>
-    </DropdownMenu>
+      <MedicineFormDialog medicine={medicine} open={editOpen} onOpenChange={setEditOpen} />
+    </>
   );
 }
