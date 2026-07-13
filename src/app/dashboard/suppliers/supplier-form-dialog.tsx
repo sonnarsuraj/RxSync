@@ -1,0 +1,110 @@
+"use client";
+
+import { useActionState, useEffect, useState } from "react";
+import { useTranslations } from "next-intl";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import {
+  createSupplier,
+  updateSupplier,
+  type SupplierFormState,
+} from "@/lib/actions/suppliers";
+
+type Supplier = {
+  id: number;
+  name: string;
+  contact_person: string | null;
+  phone: string | null;
+  gst_no: string | null;
+  address: string | null;
+};
+
+const initialState: SupplierFormState = {};
+
+export function SupplierFormDialog({
+  supplier,
+  trigger,
+}: {
+  supplier?: Supplier;
+  trigger: React.ReactNode;
+}) {
+  const t = useTranslations("Suppliers");
+  const tCommon = useTranslations("Common");
+  const [open, setOpen] = useState(false);
+  const action = supplier
+    ? updateSupplier.bind(null, supplier.id)
+    : createSupplier;
+  const [state, formAction, pending] = useActionState(action, initialState);
+
+  useEffect(() => {
+    if (state.success) setOpen(false);
+  }, [state.success]);
+
+  return (
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogTrigger asChild>{trigger}</DialogTrigger>
+      <DialogContent>
+        <form action={formAction} className="flex flex-col gap-4">
+          <DialogHeader>
+            <DialogTitle>{supplier ? t("editTitle") : t("addTitle")}</DialogTitle>
+            <DialogDescription>{t("formDescription")}</DialogDescription>
+          </DialogHeader>
+
+          <div className="flex flex-col gap-2">
+            <Label htmlFor="name">{t("name")}</Label>
+            <Input id="name" name="name" defaultValue={supplier?.name} required />
+          </div>
+          <div className="grid grid-cols-2 gap-4">
+            <div className="flex flex-col gap-2">
+              <Label htmlFor="contactPerson">{t("contactPerson")}</Label>
+              <Input
+                id="contactPerson"
+                name="contactPerson"
+                defaultValue={supplier?.contact_person ?? ""}
+              />
+            </div>
+            <div className="flex flex-col gap-2">
+              <Label htmlFor="phone">{t("phone")}</Label>
+              <Input
+                id="phone"
+                name="phone"
+                type="tel"
+                defaultValue={supplier?.phone ?? ""}
+              />
+            </div>
+          </div>
+          <div className="flex flex-col gap-2">
+            <Label htmlFor="gstNo">{t("gstNo")}</Label>
+            <Input id="gstNo" name="gstNo" defaultValue={supplier?.gst_no ?? ""} />
+          </div>
+          <div className="flex flex-col gap-2">
+            <Label htmlFor="address">{t("address")}</Label>
+            <Input id="address" name="address" defaultValue={supplier?.address ?? ""} />
+          </div>
+
+          {state.error ? (
+            <p className="text-sm text-destructive" role="alert">
+              {t(state.error === "invalidInput" ? "errorInvalidInput" : "errorSaveFailed")}
+            </p>
+          ) : null}
+
+          <DialogFooter>
+            <Button type="submit" disabled={pending}>
+              {pending ? tCommon("loading") : tCommon("save")}
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}

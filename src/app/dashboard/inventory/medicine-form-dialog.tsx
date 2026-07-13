@@ -1,0 +1,201 @@
+"use client";
+
+import { useActionState, useEffect, useState } from "react";
+import { useTranslations } from "next-intl";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import {
+  createMedicine,
+  updateMedicine,
+  type MedicineFormState,
+} from "@/lib/actions/medicines";
+
+type Medicine = {
+  id: number;
+  name: string;
+  generic_name: string | null;
+  company: string | null;
+  category: string | null;
+  hsn_code: string | null;
+  gst_percent: number;
+  pack_size: number;
+  unit_label: string;
+  selling_price: number;
+  barcode: string | null;
+  reorder_level: number;
+  prescription_required: boolean;
+};
+
+const initialState: MedicineFormState = {};
+
+const errorKeys: Record<string, string> = {
+  invalidInput: "errorInvalidInput",
+  duplicateBarcode: "errorDuplicateBarcode",
+  saveFailed: "errorSaveFailed",
+};
+
+export function MedicineFormDialog({
+  medicine,
+  trigger,
+}: {
+  medicine?: Medicine;
+  trigger: React.ReactNode;
+}) {
+  const t = useTranslations("Inventory");
+  const tCommon = useTranslations("Common");
+  const [open, setOpen] = useState(false);
+  const action = medicine
+    ? updateMedicine.bind(null, medicine.id)
+    : createMedicine;
+  const [state, formAction, pending] = useActionState(action, initialState);
+
+  useEffect(() => {
+    if (state.success) setOpen(false);
+  }, [state.success]);
+
+  return (
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogTrigger asChild>{trigger}</DialogTrigger>
+      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
+        <form action={formAction} className="flex flex-col gap-4">
+          <DialogHeader>
+            <DialogTitle>{medicine ? t("editTitle") : t("addTitle")}</DialogTitle>
+            <DialogDescription>{t("formDescription")}</DialogDescription>
+          </DialogHeader>
+
+          <div className="flex flex-col gap-2">
+            <Label htmlFor="name">{t("name")}</Label>
+            <Input id="name" name="name" defaultValue={medicine?.name} required />
+          </div>
+          <div className="grid grid-cols-2 gap-4">
+            <div className="flex flex-col gap-2">
+              <Label htmlFor="genericName">{t("genericName")}</Label>
+              <Input
+                id="genericName"
+                name="genericName"
+                defaultValue={medicine?.generic_name ?? ""}
+              />
+            </div>
+            <div className="flex flex-col gap-2">
+              <Label htmlFor="company">{t("company")}</Label>
+              <Input id="company" name="company" defaultValue={medicine?.company ?? ""} />
+            </div>
+          </div>
+          <div className="grid grid-cols-2 gap-4">
+            <div className="flex flex-col gap-2">
+              <Label htmlFor="category">{t("category")}</Label>
+              <Input
+                id="category"
+                name="category"
+                defaultValue={medicine?.category ?? ""}
+              />
+            </div>
+            <div className="flex flex-col gap-2">
+              <Label htmlFor="barcode">{t("barcode")}</Label>
+              <Input id="barcode" name="barcode" defaultValue={medicine?.barcode ?? ""} />
+            </div>
+          </div>
+          <div className="grid grid-cols-3 gap-4">
+            <div className="flex flex-col gap-2">
+              <Label htmlFor="hsnCode">{t("hsnCode")}</Label>
+              <Input id="hsnCode" name="hsnCode" defaultValue={medicine?.hsn_code ?? ""} />
+            </div>
+            <div className="flex flex-col gap-2">
+              <Label htmlFor="gstPercent">{t("gstPercent")}</Label>
+              <Input
+                id="gstPercent"
+                name="gstPercent"
+                type="number"
+                step="0.01"
+                min="0"
+                max="100"
+                defaultValue={medicine?.gst_percent ?? 0}
+                required
+              />
+            </div>
+            <div className="flex flex-col gap-2">
+              <Label htmlFor="sellingPrice">{t("sellingPrice")}</Label>
+              <Input
+                id="sellingPrice"
+                name="sellingPrice"
+                type="number"
+                step="0.01"
+                min="0"
+                defaultValue={medicine?.selling_price ?? ""}
+                required
+              />
+            </div>
+          </div>
+          <div className="grid grid-cols-3 gap-4">
+            <div className="flex flex-col gap-2">
+              <Label htmlFor="packSize">{t("packSize")}</Label>
+              <Input
+                id="packSize"
+                name="packSize"
+                type="number"
+                step="1"
+                min="1"
+                defaultValue={medicine?.pack_size ?? 1}
+                required
+              />
+            </div>
+            <div className="flex flex-col gap-2">
+              <Label htmlFor="unitLabel">{t("unitLabel")}</Label>
+              <Input
+                id="unitLabel"
+                name="unitLabel"
+                placeholder={t("unitLabelPlaceholder")}
+                defaultValue={medicine?.unit_label ?? ""}
+                required
+              />
+            </div>
+            <div className="flex flex-col gap-2">
+              <Label htmlFor="reorderLevel">{t("reorderLevel")}</Label>
+              <Input
+                id="reorderLevel"
+                name="reorderLevel"
+                type="number"
+                step="1"
+                min="0"
+                defaultValue={medicine?.reorder_level ?? 0}
+                required
+              />
+            </div>
+          </div>
+
+          <label className="flex items-center gap-2 text-sm">
+            <input
+              type="checkbox"
+              name="prescriptionRequired"
+              defaultChecked={medicine?.prescription_required}
+              className="h-4 w-4 rounded border-input"
+            />
+            {t("prescriptionRequired")}
+          </label>
+
+          {state.error ? (
+            <p className="text-sm text-destructive" role="alert">
+              {t(errorKeys[state.error] ?? "errorSaveFailed")}
+            </p>
+          ) : null}
+
+          <DialogFooter>
+            <Button type="submit" disabled={pending}>
+              {pending ? tCommon("loading") : tCommon("save")}
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}
