@@ -1,0 +1,114 @@
+"use server";
+
+import { z } from "zod";
+import { revalidatePath } from "next/cache";
+import { createClient } from "@/lib/supabase/server";
+
+const customerSchema = z.object({
+  name: z.string().trim().min(1),
+  phone: z.string().trim().optional(),
+  address: z.string().trim().optional(),
+});
+
+export type CustomerFormState = {
+  error?: string;
+  success?: boolean;
+};
+
+function parseCustomerForm(formData: FormData) {
+  return customerSchema.safeParse({
+    name: formData.get("name"),
+    phone: formData.get("phone") || undefined,
+    address: formData.get("address") || undefined,
+  });
+}
+
+export async function createCustomer(
+  _prevState: CustomerFormState,
+  formData: FormData,
+): Promise<CustomerFormState> {
+  const parsed = parseCustomerForm(formData);
+  if (!parsed.success) return { error: "invalidInput" };
+
+  const supabase = await createClient();
+  const { error } = await supabase.from("customers").insert({
+    name: parsed.data.name,
+    phone: parsed.data.phone || null,
+    address: parsed.data.address || null,
+  });
+
+  if (error) return { error: "saveFailed" };
+  revalidatePath("/dashboard/customers");
+  return { success: true };
+}
+
+export async function updateCustomer(
+  customerId: number,
+  _prevState: CustomerFormState,
+  formData: FormData,
+): Promise<CustomerFormState> {
+  const parsed = parseCustomerForm(formData);
+  if (!parsed.success) return { error: "invalidInput" };
+
+  const supabase = await createClient();
+  const { error } = await supabase
+    .from("customers")
+    .update({
+      name: parsed.data.name,
+      phone: parsed.data.phone || null,
+      address: parsed.data.address || null,
+    })
+    .eq("id", customerId);
+
+  if (error) return { error: "saveFailed" };
+  revalidatePath("/dashboard/customers");
+  revalidatePath(`/dashboard/customers/${customerId}`);
+  return { success: true };
+}
+
+const paymentSchema = z.object({
+  amount: z.coerce.number().positive(),
+  note: z.string().trim().optional(),
+});
+
+export type PaymentFormState = { error?: string; success?: boolean };
+
+export async function recordPayment(
+  customerId: number,
+  _prevState: PaymentFormState,
+  formData: FormData,
+): Promise<PaymentFormState> {
+  const parsed = paymentSchema.safeParse({
+    amount: formData.get("amount"),
+    note: formData.get("note") || undefined,
+  });
+  if (!parsed.success) return { error: "invalidInput" };
+
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return { error: "notAuthenticated" };
+
+  const { data: customer } = await supabase
+    .from("customers")
+    .select("store_id")
+    .eq("id", customerId)
+    .single();
+  if (!customer) return { error: "saveFailed" };
+
+  const { error } = await supabase.from("customer_credit_transactions").insert({
+    store_id: customer.store_id,
+    customer_id: customerId,
+    type: "payment",
+    amount: -parsed.data.amount,
+    note: parsed.data.note || null,
+    created_by: user.id,
+  });
+
+  if (error) return { error: "saveFailed" };
+
+  revalidatePath("/dashboard/customers");
+  revalidatePath(`/dashboard/customers/${customerId}`);
+  return { success: true };
+}

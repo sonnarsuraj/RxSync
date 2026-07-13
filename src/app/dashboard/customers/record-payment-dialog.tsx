@@ -1,0 +1,79 @@
+"use client";
+
+import { useActionState, useEffect, useState } from "react";
+import { useTranslations } from "next-intl";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { recordPayment, type PaymentFormState } from "@/lib/actions/customers";
+
+const initialState: PaymentFormState = {};
+
+export function RecordPaymentDialog({
+  customerId,
+  trigger,
+}: {
+  customerId: number;
+  trigger: React.ReactNode;
+}) {
+  const t = useTranslations("Customers");
+  const tCommon = useTranslations("Common");
+  const [open, setOpen] = useState(false);
+  const action = recordPayment.bind(null, customerId);
+  const [state, formAction, pending] = useActionState(action, initialState);
+
+  useEffect(() => {
+    if (state.success) setOpen(false);
+  }, [state.success]);
+
+  return (
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogTrigger asChild>{trigger}</DialogTrigger>
+      <DialogContent>
+        <form action={formAction} className="flex flex-col gap-4">
+          <DialogHeader>
+            <DialogTitle>{t("recordPaymentTitle")}</DialogTitle>
+            <DialogDescription>{t("recordPaymentDescription")}</DialogDescription>
+          </DialogHeader>
+
+          <div className="flex flex-col gap-2">
+            <Label htmlFor="amount">{t("amount")}</Label>
+            <Input
+              id="amount"
+              name="amount"
+              type="number"
+              min="0.01"
+              step="0.01"
+              required
+            />
+          </div>
+          <div className="flex flex-col gap-2">
+            <Label htmlFor="note">{t("note")}</Label>
+            <Input id="note" name="note" />
+          </div>
+
+          {state.error ? (
+            <p className="text-sm text-destructive" role="alert">
+              {t("errorSaveFailed")}
+            </p>
+          ) : null}
+
+          <DialogFooter>
+            <Button type="submit" disabled={pending}>
+              {pending ? tCommon("loading") : t("recordPayment")}
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}
