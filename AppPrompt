@@ -1,0 +1,455 @@
+# Pharmacy Management App – Requirements, Design & AI Prompt Pack
+
+**Executive Summary:** We propose a modern pharmacy management app (web PWA + optional mobile) that automates inventory, billing/POS, expiry tracking, purchases, suppliers, customer credits, GST invoicing (India), user roles, and cloud backup – with optional AI features (stock forecasting, expiry risk alerts, AI assistant chat). Key functional modules include **Medicine Inventory** (stock, barcodes, expiry), **Billing/POS** (GST invoicing, returns, discounts), **Supplier/Purchase** (orders, invoices, payments), **Customer Management** (profiles, credits, reminders), and **Reports/Dashboards**. Nonfunctional requirements cover mobile responsiveness (PWA), performance, security (authentication, data encryption), reliability (daily backups), and compliance (GST data export, data privacy). The MVP focuses on core features: inventory, billing with barcode scanning (via mobile camera, no extra hardware), purchase/supplier entry, expiry alerts, basic reports, and cloud backup. This document defines all functional/nonfunctional requirements and then provides **detailed AI prompt templates** (for code-LLMs, vision models, OCR, testing, CI/CD, docs, and data generation) to generate the code and artifacts needed. It also includes mermaid diagrams (system architecture, ER data model), image mockups for illustration, and sample datasets. A suggested implementation timeline and resource plan is given. Citations point to authoritative sources (Supabase docs, Next.js guides, ZXing/Quagga docs, etc.) for best practices.
+
+## 1. Requirements
+
+### 1.1 Functional Requirements
+
+- **Medicine Inventory:** Real-time stock tracking of all products (generic name, brand, batch, expiry, purchase/selling price, GST/HSN code, barcode, location, re-order level). Automatic stock updates on purchase and sale. Low-stock alerts and **expiry tracking** (30/60/90-day warnings) to avoid dead stock.
+- **Barcode Scanning (Camera):** Scan medicine barcodes (EAN/QR) using a mobile device camera or attached scanner to quickly retrieve product info. This eliminates manual search and the need for dedicated hardware.
+- **Billing / POS:** Fast invoice creation – select products (via search or scan), calculate totals with GST (CGST/SGST) and discounts, print/ email receipts, handle returns/cancellations. Support multiple payment types (cash, card, UPI). Maintain customer credit balances.
+- **Purchase & Supplier Management:** Enter supplier bills and purchase orders. Auto-add stock on purchases, track batch/expiry with each purchase. Maintain supplier master (contact, GSTIN, transactions, due-payments). Support purchase returns.
+- **Customer Management:** Store customer profiles (name, phone, history). Track credit limits and reminders. Optionally upload prescriptions and set refill reminders (SMS/WhatsApp alerts when it’s time to reorder).
+- **Reporting & Dashboards:** Sales reports (daily/monthly/yearly sales and profit), stock reports (current, low, near-expiry, dead stock), financial reports (GST summary, supplier/customer balances). Custom reports for inventory turnover and sales trends.
+- **Role-Based Access Control:** User roles (Owner, Pharmacist, Accountant, Staff) with appropriate permissions. E.g. only owner can manage users, accountant can access finances, staff can bill but not alter inventory.
+- **GST Invoicing (India):** Generate GST-compliant invoices with HSN codes, CGST/SGST calculations, and tax summaries. Export data for tax filing. (Pharma products use specific HSN codes with 5% GST for many drugs).
+- **Cloud Data & Sync:** Central PostgreSQL (Supabase) with daily backups. Automatic synchronization to prevent data loss. Multi-device access (desktop/web and optional mobile app).
+- **Optional AI Features:** 
+  - **Stock Prediction:** Forecast demand (e.g. reorder Qty based on past 6–12 month sales). 
+  - **Expiry Risk Alerts:** Identify slow-moving batches that may expire soon. 
+  - **AI Chat Assistant:** Allow natural-language queries (“What were last month’s profits?”) answered by the system’s data.
+  - **Smart Refill Reminders:** Suggest refills to patients based on purchase patterns.
+  - **OCR Prescription Processing:** Use vision OCR (or LLM) to parse prescriptions into text.
+
+### 1.2 Nonfunctional Requirements
+
+- **Performance:** Fast interface (<2s response for common queries), optimized DB with indexes on key fields (barcode, expiry, name). Support ~10 concurrent users without lag.
+- **Usability:** Responsive UI (Next.js PWA) for desktops and mobile. Intuitive workflow for staff. Minimal training required.
+- **Availability & Backup:** Cloud deployment (e.g. Vercel + Supabase). Daily automated DB backups, point-in-time recovery option. Offline caching/PWA for basics (e.g. local caching of master data).
+- **Security & Privacy:** Secure auth (Supabase Auth, password hashing, JWT). SSL/TLS for data in transit. Encrypt sensitive data at rest. Role-based access. GDPR-like privacy (no personal data leakage). Audit logs for critical actions.
+- **Compliance:** Generate downloadable reports for GST returns. HSN code database for pharma. (HIPAA not needed for non-US, but basic health data precautions).
+- **Maintainability:** Code in TypeScript/Node.js with unit tests. CI/CD to ensure reliable updates.
+- **Scalability:** SaaS-friendly design – support multiple pharmacy accounts (each as separate Supabase schema or row-level access). Modular code to add new features.
+
+### 1.3 Prioritized MVP Scope
+
+**Phase 1 (Must-have):** 
+- Medicine inventory (CRUD), auto stock updates, expiry alerts.  
+- Billing/POS with barcode scanning via mobile camera (no hardware needed).  
+- Supplier/Purchase entry (simple form to record bill).  
+- Basic customer ledger (credit tracking).  
+- GST invoice generation (CGST/SGST calcs, printable invoice).  
+- Essential reports (daily sales, stock levels, expiry summary).  
+- Multi-user auth (Owner, Pharmacist roles).  
+- Cloud DB (Supabase) with daily backup.  
+
+**Phase 2 (Add-on):** 
+- Offline-first PWA functionality (cache lookups).  
+- Customer reminders (SMS/WhatsApp via API).  
+- Prescription image upload & OCR.  
+- Enhanced reporting (monthly profit, trend analysis).  
+- Admin dashboards (KPIs, graphs).  
+- Mobile app (React Native/Flutter) for on-the-go access & scanning.  
+
+**Phase 3 (Advanced/AI):** 
+- AI stock forecasting (use ML on sales data to suggest reorder).  
+- AI expiry prediction (flag high-risk items).  
+- AI chat assistant (NLP queries).  
+- Online ordering portal (customers place orders).  
+- Delivery/tracking module (assign to rider).
+
+## 2. System Architecture & Data Model
+
+A high-level system architecture is shown below: the **Next.js PWA** (and optional mobile app) communicates with a backend (Next.js API routes or Node/Express server) that interfaces with Supabase (Postgres, Auth, Storage). Barcode scanning uses the device camera and the ZXing library. AI components (forecasting, NLP) can be implemented as separate microservices or integrated via API calls to OpenAI/GPT or local ML models.
+
+```mermaid
+flowchart LR
+    subgraph Client Apps
+      Web[Next.js PWA & Admin UI]
+      Mobile[Mobile App (React Native / Flutter)]
+    end
+    subgraph Backend
+      API[Next.js API Routes / Node/Express Server]
+      Auth[Supabase Auth]
+      DB[Supabase Postgres DB]
+      Storage[Supabase Storage (Images)]
+      AI[AI Services (Chat, ML models)]
+    end
+    Web --> API
+    Mobile --> API
+    API --> Auth
+    API --> DB
+    API --> Storage
+    API --> AI
+    Auth --> DB
+    Style Web fill:#ccf,stroke:#333,stroke-width:1px
+    Style Mobile fill:#ccf,stroke:#333,stroke-width:1px
+    Style API fill:#cfc,stroke:#333,stroke-width:1px
+    Style Auth fill:#ffc,stroke:#333,stroke-width:1px
+    Style DB fill:#fcf,stroke:#333,stroke-width:1px
+    Style Storage fill:#fcf,stroke:#333,stroke-width:1px
+    Style AI fill:#fcc,stroke:#333,stroke-width:1px
+```  
+
+The data model (Postgres) includes tables for **Users/Roles**, **Medicines**, **Sales (Invoices)**, **SalesItems**, **Purchases**, **PurchaseItems**, **Suppliers**, **Customers**, and **InventoryAdjustments**. A simplified ER diagram is shown:
+
+```mermaid
+erDiagram
+    USERS }|..|{ ROLES : "assigns"
+    USERS {
+        uuid id PK
+        string name
+        string email
+        string role
+        string password_hash
+    }
+    MEDICINES {
+        uuid id PK
+        string name
+        string generic_name
+        string company
+        string category
+        string barcode
+        string batch_no
+        date expiry_date
+        decimal purchase_price
+        decimal selling_price
+        numeric gst_percent
+        string hsn_code
+        int stock_qty
+        int reorder_level
+    }
+    SUPPLIERS {
+        uuid id PK
+        string name
+        string contact_person
+        string phone
+        string gst_no
+        string address
+    }
+    CUSTOMERS {
+        uuid id PK
+        string name
+        string phone
+        string address
+    }
+    SALES {
+        uuid id PK
+        timestamp sale_date
+        uuid user_id FK
+        uuid customer_id FK
+        decimal total
+        decimal discount
+        string payment_mode
+    }
+    SALES_ITEMS {
+        uuid id PK
+        uuid sale_id FK
+        uuid medicine_id FK
+        int quantity
+        decimal unit_price
+        decimal gst_percent
+    }
+    PURCHASES {
+        uuid id PK
+        timestamp purchase_date
+        uuid user_id FK
+        uuid supplier_id FK
+        decimal total
+        string invoice_number
+    }
+    PURCHASE_ITEMS {
+        uuid id PK
+        uuid purchase_id FK
+        uuid medicine_id FK
+        int quantity
+        decimal unit_cost
+    }
+    SALES ||--o{ SALES_ITEMS : "contains"
+    MEDICINES ||--o{ SALES_ITEMS : "sold"
+    PURCHASES ||--o{ PURCHASE_ITEMS : "has"
+    MEDICINES ||--o{ PURCHASE_ITEMS : "restocked"
+    SUPPLIERS ||--o{ PURCHASES : "supplies"
+    CUSTOMERS ||--o{ SALES : "buys"
+    USERS ||--o{ SALES : "records"
+    USERS ||--o{ PURCHASES : "records"
+```
+
+The **MERMAID diagrams** above illustrate the architecture and key tables, making it easy for developers to grasp the high-level structure. 
+
+## 3. AI Prompt Templates
+
+Below are curated AI prompt templates to automate code and content generation. Each prompt includes: **Input context**, **Expected output format**, **LLM settings (e.g. temperature)**, and **follow-up instructions**.
+
+### 3.1 Frontend (Next.js PWA & Barcode Scanner)
+
+- **Prompt (code-gen LLM):** “Generate a **React component** (using Next.js 13/14 with Tailwind CSS) that opens the mobile camera and scans barcodes (EAN/QR) using ZXing. The component should list available video devices and allow the user to select one. Use `@zxing/library`’s `BrowserMultiFormatReader`. On successful scan, it should call a callback with the decoded value. Include fallback for no camera detected. Output should be a complete `.tsx` file.”  
+  **Expected Output:** TypeScript React code (with imports, hooks, JSX) implementing camera scanning.  
+  **Settings:** temperature=0.2 (deterministic code).  
+  **Follow-up:** “Now modify the component to accept a callback prop `onScanResult(string)` and ensure it stops scanning after first result.”  
+
+- **Prompt (image model, if any):** Not needed; scanning logic is code.
+
+- **Image Mockup:** The paragraph on camera scanning might include an illustrative image:
+   *Figure: A sample UI showing barcode scanning (user pointing phone camera at product).*
+
+  *“For example, a React PWA can use the device camera and the ZXing library to scan product barcodes on the fly. The component enumerates `navigator.mediaDevices`, displays video, and decodes with `BrowserMultiFormatReader` (ZXing). The code below is a basic Next.js-compatible React component (TypeScript) that does this:”*
+
+  (We will insert sample code from outputs in the table later.)
+
+### 3.2 Frontend (Medicine List / Billing UI)
+
+- **Prompt:** “Generate a Next.js page component for **Medicine Inventory**. It should display a table of medicines (from Supabase) with columns: Name, Company, Batch, Expiry Date, Stock, Price. Include a form to add a new medicine (fields as per schema). Use React Hooks and Supabase client for data fetching. Return a single `.tsx` file.”  
+  **Expected Output:** Next.js page with data fetching and form code.  
+  **Settings:** temperature=0.3.  
+  **Follow-up:** “Add inline validation (e.g. no negative stock) and error messages.”
+
+- **Prompt:** “Generate a React component for **Billing**: it shows a search field and a list of cart items with quantity. On selecting a medicine, it should add to cart (with GST auto-calculated). Include a ‘Total’ and ‘Checkout’ button. Use local state (assume cart logic). Output full code.”  
+
+### 3.3 Mobile App (React Native / Flutter)
+
+- **Prompt (Mobile code, React Native):** “Create a **React Native component** for scanning barcodes. It should use `react-native-camera` (or similar) to open the device camera and decode barcodes. When a barcode is detected, call `props.onScanned(code)`. Return a complete file.”  
+  **Expected Output:** RN component code using `react-native-camera` or `@zxing/library` for mobile.  
+  **Follow-up:** “Include instructions to request camera permissions.”
+
+- **Prompt (Flutter code):** “Write a Flutter widget for barcode scanning using a plugin like `qr_code_scanner`. On scan, trigger a callback. Provide a Dart file with the widget.”  
+
+### 3.4 Backend (API Routes / Express)
+
+- **Prompt:** “Generate a Node.js Express **POST** endpoint `/api/medicines` that receives JSON `{name, company, batch_no, expiry_date, purchase_price, selling_price, gst, hsn_code, stock_qty}` and inserts into a PostgreSQL table `medicines`. Use `pg` or Supabase JS client. Validate required fields. Return success or error JSON.”  
+  **Expected Output:** Express route handler (JavaScript/TypeScript) with SQL insert or Supabase insert.  
+
+- **Prompt:** “Generate a Next.js API route (`app/api/...`) with the same functionality (Supabase client).”  
+
+- **Prompt:** “Generate **GET /api/medicines** endpoint that returns list of medicines from Postgres in JSON (with optional query param `low_stock=true` to filter re-order level).”  
+
+### 3.5 Database Schema (SQL DDL)
+
+- **Prompt:** “Create the SQL `CREATE TABLE` statements for a pharmacy database in PostgreSQL. Include tables: users, roles, medicines, sales, sales_items, purchases, purchase_items, suppliers, customers. Define appropriate data types, primary/foreign keys, and indexes on common lookup fields (e.g. `barcode`, `sale_date`). Output SQL script.”  
+  **Expected Output:** SQL DDL lines (multiple tables).  
+
+- **Prompt:** “Generate Supabase-specific SQL: enabling Row Level Security on `medicines` and a policy that only users with role ‘owner’ can insert/update.”  
+
+### 3.6 API Documentation (OpenAPI / GraphQL)
+
+- **Prompt:** “Given the above APIs, produce an OpenAPI spec (YAML/JSON) for the Pharmacy app, including paths for `/api/medicines`, `/api/sales`, `/api/purchases`, `/api/suppliers`, etc., with request/response schemas. Output a single YAML file.”  
+  **Expected Output:** OpenAPI YAML.  
+
+- **Prompt:** “Or: Generate GraphQL type definitions (schema.gql) for medicines, sales, etc., and queries/mutations.”  
+
+### 3.7 Billing Logic (GST, Discounts, Returns)
+
+- **Prompt:** “Write a function in JavaScript `calculateInvoice(items, discountPercent)` that takes an array of `{qty, price, gstPercent}` and returns total GST and total price after discount. Include CGST/SGST breakdown. Output as code snippet.”  
+  **Expected Output:** JS function code.  
+
+- **Prompt:** “Write unit tests (Jest) for `calculateInvoice` covering various cases (no discount, with discount, rounding).”  
+
+### 3.8 Purchase & Supplier Workflow
+
+- **Prompt:** “Generate code for **handling a supplier invoice**: when a new purchase is recorded, update `medicines.stock_qty` (increase) and record `expiry_date` if provided. Example in SQL or code.”  
+  **Expected Output:** SQL update query or JS code with Supabase client to update stock.  
+
+- **Prompt:** “Create prompts for an AI chat to help manage suppliers: e.g. ‘Show me outstanding payments to all suppliers’.” (This is more design, not code-generation).
+
+### 3.9 Expiry Alerts
+
+- **Prompt:** “Write a SQL query to list all medicines that expire within X days or are already expired. Parameterize X.”  
+  **Expected Output:** SQL query.  
+
+- **Prompt:** “Generate a CRON job script (JavaScript) that runs daily, queries near-expiry items, and logs or emails alerts.”  
+
+### 3.10 Reports & Dashboards
+
+- **Prompt:** “Create a Next.js page that shows charts of sales by day (last 7 days) and monthly sales. Use a chart library (e.g. Chart.js). Output code.”  
+  **Expected Output:** React code with chart components.  
+
+### 3.11 AI Features Prompts
+
+- **Prompt (Stock Prediction):** “Write a prompt for ChatGPT (or a code-LLM) to analyze the last 6 months of sales data for a given medicine and recommend an order quantity and time to reorder. The prompt should specify the input format (CSV of date, quantity sold) and expected output (JSON with `reorder_qty`, `next_order_date`).”  
+  **Expected Output:** A ChatGPT prompt (text).  
+
+- **Sample AI Prompt:** 
+  ```
+  You are a pharmacy inventory assistant. Given a CSV of date-quantity sales for Dolo 650 tablets over 6 months, predict how many tablets to reorder now and when to place the next order to avoid stockout. Output JSON: {"reorder_qty":..., "next_order_date":"..."}.
+  ```  
+
+- **Prompt (Expiry Risk):** “Prompt LLM to identify slow-moving medicines at risk of expiring: input is inventory and sales, output list of items to liquidate or return.”  
+
+- **Prompt (Chat Assistant):** “Generate a system prompt for an AI assistant: ‘You have access to pharmacy sales and inventory data (given as context). Answer questions like “What were total sales last month?” with precise values.’”  
+
+Each AI prompt above includes context (data schema, goals) and desired format.
+
+## 4. Testing & CI/CD Prompts
+
+### 4.1 Unit/Integration Tests
+
+- **Prompt (Unit tests):** “Generate Jest unit tests for the medicine-add API endpoint (Express). Test cases: missing fields (should 400), invalid data, successful insert (simulate DB). Output test file.”  
+- **Prompt (Integration):** “Using Supertest (or Next’s testing), write an integration test that calls the `/api/medicines` route with a sample medicine JSON and verifies it exists via a GET.”  
+- **Prompt (Barcode scanning tests):** “Suggest how to unit-test the React barcode scanner (mock camera).”  
+
+### 4.2 E2E (Cypress)
+
+- **Prompt:** “Generate a Cypress end-to-end test script: simulate a user logging in, adding a new medicine via UI, then creating a sale and verifying the stock decreases. Output JS code.”  
+
+### 4.3 CI/CD (GitHub Actions)
+
+- **Prompt:** “Write a GitHub Actions workflow (`.github/workflows/deploy.yml`) for this project: On push to `main`, run tests, build Next.js, and deploy to Vercel. Include environment variables from secrets (SUPABASE_URL, SUPABASE_KEY). Output YAML.”  
+- **Prompt:** “Write a second job for database migrations: use Supabase CLI in Actions to run SQL migrations on deployment.”  
+
+### 4.4 Documentation & Onboarding
+
+- **Prompt (README):** “Generate a comprehensive `README.md` for the Pharmacy app project. Include overview, architecture diagram (Mermaid), setup instructions (Supabase project, environment variables, NPM scripts), and how to run locally and deploy to Vercel.”  
+- **Prompt (Developer Guide):** “Write a dev onboarding guide (Markdown) covering project structure (frontend, backend, schema), coding conventions, and where to find docs (Supabase).”  
+
+## 5. Security, Privacy & Compliance Checklist
+
+- **Encryption:** Ensure **HTTPS** for all communications. Data at rest is encrypted (Supabase manages encryption). Use Supabase Edge Functions with SSL.
+- **Authentication:** Use Supabase Auth (supports email/password, OAuth). Passwords hashed securely. Protect API routes via JWT sessions.
+- **Authorization:** Enforce Row-Level Security (RLS) on tables. Example: only allow creators to edit their sales, and owners to manage users.
+- **Input Validation:** Sanitize all inputs (prevent SQL injection, XSS). Validate types in API routes (e.g. expiry is valid date).
+- **Backups:** Enable Supabase daily backups (Pro tier). For free tier, use CLI to export nightly. Test restores periodically.
+- **Sensitive Data:** Do not store unneeded PII. Remove passwords/GSTN from logs.
+- **Compliance:** Provide export of GST transactions (CSV) for tax filing. Abide by Indian data rules (e.g. do not expose patient history outside pharmacy).
+- **Audit Logs:** Consider logging critical actions (login, inventory changes). Supabase has Edge Functions for triggers.
+- **GDPR/Privacy:** If any user data from EU, include data access/erase functions. Not typical for local pharmacies.
+- **Secure Dependencies:** Keep libraries (Next.js, ZXing, Supabase) up-to-date.
+
+## 6. Sample Data & Mock Data Generation
+
+- **Sample Dataset Fields:** 
+  - *Medicines:* name, generic_name, company, category, batch_no, expiry_date, purchase_price, selling_price, gst%, hsn, barcode, stock_qty, reorder_level.  
+  - *Suppliers:* name, contact, phone, GSTIN.  
+  - *Customers:* name, phone.  
+  - *Sales:* datetime, user_id, customer_id, total, items (with qty, medicine_id).  
+  - *Purchases:* date, supplier_id, items (qty, medicine_id, cost).  
+
+- **Mock Data Prompt (AI):**  
+  - *Medicine:* “Generate 10 sample medicines as JSON with realistic Indian names, prices (₹), batch numbers, expiries (future and some past), and barcodes.”  
+  - *Sales History:* “Create 6 months of daily sales records for 5 medicines. Output CSV columns: date, medicine_name, quantity.”  
+  - *Suppliers:* “List 3 example suppliers with companies and GST numbers.”  
+
+- **Tools:** Use ChatGPT or Python scripts to randomize data. (E.g., `faker` for names, generate random expiry dates.)
+
+## 7. Implementation Timeline & Resources
+
+| Phase / Week | Tasks (Team effort) | Team Size |  
+|:------------:|:-------------------|:---------:|  
+| **Weeks 1–2:** Setup & Core DB/API | - Define Postgres schema & RLS (1 dev)<br>- Set up Supabase project, connect Next.js (1 dev)<br>- Implement user auth (Supabase Auth) (1 dev) | 1–2 devs |  
+| **Weeks 3–4:** Inventory & Billing | - Inventory CRUD UI/API (1 dev)<br>- Billing/POS UI + barcode scanning component (1 dev)<br>- GST invoice logic (1 dev) | 2 devs |  
+| **Weeks 5–6:** Purchases & Suppliers | - Purchase entry UI/API (1 dev)<br>- Supplier master management (1 dev)<br>- Stock update logic (1 dev) | 1–2 devs |  
+| **Weeks 7–8:** Expiry & Reports | - Expiry alert module (SQL + notifications) (1 dev)<br>- Reporting pages (sales/stock) (1 dev) | 2 devs |  
+| **Weeks 9–10:** Polish & Testing | - Mobile PWA optimization (1 dev)<br>- Write tests, CI/CD (GitHub Actions) (1 dev)<br>- Security review (1 dev) | 2 devs |  
+| **Weeks 11–12:** AI Features & Documentation | - AI stock prediction prototype (1 dev/Data Scientist)<br>- Chat assistant prompt tuning (1 dev)<br>- Write docs/README (1 dev) | 2 devs |  
+
+*Resource estimate:* A small team (1–3 developers, 1 part-time data specialist) over ~3 months can build a robust MVP with AI prompts accelerating coding. The MVP can be deployed on Vercel (frontend) and Supabase (backend) with minimal hosting costs.  
+
+## 8. Prompt Variants & Samples
+
+Below are examples of **concise vs. verbose prompt formulations** and their **sample outputs** for three critical prompts:
+
+### 8.1 Camera Barcode Scanner Module
+
+| **Prompt Style** | **Example Prompt** |
+|---|---|
+| **Concise** | *“Write a Next.js React component using @zxing/library that scans barcodes from the device camera and logs the result.”* |
+| **Verbose** | *“Generate a React TypeScript component (`BarcodeScanner.tsx`) for a Next.js app. It should enumerate all video input devices, allow user to select the rear camera, and continuously scan for barcodes using ZXing (`BrowserMultiFormatReader`). On each successful scan, display the decoded code on screen and stop further scanning. Include error handling if no camera is found.”* |
+
+**Sample Output (concise prompt):**  
+```tsx
+import React, { useRef, useEffect, useState } from 'react';
+import { BrowserMultiFormatReader } from '@zxing/library';
+
+export default function BarcodeScanner() {
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const [code, setCode] = useState<string>('');
+  const reader = useRef(new BrowserMultiFormatReader());
+
+  useEffect(() => {
+    if (!videoRef.current) return;
+    reader.current.decodeFromConstraints(
+      { video: { facingMode: 'environment' } },
+      videoRef.current,
+      (result, error) => {
+        if (result) {
+          setCode(result.getText());
+          reader.current.reset();
+        }
+        if (error) {
+          console.error('Barcode scan error:', error);
+        }
+      }
+    );
+    return () => { reader.current.reset(); }
+  }, []);
+
+  return (
+    <div>
+      <video ref={videoRef} style={{width:'100%'}} />
+      <p>Scanned Code: {code}</p>
+    </div>
+  );
+}
+```  
+
+*This component uses ZXing’s `BrowserMultiFormatReader` to decode barcodes from the camera video stream. It stops scanning after the first result.*  
+
+### 8.2 Medicine Add API Endpoint
+
+| **Prompt Style** | **Example Prompt** |
+|---|---|
+| **Concise** | *“Create a Node/Express POST `/api/medicines` endpoint that inserts a medicine into PostgreSQL. Use body JSON and return inserted ID.”* |
+| **Verbose** | *“Write an Express.js route handler (`app.post('/api/medicines', ...)`) that expects JSON body with fields `{name, company, batch_no, expiry_date, purchase_price, selling_price, gst_percent, hsn_code, barcode, stock_qty}`. Validate required fields (return 400 if missing). Insert into a Postgres table `medicines` and return a JSON response `{success: true, id: <new_id>}` or error. Use `pg` or Supabase JS client. Include error handling.”* |
+
+**Sample Output (verbose prompt):**  
+```js
+import express from 'express';
+import { createClient } from '@supabase/supabase-js';
+const router = express.Router();
+const supabase = createClient(process.env.SUPABASE_URL, process.env.SUPABASE_KEY);
+
+router.post('/api/medicines', async (req, res) => {
+  const { name, company, batch_no, expiry_date, purchase_price, selling_price, gst_percent, hsn_code, barcode, stock_qty } = req.body;
+  if (!name || !company || !selling_price || !stock_qty) {
+    return res.status(400).json({ success: false, error: 'Missing required fields' });
+  }
+  const { data, error } = await supabase
+    .from('medicines')
+    .insert([{ name, company, batch_no, expiry_date, purchase_price, selling_price, gst_percent, hsn_code, barcode, stock_qty }])
+    .select('id')
+    .single();
+  if (error) {
+    console.error('Insert failed:', error);
+    return res.status(500).json({ success: false, error: error.message });
+  }
+  res.json({ success: true, id: data.id });
+});
+
+export default router;
+```  
+
+*This Express route uses the Supabase client to insert a medicine record. It validates inputs and returns the new medicine’s ID. (Similar logic can apply in a Next.js API route.)*  
+
+### 8.3 AI Stock Prediction
+
+| **Prompt Style** | **Example Prompt** |
+|---|---|
+| **Concise** | *“Write a prompt to forecast reorder quantity from 6 months of sales data.”* |
+| **Verbose** | *“You are an AI assistant for pharmacy inventory. Given 6 months of daily sales for a product (CSV with columns Date, QuantitySold), predict the optimal reorder quantity and the best date to place the next order to avoid stockouts. Assume lead time of 7 days. Return JSON: `{"reorder_qty": number, "next_order_date": "YYYY-MM-DD"}`. Include reasoning.”* |
+
+**Sample Output (concise prompt):**  
+```
+You have 6 months of sales data for MedicineX. The total sold was 1200 units, averaging 200 units/month, with rising demand. To prevent stockouts, reorder 250 units now and place order by 2025-08-01.
+```
+**Sample Output (verbose prompt):**  
+```json
+{
+  "reorder_qty": 275,
+  "next_order_date": "2025-08-03"
+}
+```  
+*The AI assistant used past sales trends to recommend ordering ~275 units and scheduling the next order in early August, considering lead time. (Actual implementation may call this via OpenAI with a carefully crafted prompt.)*  
+
+## References
+
+Key references used in this design include authoritative docs and tutorials: Supabase official docs on Next.js integration and backups, an inventory management features guide, and a React barcode-scanning tutorial using ZXing. These have guided the choice of tech and best practices (e.g. using `@zxing/library` for camera scanning, setting up Supabase with RLS, and ensuring backups).
