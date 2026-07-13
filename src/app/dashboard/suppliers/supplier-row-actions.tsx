@@ -38,11 +38,13 @@ export function SupplierRowActions({ supplier }: { supplier: Supplier }) {
 
   return (
     <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <Button variant="ghost" size="icon" disabled={isPending}>
-          <MoreHorizontal className="h-4 w-4" />
-        </Button>
-      </DropdownMenuTrigger>
+      <DropdownMenuTrigger
+        render={
+          <Button variant="ghost" size="icon" disabled={isPending}>
+            <MoreHorizontal className="h-4 w-4" />
+          </Button>
+        }
+      />
       <DropdownMenuContent align="end">
         <SupplierFormDialog
           supplier={supplier}

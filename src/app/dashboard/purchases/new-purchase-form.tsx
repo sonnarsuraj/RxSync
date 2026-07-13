@@ -125,9 +125,13 @@ export function NewPurchaseForm({
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
         <div className="flex flex-col gap-2">
           <Label>{t("supplier")}</Label>
-          <Select value={supplierId} onValueChange={setSupplierId}>
+          <Select value={supplierId} onValueChange={(v) => setSupplierId(v ?? "")}>
             <SelectTrigger>
-              <SelectValue placeholder={t("selectSupplier")} />
+              <SelectValue placeholder={t("selectSupplier")}>
+                {(value: string | null) =>
+                  suppliers.find((s) => String(s.id) === value)?.name ?? t("selectSupplier")
+                }
+              </SelectValue>
             </SelectTrigger>
             <SelectContent>
               {suppliers.map((s) => (
@@ -169,10 +173,15 @@ export function NewPurchaseForm({
               <Label className="text-xs">{t("medicine")}</Label>
               <Select
                 value={item.medicineId}
-                onValueChange={(v) => updateItem(item.key, { medicineId: v })}
+                onValueChange={(v) => updateItem(item.key, { medicineId: v ?? "" })}
               >
                 <SelectTrigger>
-                  <SelectValue placeholder={t("selectMedicine")} />
+                  <SelectValue placeholder={t("selectMedicine")}>
+                    {(value: string | null) =>
+                      medicines.find((m) => String(m.id) === value)?.name ??
+                      t("selectMedicine")
+                    }
+                  </SelectValue>
                 </SelectTrigger>
                 <SelectContent>
                   {medicines.map((m) => (

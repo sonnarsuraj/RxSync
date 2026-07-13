@@ -21,7 +21,16 @@ export default async function PurchasesPage() {
   const { data: purchases } = await supabase
     .from("purchases")
     .select("id, purchase_date, invoice_number, total, suppliers(name)")
-    .order("purchase_date", { ascending: false });
+    .order("purchase_date", { ascending: false })
+    .returns<
+      {
+        id: number;
+        purchase_date: string;
+        invoice_number: string | null;
+        total: number;
+        suppliers: { name: string } | null;
+      }[]
+    >();
 
   return (
     <div className="flex flex-col gap-6">
@@ -31,8 +40,8 @@ export default async function PurchasesPage() {
           <p className="text-sm text-muted-foreground">{t("subtitle")}</p>
         </div>
         {canEdit ? (
-          <Button asChild>
-            <Link href="/dashboard/purchases/new">{t("newPurchase")}</Link>
+          <Button render={<Link href="/dashboard/purchases/new" />} nativeButton={false}>
+            {t("newPurchase")}
           </Button>
         ) : null}
       </div>

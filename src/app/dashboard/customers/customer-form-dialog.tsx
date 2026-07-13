@@ -1,7 +1,8 @@
 "use client";
 
-import { useActionState, useEffect, useState } from "react";
+import { useActionState, useState } from "react";
 import { useTranslations } from "next-intl";
+import { useAutoClose } from "@/hooks/use-auto-close";
 import {
   Dialog,
   DialogContent,
@@ -29,7 +30,7 @@ export function CustomerFormDialog({
   trigger,
 }: {
   customer?: Customer;
-  trigger: React.ReactNode;
+  trigger: React.ReactElement;
 }) {
   const t = useTranslations("Customers");
   const tCommon = useTranslations("Common");
@@ -39,13 +40,11 @@ export function CustomerFormDialog({
     : createCustomer;
   const [state, formAction, pending] = useActionState(action, initialState);
 
-  useEffect(() => {
-    if (state.success) setOpen(false);
-  }, [state.success]);
+  useAutoClose(state.success, () => setOpen(false));
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger asChild>{trigger}</DialogTrigger>
+      <DialogTrigger render={trigger} />
       <DialogContent>
         <form action={formAction} className="flex flex-col gap-4">
           <DialogHeader>

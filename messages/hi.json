@@ -67,7 +67,10 @@
     "quickActionsTitle": "त्वरित कार्य",
     "quickActionBilling": "नई बिक्री",
     "quickActionInventory": "दवा जोड़ें",
-    "quickActionPurchase": "खरीद दर्ज करें"
+    "quickActionPurchase": "खरीद दर्ज करें",
+    "attentionNeededTitle": "ध्यान देने की जरूरत है",
+    "attentionNeededDescription": "{lowStock} आइटम कम स्टॉक में हैं, {expiring} बैच 30 दिनों में एक्सपायर हो रहे हैं।",
+    "viewReports": "रिपोर्ट देखें"
   },
   "Suppliers": {
     "title": "आपूर्तिकर्ता",

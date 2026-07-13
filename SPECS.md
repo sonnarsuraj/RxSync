@@ -78,18 +78,28 @@ Client (Next.js PWA, en/hi/mr)
    │
    ├── Supabase client SDK (RLS-enforced) ── most CRUD reads/writes
    │
-   └── Next.js Route Handlers ── server-only logic:
-          - sale transactions (stock decrement + sale insert, atomic)
-          - GST invoice PDF generation
-          - store provisioning (admin only, service-role key)
+   ├── Next.js Server Actions (src/lib/actions/*) ── server-only logic:
+   │      - store provisioning (admin only, service-role key via
+   │        src/lib/supabase/admin.ts)
+   │      - purchases (multi-step: purchase + batch upsert + line items)
+   │      - customer payments, supplier/medicine/customer CRUD
+   │
+   └── public.create_sale Postgres RPC (SECURITY DEFINER) ── the one
+          path that creates a sale: atomic stock deduction, server-priced
+          from `medicines` (never trusts client price), writes the credit
+          ledger row when underpaid. Called from src/lib/actions/billing.ts.
 
 Supabase (single project, shared schema)
-   - Postgres: stores, users/profiles, medicines, sales, sales_items,
-     purchases, purchase_items, suppliers, customers, credit_ledger
+   - Postgres: stores, profiles, medicines, medicine_batches, sales,
+     sale_items, purchases, purchase_items, suppliers, customers,
+     customer_credit_transactions
    - Auth: email + password
-   - Storage: prescription images (later)
-   - Row-Level Security: every tenant table scoped by store_id
+   - Row-Level Security: every tenant table scoped by store_id (+ a
+     store_id column DEFAULT to private.current_store_id() as a safety
+     net — see migration 6 below)
 ```
+
+GST invoice PDF export and Storage (prescription images) are not built yet — noted in §6.
 
 Full ER diagram and system diagram (pre-multi-tenancy revision): see [AppPrompt §2](AppPrompt).
 
@@ -118,7 +128,23 @@ Installed at `.agents/skills/*`, symlinked into `.claude/skills/*` for this envi
 
   Two bugs found and fixed during verification: (1) `globals.css` had a circular `--font-sans: var(--font-sans)` reference from the shadcn template, silently breaking the Geist font and falling back to serif — fixed to point at `--font-geist-sans`. (2) `middleware.ts` used the deprecated Next.js 16 convention — renamed to `proxy.ts` per the framework's own migration guide.
 
-  *(Not yet built: inventory, billing/POS, purchases, suppliers, customer credit UI, reports — dashboard currently shows a "coming soon" placeholder for these.)*
+### 2026-07-13 — Full feature set built, verified, and polished
+
+All remaining Phase 1 modules built out: **Suppliers** (CRUD), **Inventory** (medicine catalog CRUD + a batches view showing per-batch expiry/stock with 30-day warning badges), **Purchases** (dynamic-line-item form; upserts `medicine_batches` by `(medicine_id, batch_no)`, increments stock, links `purchase_items`), **Customers** (CRUD + per-customer credit ledger page with a "record payment" action), **Billing/POS** (live medicine search, ZXing camera barcode scanning, FEFO batch auto-selection, GST-aware cart, credit sale support, prescription-note capture for Rx-flagged items, calls `create_sale`), **Reports** (tabbed: daily sales last 7 days, low stock, expiring batches — backed by the `v_low_stock`/`v_expiring_batches` views). Dashboard rebuilt with live stats (today's sales, low stock count, expiring count, outstanding credit) and quick-action buttons. Real nav added (icons, active state, mobile slide-out drawer via Sheet).
+
+**A migration was added: `store_id_defaults`** — every tenant table's `store_id` column now `DEFAULT`s to `private.current_store_id()`. This was a direct fix for a real bug: the suppliers/customers/medicines/purchases actions inserted rows without setting `store_id`, which RLS correctly rejected (NULL ≠ current store) but surfaced as an opaque "could not save" error. The default makes the common case work even if application code forgets the column again — chosen over patching every call site because it closes the whole bug class, not just the four instances found.
+
+**Base UI gotchas discovered while building** (this shadcn install uses `@base-ui/react`, not Radix — matters for any future component work here):
+- Composition uses a `render` prop, not `asChild` (e.g. `<DialogTrigger render={<Button>...} />`, not `<DialogTrigger asChild><Button>...</Button></DialogTrigger>`).
+- `Select.Value` does **not** auto-resolve the selected item's label the way Radix does — without a `children` formatter function `(value) => label`, it silently renders the raw value (e.g. a numeric id) instead of the item's text. Every `SelectValue` in this codebase now passes an explicit formatter; do the same for any new `Select`.
+- A `Button` rendered via `render={<Link .../>}` needs `nativeButton={false}`, or Base UI logs an accessibility warning (the rendered element isn't a real `<button>`).
+- `onValueChange` on `Select` receives `string | null`, not just `string` — handlers must account for `null`.
+
+**Other real bugs found and fixed during verification** (beyond the store_id one above): `createStore` didn't roll back the newly-created `stores` row if the subsequent `profiles` insert failed, leaving an orphaned store — fixed to delete both on failure. A nested Supabase relation select (`purchases.suppliers(name)`) was typed as an array by the untyped client when the actual PostgREST runtime shape is a single object for this to-one relationship — fixed via an explicit `.returns<T>()` type override rather than changing the (correct) runtime access pattern. (Full Supabase type generation via `supabase gen types` needs Docker/podman, unavailable in this environment — revisit if that becomes available.)
+
+**UI/UX pass**: replaced the default monochrome shadcn theme with a blue primary accent (`oklch` values in `globals.css`, light + dark) plus a `--success` token; added a pharmacy-appropriate brand mark (Pill icon) and a user-initials `Avatar` to the header; icons throughout nav/stat-cards/quick-actions/buttons; a `Skeleton` loading state for the batches dialog; a destructive `Alert` banner on the dashboard when stock/expiry needs attention; mobile-responsive nav via a `Sheet` drawer below the `sm` breakpoint.
+
+**Verification method**: a Playwright script drives the real dev server end-to-end each pass (admin login → create store → supplier → medicine → purchase → customer → credit sale in Billing → reports), asserting on rendered content (not just HTTP status), checking `tsc --noEmit` and `eslint` are clean, and watching for browser console errors. Test data is created with unique per-run identifiers and cleaned from the live database after each run via a small admin-client script — verified this doesn't touch pre-existing real data (a store named "Mayur" was confirmed untouched throughout).
 
 ## 6. Open / Deferred Items
 
@@ -128,3 +154,7 @@ Not decided yet, or intentionally deferred — revisit when relevant:
 - Offline-first PWA support — Phase 2.
 - Multi-branch-per-owner — not planned unless it comes up.
 - Custom domain — after MVP is validated with pilot stores.
+- GST invoice PDF generation/printing — billing currently completes the sale but doesn't produce a printable invoice yet.
+- Prescription image upload (Supabase Storage) — only the text note is captured today, not an attached photo.
+- Full generated Supabase TypeScript types (`supabase gen types`) — needs Docker/podman locally; worked around per-query with `.returns<T>()` where needed.
+- Sale numbering is a simple per-store per-day count (documented race-condition tradeoff in the `create_sale` function comment) — fine at pilot scale, revisit with a proper sequence if concurrent billing volume grows.

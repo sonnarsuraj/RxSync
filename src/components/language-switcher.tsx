@@ -18,7 +18,8 @@ export function LanguageSwitcher() {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
 
-  function handleChange(next: string) {
+  function handleChange(next: string | null) {
+    if (!next) return;
     startTransition(async () => {
       await setLocale(next as Locale);
       router.refresh();
@@ -28,7 +29,9 @@ export function LanguageSwitcher() {
   return (
     <Select value={locale} onValueChange={handleChange} disabled={isPending}>
       <SelectTrigger className="w-[120px]" aria-label="Language">
-        <SelectValue />
+        <SelectValue>
+          {(value: string | null) => (value ? localeLabels[value as Locale] : "")}
+        </SelectValue>
       </SelectTrigger>
       <SelectContent>
         {locales.map((code) => (

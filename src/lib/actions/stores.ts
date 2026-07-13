@@ -110,6 +110,7 @@ export async function createStore(
 
   if (profileError) {
     await admin.auth.admin.deleteUser(createdUser.user.id);
+    await admin.from("stores").delete().eq("id", store.id);
     return { error: "ownerCreationFailed" };
   }
 

@@ -28,7 +28,6 @@ const errorKeys: Record<string, string> = {
 
 export function AddStoreForm() {
   const t = useTranslations("Admin");
-  const tCommon = useTranslations("Common");
   const [open, setOpen] = useState(false);
   const [state, formAction, pending] = useActionState(createStore, initialState);
 
@@ -38,9 +37,7 @@ export function AddStoreForm() {
 
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
-      <DialogTrigger asChild>
-        <Button>{t("addStore")}</Button>
-      </DialogTrigger>
+      <DialogTrigger render={<Button>{t("addStore")}</Button>} />
       <DialogContent>
         {state.success ? (
           <>

@@ -19,6 +19,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
+import { Skeleton } from "@/components/ui/skeleton";
 import { createClient } from "@/lib/supabase/client";
 
 type Batch = {
@@ -35,7 +36,7 @@ export function BatchesDialog({
 }: {
   medicineId: number;
   medicineName: string;
-  trigger: React.ReactNode;
+  trigger: React.ReactElement;
 }) {
   const t = useTranslations("Inventory");
   const [batches, setBatches] = useState<Batch[] | null>(null);
@@ -59,7 +60,7 @@ export function BatchesDialog({
 
   return (
     <Dialog onOpenChange={handleOpenChange}>
-      <DialogTrigger asChild>{trigger}</DialogTrigger>
+      <DialogTrigger render={trigger} />
       <DialogContent>
         <DialogHeader>
           <DialogTitle>{t("batchesTitle")}</DialogTitle>
@@ -67,7 +68,11 @@ export function BatchesDialog({
         </DialogHeader>
 
         {loading ? (
-          <p className="text-sm text-muted-foreground">{t("loadingBatches")}</p>
+          <div className="flex flex-col gap-2">
+            <Skeleton className="h-8 w-full" />
+            <Skeleton className="h-8 w-full" />
+            <Skeleton className="h-8 w-full" />
+          </div>
         ) : batches && batches.length > 0 ? (
           <Table>
             <TableHeader>

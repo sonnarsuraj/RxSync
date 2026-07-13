@@ -67,7 +67,10 @@
     "quickActionsTitle": "Quick actions",
     "quickActionBilling": "New sale",
     "quickActionInventory": "Add medicine",
-    "quickActionPurchase": "Record purchase"
+    "quickActionPurchase": "Record purchase",
+    "attentionNeededTitle": "Needs attention",
+    "attentionNeededDescription": "{lowStock} item(s) low on stock, {expiring} batch(es) expiring within 30 days.",
+    "viewReports": "View reports"
   },
   "Suppliers": {
     "title": "Suppliers",

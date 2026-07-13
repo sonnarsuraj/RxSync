@@ -81,11 +81,11 @@ export function BillingClient({
 
   useEffect(() => {
     if (debounceRef.current) clearTimeout(debounceRef.current);
-    if (!query.trim()) {
-      setResults([]);
-      return;
-    }
     debounceRef.current = setTimeout(async () => {
+      if (!query.trim()) {
+        setResults([]);
+        return;
+      }
       const { data } = await supabase
         .from("medicines")
         .select("id, name, unit_label, selling_price, gst_percent, prescription_required, barcode")
@@ -181,12 +181,14 @@ export function BillingClient({
   const total = Math.max(0, subtotal - discount + gstTotal);
   const requiresPrescription = cart.some((i) => i.prescriptionRequired);
 
-  useEffect(() => {
+  const autoAmountPaid = (paymentMode === "credit" ? 0 : total).toFixed(2);
+  const [lastAutoAmount, setLastAutoAmount] = useState(autoAmountPaid);
+  if (autoAmountPaid !== lastAutoAmount) {
+    setLastAutoAmount(autoAmountPaid);
     if (!amountPaidTouched) {
-      setAmountPaid((paymentMode === "credit" ? 0 : total).toFixed(2));
+      setAmountPaid(autoAmountPaid);
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [total, paymentMode]);
+  }
 
   function handleCheckout() {
     if (cart.length === 0) return;
@@ -338,9 +340,16 @@ export function BillingClient({
         <CardContent className="flex flex-col gap-4">
           <div className="flex flex-col gap-2">
             <Label>{t("customer")}</Label>
-            <Select value={customerId} onValueChange={setCustomerId}>
+            <Select value={customerId} onValueChange={(v) => setCustomerId(v ?? "")}>
               <SelectTrigger>
-                <SelectValue placeholder={t("walkInCustomer")} />
+                <SelectValue placeholder={t("walkInCustomer")}>
+                  {(value: string | null) => {
+                    const customer = customers.find((c) => String(c.id) === value);
+                    return customer
+                      ? `${customer.name}${customer.phone ? ` (${customer.phone})` : ""}`
+                      : t("walkInCustomer");
+                  }}
+                </SelectValue>
               </SelectTrigger>
               <SelectContent>
                 {customers.map((c) => (
@@ -368,10 +377,19 @@ export function BillingClient({
             <Label>{t("paymentMode")}</Label>
             <Select
               value={paymentMode}
-              onValueChange={(v) => setPaymentMode(v as typeof paymentMode)}
+              onValueChange={(v) => v && setPaymentMode(v as typeof paymentMode)}
             >
               <SelectTrigger>
-                <SelectValue />
+                <SelectValue>
+                  {() =>
+                    ({
+                      cash: t("paymentCash"),
+                      card: t("paymentCard"),
+                      upi: t("paymentUpi"),
+                      credit: t("paymentCredit"),
+                    })[paymentMode]
+                  }
+                </SelectValue>
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="cash">{t("paymentCash")}</SelectItem>

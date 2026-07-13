@@ -67,7 +67,10 @@
     "quickActionsTitle": "त्वरित क्रिया",
     "quickActionBilling": "नवीन विक्री",
     "quickActionInventory": "औषध जोडा",
-    "quickActionPurchase": "खरेदी नोंदवा"
+    "quickActionPurchase": "खरेदी नोंदवा",
+    "attentionNeededTitle": "लक्ष देण्याची गरज आहे",
+    "attentionNeededDescription": "{lowStock} वस्तू कमी स्टॉकमध्ये आहेत, {expiring} बॅचेस 30 दिवसांत एक्सपायर होत आहेत.",
+    "viewReports": "अहवाल पहा"
   },
   "Suppliers": {
     "title": "पुरवठादार",

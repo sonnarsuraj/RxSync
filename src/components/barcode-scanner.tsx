@@ -25,11 +25,15 @@ export function BarcodeScanner({
   const videoRef = useRef<HTMLVideoElement>(null);
   const controlsRef = useRef<IScannerControls | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [lastOpen, setLastOpen] = useState(open);
+  if (open !== lastOpen) {
+    setLastOpen(open);
+    if (open) setError(null);
+  }
 
   useEffect(() => {
     if (!open) return;
     let cancelled = false;
-    setError(null);
 
     const reader = new BrowserMultiFormatReader();
 
