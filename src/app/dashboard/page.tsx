@@ -168,7 +168,7 @@ export default async function DashboardPage() {
   ] as const;
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-6 animate-in fade-in slide-in-from-bottom-4 duration-500">
       <PageIntro
         eyebrow={t("eyebrow")}
         title={t(greetingKey(now.getHours()), { name: profile?.full_name ?? "" })}
@@ -176,38 +176,25 @@ export default async function DashboardPage() {
         icon={<Sparkles className="h-5 w-5" />}
       />
 
-      {isNewStore ? (
-        <Card className="section-panel border-0">
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-base">
-              <ClipboardList className="h-4 w-4" />
-              {t("checklistTitle")}
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="flex flex-col gap-2">
-            <p className="mb-2 text-sm text-muted-foreground">{t("checklistSubtitle")}</p>
-            {checklist.map((item, index) => (
-              <Link
-                key={item.key}
-                href={item.href}
-                className="flex items-center justify-between rounded-2xl border border-white/70 bg-white/60 px-3 py-3 text-sm transition-colors hover:bg-white"
-              >
-                <span className="flex items-center gap-3">
-                  <span className="flex h-6 w-6 items-center justify-center rounded-full bg-secondary text-xs font-medium text-secondary-foreground">
-                    {index + 1}
-                  </span>
-                  {t(item.key)}
-                </span>
-                <ArrowRight className="h-4 w-4 text-muted-foreground" />
-              </Link>
-            ))}
-          </CardContent>
-        </Card>
-      ) : null}
+      {/* Top Level KPIs */}
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        {stats.map((stat) => (
+          <Link key={stat.key} href={stat.href}>
+            <MetricCard
+              label={t(stat.key)}
+              value={stat.value}
+              hint={stat.hint}
+              icon={stat.icon}
+              iconTone={stat.tone}
+              className="transition-transform hover:-translate-y-0.5 h-full"
+            />
+          </Link>
+        ))}
+      </div>
 
       {(lowStockCount ?? 0) > 0 || (expiringCount ?? 0) > 0 ? (
-        <Alert variant="destructive" className="section-panel border-destructive/20 bg-white/80">
-          <TriangleAlert />
+        <Alert variant="destructive" className="shadow-sm border-destructive/20 bg-destructive/5">
+          <TriangleAlert className="h-4 w-4" />
           <AlertTitle>{t("attentionNeededTitle")}</AlertTitle>
           <AlertDescription>
             {t("attentionNeededDescription", {
@@ -224,138 +211,170 @@ export default async function DashboardPage() {
         </Alert>
       ) : null}
 
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
-        {stats.map((stat) => (
-          <Link key={stat.key} href={stat.href}>
-            <MetricCard
-              label={t(stat.key)}
-              value={stat.value}
-              hint={stat.hint}
-              icon={stat.icon}
-              iconTone={stat.tone}
-              className="transition-transform hover:-translate-y-0.5"
-            />
-          </Link>
-        ))}
-      </div>
+      <div className="grid grid-cols-1 gap-6 xl:grid-cols-3 items-start">
+        {/* Left Column (Main Content) */}
+        <div className="flex flex-col gap-6 xl:col-span-2">
+          {/* Quick Actions */}
+          <Card className="shadow-sm border overflow-hidden">
+            <CardHeader className="bg-muted/30 pb-4 border-b">
+              <CardTitle className="text-base">{t("quickActionsTitle")}</CardTitle>
+            </CardHeader>
+            <CardContent className="grid grid-cols-1 sm:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x p-0">
+              {quickActions.map((action) => {
+                const Icon = action.icon;
+                return (
+                  <Button
+                    key={action.key}
+                    variant="ghost"
+                    render={<Link href={action.href} />}
+                    nativeButton={false}
+                    className="h-auto w-full justify-start sm:justify-center rounded-none px-6 py-6 hover:bg-muted/50 transition-colors"
+                  >
+                    <div className="flex flex-col items-center gap-3">
+                      <div className="rounded-full bg-primary/10 p-3 text-primary">
+                        <Icon className="h-6 w-6" />
+                      </div>
+                      <span className="font-medium">{t(action.key)}</span>
+                    </div>
+                  </Button>
+                );
+              })}
+            </CardContent>
+          </Card>
 
-      <div className="grid grid-cols-1 gap-4 xl:grid-cols-[1.8fr_1fr]">
-        <Card className="section-panel border-0">
-          <CardHeader>
-            <CardTitle className="text-base">{t("salesTrendTitle")}</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <SalesTrendChart data={trend} />
-          </CardContent>
-        </Card>
+          {/* Sales Trend */}
+          <Card className="shadow-sm border">
+            <CardHeader>
+              <CardTitle className="text-base">{t("salesTrendTitle")}</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <SalesTrendChart data={trend} />
+            </CardContent>
+          </Card>
 
-        <Card className="section-panel border-0">
-          <CardHeader>
-            <CardTitle className="text-base">{t("recentSalesTitle")}</CardTitle>
-          </CardHeader>
-          <CardContent className="flex flex-col gap-3">
-            {recentSales && recentSales.length > 0 ? (
-              recentSales.map((sale) => (
-                <div
-                  key={sale.id}
-                  className="flex items-center justify-between rounded-2xl border border-white/70 bg-white/60 px-3 py-3 text-sm"
-                >
-                  <div>
-                    <p className="font-medium">{sale.customers?.name ?? t("walkIn")}</p>
-                    <p className="text-xs text-muted-foreground">
-                      {formatDateTime(sale.sale_date)}
-                    </p>
+          {/* Recent Sales */}
+          <Card className="shadow-sm border">
+            <CardHeader>
+              <CardTitle className="text-base">{t("recentSalesTitle")}</CardTitle>
+            </CardHeader>
+            <CardContent className="flex flex-col gap-3">
+              {recentSales && recentSales.length > 0 ? (
+                recentSales.map((sale) => (
+                  <div
+                    key={sale.id}
+                    className="flex items-center justify-between rounded-lg border bg-card px-4 py-3 text-sm shadow-sm transition-colors hover:bg-muted/50"
+                  >
+                    <div>
+                      <p className="font-medium">{sale.customers?.name ?? t("walkIn")}</p>
+                      <p className="text-xs text-muted-foreground">
+                        {formatDateTime(sale.sale_date)}
+                      </p>
+                    </div>
+                    <span className="font-medium text-foreground">{formatCurrency(sale.total)}</span>
                   </div>
-                  <span className="font-medium">{formatCurrency(sale.total)}</span>
+                ))
+              ) : (
+                <div className="rounded-lg border border-dashed p-8 text-center text-muted-foreground">
+                  <p className="text-sm">{t("noSalesYet")}</p>
                 </div>
-              ))
-            ) : (
-              <p className="text-sm text-muted-foreground">{t("noSalesYet")}</p>
-            )}
-          </CardContent>
-        </Card>
+              )}
+            </CardContent>
+          </Card>
+        </div>
+
+        {/* Right Column (Side Content) */}
+        <div className="flex flex-col gap-6">
+          {isNewStore ? (
+            <Card className="shadow-sm border border-primary/20 bg-primary/5">
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2 text-base text-primary">
+                  <ClipboardList className="h-5 w-5" />
+                  {t("checklistTitle")}
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="flex flex-col gap-2">
+                <p className="mb-2 text-sm text-primary/80">{t("checklistSubtitle")}</p>
+                {checklist.map((item, index) => (
+                  <Link
+                    key={item.key}
+                    href={item.href}
+                    className="flex items-center justify-between rounded-lg border bg-background px-4 py-3 text-sm transition-colors hover:bg-muted/50 shadow-sm"
+                  >
+                    <span className="flex items-center gap-3">
+                      <span className="flex h-6 w-6 items-center justify-center rounded-full bg-primary/20 text-xs font-medium text-primary">
+                        {index + 1}
+                      </span>
+                      {t(item.key)}
+                    </span>
+                    <ArrowRight className="h-4 w-4 text-muted-foreground" />
+                  </Link>
+                ))}
+              </CardContent>
+            </Card>
+          ) : null}
+
+          <Card className="shadow-sm border">
+            <CardHeader>
+              <CardTitle className="text-base flex items-center gap-2">
+                <PackageX className="h-4 w-4 text-destructive" />
+                {t("lowStockListTitle")}
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="flex flex-col gap-3">
+              {lowStockItems && lowStockItems.length > 0 ? (
+                lowStockItems.map((item) => (
+                  <div
+                    key={item.medicine_id}
+                    className="flex items-center justify-between rounded-lg border bg-card px-4 py-3 text-sm shadow-sm"
+                  >
+                    <span className="font-medium truncate mr-2">{item.name}</span>
+                    <Badge variant="destructive" className="shrink-0">
+                      {item.total_quantity_on_hand} {item.unit_label}
+                    </Badge>
+                  </div>
+                ))
+              ) : (
+                <p className="text-sm text-muted-foreground">{t("noLowStock")}</p>
+              )}
+              {lowStockItems && lowStockItems.length > 0 ? (
+                <Button variant="outline" className="w-full mt-2" render={<Link href="/dashboard/purchases/new" />} nativeButton={false}>
+                  {t("reorderNow")}
+                </Button>
+              ) : null}
+            </CardContent>
+          </Card>
+
+          <Card className="shadow-sm border">
+            <CardHeader>
+              <CardTitle className="text-base flex items-center gap-2">
+                <CalendarClock className="h-4 w-4 text-destructive" />
+                {t("expiringListTitle")}
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="flex flex-col gap-3">
+              {expiringItems && expiringItems.length > 0 ? (
+                expiringItems.map((item) => (
+                  <div
+                    key={item.batch_id}
+                    className="flex flex-col gap-1 rounded-lg border bg-card px-4 py-3 text-sm shadow-sm"
+                  >
+                    <div className="flex justify-between items-center">
+                      <span className="font-medium truncate mr-2">{item.medicine_name}</span>
+                      <Badge variant={item.days_to_expiry < 0 ? "destructive" : "secondary"} className="shrink-0">
+                        {item.days_to_expiry < 0
+                          ? t("expired")
+                          : t("daysLeft", { days: item.days_to_expiry })}
+                      </Badge>
+                    </div>
+                  </div>
+                ))
+              ) : (
+                <p className="text-sm text-muted-foreground">{t("noExpiring")}</p>
+              )}
+            </CardContent>
+          </Card>
+        </div>
       </div>
-
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-        <Card className="section-panel border-0">
-          <CardHeader>
-            <CardTitle className="text-base">{t("lowStockListTitle")}</CardTitle>
-          </CardHeader>
-          <CardContent className="flex flex-col gap-2">
-            {lowStockItems && lowStockItems.length > 0 ? (
-              lowStockItems.map((item) => (
-                <div
-                  key={item.medicine_id}
-                  className="flex items-center justify-between rounded-2xl border border-white/70 bg-white/60 px-3 py-3 text-sm"
-                >
-                  <span>{item.name}</span>
-                  <Badge variant="destructive">
-                    {item.total_quantity_on_hand} {item.unit_label}
-                  </Badge>
-                </div>
-              ))
-            ) : (
-              <p className="text-sm text-muted-foreground">{t("noLowStock")}</p>
-            )}
-            {lowStockItems && lowStockItems.length > 0 ? (
-              <Link
-                href="/dashboard/purchases/new"
-                className="-my-1.5 mt-1 inline-block py-1.5 text-sm font-medium text-primary hover:underline"
-              >
-                {t("reorderNow")}
-              </Link>
-            ) : null}
-          </CardContent>
-        </Card>
-
-        <Card className="section-panel border-0">
-          <CardHeader>
-            <CardTitle className="text-base">{t("expiringListTitle")}</CardTitle>
-          </CardHeader>
-          <CardContent className="flex flex-col gap-2">
-            {expiringItems && expiringItems.length > 0 ? (
-              expiringItems.map((item) => (
-                <div
-                  key={item.batch_id}
-                  className="flex items-center justify-between rounded-2xl border border-white/70 bg-white/60 px-3 py-3 text-sm"
-                >
-                  <span>{item.medicine_name}</span>
-                  <Badge variant={item.days_to_expiry < 0 ? "destructive" : "secondary"}>
-                    {item.days_to_expiry < 0
-                      ? t("expired")
-                      : t("daysLeft", { days: item.days_to_expiry })}
-                  </Badge>
-                </div>
-              ))
-            ) : (
-              <p className="text-sm text-muted-foreground">{t("noExpiring")}</p>
-            )}
-          </CardContent>
-        </Card>
-      </div>
-
-      <Card className="section-panel border-0">
-        <CardHeader>
-          <CardTitle className="text-base">{t("quickActionsTitle")}</CardTitle>
-        </CardHeader>
-        <CardContent className="flex flex-wrap gap-3">
-          {quickActions.map((action) => {
-            const Icon = action.icon;
-            return (
-              <Button
-                key={action.key}
-                variant="outline"
-                render={<Link href={action.href} />}
-                nativeButton={false}
-                className="min-w-44 justify-start rounded-2xl bg-white/70 px-4 py-6 hover:bg-white"
-              >
-                <Icon className="h-4 w-4" />
-                {t(action.key)}
-              </Button>
-            );
-          })}
-        </CardContent>
-      </Card>
     </div>
   );
 }

@@ -1,5 +1,5 @@
 import { getTranslations } from "next-intl/server";
-import { AlertTriangle, Package, Stethoscope } from "lucide-react";
+import { AlertTriangle, Package, Plus, Stethoscope } from "lucide-react";
 import { InventorySearch } from "./inventory-search";
 import { MedicineFormDialog } from "./medicine-form-dialog";
 import { MedicineRowActions } from "./medicine-row-actions";
@@ -91,8 +91,8 @@ export default async function InventoryPage({
         </div>
       ) : null}
 
-      <Card className="section-panel border-0">
-        <CardHeader className="soft-divider flex flex-col gap-4 pb-4 sm:flex-row sm:items-center sm:justify-between">
+      <Card className="shadow-sm border">
+        <CardHeader className="border-b flex flex-col gap-4 pb-4 sm:flex-row sm:items-center sm:justify-between">
           <CardTitle className="text-base">{t("title")}</CardTitle>
           <div className="sm:w-80">
             <InventorySearch initialQuery={q ?? ""} />
@@ -148,8 +148,8 @@ export default async function InventoryPage({
             </Table>
           ) : (
             <div className="flex flex-col items-center justify-center gap-4 px-4 py-16 text-center">
-              <div className="flex h-20 w-20 items-center justify-center rounded-full border border-white/70 bg-white/75 shadow-inner">
-                <Package className="h-10 w-10 text-primary/80" />
+              <div className="flex h-20 w-20 items-center justify-center rounded-full bg-muted shadow-sm">
+                <Package className="h-10 w-10 text-muted-foreground" />
               </div>
               <p className="max-w-sm text-sm text-muted-foreground">
                 {q ? t("noResults") : t("noMedicinesYet")}
@@ -158,6 +158,22 @@ export default async function InventoryPage({
           )}
         </CardContent>
       </Card>
+
+      {canEdit && (
+        <div className="sm:hidden fixed bottom-20 right-4 z-40">
+          <MedicineFormDialog
+            trigger={
+              <Button
+                size="icon"
+                className="h-14 w-14 rounded-full shadow-lg transition-transform active:scale-95 animate-in slide-in-from-bottom-6"
+              >
+                <Plus className="h-6 w-6" />
+                <span className="sr-only">{t("addMedicine")}</span>
+              </Button>
+            }
+          />
+        </div>
+      )}
     </div>
   );
 }

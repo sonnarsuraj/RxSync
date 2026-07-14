@@ -27,11 +27,15 @@ export default async function DashboardLayout({
     .single();
 
   return (
-    <div className="app-canvas">
-      <div className="mx-auto flex min-h-screen max-w-[1600px] flex-col gap-4 px-4 py-4 sm:px-6">
-        <AppHeader subtitle={store?.name} />
-        <DashboardNav />
-        <main className="flex-1 pb-6">{children}</main>
+    <div className="flex min-h-screen bg-background pb-16 sm:pb-0">
+      <DashboardNav storeName={store?.name} />
+      <div className="flex flex-1 flex-col overflow-hidden">
+        <AppHeader />
+        <main className="flex-1 overflow-y-auto bg-muted/20 p-4 sm:p-6 lg:p-8">
+          <div className="mx-auto max-w-[1600px]">
+            {children}
+          </div>
+        </main>
       </div>
     </div>
   );

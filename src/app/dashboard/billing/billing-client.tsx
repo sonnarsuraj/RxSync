@@ -296,7 +296,7 @@ export function BillingClient({
 
   return (
     <div className="grid grid-cols-1 gap-6 xl:grid-cols-[1.65fr_0.95fr]">
-      <div className="section-panel flex flex-col gap-4 border-0 p-4 sm:p-5">
+      <div className="shadow-sm border rounded-xl bg-card text-card-foreground flex flex-col gap-4 p-4 sm:p-5">
         <div className="flex flex-col gap-2 sm:flex-row">
           <div className="relative flex-1">
             <Input
@@ -304,10 +304,10 @@ export function BillingClient({
               value={query}
               onChange={(event) => handleQueryChange(event.target.value)}
               aria-describedby="billing-search-help"
-              className="h-11 rounded-2xl bg-white/80"
+              className="h-11"
             />
             {searching || hasSearched ? (
-              <Card className="absolute z-10 mt-2 w-full border-0 py-1 shadow-[0_24px_50px_-30px_rgba(14,69,82,0.45)]">
+              <Card className="absolute z-10 mt-2 w-full border shadow-md">
                 <CardContent className="flex flex-col gap-1 p-1">
                   {searching ? (
                     <p className="px-2 py-1.5 text-sm text-muted-foreground">
@@ -323,7 +323,7 @@ export function BillingClient({
                       key={medicine.id}
                       type="button"
                       onClick={() => addMedicineToCart(medicine)}
-                      className="flex items-center justify-between rounded-xl px-3 py-2 text-left text-sm hover:bg-muted"
+                      className="flex items-center justify-between rounded-md px-3 py-2 text-left text-sm hover:bg-muted"
                     >
                       <span>{medicine.name}</span>
                       <span className="text-muted-foreground">
@@ -339,7 +339,7 @@ export function BillingClient({
             type="button"
             variant="outline"
             onClick={() => setScannerOpen(true)}
-            className="h-11 rounded-2xl bg-white/75"
+            className="h-11"
           >
             <ScanBarcode className="h-4 w-4" />
             {t("scanBarcode")}
@@ -379,7 +379,7 @@ export function BillingClient({
                       onChange={(event) =>
                         updateQuantity(item.batchId, Number(event.target.value))
                       }
-                      className="w-22 rounded-xl bg-white/85"
+                      className="w-24"
                     />
                     <span className="ml-1 text-xs text-muted-foreground">{item.unitLabel}</span>
                   </TableCell>
@@ -400,7 +400,7 @@ export function BillingClient({
             </TableBody>
           </Table>
         ) : (
-          <div className="rounded-2xl border border-dashed border-border bg-white/55 px-4 py-8 text-sm text-muted-foreground">
+          <div className="rounded-lg border border-dashed px-4 py-8 text-center text-sm text-muted-foreground">
             {t("emptyCart")}
           </div>
         )}
@@ -413,13 +413,13 @@ export function BillingClient({
               value={prescriptionNote}
               onChange={(event) => setPrescriptionNote(event.target.value)}
               placeholder={t("prescriptionNotePlaceholder")}
-              className="min-h-28 rounded-2xl bg-white/80"
+              className="min-h-28"
             />
           </div>
         ) : null}
       </div>
 
-      <Card className="section-panel border-0">
+      <Card className="shadow-sm border">
         <CardContent className="flex flex-col gap-4 p-4 sm:p-5">
           <div className="flex flex-col gap-2">
             <Label>{t("customer")}</Label>
@@ -433,7 +433,7 @@ export function BillingClient({
                 setCustomerId(value ?? "");
               }}
             >
-              <SelectTrigger className="h-11 rounded-2xl bg-white/80">
+              <SelectTrigger className="h-11">
                 <SelectValue placeholder={t("walkInCustomer")}>
                   {(value: string | null) => {
                     const customer = customerList.find((entry) => String(entry.id) === value);
@@ -469,7 +469,7 @@ export function BillingClient({
               step="0.01"
               value={discountAmount}
               onChange={(event) => setDiscountAmount(event.target.value)}
-              className="h-11 rounded-2xl bg-white/80"
+              className="h-11"
             />
             {discount > maxDiscount ? (
               <p className="text-xs text-destructive">{t("discountExceedsTotal")}</p>
@@ -488,7 +488,7 @@ export function BillingClient({
                 }
               }}
             >
-              <SelectTrigger className="h-11 rounded-2xl bg-white/80">
+              <SelectTrigger className="h-11">
                 <SelectValue>
                   {() =>
                     ({
@@ -522,11 +522,11 @@ export function BillingClient({
                 setAmountPaidTouched(true);
                 setAmountPaid(event.target.value);
               }}
-              className="h-11 rounded-2xl bg-white/80"
+              className="h-11 text-lg font-medium"
             />
           </div>
 
-          <div className="flex flex-col gap-2 rounded-2xl border border-white/70 bg-white/60 p-4 text-sm">
+          <div className="flex flex-col gap-2 rounded-lg border bg-muted/20 p-4 text-sm shadow-sm">
             <div className="flex justify-between">
               <span className="text-muted-foreground">{t("subtotal")}</span>
               <span>{formatCurrency(subtotal)}</span>
@@ -539,9 +539,9 @@ export function BillingClient({
               <span className="text-muted-foreground">{t("discount")}</span>
               <span>-{formatCurrency(discount)}</span>
             </div>
-            <div className="flex justify-between text-base font-semibold">
+            <div className="flex justify-between text-2xl font-bold py-2 border-t mt-2">
               <span>{t("total")}</span>
-              <span>{formatCurrency(total)}</span>
+              <span className="text-primary">{formatCurrency(total)}</span>
             </div>
             <div className="flex justify-between">
               <span className="text-muted-foreground">{t("balanceDue")}</span>
@@ -558,7 +558,7 @@ export function BillingClient({
             size="lg"
             disabled={cart.length === 0 || isPending}
             onClick={handleCheckout}
-            className="h-11 rounded-2xl"
+            className="h-12 text-base font-semibold"
           >
             {isPending ? t("processing") : t("completeSale")}
           </Button>
@@ -576,6 +576,19 @@ export function BillingClient({
         onOpenChange={setAddCustomerOpen}
         onCreated={handleCustomerCreated}
       />
+
+      {/* Mobile FAB for Scan Barcode */}
+      <div className="sm:hidden fixed bottom-20 right-4 z-40">
+        <Button
+          type="button"
+          size="icon"
+          onClick={() => setScannerOpen(true)}
+          className="h-14 w-14 rounded-full shadow-lg transition-transform active:scale-95 animate-in slide-in-from-bottom-6"
+        >
+          <ScanBarcode className="h-6 w-6" />
+          <span className="sr-only">{t("scanBarcode")}</span>
+        </Button>
+      </div>
     </div>
   );
 }

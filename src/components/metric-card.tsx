@@ -18,20 +18,15 @@ export function MetricCard({
   className?: string;
 }) {
   return (
-    <Card className={cn("metric-panel border-0", className)}>
-      <CardHeader className="flex flex-row items-start justify-between gap-4 pb-2">
-        <div className="space-y-2">
-          <CardTitle className="text-[0.72rem] font-semibold uppercase tracking-[0.22em] text-muted-foreground">
-            {label}
-          </CardTitle>
-          <div className="font-heading text-3xl font-semibold tracking-[-0.05em] text-foreground">
-            {value}
-          </div>
-        </div>
+    <Card className={cn("metric-panel shadow-sm border", className)}>
+      <CardHeader className="flex flex-row items-center justify-between gap-4 pb-2">
+        <CardTitle className="text-sm font-medium text-muted-foreground">
+          {label}
+        </CardTitle>
         {icon ? (
           <div
             className={cn(
-              "flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-white/70 bg-white/80 text-primary shadow-sm",
+              "flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground",
               iconTone,
             )}
           >
@@ -39,9 +34,14 @@ export function MetricCard({
           </div>
         ) : null}
       </CardHeader>
-      {hint ? (
-        <CardContent className="pt-1 text-xs leading-5 text-muted-foreground">{hint}</CardContent>
-      ) : null}
+      <CardContent>
+        <div className="text-2xl font-bold tracking-tight text-foreground">
+          {value}
+        </div>
+        {hint ? (
+          <p className="mt-1 text-xs text-muted-foreground">{hint}</p>
+        ) : null}
+      </CardContent>
     </Card>
   );
 }

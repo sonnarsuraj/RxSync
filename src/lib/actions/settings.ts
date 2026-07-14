@@ -1,0 +1,139 @@
+"use server";
+
+import { z } from "zod";
+import { revalidatePath } from "next/cache";
+import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { phoneSchema, gstinSchema, firstZodErrorCode } from "@/lib/validators";
+
+const profileSchema = z.object({
+  fullName: z.string().trim().min(1),
+  phone: phoneSchema,
+});
+
+export type ProfileFormState = { error?: string; success?: boolean };
+
+export async function updateProfile(
+  _prevState: ProfileFormState,
+  formData: FormData,
+): Promise<ProfileFormState> {
+  const parsed = profileSchema.safeParse({
+    fullName: formData.get("fullName"),
+    phone: formData.get("phone") || undefined,
+  });
+  if (!parsed.success) return { error: firstZodErrorCode(parsed.error) };
+
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return { error: "notAuthenticated" };
+
+  const { error } = await supabase
+    .from("profiles")
+    .update({
+      full_name: parsed.data.fullName,
+      phone: parsed.data.phone || null,
+    })
+    .eq("id", user.id);
+
+  if (error) return { error: "saveFailed" };
+
+  revalidatePath("/dashboard/settings");
+  return { success: true };
+}
+
+const passwordSchema = z
+  .object({
+    newPassword: z.string().min(6, { message: "passwordTooShort" }),
+    confirmPassword: z.string(),
+  })
+  .refine((d) => d.newPassword === d.confirmPassword, {
+    message: "passwordsDoNotMatch",
+    path: ["confirmPassword"],
+  });
+
+export type PasswordFormState = { error?: string; success?: boolean };
+
+export async function updatePassword(
+  _prevState: PasswordFormState,
+  formData: FormData,
+): Promise<PasswordFormState> {
+  const parsed = passwordSchema.safeParse({
+    newPassword: formData.get("newPassword"),
+    confirmPassword: formData.get("confirmPassword"),
+  });
+  if (!parsed.success) {
+    const issue = parsed.error.issues.find(
+      (i) => i.message === "passwordTooShort" || i.message === "passwordsDoNotMatch",
+    );
+    return { error: issue?.message ?? "invalidInput" };
+  }
+
+  const supabase = await createClient();
+  const { error } = await supabase.auth.updateUser({
+    password: parsed.data.newPassword,
+  });
+
+  if (error) return { error: "saveFailed" };
+  return { success: true };
+}
+
+const storeDetailsSchema = z.object({
+  storeName: z.string().trim().min(1),
+  gstin: gstinSchema,
+  phone: phoneSchema,
+  address: z.string().trim().optional(),
+});
+
+export type StoreDetailsFormState = { error?: string; success?: boolean };
+
+export async function updateStoreDetails(
+  _prevState: StoreDetailsFormState,
+  formData: FormData,
+): Promise<StoreDetailsFormState> {
+  const parsed = storeDetailsSchema.safeParse({
+    storeName: formData.get("storeName"),
+    gstin: formData.get("gstin") || undefined,
+    phone: formData.get("phone") || undefined,
+    address: formData.get("address") || undefined,
+  });
+  if (!parsed.success) return { error: firstZodErrorCode(parsed.error) };
+
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return { error: "notAuthenticated" };
+
+  const { data: callerProfile } = await supabase
+    .from("profiles")
+    .select("role, store_id")
+    .eq("id", user.id)
+    .single();
+
+  if (callerProfile?.role !== "owner" || !callerProfile.store_id) {
+    return { error: "notAuthorized" };
+  }
+
+  // profiles/stores RLS has no owner-scoped UPDATE policy on `stores` yet, so
+  // this uses the service-role client with the authorization check above
+  // standing in for RLS — the same pattern src/lib/actions/admin-stores.ts
+  // uses for platform_admin, just scoped to the caller's own store here.
+  const admin = createAdminClient();
+  const { error } = await admin
+    .from("stores")
+    .update({
+      name: parsed.data.storeName,
+      gstin: parsed.data.gstin || null,
+      phone: parsed.data.phone || null,
+      address: parsed.data.address || null,
+    })
+    .eq("id", callerProfile.store_id);
+
+  if (error) return { error: "saveFailed" };
+
+  revalidatePath("/dashboard/settings");
+  revalidatePath("/dashboard");
+  return { success: true };
+}
