@@ -62,10 +62,9 @@ export function ResetPasswordDialog({
     setPassword(nextPassword);
     setConfirmPassword(nextPassword);
   }
-
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent>
+      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
         {state.success ? (
           <>
             <DialogHeader>
@@ -89,7 +88,7 @@ export function ResetPasswordDialog({
             </DialogFooter>
           </>
         ) : (
-          <form action={formAction} className="flex flex-col gap-4">
+          <form key={open ? `open-${storeId}` : "closed"} action={formAction} className="flex flex-col gap-4">
             <DialogHeader>
               <DialogTitle className="flex items-center gap-2">
                 <KeyRound className="h-5 w-5 text-primary" />
@@ -114,6 +113,7 @@ export function ResetPasswordDialog({
                 name="password"
                 type="password"
                 autoComplete="new-password"
+                maxLength={72}
                 minLength={6}
                 required
                 value={password}
@@ -129,6 +129,7 @@ export function ResetPasswordDialog({
                 name="confirmPassword"
                 type="password"
                 autoComplete="new-password"
+                maxLength={72}
                 minLength={6}
                 required
                 value={confirmPassword}

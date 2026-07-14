@@ -69,7 +69,7 @@ export function CustomerFormDialog({
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       {trigger ? <DialogTrigger render={trigger} /> : null}
-      <DialogContent>
+      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
         <form key={open ? `open-${customer?.id ?? "new"}` : "closed"} action={formAction} className="flex flex-col gap-4">
           <DialogHeader>
             <DialogTitle>{customer ? t("editTitle") : t("addTitle")}</DialogTitle>
@@ -86,12 +86,20 @@ export function CustomerFormDialog({
               id="phone"
               name="phone"
               type="tel"
+              autoComplete="tel"
+              inputMode="numeric"
+              maxLength={10}
               defaultValue={customer?.phone ?? ""}
             />
           </div>
           <div className="flex flex-col gap-2">
             <Label htmlFor="address">{t("address")}</Label>
-            <Input id="address" name="address" defaultValue={customer?.address ?? ""} />
+            <Input
+              id="address"
+              name="address"
+              autoComplete="street-address"
+              defaultValue={customer?.address ?? ""}
+            />
           </div>
 
           {state.error ? (
@@ -101,6 +109,9 @@ export function CustomerFormDialog({
           ) : null}
 
           <DialogFooter>
+            <Button type="button" variant="outline" onClick={() => setOpen(false)}>
+              {tCommon("cancel")}
+            </Button>
             <Button type="submit" disabled={pending}>
               {pending ? tCommon("loading") : tCommon("save")}
             </Button>

@@ -52,10 +52,10 @@ export function EditStoreDialog({
   const [state, formAction, pending] = useActionState(updateStore, initialState);
   const [isActive, setIsActive] = useState(store.is_active);
 
-  // Reset state when dialog opens with new store
-  useEffect(() => {
+  function handleClose() {
     setIsActive(store.is_active);
-  }, [store.is_active, open]);
+    onOpenChange(false);
+  }
 
   // Close dialog on success
   useEffect(() => {
@@ -68,8 +68,8 @@ export function EditStoreDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent>
-        <form action={formAction} className="flex flex-col gap-4">
+      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-xl">
+        <form key={open ? `open-${store.id}` : "closed"} action={formAction} className="flex flex-col gap-4">
           <DialogHeader>
             <DialogTitle>{t("editStoreTitle")}</DialogTitle>
             <DialogDescription>{t("editStoreDescription")}</DialogDescription>
@@ -79,23 +79,49 @@ export function EditStoreDialog({
 
           <div className="flex flex-col gap-2">
             <Label htmlFor="storeName">{t("storeName")}</Label>
-            <Input id="storeName" name="storeName" defaultValue={store.name} required />
+            <Input
+              id="storeName"
+              name="storeName"
+              autoComplete="organization"
+              defaultValue={store.name}
+              required
+            />
           </div>
 
           <div className="grid grid-cols-2 gap-4">
             <div className="flex flex-col gap-2">
               <Label htmlFor="gstin">{t("gstin")}</Label>
-              <Input id="gstin" name="gstin" defaultValue={store.gstin || ""} />
+              <Input
+                id="gstin"
+                name="gstin"
+                autoCapitalize="characters"
+                autoComplete="off"
+                maxLength={15}
+                defaultValue={store.gstin || ""}
+              />
             </div>
             <div className="flex flex-col gap-2">
               <Label htmlFor="phone">{t("phone")}</Label>
-              <Input id="phone" name="phone" type="tel" defaultValue={store.phone || ""} />
+              <Input
+                id="phone"
+                name="phone"
+                type="tel"
+                autoComplete="tel"
+                inputMode="numeric"
+                maxLength={10}
+                defaultValue={store.phone || ""}
+              />
             </div>
           </div>
 
           <div className="flex flex-col gap-2">
             <Label htmlFor="address">{t("address")}</Label>
-            <Input id="address" name="address" defaultValue={store.address || ""} />
+            <Input
+              id="address"
+              name="address"
+              autoComplete="street-address"
+              defaultValue={store.address || ""}
+            />
           </div>
 
           <div className="grid grid-cols-2 gap-4">
@@ -150,7 +176,7 @@ export function EditStoreDialog({
           ) : null}
 
           <DialogFooter>
-            <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
+            <Button type="button" variant="outline" onClick={handleClose}>
               {t("cancel")}
             </Button>
             <Button type="submit" disabled={pending}>

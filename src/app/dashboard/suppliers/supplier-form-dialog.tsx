@@ -77,7 +77,7 @@ export function SupplierFormDialog({
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       {trigger ? <DialogTrigger render={trigger} /> : null}
-      <DialogContent>
+      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
         <form key={open ? `open-${supplier?.id ?? "new"}` : "closed"} action={formAction} className="flex flex-col gap-4">
           <DialogHeader>
             <DialogTitle>{supplier ? t("editTitle") : t("addTitle")}</DialogTitle>
@@ -94,6 +94,7 @@ export function SupplierFormDialog({
               <Input
                 id="contactPerson"
                 name="contactPerson"
+                autoComplete="name"
                 defaultValue={supplier?.contact_person ?? ""}
               />
             </div>
@@ -103,17 +104,32 @@ export function SupplierFormDialog({
                 id="phone"
                 name="phone"
                 type="tel"
+                autoComplete="tel"
+                inputMode="numeric"
+                maxLength={10}
                 defaultValue={supplier?.phone ?? ""}
               />
             </div>
           </div>
           <div className="flex flex-col gap-2">
             <Label htmlFor="gstNo">{t("gstNo")}</Label>
-            <Input id="gstNo" name="gstNo" defaultValue={supplier?.gst_no ?? ""} />
+            <Input
+              id="gstNo"
+              name="gstNo"
+              autoCapitalize="characters"
+              autoComplete="off"
+              maxLength={15}
+              defaultValue={supplier?.gst_no ?? ""}
+            />
           </div>
           <div className="flex flex-col gap-2">
             <Label htmlFor="address">{t("address")}</Label>
-            <Input id="address" name="address" defaultValue={supplier?.address ?? ""} />
+            <Input
+              id="address"
+              name="address"
+              autoComplete="street-address"
+              defaultValue={supplier?.address ?? ""}
+            />
           </div>
 
           {state.error ? (
@@ -123,6 +139,9 @@ export function SupplierFormDialog({
           ) : null}
 
           <DialogFooter>
+            <Button type="button" variant="outline" onClick={() => setOpen(false)}>
+              {tCommon("cancel")}
+            </Button>
             <Button type="submit" disabled={pending}>
               {pending ? tCommon("loading") : tCommon("save")}
             </Button>

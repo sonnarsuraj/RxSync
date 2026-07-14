@@ -119,13 +119,25 @@ export function MedicineFormDialog({
             </div>
             <div className="flex flex-col gap-2">
               <Label htmlFor="barcode">{t("barcode")}</Label>
-              <Input id="barcode" name="barcode" defaultValue={medicine?.barcode ?? ""} />
+              <Input
+                id="barcode"
+                name="barcode"
+                autoComplete="off"
+                inputMode="numeric"
+                defaultValue={medicine?.barcode ?? ""}
+              />
             </div>
           </div>
           <div className="grid grid-cols-3 gap-4">
             <div className="flex flex-col gap-2">
               <Label htmlFor="hsnCode">{t("hsnCode")}</Label>
-              <Input id="hsnCode" name="hsnCode" defaultValue={medicine?.hsn_code ?? ""} />
+              <Input
+                id="hsnCode"
+                name="hsnCode"
+                autoComplete="off"
+                autoCapitalize="characters"
+                defaultValue={medicine?.hsn_code ?? ""}
+              />
             </div>
             <div className="flex flex-col gap-2">
               <Label htmlFor="gstPercent">{t("gstPercent")}</Label>
@@ -208,6 +220,9 @@ export function MedicineFormDialog({
           ) : null}
 
           <DialogFooter>
+            <Button type="button" variant="outline" onClick={() => setOpen(false)}>
+              {tCommon("cancel")}
+            </Button>
             <Button type="submit" disabled={pending}>
               {pending ? tCommon("loading") : tCommon("save")}
             </Button>

@@ -13,14 +13,13 @@ import {
   Users,
   BarChart3,
   Menu,
+  ChevronRight,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import {
   Sheet,
   SheetContent,
-  SheetHeader,
-  SheetTitle,
   SheetTrigger,
 } from "@/components/ui/sheet";
 
@@ -45,44 +44,60 @@ export function DashboardNav() {
 
   return (
     <>
-      {/* Mobile: hamburger menu opening a slide-out drawer */}
-      <div className="flex items-center border-b px-4 py-2 sm:hidden">
+      <div className="sm:hidden">
         <Sheet open={open} onOpenChange={setOpen}>
-          <SheetTrigger render={<Button variant="ghost" size="icon" />}>
-            <Menu className="h-5 w-5" />
+          <SheetTrigger
+            render={
+              <Button variant="outline" size="lg" className="shell-panel w-full justify-between px-4" />
+            }
+          >
+            <span className="flex items-center gap-2">
+              <Menu className="h-4 w-4" />
+              {t("browseWorkAreas")}
+            </span>
+            <ChevronRight className="h-4 w-4 text-muted-foreground" />
           </SheetTrigger>
-          <SheetContent side="left" className="w-64">
-            <SheetHeader>
-              <SheetTitle>{t("dashboard")}</SheetTitle>
-            </SheetHeader>
-            <nav className="flex flex-col gap-1 p-2">
-              {links.map((link) => {
-                const isActive = isLinkActive(pathname, link.href);
-                const Icon = link.icon;
-                return (
-                  <Link
-                    key={link.href}
-                    href={link.href}
-                    onClick={() => setOpen(false)}
-                    className={cn(
-                      "flex items-center gap-2.5 rounded-md px-3 py-2 text-sm font-medium transition-colors",
-                      isActive
-                        ? "bg-primary text-primary-foreground"
-                        : "text-muted-foreground hover:bg-muted hover:text-foreground",
-                    )}
-                  >
-                    <Icon className="h-4 w-4" />
-                    {t(link.key)}
-                  </Link>
-                );
-              })}
-            </nav>
+          <SheetContent side="left" className="w-[88vw] max-w-sm border-0 bg-transparent p-3 shadow-none">
+            <div className="shell-panel-strong h-full px-3 py-3">
+              <div className="mb-3 px-2">
+                <p className="text-xs font-semibold uppercase tracking-[0.24em] text-primary/85">
+                  {t("mobileEyebrow")}
+                </p>
+                <h2 className="mt-2 font-heading text-xl font-semibold tracking-[-0.04em] text-foreground">
+                  {t("mobileTitle")}
+                </h2>
+              </div>
+              <nav className="flex flex-col gap-2">
+                {links.map((link) => {
+                  const isActive = isLinkActive(pathname, link.href);
+                  const Icon = link.icon;
+                  return (
+                    <Link
+                      key={link.href}
+                      href={link.href}
+                      onClick={() => setOpen(false)}
+                      className={cn(
+                        "flex items-center justify-between rounded-2xl px-3 py-3 text-sm font-medium transition-colors",
+                        isActive
+                          ? "bg-primary text-primary-foreground shadow-[0_18px_35px_-24px_color-mix(in_oklch,var(--primary)_75%,transparent)]"
+                          : "bg-white/70 text-muted-foreground hover:bg-white hover:text-foreground",
+                      )}
+                    >
+                      <span className="flex items-center gap-2.5">
+                        <Icon className="h-4 w-4" />
+                        {t(link.key)}
+                      </span>
+                      <ChevronRight className="h-4 w-4 opacity-65" />
+                    </Link>
+                  );
+                })}
+              </nav>
+            </div>
           </SheetContent>
         </Sheet>
       </div>
 
-      {/* Desktop: horizontal tab bar */}
-      <nav className="hidden gap-1 overflow-x-auto border-b px-4 py-2 sm:flex sm:px-6">
+      <nav className="shell-panel hidden gap-2 overflow-x-auto p-2 sm:flex">
         {links.map((link) => {
           const isActive = isLinkActive(pathname, link.href);
           const Icon = link.icon;
@@ -91,10 +106,10 @@ export function DashboardNav() {
               key={link.href}
               href={link.href}
               className={cn(
-                "flex shrink-0 items-center gap-1.5 rounded-md px-3 py-1.5 text-sm font-medium transition-colors",
+                "flex shrink-0 items-center gap-2 rounded-2xl px-4 py-3 text-sm font-medium transition-all",
                 isActive
-                  ? "bg-primary text-primary-foreground"
-                  : "text-muted-foreground hover:bg-muted hover:text-foreground",
+                  ? "bg-primary text-primary-foreground shadow-[0_18px_35px_-24px_color-mix(in_oklch,var(--primary)_75%,transparent)]"
+                  : "text-muted-foreground hover:bg-white hover:text-foreground",
               )}
             >
               <Icon className="h-4 w-4" />

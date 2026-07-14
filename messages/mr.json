@@ -8,7 +8,10 @@
     "delete": "हटवा",
     "search": "शोधा",
     "loading": "लोड होत आहे...",
-    "signOut": "साइन आउट"
+    "signOut": "साइन आउट",
+    "workspaceDescription": "Run stock, billing, and customer follow-ups from one calmer workspace.",
+    "reviewExpiringStock": "Review expiring stock before the evening rush",
+    "accessFiltered": "Access filtered to your store profile"
   },
   "Auth": {
     "loginTitle": "RxSync मध्ये साइन इन करा",
@@ -16,7 +19,14 @@
     "emailLabel": "ईमेल",
     "passwordLabel": "पासवर्ड",
     "signInButton": "साइन इन करा",
-    "invalidCredentials": "चुकीचा ईमेल किंवा पासवर्ड"
+    "invalidCredentials": "चुकीचा ईमेल किंवा पासवर्ड",
+    "heroEyebrow": "Pharmacy workspace",
+    "heroTitle": "Clear stock, faster billing, calmer counters.",
+    "heroDescription": "RxSync keeps inventory, sales, purchases, and customer credit in one place so the team at the desk always knows what to do next.",
+    "featureCounterTitle": "Counter-first design",
+    "featureCounterDescription": "Designed for busy pharmacy staff who need legible screens and short paths to action.",
+    "featureRoleTitle": "Role-aware access",
+    "featureRoleDescription": "Each store sees its own operations, with controls shaped around staff responsibilities."
   },
   "Nav": {
     "dashboard": "डॅशबोर्ड",
@@ -26,7 +36,10 @@
     "suppliers": "पुरवठादार",
     "purchases": "खरेदी",
     "reports": "अहवाल",
-    "adminStores": "स्टोअर्स"
+    "adminStores": "स्टोअर्स",
+    "browseWorkAreas": "Browse work areas",
+    "mobileEyebrow": "Counter navigation",
+    "mobileTitle": "Jump straight to the next task"
   },
   "Admin": {
     "title": "स्टोअर्स",
@@ -88,7 +101,17 @@
     "errorPasswordResetFailed": "Failed to reset password. Please try again.",
     "errorPasswordTooShort": "Password must be at least 6 characters.",
     "errorPasswordsDoNotMatch": "Passwords do not match.",
-    "errorStoreUpdateFailed": "Failed to update store details. Please try again."
+    "errorStoreUpdateFailed": "Failed to update store details. Please try again.",
+    "eyebrow": "Platform control",
+    "cancel": "Cancel",
+    "save": "Save",
+    "metricTotalStores": "Total stores",
+    "metricTotalStoresHint": "Registered pharmacy workspaces across the platform.",
+    "metricActiveStores": "Active operations",
+    "metricActiveStoresHint": "Stores currently active and allowed to sign in.",
+    "metricProStores": "Pro subscriptions",
+    "metricProStoresHint": "Stores on the premium plan tier.",
+    "directoryTitle": "Stores directory"
   },
   "Dashboard": {
     "welcomeTitle": "स्वागत आहे, {name}",
@@ -123,7 +146,12 @@
     "expiringListTitle": "लवकरच एक्सपायर होत आहे",
     "noExpiring": "पुढील 30 दिवसांत काहीही एक्सपायर होत नाही.",
     "expired": "एक्सपायर झाले",
-    "daysLeft": "{days} दिवस शिल्लक"
+    "daysLeft": "{days} दिवस शिल्लक",
+    "eyebrow": "Store pulse",
+    "hintTodaySales": "Completed sales booked since opening today.",
+    "hintLowStock": "Items approaching their reorder threshold.",
+    "hintExpiringSoon": "Batches expiring in the next 30 days.",
+    "hintOutstandingCredit": "Customer balances that still need collection."
   },
   "Suppliers": {
     "title": "पुरवठादार",
@@ -143,7 +171,8 @@
     "errorInvalidPhone": "वैध 10-अंकी फोन नंबर टाका.",
     "errorInvalidGstin": "वैध 15-अक्षरी GSTIN टाका (उदा. 27ABCDE1234F1Z5).",
     "errorSaveFailed": "पुरवठादार जतन करता आला नाही. कृपया पुन्हा प्रयत्न करा.",
-    "errorDeleteFailed": "पुरवठादार हटवता आला नाही. कृपया पुन्हा प्रयत्न करा."
+    "errorDeleteFailed": "पुरवठादार हटवता आला नाही. कृपया पुन्हा प्रयत्न करा.",
+    "eyebrow": "Vendor network"
   },
   "Inventory": {
     "title": "इन्व्हेंटरी",
@@ -185,7 +214,11 @@
     "errorInvalidInput": "कृपया फॉर्म फील्ड तपासा आणि पुन्हा प्रयत्न करा.",
     "errorDuplicateBarcode": "हा बारकोड आधीच दुसऱ्या औषधासाठी वापरला आहे.",
     "errorSaveFailed": "औषध जतन करता आले नाही. कृपया पुन्हा प्रयत्न करा.",
-    "errorDeleteFailed": "औषध हटवता आले नाही. कृपया पुन्हा प्रयत्न करा."
+    "errorDeleteFailed": "औषध हटवता आले नाही. कृपया पुन्हा प्रयत्न करा.",
+    "eyebrow": "Stock room",
+    "metricInventoryHint": "Active medicines currently available to your team.",
+    "metricLowStockHint": "Items already at or below their reorder line.",
+    "metricRxHint": "Medicines that require a prescription note at sale time."
   },
   "Purchases": {
     "title": "खरेदी",
@@ -216,7 +249,12 @@
     "errorSelectSupplier": "कृपया पुरवठादार निवडा.",
     "errorIncompleteItems": "कृपया प्रत्येक वस्तूसाठी औषध, बॅच, एक्सपायरी आणि प्रमाण भरा.",
     "errorExpiredBatch": "एक्सपायरी तारीख भूतकाळातील असू शकत नाही. कृपया प्रत्येक वस्तूची तारीख तपासा.",
-    "errorSaveFailed": "खरेदी जतन करता आली नाही. कृपया पुन्हा प्रयत्न करा."
+    "errorSaveFailed": "खरेदी जतन करता आली नाही. कृपया पुन्हा प्रयत्न करा.",
+    "eyebrow": "Restocking",
+    "lineTotal": "Line total",
+    "metricPurchasesHint": "Purchase entries captured in the system.",
+    "metricTotalSpendHint": "Total stock procurement spend recorded so far.",
+    "metricMonthSpendHint": "Spend recorded in the current calendar month."
   },
   "Customers": {
     "title": "ग्राहक",
@@ -244,7 +282,14 @@
     "noTransactionsYet": "अजून कोणतीही क्रेडिट क्रियाकलाप नाही.",
     "errorInvalidInput": "कृपया फॉर्म फील्ड तपासा आणि पुन्हा प्रयत्न करा.",
     "errorInvalidPhone": "वैध 10-अंकी फोन नंबर टाका.",
-    "errorSaveFailed": "जतन करता आले नाही. कृपया पुन्हा प्रयत्न करा."
+    "errorSaveFailed": "जतन करता आले नाही. कृपया पुन्हा प्रयत्न करा.",
+    "eyebrow": "Customer ledger",
+    "detailEyebrow": "Customer account",
+    "detailSubtitle": "Review identity, balance, and credit activity in one place.",
+    "metricCustomersHint": "Every repeat customer profile available at the counter.",
+    "metricCreditHint": "Outstanding credit that needs follow-up.",
+    "metricCreditCustomersHint": "Customers currently carrying a running balance.",
+    "noNote": "No note"
   },
   "Billing": {
     "title": "बिलिंग",
@@ -286,7 +331,13 @@
     "scanBarcodeDescription": "कॅमेरा औषधाच्या बारकोडवर धरा.",
     "scannerError": "बारकोड वाचता आला नाही. पुन्हा प्रयत्न करा किंवा नावाने शोधा.",
     "cameraUnavailable": "कॅमेरा उपलब्ध नाही. त्याऐवजी तुम्ही नावाने शोधू शकता.",
-    "cameraRequiresHttps": "बारकोड स्कॅन करण्यासाठी सुरक्षित (https) कनेक्शन आवश्यक आहे. हे साध्या http पत्त्यावर काम करणार नाही, जसे की फोनवरून उघडलेला संगणकाचा नेटवर्क IP पत्ता. त्याऐवजी नावाने शोधा, किंवा साइटचा https पत्ता वापरा."
+    "cameraRequiresHttps": "बारकोड स्कॅन करण्यासाठी सुरक्षित (https) कनेक्शन आवश्यक आहे. हे साध्या http पत्त्यावर काम करणार नाही, जसे की फोनवरून उघडलेला संगणकाचा नेटवर्क IP पत्ता. त्याऐवजी नावाने शोधा, किंवा साइटचा https पत्ता वापरा.",
+    "eyebrow": "Fast checkout",
+    "actionHint": "Search by name or jump straight to barcode scan",
+    "searchHelp": "Search medicines by name or barcode, then add the earliest available batch.",
+    "searchFailed": "Could not load medicine search results. Please try again.",
+    "balanceDue": "Balance due",
+    "changeDue": "Change due"
   },
   "Reports": {
     "title": "अहवाल",
@@ -310,6 +361,7 @@
     "within30Days": "30 दिवसांत",
     "within60Days": "60 दिवसांत",
     "within90Days": "90 दिवसांत",
-    "noExpiring": "पुढील 90 दिवसांत काहीही एक्सपायर होत नाही."
+    "noExpiring": "पुढील 90 दिवसांत काहीही एक्सपायर होत नाही.",
+    "eyebrow": "Decision board"
   }
 }

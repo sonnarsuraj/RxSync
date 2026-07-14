@@ -35,18 +35,18 @@ export function BarcodeScanner({
   }, []);
   const controlsRef = useRef<IScannerControls | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [lastOpen, setLastOpen] = useState(open);
-  if (open !== lastOpen) {
-    setLastOpen(open);
-    if (open) setError(null);
-  }
+  const securityError =
+    open &&
+    typeof window !== "undefined" &&
+    (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia)
+      ? "cameraRequiresHttps"
+      : null;
 
   useEffect(() => {
     if (!open || !videoEl) return;
     let cancelled = false;
 
-    if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia) {
-      setError("cameraRequiresHttps");
+    if (securityError) {
       return;
     }
 
@@ -90,7 +90,7 @@ export function BarcodeScanner({
       controlsRef.current?.stop();
       controlsRef.current = null;
     };
-  }, [open, videoEl, onOpenChange, onScanResult]);
+  }, [open, videoEl, onOpenChange, onScanResult, securityError]);
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -99,8 +99,8 @@ export function BarcodeScanner({
           <DialogTitle>{t("scanBarcode")}</DialogTitle>
           <DialogDescription>{t("scanBarcodeDescription")}</DialogDescription>
         </DialogHeader>
-        {error ? (
-          <p className="text-sm text-destructive">{t(error)}</p>
+        {securityError || error ? (
+          <p className="text-sm text-destructive">{t(securityError ?? error ?? "cameraUnavailable")}</p>
         ) : (
           <video
             ref={videoRefCallback}

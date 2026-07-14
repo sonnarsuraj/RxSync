@@ -1,9 +1,10 @@
 import { redirect } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import { ShoppingCart } from "lucide-react";
-import { createClient } from "@/lib/supabase/server";
-import { getCurrentProfile, canEditInventory } from "@/lib/auth/get-profile";
 import { NewPurchaseForm } from "../new-purchase-form";
+import { PageIntro } from "@/components/page-intro";
+import { getCurrentProfile, canEditInventory } from "@/lib/auth/get-profile";
+import { createClient } from "@/lib/supabase/server";
 
 export default async function NewPurchasePage() {
   const t = await getTranslations("Purchases");
@@ -23,17 +24,16 @@ export default async function NewPurchasePage() {
   ]);
 
   return (
-    <div className="mx-auto flex w-full max-w-4xl flex-col gap-6">
-      <div className="flex items-center gap-3">
-        <div className="flex h-11 w-11 items-center justify-center rounded-xl border border-primary/10 bg-primary/10 text-primary">
-          <ShoppingCart className="h-5 w-5" />
-        </div>
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight">{t("newPurchaseTitle")}</h1>
-          <p className="text-sm text-muted-foreground">{t("newPurchaseSubtitle")}</p>
-        </div>
+    <div className="mx-auto flex w-full max-w-[1280px] flex-col gap-6">
+      <PageIntro
+        eyebrow="Purchase intake"
+        title={t("newPurchaseTitle")}
+        description={t("newPurchaseSubtitle")}
+        icon={<ShoppingCart className="h-5 w-5" />}
+      />
+      <div className="section-panel rounded-[1.75rem] border-0 p-4 sm:p-6">
+        <NewPurchaseForm suppliers={suppliers ?? []} medicines={medicines ?? []} />
       </div>
-      <NewPurchaseForm suppliers={suppliers ?? []} medicines={medicines ?? []} />
     </div>
   );
 }

@@ -5,10 +5,12 @@ import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { Plus, ScanBarcode } from "lucide-react";
 import { toast } from "sonner";
+import { CustomerFormDialog } from "@/app/dashboard/customers/customer-form-dialog";
+import { BarcodeScanner } from "@/components/barcode-scanner";
 import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
 import {
   Select,
   SelectContent,
@@ -25,11 +27,10 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { Card, CardContent } from "@/components/ui/card";
-import { createClient } from "@/lib/supabase/client";
+import { Textarea } from "@/components/ui/textarea";
 import { checkout } from "@/lib/actions/billing";
-import { BarcodeScanner } from "@/components/barcode-scanner";
-import { CustomerFormDialog } from "@/app/dashboard/customers/customer-form-dialog";
+import { createClient } from "@/lib/supabase/client";
+import { formatCurrency } from "@/lib/utils";
 
 const NEW_CUSTOMER_VALUE = "__new__";
 
@@ -78,12 +79,6 @@ export function BillingClient({
   const [customerId, setCustomerId] = useState<string>("");
   const [customerList, setCustomerList] = useState(customers);
   const [addCustomerOpen, setAddCustomerOpen] = useState(false);
-
-  function handleCustomerCreated(customer: { id: number; name: string; phone: string | null }) {
-    setCustomerList((prev) => [...prev, customer].sort((a, b) => a.name.localeCompare(b.name)));
-    setCustomerId(String(customer.id));
-    setAddCustomerOpen(false);
-  }
   const [discountAmount, setDiscountAmount] = useState("0");
   const [paymentMode, setPaymentMode] = useState<"cash" | "card" | "upi" | "credit">(
     "cash",
@@ -94,34 +89,61 @@ export function BillingClient({
   const [isPending, startTransition] = useTransition();
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  useEffect(() => {
-    if (debounceRef.current) clearTimeout(debounceRef.current);
-    if (!query.trim()) {
+  function handleCustomerCreated(customer: { id: number; name: string; phone: string | null }) {
+    setCustomerList((prev) => [...prev, customer].sort((a, b) => a.name.localeCompare(b.name)));
+    setCustomerId(String(customer.id));
+    setAddCustomerOpen(false);
+  }
+
+  function handleQueryChange(nextQuery: string) {
+    setQuery(nextQuery);
+    if (!nextQuery.trim()) {
       setResults([]);
       setSearching(false);
       setHasSearched(false);
       return;
     }
+
     setSearching(true);
+    setHasSearched(false);
+  }
+
+  useEffect(() => {
+    if (debounceRef.current) clearTimeout(debounceRef.current);
+    if (!query.trim()) {
+      return;
+    }
+
     debounceRef.current = setTimeout(async () => {
-      const { data } = await supabase
+      const searchTerm = query.trim();
+      const { data, error } = await supabase
         .from("medicines")
         .select("id, name, unit_label, selling_price, gst_percent, prescription_required, barcode")
         .eq("is_active", true)
-        .ilike("name", `%${query}%`)
+        .or(`name.ilike.%${searchTerm}%,barcode.ilike.%${searchTerm}%`)
         .limit(8);
-      setResults(data ?? []);
+
+      if (error) {
+        toast.error(t("searchFailed"));
+        setResults([]);
+      } else {
+        setResults(data ?? []);
+      }
+
       setSearching(false);
       setHasSearched(true);
     }, 250);
+
     return () => {
       if (debounceRef.current) clearTimeout(debounceRef.current);
     };
+    // The Supabase browser client is request-scoped; we intentionally debounce
+    // only on the search input here.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [query]);
 
   async function addMedicineToCart(medicine: SearchResult) {
-    const { data: batch } = await supabase
+    const { data: batch, error } = await supabase
       .from("medicine_batches")
       .select("id, expiry_date, quantity_on_hand")
       .eq("medicine_id", medicine.id)
@@ -130,18 +152,23 @@ export function BillingClient({
       .limit(1)
       .maybeSingle();
 
+    if (error) {
+      toast.error(t("searchFailed"));
+      return;
+    }
+
     if (!batch) {
       toast.error(t("outOfStock", { name: medicine.name }));
       return;
     }
 
     setCart((prev) => {
-      const existing = prev.find((i) => i.batchId === batch.id);
+      const existing = prev.find((item) => item.batchId === batch.id);
       if (existing) {
-        return prev.map((i) =>
-          i.batchId === batch.id
-            ? { ...i, quantity: Math.min(i.quantity + 1, batch.quantity_on_hand) }
-            : i,
+        return prev.map((item) =>
+          item.batchId === batch.id
+            ? { ...item, quantity: Math.min(item.quantity + 1, batch.quantity_on_hand) }
+            : item,
         );
       }
       return [
@@ -165,52 +192,55 @@ export function BillingClient({
   }
 
   async function handleScanResult(barcode: string) {
-    const { data: medicine } = await supabase
+    const { data: medicine, error } = await supabase
       .from("medicines")
       .select("id, name, unit_label, selling_price, gst_percent, prescription_required, barcode")
       .eq("barcode", barcode)
       .eq("is_active", true)
       .maybeSingle();
 
+    if (error) {
+      toast.error(t("searchFailed"));
+      return;
+    }
+
     if (!medicine) {
       toast.error(t("barcodeNotFound"));
       return;
     }
+
     addMedicineToCart(medicine);
   }
 
   function updateQuantity(batchId: number, quantity: number) {
     setCart((prev) =>
-      prev.map((i) =>
-        i.batchId === batchId
-          ? { ...i, quantity: Math.max(1, Math.min(quantity, i.availableQty)) }
-          : i,
+      prev.map((item) =>
+        item.batchId === batchId
+          ? { ...item, quantity: Math.max(1, Math.min(quantity, item.availableQty)) }
+          : item,
       ),
     );
   }
 
   function removeItem(batchId: number) {
-    setCart((prev) => prev.filter((i) => i.batchId !== batchId));
+    setCart((prev) => prev.filter((item) => item.batchId !== batchId));
   }
 
-  const subtotal = cart.reduce((sum, i) => sum + i.quantity * i.unitPrice, 0);
+  const subtotal = cart.reduce((sum, item) => sum + item.quantity * item.unitPrice, 0);
   const gstTotal = cart.reduce(
-    (sum, i) => sum + (i.quantity * i.unitPrice * i.gstPercent) / 100,
+    (sum, item) => sum + (item.quantity * item.unitPrice * item.gstPercent) / 100,
     0,
   );
   const discount = Number(discountAmount) || 0;
   const maxDiscount = subtotal + gstTotal;
   const total = Math.max(0, subtotal - discount + gstTotal);
-  const requiresPrescription = cart.some((i) => i.prescriptionRequired);
-
-  const autoAmountPaid = (paymentMode === "credit" ? 0 : total).toFixed(2);
-  const [lastAutoAmount, setLastAutoAmount] = useState(autoAmountPaid);
-  if (autoAmountPaid !== lastAutoAmount) {
-    setLastAutoAmount(autoAmountPaid);
-    if (!amountPaidTouched) {
-      setAmountPaid(autoAmountPaid);
-    }
-  }
+  const requiresPrescription = cart.some((item) => item.prescriptionRequired);
+  const effectiveAmountPaid = amountPaidTouched
+    ? amountPaid
+    : (paymentMode === "credit" ? 0 : total).toFixed(2);
+  const paid = Number(effectiveAmountPaid) || 0;
+  const balanceDue = Math.max(0, total - paid);
+  const changeDue = Math.max(0, paid - total);
 
   function handleCheckout() {
     if (cart.length === 0) return;
@@ -222,7 +252,7 @@ export function BillingClient({
       toast.error(t("discountExceedsTotal"));
       return;
     }
-    const paid = Number(amountPaid) || 0;
+
     if (paid < total && !customerId) {
       toast.error(t("customerRequiredForCredit"));
       return;
@@ -232,10 +262,10 @@ export function BillingClient({
       const result = await checkout({
         storeId,
         customerId: customerId ? Number(customerId) : null,
-        items: cart.map((i) => ({
-          medicineId: i.medicineId,
-          batchId: i.batchId,
-          quantity: i.quantity,
+        items: cart.map((item) => ({
+          medicineId: item.medicineId,
+          batchId: item.batchId,
+          quantity: item.quantity,
         })),
         discountAmount: discount,
         paymentMode,
@@ -265,17 +295,19 @@ export function BillingClient({
   }
 
   return (
-    <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
-      <div className="flex flex-col gap-4 lg:col-span-2">
-        <div className="flex gap-2">
+    <div className="grid grid-cols-1 gap-6 xl:grid-cols-[1.65fr_0.95fr]">
+      <div className="section-panel flex flex-col gap-4 border-0 p-4 sm:p-5">
+        <div className="flex flex-col gap-2 sm:flex-row">
           <div className="relative flex-1">
             <Input
               placeholder={t("searchPlaceholder")}
               value={query}
-              onChange={(e) => setQuery(e.target.value)}
+              onChange={(event) => handleQueryChange(event.target.value)}
+              aria-describedby="billing-search-help"
+              className="h-11 rounded-2xl bg-white/80"
             />
             {searching || hasSearched ? (
-              <Card className="absolute z-10 mt-1 w-full py-1">
+              <Card className="absolute z-10 mt-2 w-full border-0 py-1 shadow-[0_24px_50px_-30px_rgba(14,69,82,0.45)]">
                 <CardContent className="flex flex-col gap-1 p-1">
                   {searching ? (
                     <p className="px-2 py-1.5 text-sm text-muted-foreground">
@@ -291,11 +323,11 @@ export function BillingClient({
                       key={medicine.id}
                       type="button"
                       onClick={() => addMedicineToCart(medicine)}
-                      className="flex items-center justify-between rounded-md px-2 py-1.5 text-left text-sm hover:bg-muted"
+                      className="flex items-center justify-between rounded-xl px-3 py-2 text-left text-sm hover:bg-muted"
                     >
                       <span>{medicine.name}</span>
                       <span className="text-muted-foreground">
-                        ₹{medicine.selling_price}
+                        {formatCurrency(medicine.selling_price)}
                       </span>
                     </button>
                   ))}
@@ -303,10 +335,19 @@ export function BillingClient({
               </Card>
             ) : null}
           </div>
-          <Button type="button" variant="outline" onClick={() => setScannerOpen(true)}>
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => setScannerOpen(true)}
+            className="h-11 rounded-2xl bg-white/75"
+          >
             <ScanBarcode className="h-4 w-4" />
+            {t("scanBarcode")}
           </Button>
         </div>
+        <p id="billing-search-help" className="text-xs text-muted-foreground">
+          {t("searchHelp")}
+        </p>
 
         {cart.length > 0 ? (
           <Table>
@@ -333,18 +374,17 @@ export function BillingClient({
                       type="number"
                       min="1"
                       max={item.availableQty}
+                      inputMode="numeric"
                       value={item.quantity}
-                      onChange={(e) =>
-                        updateQuantity(item.batchId, Number(e.target.value))
+                      onChange={(event) =>
+                        updateQuantity(item.batchId, Number(event.target.value))
                       }
-                      className="w-20"
+                      className="w-22 rounded-xl bg-white/85"
                     />
-                    <span className="ml-1 text-xs text-muted-foreground">
-                      {item.unitLabel}
-                    </span>
+                    <span className="ml-1 text-xs text-muted-foreground">{item.unitLabel}</span>
                   </TableCell>
-                  <TableCell>₹{item.unitPrice}</TableCell>
-                  <TableCell>₹{(item.quantity * item.unitPrice).toFixed(2)}</TableCell>
+                  <TableCell>{formatCurrency(item.unitPrice)}</TableCell>
+                  <TableCell>{formatCurrency(item.quantity * item.unitPrice)}</TableCell>
                   <TableCell>
                     <Button
                       type="button"
@@ -360,7 +400,9 @@ export function BillingClient({
             </TableBody>
           </Table>
         ) : (
-          <p className="text-sm text-muted-foreground">{t("emptyCart")}</p>
+          <div className="rounded-2xl border border-dashed border-border bg-white/55 px-4 py-8 text-sm text-muted-foreground">
+            {t("emptyCart")}
+          </div>
         )}
 
         {requiresPrescription ? (
@@ -369,31 +411,32 @@ export function BillingClient({
             <Textarea
               id="prescriptionNote"
               value={prescriptionNote}
-              onChange={(e) => setPrescriptionNote(e.target.value)}
+              onChange={(event) => setPrescriptionNote(event.target.value)}
               placeholder={t("prescriptionNotePlaceholder")}
+              className="min-h-28 rounded-2xl bg-white/80"
             />
           </div>
         ) : null}
       </div>
 
-      <Card>
-        <CardContent className="flex flex-col gap-4">
+      <Card className="section-panel border-0">
+        <CardContent className="flex flex-col gap-4 p-4 sm:p-5">
           <div className="flex flex-col gap-2">
             <Label>{t("customer")}</Label>
             <Select
               value={customerId}
-              onValueChange={(v) => {
-                if (v === NEW_CUSTOMER_VALUE) {
+              onValueChange={(value) => {
+                if (value === NEW_CUSTOMER_VALUE) {
                   setAddCustomerOpen(true);
                   return;
                 }
-                setCustomerId(v ?? "");
+                setCustomerId(value ?? "");
               }}
             >
-              <SelectTrigger>
+              <SelectTrigger className="h-11 rounded-2xl bg-white/80">
                 <SelectValue placeholder={t("walkInCustomer")}>
                   {(value: string | null) => {
-                    const customer = customerList.find((c) => String(c.id) === value);
+                    const customer = customerList.find((entry) => String(entry.id) === value);
                     return customer
                       ? `${customer.name}${customer.phone ? ` (${customer.phone})` : ""}`
                       : t("walkInCustomer");
@@ -406,9 +449,9 @@ export function BillingClient({
                   {t("addNewCustomer")}
                 </SelectItem>
                 {customerList.length > 0 ? <SelectSeparator /> : null}
-                {customerList.map((c) => (
-                  <SelectItem key={c.id} value={String(c.id)}>
-                    {c.name} {c.phone ? `(${c.phone})` : ""}
+                {customerList.map((customer) => (
+                  <SelectItem key={customer.id} value={String(customer.id)}>
+                    {customer.name} {customer.phone ? `(${customer.phone})` : ""}
                   </SelectItem>
                 ))}
               </SelectContent>
@@ -420,11 +463,13 @@ export function BillingClient({
             <Input
               id="discountAmount"
               type="number"
+              inputMode="decimal"
               min="0"
               max={maxDiscount}
               step="0.01"
               value={discountAmount}
-              onChange={(e) => setDiscountAmount(e.target.value)}
+              onChange={(event) => setDiscountAmount(event.target.value)}
+              className="h-11 rounded-2xl bg-white/80"
             />
             {discount > maxDiscount ? (
               <p className="text-xs text-destructive">{t("discountExceedsTotal")}</p>
@@ -435,9 +480,15 @@ export function BillingClient({
             <Label>{t("paymentMode")}</Label>
             <Select
               value={paymentMode}
-              onValueChange={(v) => v && setPaymentMode(v as typeof paymentMode)}
+              onValueChange={(value) => {
+                if (!value) return;
+                setPaymentMode(value as typeof paymentMode);
+                if (!amountPaidTouched) {
+                  setAmountPaid((value === "credit" ? 0 : total).toFixed(2));
+                }
+              }}
             >
-              <SelectTrigger>
+              <SelectTrigger className="h-11 rounded-2xl bg-white/80">
                 <SelectValue>
                   {() =>
                     ({
@@ -463,32 +514,42 @@ export function BillingClient({
             <Input
               id="amountPaid"
               type="number"
+              inputMode="decimal"
               min="0"
               step="0.01"
-              value={amountPaid}
-              onChange={(e) => {
+              value={effectiveAmountPaid}
+              onChange={(event) => {
                 setAmountPaidTouched(true);
-                setAmountPaid(e.target.value);
+                setAmountPaid(event.target.value);
               }}
+              className="h-11 rounded-2xl bg-white/80"
             />
           </div>
 
-          <div className="flex flex-col gap-1 border-t pt-3 text-sm">
+          <div className="flex flex-col gap-2 rounded-2xl border border-white/70 bg-white/60 p-4 text-sm">
             <div className="flex justify-between">
               <span className="text-muted-foreground">{t("subtotal")}</span>
-              <span>₹{subtotal.toFixed(2)}</span>
+              <span>{formatCurrency(subtotal)}</span>
             </div>
             <div className="flex justify-between">
               <span className="text-muted-foreground">{t("gst")}</span>
-              <span>₹{gstTotal.toFixed(2)}</span>
+              <span>{formatCurrency(gstTotal)}</span>
             </div>
             <div className="flex justify-between">
               <span className="text-muted-foreground">{t("discount")}</span>
-              <span>-₹{discount.toFixed(2)}</span>
+              <span>-{formatCurrency(discount)}</span>
             </div>
             <div className="flex justify-between text-base font-semibold">
               <span>{t("total")}</span>
-              <span>₹{total.toFixed(2)}</span>
+              <span>{formatCurrency(total)}</span>
+            </div>
+            <div className="flex justify-between">
+              <span className="text-muted-foreground">{t("balanceDue")}</span>
+              <span>{formatCurrency(balanceDue)}</span>
+            </div>
+            <div className="flex justify-between">
+              <span className="text-muted-foreground">{t("changeDue")}</span>
+              <span>{formatCurrency(changeDue)}</span>
             </div>
           </div>
 
@@ -497,6 +558,7 @@ export function BillingClient({
             size="lg"
             disabled={cart.length === 0 || isPending}
             onClick={handleCheckout}
+            className="h-11 rounded-2xl"
           >
             {isPending ? t("processing") : t("completeSale")}
           </Button>
@@ -504,6 +566,7 @@ export function BillingClient({
       </Card>
 
       <BarcodeScanner
+        key={scannerOpen ? "scanner-open" : "scanner-closed"}
         open={scannerOpen}
         onOpenChange={setScannerOpen}
         onScanResult={handleScanResult}

@@ -1,5 +1,8 @@
 import { getTranslations } from "next-intl/server";
-import { createClient } from "@/lib/supabase/server";
+import { BarChart3 } from "lucide-react";
+import { PageIntro } from "@/components/page-intro";
+import { Badge } from "@/components/ui/badge";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   Table,
   TableBody,
@@ -8,19 +11,9 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { Badge } from "@/components/ui/badge";
-import {
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
-import {
-  Tabs,
-  TabsContent,
-  TabsList,
-  TabsTrigger,
-} from "@/components/ui/tabs";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { createClient } from "@/lib/supabase/server";
+import { formatCurrency, formatDate } from "@/lib/utils";
 
 export default async function ReportsPage() {
   const t = await getTranslations("Reports");
@@ -30,29 +23,28 @@ export default async function ReportsPage() {
   sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 6);
   sevenDaysAgo.setHours(0, 0, 0, 0);
 
-  const [{ data: lowStock }, { data: expiring }, { data: recentSales }] =
-    await Promise.all([
-      supabase
-        .from("v_low_stock")
-        .select("medicine_id, name, unit_label, reorder_level, total_quantity_on_hand")
-        .order("total_quantity_on_hand"),
-      supabase
-        .from("v_expiring_batches")
-        .select("batch_id, medicine_name, batch_no, expiry_date, quantity_on_hand, days_to_expiry")
-        .lte("days_to_expiry", 90)
-        .order("days_to_expiry"),
-      supabase
-        .from("sales")
-        .select("sale_date, total")
-        .eq("status", "completed")
-        .gte("sale_date", sevenDaysAgo.toISOString()),
-    ]);
+  const [{ data: lowStock }, { data: expiring }, { data: recentSales }] = await Promise.all([
+    supabase
+      .from("v_low_stock")
+      .select("medicine_id, name, unit_label, reorder_level, total_quantity_on_hand")
+      .order("total_quantity_on_hand"),
+    supabase
+      .from("v_expiring_batches")
+      .select("batch_id, medicine_name, batch_no, expiry_date, quantity_on_hand, days_to_expiry")
+      .lte("days_to_expiry", 90)
+      .order("days_to_expiry"),
+    supabase
+      .from("sales")
+      .select("sale_date, total")
+      .eq("status", "completed")
+      .gte("sale_date", sevenDaysAgo.toISOString()),
+  ]);
 
   const salesByDay = new Map<string, number>();
-  for (let i = 0; i < 7; i++) {
-    const d = new Date(sevenDaysAgo);
-    d.setDate(d.getDate() + i);
-    salesByDay.set(d.toDateString(), 0);
+  for (let index = 0; index < 7; index += 1) {
+    const date = new Date(sevenDaysAgo);
+    date.setDate(date.getDate() + index);
+    salesByDay.set(date.toDateString(), 0);
   }
   for (const sale of recentSales ?? []) {
     const key = new Date(sale.sale_date).toDateString();
@@ -60,32 +52,27 @@ export default async function ReportsPage() {
   }
 
   return (
-    <div className="mx-auto flex w-full max-w-7xl flex-col gap-6">
-      <div className="relative overflow-hidden rounded-3xl border border-primary/10 bg-gradient-to-br from-primary/10 via-primary/5 to-background p-8 shadow-sm">
-        <div className="relative z-10">
-          <h1 className="bg-gradient-to-br from-foreground to-foreground/70 bg-clip-text text-3xl font-bold tracking-tight text-transparent">
-            {t("title")}
-          </h1>
-          <p className="mt-2 max-w-xl text-lg text-muted-foreground">{t("subtitle")}</p>
-        </div>
-        <div className="absolute top-0 right-0 -translate-y-12 translate-x-1/3">
-          <div className="h-64 w-64 rounded-full bg-primary/10 blur-3xl" />
-        </div>
-      </div>
+    <div className="mx-auto flex w-full max-w-[1500px] flex-col gap-6">
+      <PageIntro
+        eyebrow={t("eyebrow")}
+        title={t("title")}
+        description={t("subtitle")}
+        icon={<BarChart3 className="h-5 w-5" />}
+      />
 
       <Tabs defaultValue="sales">
-        <TabsList>
+        <TabsList className="shell-panel w-full justify-start overflow-x-auto p-2" variant="line">
           <TabsTrigger value="sales">{t("dailySales")}</TabsTrigger>
           <TabsTrigger value="lowStock">{t("lowStock")}</TabsTrigger>
           <TabsTrigger value="expiring">{t("expiring")}</TabsTrigger>
         </TabsList>
 
         <TabsContent value="sales">
-          <Card>
+          <Card className="section-panel border-0">
             <CardHeader>
               <CardTitle className="text-base">{t("dailySalesLast7Days")}</CardTitle>
             </CardHeader>
-            <CardContent>
+            <CardContent className="px-0">
               <Table>
                 <TableHeader>
                   <TableRow>
@@ -96,8 +83,8 @@ export default async function ReportsPage() {
                 <TableBody>
                   {Array.from(salesByDay.entries()).map(([day, total]) => (
                     <TableRow key={day}>
-                      <TableCell>{new Date(day).toLocaleDateString()}</TableCell>
-                      <TableCell>₹{total.toFixed(2)}</TableCell>
+                      <TableCell>{formatDate(day)}</TableCell>
+                      <TableCell>{formatCurrency(total)}</TableCell>
                     </TableRow>
                   ))}
                 </TableBody>
@@ -107,11 +94,11 @@ export default async function ReportsPage() {
         </TabsContent>
 
         <TabsContent value="lowStock">
-          <Card>
+          <Card className="section-panel border-0">
             <CardHeader>
               <CardTitle className="text-base">{t("lowStockTitle")}</CardTitle>
             </CardHeader>
-            <CardContent>
+            <CardContent className="px-0">
               {lowStock && lowStock.length > 0 ? (
                 <Table>
                   <TableHeader>
@@ -134,18 +121,18 @@ export default async function ReportsPage() {
                   </TableBody>
                 </Table>
               ) : (
-                <p className="text-sm text-muted-foreground">{t("noLowStock")}</p>
+                <div className="px-6 pb-6 text-sm text-muted-foreground">{t("noLowStock")}</div>
               )}
             </CardContent>
           </Card>
         </TabsContent>
 
         <TabsContent value="expiring">
-          <Card>
+          <Card className="section-panel border-0">
             <CardHeader>
               <CardTitle className="text-base">{t("expiringTitle")}</CardTitle>
             </CardHeader>
-            <CardContent>
+            <CardContent className="px-0">
               {expiring && expiring.length > 0 ? (
                 <Table>
                   <TableHeader>
@@ -162,9 +149,7 @@ export default async function ReportsPage() {
                       <TableRow key={row.batch_id}>
                         <TableCell>{row.medicine_name}</TableCell>
                         <TableCell>{row.batch_no}</TableCell>
-                        <TableCell>
-                          {new Date(row.expiry_date).toLocaleDateString()}
-                        </TableCell>
+                        <TableCell>{formatDate(row.expiry_date)}</TableCell>
                         <TableCell>{row.quantity_on_hand}</TableCell>
                         <TableCell>
                           {row.days_to_expiry < 0 ? (
@@ -182,7 +167,7 @@ export default async function ReportsPage() {
                   </TableBody>
                 </Table>
               ) : (
-                <p className="text-sm text-muted-foreground">{t("noExpiring")}</p>
+                <div className="px-6 pb-6 text-sm text-muted-foreground">{t("noExpiring")}</div>
               )}
             </CardContent>
           </Card>

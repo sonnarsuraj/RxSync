@@ -37,7 +37,7 @@ export function RecordPaymentDialog({
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger render={trigger} />
-      <DialogContent>
+      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
         <form key={open ? "open" : "closed"} action={formAction} className="flex flex-col gap-4">
           <DialogHeader>
             <DialogTitle>{t("recordPaymentTitle")}</DialogTitle>
@@ -50,6 +50,7 @@ export function RecordPaymentDialog({
               id="amount"
               name="amount"
               type="number"
+              inputMode="decimal"
               min="0.01"
               step="0.01"
               required
@@ -57,7 +58,7 @@ export function RecordPaymentDialog({
           </div>
           <div className="flex flex-col gap-2">
             <Label htmlFor="note">{t("note")}</Label>
-            <Input id="note" name="note" />
+            <Input id="note" name="note" autoComplete="off" />
           </div>
 
           {state.error ? (
@@ -67,6 +68,9 @@ export function RecordPaymentDialog({
           ) : null}
 
           <DialogFooter>
+            <Button type="button" variant="outline" onClick={() => setOpen(false)}>
+              {tCommon("cancel")}
+            </Button>
             <Button type="submit" disabled={pending}>
               {pending ? tCommon("loading") : t("recordPayment")}
             </Button>
