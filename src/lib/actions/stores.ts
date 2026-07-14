@@ -5,11 +5,12 @@ import { z } from "zod";
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { phoneSchema, gstinSchema, firstZodErrorCode } from "@/lib/validators";
 
 const createStoreSchema = z.object({
   storeName: z.string().trim().min(1),
-  gstin: z.string().trim().optional(),
-  phone: z.string().trim().optional(),
+  gstin: gstinSchema,
+  phone: phoneSchema,
   address: z.string().trim().optional(),
   ownerFullName: z.string().trim().min(1),
   ownerEmail: z.string().trim().email(),
@@ -63,7 +64,7 @@ export async function createStore(
   });
 
   if (!parsed.success) {
-    return { error: "invalidInput" };
+    return { error: firstZodErrorCode(parsed.error) };
   }
 
   const { storeName, gstin, phone, address, ownerFullName, ownerEmail } =

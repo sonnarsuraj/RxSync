@@ -3,10 +3,11 @@
 import { z } from "zod";
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
+import { phoneSchema, firstZodErrorCode } from "@/lib/validators";
 
 const customerSchema = z.object({
   name: z.string().trim().min(1),
-  phone: z.string().trim().optional(),
+  phone: phoneSchema,
   address: z.string().trim().optional(),
 });
 
@@ -28,7 +29,7 @@ export async function createCustomer(
   formData: FormData,
 ): Promise<CustomerFormState> {
   const parsed = parseCustomerForm(formData);
-  if (!parsed.success) return { error: "invalidInput" };
+  if (!parsed.success) return { error: firstZodErrorCode(parsed.error) };
 
   const supabase = await createClient();
   const { error } = await supabase.from("customers").insert({
@@ -48,7 +49,7 @@ export async function updateCustomer(
   formData: FormData,
 ): Promise<CustomerFormState> {
   const parsed = parseCustomerForm(formData);
-  if (!parsed.success) return { error: "invalidInput" };
+  if (!parsed.success) return { error: firstZodErrorCode(parsed.error) };
 
   const supabase = await createClient();
   const { error } = await supabase
@@ -82,7 +83,7 @@ export async function recordPayment(
     amount: formData.get("amount"),
     note: formData.get("note") || undefined,
   });
-  if (!parsed.success) return { error: "invalidInput" };
+  if (!parsed.success) return { error: firstZodErrorCode(parsed.error) };
 
   const supabase = await createClient();
   const {

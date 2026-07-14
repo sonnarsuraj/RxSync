@@ -44,7 +44,9 @@ export default async function SuppliersPage() {
               <TableHead>{t("contactPerson")}</TableHead>
               <TableHead>{t("phone")}</TableHead>
               <TableHead>{t("gstNo")}</TableHead>
-              {canEdit ? <TableHead className="w-10" /> : null}
+              {canEdit ? (
+                <TableHead className="sticky right-0 w-10 bg-background" />
+              ) : null}
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -55,7 +57,7 @@ export default async function SuppliersPage() {
                 <TableCell>{supplier.phone}</TableCell>
                 <TableCell>{supplier.gst_no}</TableCell>
                 {canEdit ? (
-                  <TableCell>
+                  <TableCell className="sticky right-0 bg-background">
                     <SupplierRowActions supplier={supplier} />
                   </TableCell>
                 ) : null}

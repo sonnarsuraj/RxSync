@@ -32,6 +32,13 @@ type Supplier = {
 
 const initialState: SupplierFormState = {};
 
+const errorKeys: Record<string, string> = {
+  invalidInput: "errorInvalidInput",
+  invalidPhone: "errorInvalidPhone",
+  invalidGstin: "errorInvalidGstin",
+  saveFailed: "errorSaveFailed",
+};
+
 export function SupplierFormDialog({
   supplier,
   trigger,
@@ -99,7 +106,7 @@ export function SupplierFormDialog({
 
           {state.error ? (
             <p className="text-sm text-destructive" role="alert">
-              {t(state.error === "invalidInput" ? "errorInvalidInput" : "errorSaveFailed")}
+              {t(errorKeys[state.error] ?? "errorSaveFailed")}
             </p>
           ) : null}
 

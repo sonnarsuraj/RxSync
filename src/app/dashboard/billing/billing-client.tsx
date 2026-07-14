@@ -61,11 +61,13 @@ export function BillingClient({
   customers: Customer[];
 }) {
   const t = useTranslations("Billing");
+  const tCommon = useTranslations("Common");
   const router = useRouter();
   const supabase = createClient();
 
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<SearchResult[]>([]);
+  const [searching, setSearching] = useState(false);
   const [scannerOpen, setScannerOpen] = useState(false);
   const [cart, setCart] = useState<CartItem[]>([]);
   const [customerId, setCustomerId] = useState<string>("");
@@ -81,11 +83,13 @@ export function BillingClient({
 
   useEffect(() => {
     if (debounceRef.current) clearTimeout(debounceRef.current);
+    if (!query.trim()) {
+      setResults([]);
+      setSearching(false);
+      return;
+    }
+    setSearching(true);
     debounceRef.current = setTimeout(async () => {
-      if (!query.trim()) {
-        setResults([]);
-        return;
-      }
       const { data } = await supabase
         .from("medicines")
         .select("id, name, unit_label, selling_price, gst_percent, prescription_required, barcode")
@@ -93,6 +97,7 @@ export function BillingClient({
         .ilike("name", `%${query}%`)
         .limit(8);
       setResults(data ?? []);
+      setSearching(false);
     }, 250);
     return () => {
       if (debounceRef.current) clearTimeout(debounceRef.current);
@@ -178,6 +183,7 @@ export function BillingClient({
     0,
   );
   const discount = Number(discountAmount) || 0;
+  const maxDiscount = subtotal + gstTotal;
   const total = Math.max(0, subtotal - discount + gstTotal);
   const requiresPrescription = cart.some((i) => i.prescriptionRequired);
 
@@ -194,6 +200,10 @@ export function BillingClient({
     if (cart.length === 0) return;
     if (requiresPrescription && !prescriptionNote.trim()) {
       toast.error(t("prescriptionRequiredError"));
+      return;
+    }
+    if (discount > maxDiscount) {
+      toast.error(t("discountExceedsTotal"));
       return;
     }
     const paid = Number(amountPaid) || 0;
@@ -218,7 +228,12 @@ export function BillingClient({
       });
 
       if (result.error) {
-        toast.error(t(result.error === "insufficientStock" ? "insufficientStock" : "saleFailed"));
+        const errorKeys: Record<string, string> = {
+          insufficientStock: "insufficientStock",
+          discountExceedsTotal: "discountExceedsTotal",
+          customerRequiredForCredit: "customerRequiredForCredit",
+        };
+        toast.error(t(errorKeys[result.error] ?? "saleFailed"));
         return;
       }
 
@@ -243,9 +258,14 @@ export function BillingClient({
               value={query}
               onChange={(e) => setQuery(e.target.value)}
             />
-            {results.length > 0 ? (
+            {results.length > 0 || searching ? (
               <Card className="absolute z-10 mt-1 w-full py-1">
                 <CardContent className="flex flex-col gap-1 p-1">
+                  {searching ? (
+                    <p className="px-2 py-1.5 text-sm text-muted-foreground">
+                      {tCommon("loading")}
+                    </p>
+                  ) : null}
                   {results.map((medicine) => (
                     <button
                       key={medicine.id}
@@ -367,10 +387,14 @@ export function BillingClient({
               id="discountAmount"
               type="number"
               min="0"
+              max={maxDiscount}
               step="0.01"
               value={discountAmount}
               onChange={(e) => setDiscountAmount(e.target.value)}
             />
+            {discount > maxDiscount ? (
+              <p className="text-xs text-destructive">{t("discountExceedsTotal")}</p>
+            ) : null}
           </div>
 
           <div className="flex flex-col gap-2">

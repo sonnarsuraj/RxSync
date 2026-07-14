@@ -63,7 +63,7 @@ export default async function InventoryPage({
               <TableHead>{t("stock")}</TableHead>
               <TableHead>{t("sellingPrice")}</TableHead>
               <TableHead />
-              <TableHead className="w-10" />
+              <TableHead className="sticky right-0 w-10 bg-background" />
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -97,7 +97,7 @@ export default async function InventoryPage({
                       <Badge variant="secondary">{t("rxRequired")}</Badge>
                     ) : null}
                   </TableCell>
-                  <TableCell>
+                  <TableCell className="sticky right-0 bg-background">
                     <MedicineRowActions medicine={medicine} />
                   </TableCell>
                 </TableRow>

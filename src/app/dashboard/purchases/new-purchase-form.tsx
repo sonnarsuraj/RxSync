@@ -104,6 +104,12 @@ export function NewPurchaseForm({
       return;
     }
 
+    const today = new Date().toISOString().slice(0, 10);
+    if (parsedItems.some((i) => i.expiryDate < today)) {
+      setError("errorExpiredBatch");
+      return;
+    }
+
     startTransition(async () => {
       const result = await createPurchase({
         supplierId: Number(supplierId),
@@ -112,7 +118,7 @@ export function NewPurchaseForm({
         items: parsedItems,
       });
       if (result.error) {
-        toast.error(t("errorSaveFailed"));
+        toast.error(result.error === "expiredBatch" ? t("errorExpiredBatch") : t("errorSaveFailed"));
         return;
       }
       toast.success(t("purchaseSaved"));
@@ -203,6 +209,7 @@ export function NewPurchaseForm({
               <Label className="text-xs">{t("expiryDate")}</Label>
               <Input
                 type="date"
+                min={new Date().toISOString().slice(0, 10)}
                 value={item.expiryDate}
                 onChange={(e) => updateItem(item.key, { expiryDate: e.target.value })}
               />

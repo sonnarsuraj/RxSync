@@ -33,3 +33,6 @@ next-env.d.ts
 # supabase
 supabase/.branches
 supabase/.temp
+
+# claude code runtime state
+.claude/scheduled_tasks.lock

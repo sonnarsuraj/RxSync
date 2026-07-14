@@ -3,11 +3,17 @@
 import { z } from "zod";
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
+import { firstZodErrorCode } from "@/lib/validators";
 
 const purchaseItemSchema = z.object({
   medicineId: z.number().int(),
   batchNo: z.string().trim().min(1),
-  expiryDate: z.string().min(1),
+  expiryDate: z
+    .string()
+    .min(1)
+    .refine((v) => v >= new Date().toISOString().slice(0, 10), {
+      message: "expiredBatch",
+    }),
   quantity: z.number().int().min(1),
   unitCost: z.number().min(0),
 });
@@ -27,7 +33,7 @@ export async function createPurchase(
   input: CreatePurchaseInput,
 ): Promise<CreatePurchaseResult> {
   const parsed = purchaseSchema.safeParse(input);
-  if (!parsed.success) return { error: "invalidInput" };
+  if (!parsed.success) return { error: firstZodErrorCode(parsed.error) };
   const { supplierId, invoiceNumber, purchaseDate, items } = parsed.data;
 
   const supabase = await createClient();

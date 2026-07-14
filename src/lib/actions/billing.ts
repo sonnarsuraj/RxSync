@@ -46,7 +46,10 @@ export async function checkout(input: CheckoutInput): Promise<CheckoutResult> {
   });
 
   if (error) {
-    return { error: error.message.includes("stock") ? "insufficientStock" : "saleFailed" };
+    if (error.message.includes("stock")) return { error: "insufficientStock" };
+    if (error.message.includes("discount cannot exceed")) return { error: "discountExceedsTotal" };
+    if (error.message.includes("customer must be selected")) return { error: "customerRequiredForCredit" };
+    return { error: "saleFailed" };
   }
 
   revalidatePath("/dashboard/inventory");

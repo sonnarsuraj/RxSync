@@ -22,6 +22,8 @@ const errorKeys: Record<string, string> = {
   notAuthenticated: "errorNotAuthenticated",
   notAuthorized: "errorNotAuthorized",
   invalidInput: "errorInvalidInput",
+  invalidPhone: "errorInvalidPhone",
+  invalidGstin: "errorInvalidGstin",
   ownerCreationFailed: "errorOwnerCreationFailed",
   storeCreationFailed: "errorStoreCreationFailed",
 };

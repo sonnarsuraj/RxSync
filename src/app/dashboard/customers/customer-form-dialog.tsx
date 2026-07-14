@@ -25,6 +25,12 @@ type Customer = { id: number; name: string; phone: string | null; address: strin
 
 const initialState: CustomerFormState = {};
 
+const errorKeys: Record<string, string> = {
+  invalidInput: "errorInvalidInput",
+  invalidPhone: "errorInvalidPhone",
+  saveFailed: "errorSaveFailed",
+};
+
 export function CustomerFormDialog({
   customer,
   trigger,
@@ -72,7 +78,7 @@ export function CustomerFormDialog({
 
           {state.error ? (
             <p className="text-sm text-destructive" role="alert">
-              {t(state.error === "invalidInput" ? "errorInvalidInput" : "errorSaveFailed")}
+              {t(errorKeys[state.error] ?? "errorSaveFailed")}
             </p>
           ) : null}
 

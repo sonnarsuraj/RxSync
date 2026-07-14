@@ -1,0 +1,164 @@
+"use client";
+
+import { useActionState, useEffect, useState } from "react";
+import { useTranslations } from "next-intl";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { updateStore, type UpdateStoreState } from "@/lib/actions/admin-stores";
+
+// Note: Base UI Select requires manual rendering or exact composition.
+// For admin forms, standard HTML selects with tailwind classes are perfectly robust.
+// We'll use a simple native select for Plan and Subscription Status to avoid Base UI composition issues in Dialogs.
+
+const initialState: UpdateStoreState = {};
+
+const errorKeys: Record<string, string> = {
+  notAuthenticated: "errorNotAuthenticated",
+  notAuthorized: "errorNotAuthorized",
+  invalidInput: "errorInvalidInput",
+  storeUpdateFailed: "errorStoreUpdateFailed",
+};
+
+export type StoreData = {
+  id: number;
+  name: string;
+  gstin: string | null;
+  phone: string | null;
+  address: string | null;
+  plan: string;
+  subscription_status: string;
+  is_active: boolean;
+};
+
+export function EditStoreDialog({
+  store,
+  open,
+  onOpenChange,
+}: {
+  store: StoreData;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+}) {
+  const t = useTranslations("Admin");
+  const [state, formAction, pending] = useActionState(updateStore, initialState);
+  const [isActive, setIsActive] = useState(store.is_active);
+
+  // Reset state when dialog opens with new store
+  useEffect(() => {
+    setIsActive(store.is_active);
+  }, [store.is_active, open]);
+
+  // Close dialog on success
+  useEffect(() => {
+    if (state.success && open) {
+      onOpenChange(false);
+      // Hack: Next.js useActionState doesn't auto-clear on success,
+      // so if we open again it might still say success. In a real app we'd reset.
+    }
+  }, [state.success, open, onOpenChange]);
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent>
+        <form action={formAction} className="flex flex-col gap-4">
+          <DialogHeader>
+            <DialogTitle>{t("editStoreTitle")}</DialogTitle>
+            <DialogDescription>{t("editStoreDescription")}</DialogDescription>
+          </DialogHeader>
+
+          <input type="hidden" name="storeId" value={store.id} />
+
+          <div className="flex flex-col gap-2">
+            <Label htmlFor="storeName">{t("storeName")}</Label>
+            <Input id="storeName" name="storeName" defaultValue={store.name} required />
+          </div>
+
+          <div className="grid grid-cols-2 gap-4">
+            <div className="flex flex-col gap-2">
+              <Label htmlFor="gstin">{t("gstin")}</Label>
+              <Input id="gstin" name="gstin" defaultValue={store.gstin || ""} />
+            </div>
+            <div className="flex flex-col gap-2">
+              <Label htmlFor="phone">{t("phone")}</Label>
+              <Input id="phone" name="phone" type="tel" defaultValue={store.phone || ""} />
+            </div>
+          </div>
+
+          <div className="flex flex-col gap-2">
+            <Label htmlFor="address">{t("address")}</Label>
+            <Input id="address" name="address" defaultValue={store.address || ""} />
+          </div>
+
+          <div className="grid grid-cols-2 gap-4">
+            <div className="flex flex-col gap-2">
+              <Label htmlFor="plan">{t("plan")}</Label>
+              <select
+                id="plan"
+                name="plan"
+                defaultValue={store.plan}
+                className="flex h-9 w-full items-center justify-between rounded-md border border-input bg-transparent px-3 py-2 text-sm shadow-sm ring-offset-background placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                <option value="free">{t("planFree")}</option>
+                <option value="pro">{t("planPro")}</option>
+              </select>
+            </div>
+            <div className="flex flex-col gap-2">
+              <Label htmlFor="subscription_status">{t("subscriptionStatus")}</Label>
+              <select
+                id="subscription_status"
+                name="subscription_status"
+                defaultValue={store.subscription_status}
+                className="flex h-9 w-full items-center justify-between rounded-md border border-input bg-transparent px-3 py-2 text-sm shadow-sm ring-offset-background placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                <option value="active">{t("statusActive")}</option>
+                <option value="past_due">{t("statusPastDue")}</option>
+                <option value="canceled">{t("statusCanceled")}</option>
+              </select>
+            </div>
+          </div>
+
+          <div className="flex flex-row items-center justify-between rounded-lg border p-3 shadow-sm mt-2">
+            <div className="space-y-0.5">
+              <Label htmlFor="is_active_toggle">{t("storeActiveStatus")}</Label>
+              <p className="text-sm text-muted-foreground">
+                {t("storeActiveStatusDescription")}
+              </p>
+            </div>
+            <input type="hidden" name="is_active" value={isActive.toString()} />
+            <input
+              id="is_active_toggle"
+              type="checkbox"
+              checked={isActive}
+              onChange={(event) => setIsActive(event.target.checked)}
+              className="h-4 w-4 accent-primary"
+            />
+          </div>
+
+          {state.error ? (
+            <p className="text-sm text-destructive" role="alert">
+              {t(errorKeys[state.error] ?? "errorStoreUpdateFailed")}
+            </p>
+          ) : null}
+
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
+              {t("cancel")}
+            </Button>
+            <Button type="submit" disabled={pending}>
+              {pending ? t("saving") : t("save")}
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}

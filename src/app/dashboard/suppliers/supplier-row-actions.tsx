@@ -10,6 +10,16 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { SupplierFormDialog } from "./supplier-form-dialog";
 import { deleteSupplier } from "@/lib/actions/suppliers";
@@ -28,9 +38,10 @@ export function SupplierRowActions({ supplier }: { supplier: Supplier }) {
   const tCommon = useTranslations("Common");
   const [isPending, startTransition] = useTransition();
   const [editOpen, setEditOpen] = useState(false);
+  const [confirmOpen, setConfirmOpen] = useState(false);
 
   function handleDelete() {
-    if (!confirm(t("confirmDelete"))) return;
+    setConfirmOpen(false);
     startTransition(async () => {
       const result = await deleteSupplier(supplier.id);
       if (result.error) toast.error(t("errorDeleteFailed"));
@@ -51,12 +62,26 @@ export function SupplierRowActions({ supplier }: { supplier: Supplier }) {
           <DropdownMenuItem onClick={() => setEditOpen(true)}>
             {tCommon("edit")}
           </DropdownMenuItem>
-          <DropdownMenuItem variant="destructive" onClick={handleDelete}>
+          <DropdownMenuItem variant="destructive" onClick={() => setConfirmOpen(true)}>
             {tCommon("delete")}
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
       <SupplierFormDialog supplier={supplier} open={editOpen} onOpenChange={setEditOpen} />
+      <AlertDialog open={confirmOpen} onOpenChange={setConfirmOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{tCommon("delete")}</AlertDialogTitle>
+            <AlertDialogDescription>{t("confirmDelete")}</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>{tCommon("cancel")}</AlertDialogCancel>
+            <AlertDialogAction variant="destructive" onClick={handleDelete}>
+              {tCommon("delete")}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </>
   );
 }

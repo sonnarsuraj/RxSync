@@ -47,7 +47,7 @@ export default async function CustomersPage() {
                 <TableCell className="font-medium">
                   <Link
                     href={`/dashboard/customers/${customer.id}`}
-                    className="hover:underline"
+                    className="-my-1.5 inline-block py-1.5 hover:underline"
                   >
                     {customer.name}
                   </Link>

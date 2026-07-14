@@ -10,6 +10,16 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { MedicineFormDialog } from "./medicine-form-dialog";
 import { BatchesDialog } from "./batches-dialog";
@@ -23,9 +33,10 @@ export function MedicineRowActions({ medicine }: { medicine: NonNullable<Medicin
   const [isPending, startTransition] = useTransition();
   const [batchesOpen, setBatchesOpen] = useState(false);
   const [editOpen, setEditOpen] = useState(false);
+  const [confirmOpen, setConfirmOpen] = useState(false);
 
   function handleDeactivate() {
-    if (!confirm(t("confirmDeactivate"))) return;
+    setConfirmOpen(false);
     startTransition(async () => {
       const result = await deactivateMedicine(medicine.id);
       if (result.error) toast.error(t("errorDeleteFailed"));
@@ -49,7 +60,7 @@ export function MedicineRowActions({ medicine }: { medicine: NonNullable<Medicin
           <DropdownMenuItem onClick={() => setEditOpen(true)}>
             {tCommon("edit")}
           </DropdownMenuItem>
-          <DropdownMenuItem variant="destructive" onClick={handleDeactivate}>
+          <DropdownMenuItem variant="destructive" onClick={() => setConfirmOpen(true)}>
             {t("deactivate")}
           </DropdownMenuItem>
         </DropdownMenuContent>
@@ -61,6 +72,20 @@ export function MedicineRowActions({ medicine }: { medicine: NonNullable<Medicin
         onOpenChange={setBatchesOpen}
       />
       <MedicineFormDialog medicine={medicine} open={editOpen} onOpenChange={setEditOpen} />
+      <AlertDialog open={confirmOpen} onOpenChange={setConfirmOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{t("deactivate")}</AlertDialogTitle>
+            <AlertDialogDescription>{t("confirmDeactivate")}</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>{tCommon("cancel")}</AlertDialogCancel>
+            <AlertDialogAction variant="destructive" onClick={handleDeactivate}>
+              {t("deactivate")}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </>
   );
 }

@@ -205,7 +205,12 @@ export default async function DashboardPage() {
               lowStock: lowStockCount ?? 0,
               expiring: expiringCount ?? 0,
             })}{" "}
-            <Link href="/dashboard/reports">{t("viewReports")}</Link>
+            <Link
+              href="/dashboard/reports"
+              className="inline-block -my-1.5 py-1.5 font-medium underline underline-offset-2"
+            >
+              {t("viewReports")}
+            </Link>
           </AlertDescription>
         </Alert>
       ) : null}
@@ -293,7 +298,7 @@ export default async function DashboardPage() {
             {lowStockItems && lowStockItems.length > 0 ? (
               <Link
                 href="/dashboard/purchases/new"
-                className="mt-1 text-sm font-medium text-primary hover:underline"
+                className="-my-1.5 mt-1 inline-block py-1.5 text-sm font-medium text-primary hover:underline"
               >
                 {t("reorderNow")}
               </Link>

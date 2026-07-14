@@ -3,12 +3,13 @@
 import { z } from "zod";
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
+import { phoneSchema, gstinSchema, firstZodErrorCode } from "@/lib/validators";
 
 const supplierSchema = z.object({
   name: z.string().trim().min(1),
   contactPerson: z.string().trim().optional(),
-  phone: z.string().trim().optional(),
-  gstNo: z.string().trim().optional(),
+  phone: phoneSchema,
+  gstNo: gstinSchema,
   address: z.string().trim().optional(),
 });
 
@@ -32,7 +33,7 @@ export async function createSupplier(
   formData: FormData,
 ): Promise<SupplierFormState> {
   const parsed = parseSupplierForm(formData);
-  if (!parsed.success) return { error: "invalidInput" };
+  if (!parsed.success) return { error: firstZodErrorCode(parsed.error) };
 
   const supabase = await createClient();
   const { error } = await supabase.from("suppliers").insert({
@@ -55,7 +56,7 @@ export async function updateSupplier(
   formData: FormData,
 ): Promise<SupplierFormState> {
   const parsed = parseSupplierForm(formData);
-  if (!parsed.success) return { error: "invalidInput" };
+  if (!parsed.success) return { error: firstZodErrorCode(parsed.error) };
 
   const supabase = await createClient();
   const { error } = await supabase
