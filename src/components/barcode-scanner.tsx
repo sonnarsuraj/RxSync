@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { BrowserMultiFormatReader } from "@zxing/browser";
 import type { IScannerControls } from "@zxing/browser";
 import { NotFoundException, ChecksumException, FormatException } from "@zxing/library";
@@ -23,7 +23,16 @@ export function BarcodeScanner({
   onScanResult: (value: string) => void;
 }) {
   const t = useTranslations("Billing");
-  const videoRef = useRef<HTMLVideoElement>(null);
+  const [videoEl, setVideoEl] = useState<HTMLVideoElement | null>(null);
+  // Base UI mounts the dialog's contents (including the <video>) slightly
+  // after `open` flips true, so a plain useRef can still be null when this
+  // effect runs. A callback ref re-fires once the element actually exists,
+  // which is what we key the effect on below — otherwise ZXing silently
+  // creates its own detached, invisible <video> element instead of erroring,
+  // and the camera stream never reaches the one on screen.
+  const videoRefCallback = useCallback((el: HTMLVideoElement | null) => {
+    setVideoEl(el);
+  }, []);
   const controlsRef = useRef<IScannerControls | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [lastOpen, setLastOpen] = useState(open);
@@ -33,7 +42,7 @@ export function BarcodeScanner({
   }
 
   useEffect(() => {
-    if (!open) return;
+    if (!open || !videoEl) return;
     let cancelled = false;
 
     if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia) {
@@ -46,7 +55,7 @@ export function BarcodeScanner({
     reader
       .decodeFromConstraints(
         { video: { facingMode: "environment" } },
-        videoRef.current!,
+        videoEl,
         (result, err) => {
           if (cancelled) return;
           if (result) {
@@ -81,7 +90,7 @@ export function BarcodeScanner({
       controlsRef.current?.stop();
       controlsRef.current = null;
     };
-  }, [open, onOpenChange, onScanResult]);
+  }, [open, videoEl, onOpenChange, onScanResult]);
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -94,7 +103,7 @@ export function BarcodeScanner({
           <p className="text-sm text-destructive">{t(error)}</p>
         ) : (
           <video
-            ref={videoRef}
+            ref={videoRefCallback}
             className="aspect-video w-full rounded-md bg-black"
             autoPlay
             muted
