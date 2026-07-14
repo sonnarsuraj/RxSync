@@ -280,7 +280,8 @@
     "scanBarcode": "Scan barcode",
     "scanBarcodeDescription": "Point the camera at the medicine's barcode.",
     "scannerError": "Could not read a barcode. Try again or search by name.",
-    "cameraUnavailable": "Camera not available. You can search by name instead."
+    "cameraUnavailable": "Camera not available. You can search by name instead.",
+    "cameraRequiresHttps": "Camera scanning needs a secure (https) connection. It won't work over a plain http address, such as this computer's network IP opened from your phone. Search by name instead, or use the site's https address."
   },
   "Reports": {
     "title": "Reports",

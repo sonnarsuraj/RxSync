@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { BrowserMultiFormatReader } from "@zxing/browser";
 import type { IScannerControls } from "@zxing/browser";
+import { NotFoundException, ChecksumException, FormatException } from "@zxing/library";
 import { useTranslations } from "next-intl";
 import {
   Dialog,
@@ -35,6 +36,11 @@ export function BarcodeScanner({
     if (!open) return;
     let cancelled = false;
 
+    if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia) {
+      setError("cameraRequiresHttps");
+      return;
+    }
+
     const reader = new BrowserMultiFormatReader();
 
     reader
@@ -47,8 +53,14 @@ export function BarcodeScanner({
             onScanResult(result.getText());
             onOpenChange(false);
           }
-          // NotFoundException fires continuously between frames; ignore it.
-          if (err && err.name !== "NotFoundException") {
+          // These fire continuously between frames whenever a given frame
+          // doesn't contain a decodable code — normal, not an error.
+          if (
+            err &&
+            !(err instanceof NotFoundException) &&
+            !(err instanceof ChecksumException) &&
+            !(err instanceof FormatException)
+          ) {
             setError("scannerError");
           }
         },
@@ -84,6 +96,7 @@ export function BarcodeScanner({
           <video
             ref={videoRef}
             className="aspect-video w-full rounded-md bg-black"
+            autoPlay
             muted
             playsInline
           />
