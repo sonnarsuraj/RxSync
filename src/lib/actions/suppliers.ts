@@ -15,7 +15,7 @@ const supplierSchema = z.object({
 
 export type SupplierFormState = {
   error?: string;
-  success?: boolean;
+  success?: boolean | { id: number; name: string };
 };
 
 function parseSupplierForm(formData: FormData) {
@@ -36,18 +36,22 @@ export async function createSupplier(
   if (!parsed.success) return { error: firstZodErrorCode(parsed.error) };
 
   const supabase = await createClient();
-  const { error } = await supabase.from("suppliers").insert({
-    name: parsed.data.name,
-    contact_person: parsed.data.contactPerson || null,
-    phone: parsed.data.phone || null,
-    gst_no: parsed.data.gstNo || null,
-    address: parsed.data.address || null,
-  });
+  const { data, error } = await supabase
+    .from("suppliers")
+    .insert({
+      name: parsed.data.name,
+      contact_person: parsed.data.contactPerson || null,
+      phone: parsed.data.phone || null,
+      gst_no: parsed.data.gstNo || null,
+      address: parsed.data.address || null,
+    })
+    .select("id, name")
+    .single();
 
-  if (error) return { error: "saveFailed" };
+  if (error || !data) return { error: "saveFailed" };
 
   revalidatePath("/dashboard/suppliers");
-  return { success: true };
+  return { success: data };
 }
 
 export async function updateSupplier(

@@ -13,7 +13,7 @@ const customerSchema = z.object({
 
 export type CustomerFormState = {
   error?: string;
-  success?: boolean;
+  success?: boolean | { id: number; name: string; phone: string | null };
 };
 
 function parseCustomerForm(formData: FormData) {
@@ -32,15 +32,19 @@ export async function createCustomer(
   if (!parsed.success) return { error: firstZodErrorCode(parsed.error) };
 
   const supabase = await createClient();
-  const { error } = await supabase.from("customers").insert({
-    name: parsed.data.name,
-    phone: parsed.data.phone || null,
-    address: parsed.data.address || null,
-  });
+  const { data, error } = await supabase
+    .from("customers")
+    .insert({
+      name: parsed.data.name,
+      phone: parsed.data.phone || null,
+      address: parsed.data.address || null,
+    })
+    .select("id, name, phone")
+    .single();
 
-  if (error) return { error: "saveFailed" };
+  if (error || !data) return { error: "saveFailed" };
   revalidatePath("/dashboard/customers");
-  return { success: true };
+  return { success: data };
 }
 
 export async function updateCustomer(

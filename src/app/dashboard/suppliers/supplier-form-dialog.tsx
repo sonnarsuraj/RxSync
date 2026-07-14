@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useActionState, useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { useAutoClose } from "@/hooks/use-auto-close";
 import {
@@ -44,11 +44,13 @@ export function SupplierFormDialog({
   trigger,
   open: controlledOpen,
   onOpenChange: setControlledOpen,
+  onCreated,
 }: {
   supplier?: Supplier;
   trigger?: React.ReactElement;
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
+  onCreated?: (supplier: { id: number; name: string }) => void;
 }) {
   const t = useTranslations("Suppliers");
   const tCommon = useTranslations("Common");
@@ -61,6 +63,16 @@ export function SupplierFormDialog({
   const [state, formAction, pending] = useActionState(action, initialState);
 
   useAutoClose(state, () => setOpen(false));
+
+  const prevStateRef = useRef(state);
+  useEffect(() => {
+    if (state !== prevStateRef.current) {
+      prevStateRef.current = state;
+      if (state.success && typeof state.success === "object") {
+        onCreated?.(state.success);
+      }
+    }
+  }, [state, onCreated]);
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>

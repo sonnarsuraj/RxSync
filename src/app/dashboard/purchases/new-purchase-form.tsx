@@ -3,7 +3,7 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { Trash2 } from "lucide-react";
+import { Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -12,10 +12,16 @@ import {
   Select,
   SelectContent,
   SelectItem,
+  SelectSeparator,
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
 import { createPurchase } from "@/lib/actions/purchases";
+import { MedicineFormDialog } from "@/app/dashboard/inventory/medicine-form-dialog";
+import { SupplierFormDialog } from "@/app/dashboard/suppliers/supplier-form-dialog";
+
+const NEW_MEDICINE_VALUE = "__new__";
+const NEW_SUPPLIER_VALUE = "__new__";
 
 type Supplier = { id: number; name: string };
 type Medicine = { id: number; name: string; unit_label: string };
@@ -58,6 +64,24 @@ export function NewPurchaseForm({
   const [items, setItems] = useState<LineItem[]>([emptyItem()]);
   const [isPending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
+  const [medicineList, setMedicineList] = useState(medicines);
+  const [addMedicineForKey, setAddMedicineForKey] = useState<string | null>(null);
+  const [supplierList, setSupplierList] = useState(suppliers);
+  const [addSupplierOpen, setAddSupplierOpen] = useState(false);
+
+  function handleMedicineCreated(medicine: { id: number; name: string; unit_label: string }) {
+    setMedicineList((prev) => [...prev, medicine].sort((a, b) => a.name.localeCompare(b.name)));
+    if (addMedicineForKey) {
+      updateItem(addMedicineForKey, { medicineId: String(medicine.id) });
+    }
+    setAddMedicineForKey(null);
+  }
+
+  function handleSupplierCreated(supplier: { id: number; name: string }) {
+    setSupplierList((prev) => [...prev, supplier].sort((a, b) => a.name.localeCompare(b.name)));
+    setSupplierId(String(supplier.id));
+    setAddSupplierOpen(false);
+  }
 
   function updateItem(key: string, patch: Partial<LineItem>) {
     setItems((prev) => prev.map((i) => (i.key === key ? { ...i, ...patch } : i)));
@@ -127,20 +151,35 @@ export function NewPurchaseForm({
   }
 
   return (
+    <>
     <form onSubmit={handleSubmit} className="flex flex-col gap-6">
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
         <div className="flex flex-col gap-2">
           <Label>{t("supplier")}</Label>
-          <Select value={supplierId} onValueChange={(v) => setSupplierId(v ?? "")}>
+          <Select
+            value={supplierId}
+            onValueChange={(v) => {
+              if (v === NEW_SUPPLIER_VALUE) {
+                setAddSupplierOpen(true);
+                return;
+              }
+              setSupplierId(v ?? "");
+            }}
+          >
             <SelectTrigger>
               <SelectValue placeholder={t("selectSupplier")}>
                 {(value: string | null) =>
-                  suppliers.find((s) => String(s.id) === value)?.name ?? t("selectSupplier")
+                  supplierList.find((s) => String(s.id) === value)?.name ?? t("selectSupplier")
                 }
               </SelectValue>
             </SelectTrigger>
             <SelectContent>
-              {suppliers.map((s) => (
+              <SelectItem value={NEW_SUPPLIER_VALUE} className="font-medium text-primary">
+                <Plus className="h-3.5 w-3.5" />
+                {t("addNewSupplier")}
+              </SelectItem>
+              {supplierList.length > 0 ? <SelectSeparator /> : null}
+              {supplierList.map((s) => (
                 <SelectItem key={s.id} value={String(s.id)}>
                   {s.name}
                 </SelectItem>
@@ -179,18 +218,29 @@ export function NewPurchaseForm({
               <Label className="text-xs">{t("medicine")}</Label>
               <Select
                 value={item.medicineId}
-                onValueChange={(v) => updateItem(item.key, { medicineId: v ?? "" })}
+                onValueChange={(v) => {
+                  if (v === NEW_MEDICINE_VALUE) {
+                    setAddMedicineForKey(item.key);
+                    return;
+                  }
+                  updateItem(item.key, { medicineId: v ?? "" });
+                }}
               >
                 <SelectTrigger>
                   <SelectValue placeholder={t("selectMedicine")}>
                     {(value: string | null) =>
-                      medicines.find((m) => String(m.id) === value)?.name ??
+                      medicineList.find((m) => String(m.id) === value)?.name ??
                       t("selectMedicine")
                     }
                   </SelectValue>
                 </SelectTrigger>
                 <SelectContent>
-                  {medicines.map((m) => (
+                  <SelectItem value={NEW_MEDICINE_VALUE} className="font-medium text-primary">
+                    <Plus className="h-3.5 w-3.5" />
+                    {t("addNewMedicine")}
+                  </SelectItem>
+                  {medicineList.length > 0 ? <SelectSeparator /> : null}
+                  {medicineList.map((m) => (
                     <SelectItem key={m.id} value={String(m.id)}>
                       {m.name}
                     </SelectItem>
@@ -271,5 +321,24 @@ export function NewPurchaseForm({
         </p>
       ) : null}
     </form>
+
+    {/* Rendered outside the form above: a <button type="submit"> inside a
+        nested dialog form would have its native submit swallowed by the
+        outer form's React-tree event bubbling (portals bubble synthetic
+        events through the React tree, not the DOM tree), even though the
+        dialog is visually portaled elsewhere. */}
+    <MedicineFormDialog
+      open={addMedicineForKey !== null}
+      onOpenChange={(open) => {
+        if (!open) setAddMedicineForKey(null);
+      }}
+      onCreated={handleMedicineCreated}
+    />
+    <SupplierFormDialog
+      open={addSupplierOpen}
+      onOpenChange={setAddSupplierOpen}
+      onCreated={handleSupplierCreated}
+    />
+    </>
   );
 }

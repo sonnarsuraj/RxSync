@@ -60,10 +60,17 @@ export default async function ReportsPage() {
   }
 
   return (
-    <div className="flex flex-col gap-6">
-      <div>
-        <h1 className="text-2xl font-semibold">{t("title")}</h1>
-        <p className="text-sm text-muted-foreground">{t("subtitle")}</p>
+    <div className="mx-auto flex w-full max-w-7xl flex-col gap-6">
+      <div className="relative overflow-hidden rounded-3xl border border-primary/10 bg-gradient-to-br from-primary/10 via-primary/5 to-background p-8 shadow-sm">
+        <div className="relative z-10">
+          <h1 className="bg-gradient-to-br from-foreground to-foreground/70 bg-clip-text text-3xl font-bold tracking-tight text-transparent">
+            {t("title")}
+          </h1>
+          <p className="mt-2 max-w-xl text-lg text-muted-foreground">{t("subtitle")}</p>
+        </div>
+        <div className="absolute top-0 right-0 -translate-y-12 translate-x-1/3">
+          <div className="h-64 w-64 rounded-full bg-primary/10 blur-3xl" />
+        </div>
       </div>
 
       <Tabs defaultValue="sales">

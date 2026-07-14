@@ -21,7 +21,7 @@ const medicineSchema = z.object({
 
 export type MedicineFormState = {
   error?: string;
-  success?: boolean;
+  success?: boolean | { id: number; name: string; unit_label: string };
 };
 
 function parseMedicineForm(formData: FormData) {
@@ -50,29 +50,33 @@ export async function createMedicine(
   const d = parsed.data;
 
   const supabase = await createClient();
-  const { error } = await supabase.from("medicines").insert({
-    name: d.name,
-    generic_name: d.genericName || null,
-    company: d.company || null,
-    category: d.category || null,
-    hsn_code: d.hsnCode || null,
-    gst_percent: d.gstPercent,
-    pack_size: d.packSize,
-    unit_label: d.unitLabel,
-    selling_price: d.sellingPrice,
-    barcode: d.barcode || null,
-    reorder_level: d.reorderLevel,
-    prescription_required: d.prescriptionRequired,
-  });
+  const { data, error } = await supabase
+    .from("medicines")
+    .insert({
+      name: d.name,
+      generic_name: d.genericName || null,
+      company: d.company || null,
+      category: d.category || null,
+      hsn_code: d.hsnCode || null,
+      gst_percent: d.gstPercent,
+      pack_size: d.packSize,
+      unit_label: d.unitLabel,
+      selling_price: d.sellingPrice,
+      barcode: d.barcode || null,
+      reorder_level: d.reorderLevel,
+      prescription_required: d.prescriptionRequired,
+    })
+    .select("id, name, unit_label")
+    .single();
 
-  if (error) {
+  if (error || !data) {
     return {
-      error: error.code === "23505" ? "duplicateBarcode" : "saveFailed",
+      error: error?.code === "23505" ? "duplicateBarcode" : "saveFailed",
     };
   }
 
   revalidatePath("/dashboard/inventory");
-  return { success: true };
+  return { success: data };
 }
 
 export async function updateMedicine(

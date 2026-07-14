@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useActionState, useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { useAutoClose } from "@/hooks/use-auto-close";
 import {
@@ -34,13 +34,21 @@ const errorKeys: Record<string, string> = {
 export function CustomerFormDialog({
   customer,
   trigger,
+  open: controlledOpen,
+  onOpenChange: setControlledOpen,
+  onCreated,
 }: {
   customer?: Customer;
-  trigger: React.ReactElement;
+  trigger?: React.ReactElement;
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
+  onCreated?: (customer: { id: number; name: string; phone: string | null }) => void;
 }) {
   const t = useTranslations("Customers");
   const tCommon = useTranslations("Common");
-  const [open, setOpen] = useState(false);
+  const [internalOpen, setInternalOpen] = useState(false);
+  const open = controlledOpen ?? internalOpen;
+  const setOpen = setControlledOpen ?? setInternalOpen;
   const action = customer
     ? updateCustomer.bind(null, customer.id)
     : createCustomer;
@@ -48,9 +56,19 @@ export function CustomerFormDialog({
 
   useAutoClose(state, () => setOpen(false));
 
+  const prevStateRef = useRef(state);
+  useEffect(() => {
+    if (state !== prevStateRef.current) {
+      prevStateRef.current = state;
+      if (state.success && typeof state.success === "object") {
+        onCreated?.(state.success);
+      }
+    }
+  }, [state, onCreated]);
+
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger render={trigger} />
+      {trigger ? <DialogTrigger render={trigger} /> : null}
       <DialogContent>
         <form key={open ? `open-${customer?.id ?? "new"}` : "closed"} action={formAction} className="flex flex-col gap-4">
           <DialogHeader>

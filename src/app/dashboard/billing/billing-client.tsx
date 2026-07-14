@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { ScanBarcode } from "lucide-react";
+import { Plus, ScanBarcode } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -13,6 +13,7 @@ import {
   Select,
   SelectContent,
   SelectItem,
+  SelectSeparator,
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
@@ -28,6 +29,9 @@ import { Card, CardContent } from "@/components/ui/card";
 import { createClient } from "@/lib/supabase/client";
 import { checkout } from "@/lib/actions/billing";
 import { BarcodeScanner } from "@/components/barcode-scanner";
+import { CustomerFormDialog } from "@/app/dashboard/customers/customer-form-dialog";
+
+const NEW_CUSTOMER_VALUE = "__new__";
 
 type Customer = { id: number; name: string; phone: string | null };
 
@@ -68,9 +72,18 @@ export function BillingClient({
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<SearchResult[]>([]);
   const [searching, setSearching] = useState(false);
+  const [hasSearched, setHasSearched] = useState(false);
   const [scannerOpen, setScannerOpen] = useState(false);
   const [cart, setCart] = useState<CartItem[]>([]);
   const [customerId, setCustomerId] = useState<string>("");
+  const [customerList, setCustomerList] = useState(customers);
+  const [addCustomerOpen, setAddCustomerOpen] = useState(false);
+
+  function handleCustomerCreated(customer: { id: number; name: string; phone: string | null }) {
+    setCustomerList((prev) => [...prev, customer].sort((a, b) => a.name.localeCompare(b.name)));
+    setCustomerId(String(customer.id));
+    setAddCustomerOpen(false);
+  }
   const [discountAmount, setDiscountAmount] = useState("0");
   const [paymentMode, setPaymentMode] = useState<"cash" | "card" | "upi" | "credit">(
     "cash",
@@ -86,6 +99,7 @@ export function BillingClient({
     if (!query.trim()) {
       setResults([]);
       setSearching(false);
+      setHasSearched(false);
       return;
     }
     setSearching(true);
@@ -98,6 +112,7 @@ export function BillingClient({
         .limit(8);
       setResults(data ?? []);
       setSearching(false);
+      setHasSearched(true);
     }, 250);
     return () => {
       if (debounceRef.current) clearTimeout(debounceRef.current);
@@ -146,6 +161,7 @@ export function BillingClient({
     });
     setQuery("");
     setResults([]);
+    setHasSearched(false);
   }
 
   async function handleScanResult(barcode: string) {
@@ -258,12 +274,16 @@ export function BillingClient({
               value={query}
               onChange={(e) => setQuery(e.target.value)}
             />
-            {results.length > 0 || searching ? (
+            {searching || hasSearched ? (
               <Card className="absolute z-10 mt-1 w-full py-1">
                 <CardContent className="flex flex-col gap-1 p-1">
                   {searching ? (
                     <p className="px-2 py-1.5 text-sm text-muted-foreground">
                       {tCommon("loading")}
+                    </p>
+                  ) : results.length === 0 ? (
+                    <p className="px-2 py-1.5 text-sm text-muted-foreground">
+                      {t("noSearchResults")}
                     </p>
                   ) : null}
                   {results.map((medicine) => (
@@ -360,11 +380,20 @@ export function BillingClient({
         <CardContent className="flex flex-col gap-4">
           <div className="flex flex-col gap-2">
             <Label>{t("customer")}</Label>
-            <Select value={customerId} onValueChange={(v) => setCustomerId(v ?? "")}>
+            <Select
+              value={customerId}
+              onValueChange={(v) => {
+                if (v === NEW_CUSTOMER_VALUE) {
+                  setAddCustomerOpen(true);
+                  return;
+                }
+                setCustomerId(v ?? "");
+              }}
+            >
               <SelectTrigger>
                 <SelectValue placeholder={t("walkInCustomer")}>
                   {(value: string | null) => {
-                    const customer = customers.find((c) => String(c.id) === value);
+                    const customer = customerList.find((c) => String(c.id) === value);
                     return customer
                       ? `${customer.name}${customer.phone ? ` (${customer.phone})` : ""}`
                       : t("walkInCustomer");
@@ -372,7 +401,12 @@ export function BillingClient({
                 </SelectValue>
               </SelectTrigger>
               <SelectContent>
-                {customers.map((c) => (
+                <SelectItem value={NEW_CUSTOMER_VALUE} className="font-medium text-primary">
+                  <Plus className="h-3.5 w-3.5" />
+                  {t("addNewCustomer")}
+                </SelectItem>
+                {customerList.length > 0 ? <SelectSeparator /> : null}
+                {customerList.map((c) => (
                   <SelectItem key={c.id} value={String(c.id)}>
                     {c.name} {c.phone ? `(${c.phone})` : ""}
                   </SelectItem>
@@ -473,6 +507,11 @@ export function BillingClient({
         open={scannerOpen}
         onOpenChange={setScannerOpen}
         onScanResult={handleScanResult}
+      />
+      <CustomerFormDialog
+        open={addCustomerOpen}
+        onOpenChange={setAddCustomerOpen}
+        onCreated={handleCustomerCreated}
       />
     </div>
   );
