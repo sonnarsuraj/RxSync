@@ -43,7 +43,7 @@ export const gstinSchema = z
   .trim()
   .transform((v) => v.toUpperCase())
   .refine(
-    (v) => v === "" || /^\d{2}[A-Z]{5}\d{4}[A-Z]\d[A-Z\d]Z[A-Z\d]$/.test(v),
+    (v) => v === "" || /^\d{2}[A-Z]{5}\d{4}[A-Z][A-Z\d]Z[A-Z\d]$/.test(v),
     { message: "invalidGstin" },
   )
   .optional();
