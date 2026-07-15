@@ -49,7 +49,7 @@ export function StoreForm({ store }: { store: Store }) {
 
   return (
     <Card>
-      <form action={formAction}>
+      <form action={formAction} className="contents">
         <CardHeader>
           <CardTitle>{t("storeTitle")}</CardTitle>
           <CardDescription>{t("storeDescription")}</CardDescription>

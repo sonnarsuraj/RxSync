@@ -18,7 +18,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { createPurchase } from "@/lib/actions/purchases";
+import { createPurchase, updatePurchase } from "@/lib/actions/purchases";
 import { formatCurrency } from "@/lib/utils";
 
 const NEW_MEDICINE_VALUE = "__new__";
@@ -47,20 +47,32 @@ function emptyItem(): LineItem {
   };
 }
 
+export type EditingPurchase = {
+  id: number;
+  supplierId: string;
+  invoiceNumber: string;
+  purchaseDate: string;
+  items: LineItem[];
+};
+
 export function NewPurchaseForm({
   suppliers,
   medicines,
+  editingPurchase,
 }: {
   suppliers: Supplier[];
   medicines: Medicine[];
+  editingPurchase?: EditingPurchase;
 }) {
   const t = useTranslations("Purchases");
   const tCommon = useTranslations("Common");
   const router = useRouter();
-  const [supplierId, setSupplierId] = useState("");
-  const [invoiceNumber, setInvoiceNumber] = useState("");
-  const [purchaseDate, setPurchaseDate] = useState(new Date().toISOString().slice(0, 10));
-  const [items, setItems] = useState<LineItem[]>([emptyItem()]);
+  const [supplierId, setSupplierId] = useState(editingPurchase?.supplierId ?? "");
+  const [invoiceNumber, setInvoiceNumber] = useState(editingPurchase?.invoiceNumber ?? "");
+  const [purchaseDate, setPurchaseDate] = useState(
+    editingPurchase?.purchaseDate ?? new Date().toISOString().slice(0, 10),
+  );
+  const [items, setItems] = useState<LineItem[]>(editingPurchase?.items ?? [emptyItem()]);
   const [isPending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const [medicineList, setMedicineList] = useState(medicines);
@@ -133,26 +145,46 @@ export function NewPurchaseForm({
       return;
     }
 
+    // An existing line's batch may have legitimately expired since the
+    // purchase was first recorded — only block genuinely new expiry dates.
     const today = new Date().toISOString().slice(0, 10);
-    if (parsedItems.some((item) => item.expiryDate < today)) {
+    if (!editingPurchase && parsedItems.some((item) => item.expiryDate < today)) {
       setError("errorExpiredBatch");
       return;
     }
 
     startTransition(async () => {
-      const result = await createPurchase({
-        supplierId: Number(supplierId),
-        invoiceNumber: invoiceNumber.trim(),
-        purchaseDate,
-        items: parsedItems,
-      });
+      const result = editingPurchase
+        ? await updatePurchase({
+            purchaseId: editingPurchase.id,
+            supplierId: Number(supplierId),
+            invoiceNumber: invoiceNumber.trim(),
+            purchaseDate,
+            items: parsedItems,
+          })
+        : await createPurchase({
+            supplierId: Number(supplierId),
+            invoiceNumber: invoiceNumber.trim(),
+            purchaseDate,
+            items: parsedItems,
+          });
 
       if (result.error) {
-        toast.error(result.error === "expiredBatch" ? t("errorExpiredBatch") : t("errorSaveFailed"));
+        if (result.error === "expiredBatch") {
+          toast.error(t("errorExpiredBatch"));
+        } else if (result.error === "stockAlreadySold") {
+          toast.error(
+            "medicineName" in result && result.medicineName
+              ? t("errorStockAlreadySoldNamed", { medicine: result.medicineName })
+              : t("errorStockAlreadySold"),
+          );
+        } else {
+          toast.error(t("errorSaveFailed"));
+        }
         return;
       }
 
-      toast.success(t("purchaseSaved"));
+      toast.success(editingPurchase ? t("purchaseUpdated") : t("purchaseSaved"));
       router.push("/dashboard/purchases");
     });
   }
@@ -223,7 +255,7 @@ export function NewPurchaseForm({
           {items.map((item) => (
             <div
               key={item.key}
-              className="grid grid-cols-1 items-end gap-3 rounded-2xl border border-white/70 bg-white/55 p-3 sm:grid-cols-7"
+              className="grid grid-cols-1 items-end gap-3 rounded-lg border border-border bg-muted/40 p-3 sm:grid-cols-6"
             >
               <div className="flex flex-col gap-1 sm:col-span-2">
                 <Label className="text-xs">{t("medicine")}</Label>
@@ -273,7 +305,7 @@ export function NewPurchaseForm({
                 <Label className="text-xs">{t("expiryDate")}</Label>
                 <Input
                   type="date"
-                  min={new Date().toISOString().slice(0, 10)}
+                  min={editingPurchase ? undefined : new Date().toISOString().slice(0, 10)}
                   value={item.expiryDate}
                   required
                   onChange={(event) => updateItem(item.key, { expiryDate: event.target.value })}
@@ -281,19 +313,22 @@ export function NewPurchaseForm({
               </div>
 
               <div className="flex flex-col gap-1">
-                <Label className="text-xs">{t("quantity")}</Label>
+                <div className="flex items-center justify-between gap-1">
+                  <Label className="text-xs">{t("quantity")}</Label>
+                  {getMedicineUnitLabel(item.medicineId) ? (
+                    <span className="truncate text-[10px] text-muted-foreground">
+                      {getMedicineUnitLabel(item.medicineId)}
+                    </span>
+                  ) : null}
+                </div>
                 <Input
                   type="number"
                   min="1"
+                  step="1"
                   inputMode="numeric"
                   value={item.quantity}
                   onChange={(event) => updateItem(item.key, { quantity: event.target.value })}
                 />
-                {getMedicineUnitLabel(item.medicineId) ? (
-                  <span className="text-xs text-muted-foreground">
-                    {getMedicineUnitLabel(item.medicineId)}
-                  </span>
-                ) : null}
               </div>
 
               <div className="flex items-end gap-2">
@@ -320,7 +355,7 @@ export function NewPurchaseForm({
                 </Button>
               </div>
 
-              <div className="flex flex-col gap-1 sm:col-span-7 sm:items-end">
+              <div className="flex flex-col gap-1 sm:col-span-6 sm:items-end">
                 <span className="text-xs text-muted-foreground">{t("lineTotal")}</span>
                 <span className="text-sm font-medium">
                   {formatCurrency((Number(item.quantity) || 0) * (Number(item.unitCost) || 0))}
@@ -345,12 +380,16 @@ export function NewPurchaseForm({
           </p>
         ) : null}
 
-        <div className="flex items-center justify-between border-t pt-4">
-          <div className="text-lg font-semibold">
+        <div className="flex items-center justify-between border-t border-border pt-4">
+          <div className="font-heading text-lg font-bold">
             {t("total")}: {formatCurrency(total)}
           </div>
           <Button type="submit" disabled={isPending}>
-            {isPending ? tCommon("loading") : t("savePurchase")}
+            {isPending
+              ? tCommon("loading")
+              : editingPurchase
+                ? t("updatePurchase")
+                : t("savePurchase")}
           </Button>
         </div>
       </form>

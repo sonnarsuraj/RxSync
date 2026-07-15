@@ -31,15 +31,13 @@ export default async function SuppliersPage() {
   return (
     <div className="mx-auto flex w-full max-w-[1500px] flex-col gap-6">
       <PageIntro
-        eyebrow={t("eyebrow")}
         title={t("title")}
         description={t("subtitle")}
-        icon={<Truck className="h-5 w-5" />}
         action={canEdit ? <SupplierFormDialog trigger={<Button>{t("addSupplier")}</Button>} /> : null}
       />
 
-      <Card className="section-panel border-0">
-        <CardHeader className="soft-divider flex flex-row items-center justify-between pb-4">
+      <Card>
+        <CardHeader className="flex flex-row items-center justify-between border-b pb-4">
           <CardTitle className="text-base">{t("title")}</CardTitle>
         </CardHeader>
         <CardContent className="px-0">
@@ -72,8 +70,8 @@ export default async function SuppliersPage() {
             </Table>
           ) : (
             <div className="flex flex-col items-center justify-center gap-4 px-4 py-16 text-center">
-              <div className="flex h-20 w-20 items-center justify-center rounded-full border border-white/70 bg-white/75 shadow-inner">
-                <Truck className="h-10 w-10 text-primary/80" />
+              <div className="flex h-20 w-20 items-center justify-center rounded-full bg-muted">
+                <Truck className="h-10 w-10 text-muted-foreground" />
               </div>
               <p className="max-w-sm text-sm text-muted-foreground">{t("noSuppliersYet")}</p>
             </div>

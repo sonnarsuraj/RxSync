@@ -1,22 +1,12 @@
 import { notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
-import { CreditCard, MapPin, Phone, UserRound } from "lucide-react";
 import { CustomerFormDialog } from "../customer-form-dialog";
 import { RecordPaymentDialog } from "../record-payment-dialog";
 import { PageIntro } from "@/components/page-intro";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
 import { createClient } from "@/lib/supabase/server";
-import { formatCurrency, formatDateTime, formatOptionalText } from "@/lib/utils";
+import { cn, formatCurrency, formatDateTime, formatOptionalText } from "@/lib/utils";
 
 export default async function CustomerDetailPage({
   params,
@@ -43,102 +33,83 @@ export default async function CustomerDetailPage({
 
   if (!customer) notFound();
 
+  const hasBalance = customer.credit_balance > 0;
+
   return (
-    <div className="flex flex-col gap-6">
-      <PageIntro
-        eyebrow={t("detailEyebrow")}
-        title={customer.name}
-        description={t("detailSubtitle")}
-        icon={<UserRound className="h-5 w-5" />}
-        action={
-          <div className="flex flex-col gap-3 sm:flex-row">
+    <div className="flex flex-col gap-3.5">
+      <PageIntro title={customer.name} />
+
+      <Card>
+        <CardContent className="flex flex-wrap items-center gap-4 pt-1">
+          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-secondary font-heading text-lg font-bold text-primary">
+            {customer.name[0]}
+          </div>
+          <div className="min-w-[140px] flex-1">
+            <p className="font-heading text-lg font-bold">{customer.name}</p>
+            <p className="text-xs text-muted-foreground">{formatOptionalText(customer.phone)}</p>
+            {customer.address ? (
+              <p className="mt-0.5 text-xs text-muted-foreground">{customer.address}</p>
+            ) : null}
+          </div>
+          <div className="text-right">
+            <p className="text-[11px] text-muted-foreground">{t("creditBalance")}</p>
+            <p
+              className={cn(
+                "font-heading text-2xl font-bold",
+                hasBalance ? "text-warning" : "text-success",
+              )}
+            >
+              {formatCurrency(customer.credit_balance)}
+            </p>
+          </div>
+          <div className="flex w-full gap-2 sm:w-auto">
             <CustomerFormDialog
               customer={customer}
-              trigger={<Button variant="outline">{t("editCustomer")}</Button>}
+              trigger={
+                <Button variant="outline" className="flex-1 sm:flex-none">
+                  {t("editCustomer")}
+                </Button>
+              }
             />
             <RecordPaymentDialog
               customerId={customer.id}
-              trigger={<Button>{t("recordPayment")}</Button>}
+              trigger={<Button className="flex-1 sm:flex-none">{t("recordPayment")}</Button>}
             />
           </div>
-        }
-      />
+        </CardContent>
+      </Card>
 
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-        <Card className="section-panel border-0">
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-base">
-              <Phone className="h-4 w-4 text-primary" />
-              {t("phone")}
-            </CardTitle>
-          </CardHeader>
-          <CardContent>{formatOptionalText(customer.phone)}</CardContent>
-        </Card>
-        <Card className="section-panel border-0">
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-base">
-              <MapPin className="h-4 w-4 text-primary" />
-              {t("address")}
-            </CardTitle>
-          </CardHeader>
-          <CardContent>{formatOptionalText(customer.address)}</CardContent>
-        </Card>
-        <Card className="section-panel border-0">
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-base">
-              <CreditCard className="h-4 w-4 text-primary" />
-              {t("creditBalance")}
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            {customer.credit_balance > 0 ? (
-              <Badge variant="destructive" className="text-base">
-                {formatCurrency(customer.credit_balance)}
-              </Badge>
-            ) : (
-              <span className="font-medium">{formatCurrency(0)}</span>
-            )}
-          </CardContent>
-        </Card>
-      </div>
-
-      <Card className="section-panel border-0">
-        <CardHeader>
-          <CardTitle className="text-base">{t("ledgerTitle")}</CardTitle>
+      <Card className="gap-0 py-1.5">
+        <CardHeader className="pb-1">
+          <CardTitle className="text-sm">{t("ledgerTitle")}</CardTitle>
         </CardHeader>
-        <CardContent className="px-0">
+        <CardContent className="flex flex-col">
           {transactions && transactions.length > 0 ? (
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>{t("date")}</TableHead>
-                  <TableHead>{t("type")}</TableHead>
-                  <TableHead>{t("amount")}</TableHead>
-                  <TableHead>{t("note")}</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {transactions.map((transaction) => (
-                  <TableRow key={transaction.id}>
-                    <TableCell>{formatDateTime(transaction.created_at)}</TableCell>
-                    <TableCell>
+            transactions.map((transaction) => {
+              const isCredit = transaction.amount > 0;
+              return (
+                <div
+                  key={transaction.id}
+                  className="flex items-center justify-between gap-3 border-t border-dashed border-border py-2.5 first:border-t-0"
+                >
+                  <div className="min-w-0">
+                    <p className={cn("text-sm font-bold", isCredit ? "text-warning" : "text-success")}>
                       {transaction.type === "sale_credit" ? t("typeSaleCredit") : t("typePayment")}
-                    </TableCell>
-                    <TableCell
-                      className={
-                        transaction.amount > 0 ? "font-medium text-destructive" : "font-medium text-success"
-                      }
-                    >
-                      {transaction.amount > 0 ? "+" : ""}
-                      {formatCurrency(transaction.amount)}
-                    </TableCell>
-                    <TableCell>{formatOptionalText(transaction.note, t("noNote"))}</TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
+                    </p>
+                    <p className="truncate text-[10.5px] text-muted-foreground">
+                      {formatDateTime(transaction.created_at)} ·{" "}
+                      {formatOptionalText(transaction.note, t("noNote"))}
+                    </p>
+                  </div>
+                  <span className={cn("shrink-0 font-bold", isCredit ? "text-warning" : "text-success")}>
+                    {isCredit ? "+" : "−"}
+                    {formatCurrency(Math.abs(transaction.amount))}
+                  </span>
+                </div>
+              );
+            })
           ) : (
-            <div className="px-6 pb-6 text-sm text-muted-foreground">{t("noTransactionsYet")}</div>
+            <p className="py-6 text-center text-sm text-muted-foreground">{t("noTransactionsYet")}</p>
           )}
         </CardContent>
       </Card>

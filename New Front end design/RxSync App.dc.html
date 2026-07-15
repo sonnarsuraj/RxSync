@@ -1,0 +1,1072 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet data-dc-atomics>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,500;12..96,600;12..96,700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#f7f1e6;font-family:system-ui,sans-serif}
+a{color:#4b7355;text-decoration:none}a:hover{color:#3a5a42;text-decoration:underline}
+input,select,button,textarea{font-family:inherit}
+input:focus,select:focus,textarea:focus{outline:2px solid #4b7355;outline-offset:-1px}
+::placeholder{color:#a5977c}
+@keyframes toastin{from{opacity:0;transform:translate(-50%,10px)}to{opacity:1;transform:translate(-50%,0)}}
+</style>
+</helmet>
+
+<div style="height:100vh;display:flex;flex-direction:column;background:#f7f1e6;color:#33291c;font-family:system-ui,sans-serif;overflow:hidden">
+
+<sc-if value="{{ isLogin }}" hint-placeholder-val="{{ true }}">
+<div data-screen-label="Login" style="flex:1;display:flex;align-items:center;justify-content:center;padding:24px">
+  <div style="width:100%;max-width:400px;display:flex;flex-direction:column;gap:22px">
+    <div style="display:flex;flex-direction:column;align-items:center;gap:10px;text-align:center">
+      <div style="width:52px;height:52px;border-radius:50%;background:#4b7355;color:#fff8ea;display:flex;align-items:center;justify-content:center;font-family:'Bricolage Grotesque',serif;font-size:22px;font-weight:700">Rx</div>
+      <div style="font-family:'Bricolage Grotesque',serif;font-size:28px;font-weight:700">RxSync</div>
+      <div style="font-size:13px;color:#7d7059;max-width:280px">Inventory, billing &amp; udhaar for your pharmacy — in your language.</div>
+    </div>
+    <div style="background:#fffdf7;border:1px solid #e2d6bd;border-radius:16px;padding:22px;display:flex;flex-direction:column;gap:12px;box-shadow:0 2px 8px rgba(51,41,28,.05)">
+      <div><div style="font-size:12px;font-weight:600;color:#7d7059;margin-bottom:5px">Email</div><input value="{{ loginEmail }}" onInput="{{ setLoginEmail }}" style="width:100%;box-sizing:border-box;border:1px solid #e2d6bd;border-radius:10px;padding:11px 12px;font-size:14px;background:#f7f1e6;color:#33291c" placeholder="you@pharmacy.in"></div>
+      <div><div style="font-size:12px;font-weight:600;color:#7d7059;margin-bottom:5px">Password</div><input type="password" defaultValue="••••••••" style="width:100%;box-sizing:border-box;border:1px solid #e2d6bd;border-radius:10px;padding:11px 12px;font-size:14px;background:#f7f1e6;color:#33291c"></div>
+      <button onClick="{{ signInOwner }}" style="border:none;cursor:pointer;background:#4b7355;color:#fff8ea;border-radius:11px;padding:13px 0;font-size:14.5px;font-weight:700;box-shadow:0 3px 0 #3a5a42;margin-top:4px">Sign in</button>
+      <div style="font-size:11px;color:#a5977c;text-align:center">No self-service sign-up — logins are provisioned by your platform admin.</div>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:8px;align-items:center">
+      <div style="font-size:11px;font-weight:700;color:#a5977c;letter-spacing:.07em;text-transform:uppercase">Demo — sign in as</div>
+      <div style="display:flex;gap:8px">
+        <button onClick="{{ signInOwner }}" style="cursor:pointer;background:#fffdf7;border:1px solid #e2d6bd;border-radius:20px;padding:8px 16px;font-size:12.5px;font-weight:600;color:#4b7355">Store owner</button>
+        <button onClick="{{ signInAdmin }}" style="cursor:pointer;background:#fffdf7;border:1px solid #e2d6bd;border-radius:20px;padding:8px 16px;font-size:12.5px;font-weight:600;color:#4b7355">Platform admin</button>
+      </div>
+    </div>
+  </div>
+</div>
+</sc-if>
+
+<sc-if value="{{ inApp }}" hint-placeholder-val="{{ false }}">
+<div style="flex:1;display:flex;min-height:0">
+
+<sc-if value="{{ showSide }}" hint-placeholder-val="{{ false }}">
+<div style="width:208px;flex:none;background:#f1e9d9;border-right:1px solid #e2d6bd;display:flex;flex-direction:column;padding:16px 12px 14px">
+  <div style="display:flex;align-items:center;gap:10px;padding:0 8px 14px">
+    <div style="width:32px;height:32px;flex:none;border-radius:50%;background:#4b7355;color:#fff8ea;display:flex;align-items:center;justify-content:center;font-family:'Bricolage Grotesque',serif;font-size:14px;font-weight:700">Rx</div>
+    <div><div style="font-family:'Bricolage Grotesque',serif;font-size:16px;font-weight:700">RxSync</div><div style="font-size:10.5px;color:#7d7059">{{ brandSub }}</div></div>
+  </div>
+  <div style="display:flex;flex-direction:column;gap:2px;font-size:13.5px">
+    <sc-for list="{{ navItems }}" as="n" hint-placeholder-count="8">
+      <div onClick="{{ n.go }}" style="{{ n.style }}">{{ n.label }}</div>
+    </sc-for>
+  </div>
+  <div style="margin-top:auto;padding:12px 8px 0;border-top:1px solid #e2d6bd;display:flex;flex-direction:column;gap:8px">
+    <div style="display:flex;align-items:center;gap:8px">
+      <div style="width:28px;height:28px;flex:none;border-radius:50%;background:#e7dcc4;color:#4b7355;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700">{{ userInitial }}</div>
+      <div style="min-width:0"><div style="font-size:12px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ userName }}</div><div style="font-size:10px;color:#7d7059">{{ roleLabel }}</div></div>
+    </div>
+    <button onClick="{{ signOut }}" style="cursor:pointer;background:none;border:1px solid #e2d6bd;border-radius:8px;padding:6px 0;font-size:11.5px;font-weight:600;color:#7d7059">Sign out</button>
+  </div>
+</div>
+</sc-if>
+
+<div style="flex:1;display:flex;flex-direction:column;min-width:0">
+  <div style="flex:none;display:flex;align-items:center;gap:12px;padding:14px 20px;border-bottom:1px solid #e2d6bd;background:#f7f1e6">
+    <div style="font-family:'Bricolage Grotesque',serif;font-size:19px;font-weight:700">{{ screenTitle }}</div>
+    <div style="margin-left:auto;font-size:12px;color:#7d7059">Tue 14 Jul</div>
+    <div style="width:32px;height:32px;border-radius:50%;background:#fffdf7;border:1px solid #e2d6bd;display:flex;align-items:center;justify-content:center"><div style="width:10px;height:10px;border:1.5px solid #7d7059;border-radius:50% 50% 3px 3px"></div></div>
+  </div>
+
+  <div style="flex:1;overflow:auto;min-height:0">
+  <div style="max-width:1140px;margin:0 auto;padding:18px 18px 90px;display:flex;flex-direction:column;gap:14px">
+
+  <sc-if value="{{ isDash }}" hint-placeholder-val="{{ false }}">
+  <div data-screen-label="Dashboard" style="display:flex;flex-direction:column;gap:14px">
+    <div style="display:flex;align-items:flex-end;justify-content:space-between;flex-wrap:wrap;gap:10px">
+      <div><div style="font-size:13px;color:#7d7059">{{ greeting }}</div><div style="font-family:'Bricolage Grotesque',serif;font-size:24px;font-weight:700">{{ userName }}</div></div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button onClick="{{ goBilling }}" style="cursor:pointer;border:none;background:#4b7355;color:#fff8ea;border-radius:10px;padding:10px 16px;font-size:13px;font-weight:700;box-shadow:0 2px 0 #3a5a42">+ New sale</button>
+        <button onClick="{{ openMedModal }}" style="cursor:pointer;background:#fffdf7;border:1px solid #e2d6bd;border-radius:10px;padding:10px 16px;font-size:13px;font-weight:600;color:#4b7355">Add medicine</button>
+        <button onClick="{{ goNewPurchase }}" style="cursor:pointer;background:#fffdf7;border:1px solid #e2d6bd;border-radius:10px;padding:10px 16px;font-size:13px;font-weight:600;color:#4b7355">Record purchase</button>
+      </div>
+    </div>
+    <sc-if value="{{ attention }}" hint-placeholder-val="{{ false }}">
+    <div onClick="{{ goReports }}" style="cursor:pointer;background:#f3e6c8;border:1px solid #e4d1a4;border-radius:12px;padding:12px 16px;display:flex;align-items:center;gap:10px">
+      <div style="width:8px;height:8px;flex:none;border-radius:50%;background:#8a5a12"></div>
+      <div style="flex:1;font-size:13px;color:#6b4610"><b>Needs attention</b> — {{ attentionMsg }}</div>
+      <div style="font-size:12.5px;font-weight:700;color:#8a5a12;flex:none">View report →</div>
+    </div>
+    </sc-if>
+    <sc-if value="{{ showChecklist }}" hint-placeholder-val="{{ false }}">
+    <div style="background:#fffdf7;border:1px solid #e2d6bd;border-radius:14px;padding:16px">
+      <div style="font-size:13.5px;font-weight:700;margin-bottom:10px">Getting started</div>
+      <div style="display:flex;flex-direction:column;gap:8px">
+        <sc-for list="{{ checklist }}" as="c" hint-placeholder-count="4">
+          <div style="display:flex;align-items:center;gap:10px;font-size:13px"><div style="{{ c.dotStyle }}">✓</div><div style="{{ c.txtStyle }}">{{ c.label }}</div></div>
+        </sc-for>
+      </div>
+    </div>
+    </sc-if>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px">
+      <div style="background:#fffdf7;border:1px solid #e2d6bd;border-radius:14px;padding:14px 16px"><div style="font-size:11.5px;color:#7d7059">Today's sales</div><div style="font-family:'Bricolage Grotesque',serif;font-size:23px;font-weight:700;margin-top:3px">{{ todayTotalF }}</div><div style="font-size:11px;color:#4b7355;font-weight:600;margin-top:2px">{{ todayCount }} sales</div></div>
+      <div onClick="{{ goReportsLow }}" style="cursor:pointer;background:#fffdf7;border:1px solid #e2d6bd;border-radius:14px;padding:14px 16px"><div style="font-size:11.5px;color:#7d7059">Low stock</div><div style="font-family:'Bricolage Grotesque',serif;font-size:23px;font-weight:700;margin-top:3px;color:#8a5a12">{{ lowCount }}</div><div style="font-size:11px;color:#7d7059;margin-top:2px">at reorder level</div></div>
+      <div onClick="{{ goReportsExp }}" style="cursor:pointer;background:#fffdf7;border:1px solid #e2d6bd;border-radius:14px;padding:14px 16px"><div style="font-size:11.5px;color:#7d7059">Expiring ≤ 30 days</div><div style="font-family:'Bricolage Grotesque',serif;font-size:23px;font-weight:700;margin-top:3px;color:#8a5a12">{{ expCount }}</div><div style="font-size:11px;color:#7d7059;margin-top:2px">batches</div></div>
+      <div onClick="{{ goCustomers }}" style="cursor:pointer;background:#fffdf7;border:1px solid #e2d6bd;border-radius:14px;padding:14px 16px"><div style="font-size:11.5px;color:#7d7059">Credit outstanding</div><div style="font-family:'Bricolage Grotesque',serif;font-size:23px;font-weight:700;margin-top:3px">{{ creditTotalF }}</div><div style="font-size:11px;color:#7d7059;margin-top:2px">{{ creditCount }} customers</div></div>
+    </div>
+    <div style="display:flex;gap:12px;flex-wrap:wrap">
+      <div style="flex:1 1 340px;background:#fffdf7;border:1px solid #e2d6bd;border-radius:14px;padding:16px">
+        <div style="font-size:13px;font-weight:700;margin-bottom:12px">Last 7 days</div>
+        <div style="display:flex;align-items:flex-end;gap:8px;height:110px">
+          <sc-for list="{{ bars }}" as="b" hint-placeholder-count="7">
+            <div style="flex:1;display:flex;flex-direction:column;justify-content:flex-end;height:100%"><div style="background:{{ b.color }};border-radius:5px 5px 0 0;height:{{ b.h }}%"></div></div>
+          </sc-for>
+        </div>
+        <div style="display:flex;gap:8px;margin-top:6px">
+          <sc-for list="{{ bars }}" as="b" hint-placeholder-count="7"><div style="flex:1;text-align:center;font-size:10px;color:{{ b.lcolor }};font-weight:{{ b.lweight }}">{{ b.label }}</div></sc-for>
+        </div>
+      </div>
+      <div style="flex:1 1 300px;background:#fffdf7;border:1px solid #e2d6bd;border-radius:14px;padding:6px 16px">
+        <div style="font-size:13px;font-weight:700;padding:12px 0 4px">Recent sales</div>
+        <sc-for list="{{ recent }}" as="s" hint-placeholder-count="4">
+          <div style="display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-top:1px dashed #dccfb2">
+            <div><div style="font-size:13px;font-weight:600">{{ s.cust }}</div><div style="font-size:10.5px;color:#7d7059">{{ s.meta }}</div></div>
+            <div style="font-size:13.5px;font-weight:700">{{ s.amtF }}</div>
+          </div>
+        </sc-for>
+      </div>
+    </div>
+    <div style="display:flex;gap:12px;flex-wrap:wrap">
+      <div style="flex:1 1 320px;background:#fffdf7;border:1px solid #e2d6bd;border-radius:14px;padding:6px 16px 12px">
+        <div style="display:flex;justify-content:space-between;align-items:center;padding:12px 0 4px"><div style="font-size:13px;font-weight:700">Low stock</div><div style="font-size:11px;color:#a5977c">stock / reorder level</div></div>
+        <sc-for list="{{ lowList }}" as="m" hint-placeholder-count="3">
+          <div style="display:flex;justify-content:space-between;align-items:center;padding:9px 0;border-top:1px dashed #dccfb2;gap:10px">
+            <div style="min-width:0"><div style="font-size:13px;font-weight:600">{{ m.name }}</div><div style="font-size:10.5px;color:#7d7059">{{ m.stockLine }}</div></div>
+            <button onClick="{{ m.restock }}" style="cursor:pointer;flex:none;background:#f1e9d9;border:1px solid #e2d6bd;border-radius:8px;padding:6px 12px;font-size:11.5px;font-weight:700;color:#4b7355">Restock</button>
+          </div>
+        </sc-for>
+      </div>
+      <div style="flex:1 1 320px;background:#fffdf7;border:1px solid #e2d6bd;border-radius:14px;padding:6px 16px 12px">
+        <div style="display:flex;justify-content:space-between;align-items:center;padding:12px 0 4px"><div style="font-size:13px;font-weight:700">Expiring soon</div><div style="font-size:11px;color:#a5977c">next 30 days</div></div>
+        <sc-for list="{{ expList }}" as="e" hint-placeholder-count="3">
+          <div style="display:flex;justify-content:space-between;align-items:center;padding:9px 0;border-top:1px dashed #dccfb2;gap:10px">
+            <div style="min-width:0"><div style="font-size:13px;font-weight:600">{{ e.name }}</div><div style="font-size:10.5px;color:#7d7059">{{ e.meta }}</div></div>
+            <div style="{{ e.chipStyle }}">{{ e.daysLabel }}</div>
+          </div>
+        </sc-for>
+      </div>
+    </div>
+  </div>
+  </sc-if>
+
+  <sc-if value="{{ isBill }}" hint-placeholder-val="{{ false }}">
+  <div data-screen-label="Billing" style="display:flex;gap:14px;flex-wrap:wrap;align-items:flex-start">
+    <div style="flex:2 1 420px;display:flex;flex-direction:column;gap:10px;min-width:0">
+      <div style="display:flex;gap:8px;position:relative">
+        <input value="{{ billQ }}" onInput="{{ setBillQ }}" placeholder="Search medicine by name or generic…" style="flex:1;min-width:0;border:1px solid #e2d6bd;border-radius:12px;padding:12px 14px;font-size:14px;background:#fffdf7;color:#33291c">
+        <button onClick="{{ scan }}" style="cursor:pointer;flex:none;background:#fffdf7;border:1px solid #e2d6bd;border-radius:12px;padding:0 16px;font-size:13px;font-weight:700;color:#4b7355">Scan</button>
+        <sc-if value="{{ hasResults }}" hint-placeholder-val="{{ false }}">
+        <div style="position:absolute;top:50px;left:0;right:0;z-index:30;background:#fffdf7;border:1px solid #e2d6bd;border-radius:12px;box-shadow:0 8px 24px rgba(51,41,28,.14);overflow:hidden;max-height:280px;overflow-y:auto">
+          <sc-for list="{{ billResults }}" as="r" hint-placeholder-count="3">
+            <div onClick="{{ r.add }}" style="{{ r.style }}">
+              <div style="flex:1;min-width:0"><div style="font-size:13.5px;font-weight:600">{{ r.name }} <span style="font-weight:400;color:#7d7059">{{ r.generic }}</span></div><div style="font-size:11px;color:#7d7059;margin-top:1px">{{ r.meta }}</div></div>
+              <div style="{{ r.stockStyle }}">{{ r.stockLabel }}</div>
+            </div>
+          </sc-for>
+        </div>
+        </sc-if>
+      </div>
+      <div style="background:#fffdf7;border:1px solid #e2d6bd;border-radius:14px;padding:4px 16px;min-height:220px;display:flex;flex-direction:column">
+        <div style="display:flex;gap:10px;padding:11px 0 9px;font-size:10.5px;font-weight:700;color:#a5977c;text-transform:uppercase;letter-spacing:.07em;border-bottom:1.5px solid #33291c"><div style="flex:1">Item</div><div style="width:92px;text-align:center">Qty</div><div style="width:82px;text-align:right">Amount</div><div style="width:24px"></div></div>
+        <sc-if value="{{ cartEmpty }}" hint-placeholder-val="{{ true }}">
+          <div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;padding:30px 0;color:#a5977c">
+            <div style="width:38px;height:38px;border-radius:50%;border:2px dashed #dccfb2"></div>
+            <div style="font-size:13px">Cart is empty — search or scan to add items</div>
+          </div>
+        </sc-if>
+        <sc-for list="{{ cartL }}" as="c" hint-placeholder-count="0">
+          <div style="display:flex;align-items:center;gap:10px;padding:11px 0;border-bottom:1px dashed #dccfb2">
+            <div style="flex:1;min-width:0">
+              <div style="font-size:13.5px;font-weight:600;display:flex;align-items:center;gap:6px;flex-wrap:wrap">{{ c.name }}<sc-if value="{{ c.rx }}" hint-placeholder-val="{{ false }}"><span style="font-size:9.5px;font-weight:700;color:#8a5a12;background:#f3e6c8;border-radius:6px;padding:2px 6px">Rx</span></sc-if></div>
+              <div style="font-size:11px;color:#7d7059;margin-top:2px">{{ c.meta }}</div>
+            </div>
+            <div style="width:92px;flex:none;display:flex;align-items:center;border:1px solid #e2d6bd;border-radius:9px;background:#f7f1e6;overflow:hidden">
+              <button onClick="{{ c.dec }}" style="cursor:pointer;border:none;background:none;width:28px;padding:6px 0;color:#4b7355;font-weight:700;font-size:14px">−</button>
+              <div style="flex:1;text-align:center;padding:6px 0;font-size:13px;font-weight:700;background:#fffdf7">{{ c.qty }}</div>
+              <button onClick="{{ c.inc }}" style="{{ c.incStyle }}">+</button>
+            </div>
+            <div style="width:82px;text-align:right;font-size:13.5px;font-weight:700;flex:none">{{ c.amtF }}</div>
+            <button onClick="{{ c.rm }}" style="cursor:pointer;border:none;background:none;width:24px;color:#a5977c;font-size:15px;flex:none">×</button>
+          </div>
+        </sc-for>
+        <sc-if value="{{ hasRx }}" hint-placeholder-val="{{ false }}">
+          <div style="display:flex;align-items:center;gap:10px;background:#f3e6c8;border:1px solid #e4d1a4;border-radius:10px;padding:9px 12px;margin:12px 0;flex-wrap:wrap">
+            <div style="font-size:10.5px;font-weight:700;color:#8a5a12;flex:none">Rx NOTE</div>
+            <input value="{{ rxNote }}" onInput="{{ setRxNote }}" placeholder="Doctor / prescription reference — required" style="flex:1;min-width:160px;background:#fffdf7;border:1px solid #e4d1a4;border-radius:8px;padding:7px 10px;font-size:12.5px;color:#33291c">
+          </div>
+        </sc-if>
+        <div style="font-size:11px;color:#a5977c;padding:10px 0 12px;margin-top:auto">FEFO — items are billed from their soonest-expiring batch automatically.</div>
+      </div>
+    </div>
+    <div style="flex:1 1 280px;background:#fffdf7;border:1px solid #e2d6bd;border-radius:14px;padding:16px;display:flex;flex-direction:column;gap:12px;max-width:420px">
+      <div>
+        <div style="font-size:10.5px;font-weight:700;color:#a5977c;text-transform:uppercase;letter-spacing:.07em;margin-bottom:6px">Customer</div>
+        <div style="display:flex;gap:8px">
+          <select value="{{ custSel }}" onChange="{{ setCust }}" style="flex:1;min-width:0;border:1px solid #e2d6bd;border-radius:10px;padding:9px 10px;font-size:13px;font-weight:600;background:#f7f1e6;color:#33291c">
+            <option value="0">Walk-in</option>
+            <sc-for list="{{ custOptions }}" as="o" hint-placeholder-count="3"><option value="{{ o.id }}">{{ o.name }}</option></sc-for>
+          </select>
+          <button onClick="{{ openCustModal }}" style="cursor:pointer;flex:none;background:none;border:1px dashed #c4b493;border-radius:10px;padding:0 12px;font-size:12.5px;color:#4b7355;font-weight:600">+ New</button>
+        </div>
+      </div>
+      <div style="border-top:1px dashed #dccfb2;padding-top:11px;display:flex;flex-direction:column;gap:7px;font-size:13px">
+        <div style="display:flex;justify-content:space-between;color:#7d7059">Subtotal <span style="color:#33291c;font-weight:600">{{ subtotalF }}</span></div>
+        <div style="display:flex;justify-content:space-between;color:#7d7059">CGST <span style="color:#33291c;font-weight:600">{{ cgstF }}</span></div>
+        <div style="display:flex;justify-content:space-between;color:#7d7059">SGST <span style="color:#33291c;font-weight:600">{{ sgstF }}</span></div>
+        <div style="display:flex;justify-content:space-between;align-items:center;color:#7d7059">Discount <input type="number" min="0" value="{{ discount }}" onInput="{{ setDiscount }}" placeholder="0" style="border:1px solid #e2d6bd;border-radius:8px;padding:6px 10px;font-size:12.5px;color:#33291c;width:84px;text-align:right;background:#f7f1e6"></div>
+      </div>
+      <div style="border-top:1.5px solid #33291c;padding-top:11px;display:flex;justify-content:space-between;align-items:baseline"><span style="font-size:13px;font-weight:600;color:#7d7059">Total</span><span style="font-family:'Bricolage Grotesque',serif;font-size:27px;font-weight:700">{{ totalF }}</span></div>
+      <div>
+        <div style="font-size:10.5px;font-weight:700;color:#a5977c;text-transform:uppercase;letter-spacing:.07em;margin-bottom:6px">Payment</div>
+        <div style="display:grid;grid-template-columns:1fr 1fr 1fr 1fr;gap:6px;font-size:12px;font-weight:600;text-align:center">
+          <sc-for list="{{ payModes }}" as="p" hint-placeholder-count="4"><button onClick="{{ p.set }}" style="{{ p.style }}">{{ p.label }}</button></sc-for>
+        </div>
+      </div>
+      <div>
+        <div style="display:flex;justify-content:space-between;font-size:12px;color:#7d7059;margin-bottom:5px">Amount paid <span style="font-size:10.5px;color:#a5977c">auto-fills to total</span></div>
+        <input type="number" min="0" value="{{ paidStr }}" onInput="{{ setPaid }}" style="width:100%;box-sizing:border-box;border:1px solid #e2d6bd;border-radius:10px;padding:10px 12px;font-size:15px;font-weight:700;background:#f7f1e6;color:#33291c">
+        <sc-if value="{{ hasShortfall }}" hint-placeholder-val="{{ false }}"><div style="font-size:11.5px;color:#8a5a12;margin-top:6px;background:#f3e6c8;border-radius:8px;padding:7px 10px"><b>{{ shortfallF }}</b> will be added to the customer's credit (udhaar).</div></sc-if>
+        <sc-if value="{{ hasChange }}" hint-placeholder-val="{{ false }}"><div style="font-size:11.5px;color:#4b7355;margin-top:6px">Change to return: <b>{{ changeF }}</b></div></sc-if>
+      </div>
+      <button onClick="{{ complete }}" style="{{ completeStyle }}">Complete sale · {{ totalF }}</button>
+      <sc-if value="{{ hasBlock }}" hint-placeholder-val="{{ false }}"><div style="font-size:11.5px;color:#8a5a12;text-align:center;margin-top:-6px">{{ blockMsg }}</div></sc-if>
+    </div>
+  </div>
+  </sc-if>
+
+  <sc-if value="{{ isInv }}" hint-placeholder-val="{{ false }}">
+  <div data-screen-label="Inventory" style="display:flex;flex-direction:column;gap:10px">
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+      <input value="{{ invQ }}" onInput="{{ setInvQ }}" placeholder="Search catalog…" style="flex:1;min-width:200px;border:1px solid #e2d6bd;border-radius:12px;padding:11px 14px;font-size:13.5px;background:#fffdf7;color:#33291c">
+      <button onClick="{{ openMedModal }}" style="cursor:pointer;border:none;background:#4b7355;color:#fff8ea;border-radius:11px;padding:0 16px;font-size:13px;font-weight:700;box-shadow:0 2px 0 #3a5a42">+ Add medicine</button>
+    </div>
+    <div style="background:#fffdf7;border:1px solid #e2d6bd;border-radius:14px;padding:0 16px">
+      <sc-for list="{{ invRows }}" as="m" hint-placeholder-count="6">
+        <div style="border-top:1px dashed #dccfb2">
+        <div onClick="{{ m.toggle }}" style="cursor:pointer;display:flex;align-items:center;gap:10px;padding:12px 0;flex-wrap:wrap">
+          <div style="flex:1;min-width:180px">
+            <div style="font-size:13.5px;font-weight:600;display:flex;align-items:center;gap:6px;flex-wrap:wrap">{{ m.name }}
+              <sc-if value="{{ m.rx }}" hint-placeholder-val="{{ false }}"><span style="font-size:9.5px;font-weight:700;color:#8a5a12;background:#f3e6c8;border-radius:6px;padding:2px 6px">Rx</span></sc-if>
+              <sc-if value="{{ m.low }}" hint-placeholder-val="{{ false }}"><span style="font-size:9.5px;font-weight:700;color:#a03c22;background:#f6e3da;border-radius:6px;padding:2px 6px">LOW</span></sc-if>
+            </div>
+            <div style="font-size:11px;color:#7d7059;margin-top:2px">{{ m.sub }}</div>
+          </div>
+          <div style="width:110px;flex:none;text-align:right"><div style="font-size:14px;font-weight:700">{{ m.stockLabel }}</div><div style="font-size:10px;color:#a5977c">reorder at {{ m.reorder }}</div></div>
+          <div style="width:80px;flex:none;text-align:right;font-size:13px;font-weight:600">{{ m.priceF }}</div>
+          <div style="width:76px;flex:none;text-align:right;font-size:11.5px;color:#4b7355;font-weight:600">{{ m.batchToggle }}</div>
+        </div>
+        <sc-if value="{{ m.open }}" hint-placeholder-val="{{ false }}">
+          <div style="margin:0 0 12px;background:#f7f1e6;border:1px solid #e2d6bd;border-radius:10px;padding:4px 14px">
+            <sc-for list="{{ m.batches }}" as="b" hint-placeholder-count="2">
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding:9px 0;border-top:1px dashed #dccfb2;font-size:12px;flex-wrap:wrap">
+                <div style="font-weight:600">Batch {{ b.no }}</div>
+                <div style="color:#7d7059">Exp {{ b.exp }}</div>
+                <div style="{{ b.chipStyle }}">{{ b.daysLabel }}</div>
+                <div style="font-weight:700">{{ b.qty }} {{ m.unit }}</div>
+              </div>
+            </sc-for>
+          </div>
+        </sc-if>
+        </div>
+      </sc-for>
+    </div>
+  </div>
+  </sc-if>
+
+  <sc-if value="{{ isPur }}" hint-placeholder-val="{{ false }}">
+  <div data-screen-label="Purchases" style="display:flex;flex-direction:column;gap:12px">
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px">
+      <div style="background:#fffdf7;border:1px solid #e2d6bd;border-radius:14px;padding:13px 16px"><div style="font-size:11.5px;color:#7d7059">Total purchases</div><div style="font-family:'Bricolage Grotesque',serif;font-size:21px;font-weight:700;margin-top:2px">{{ purCount }}</div></div>
+      <div style="background:#fffdf7;border:1px solid #e2d6bd;border-radius:14px;padding:13px 16px"><div style="font-size:11.5px;color:#7d7059">Total spend</div><div style="font-family:'Bricolage Grotesque',serif;font-size:21px;font-weight:700;margin-top:2px">{{ purTotalF }}</div></div>
+      <div style="background:#fffdf7;border:1px solid #e2d6bd;border-radius:14px;padding:13px 16px"><div style="font-size:11.5px;color:#7d7059">This month</div><div style="font-family:'Bricolage Grotesque',serif;font-size:21px;font-weight:700;margin-top:2px">{{ purMonthF }}</div></div>
+    </div>
+    <sc-if value="{{ pfClosed }}" hint-placeholder-val="{{ true }}">
+      <button onClick="{{ openPf }}" style="cursor:pointer;align-self:flex-start;border:none;background:#4b7355;color:#fff8ea;border-radius:11px;padding:11px 18px;font-size:13px;font-weight:700;box-shadow:0 2px 0 #3a5a42">+ New purchase</button>
+    </sc-if>
+    <sc-if value="{{ pfOpen }}" hint-placeholder-val="{{ false }}">
+    <div style="background:#fffdf7;border:1px solid #e2d6bd;border-radius:14px;padding:16px;display:flex;flex-direction:column;gap:12px">
+      <div style="font-family:'Bricolage Grotesque',serif;font-size:16px;font-weight:700">New purchase</div>
+      <div style="display:flex;gap:10px;flex-wrap:wrap">
+        <div style="flex:2 1 200px"><div style="font-size:11px;font-weight:700;color:#a5977c;margin-bottom:4px">SUPPLIER</div>
+          <select value="{{ pfSupplier }}" onChange="{{ setPfSupplier }}" style="width:100%;border:1px solid #e2d6bd;border-radius:10px;padding:9px 10px;font-size:13px;background:#f7f1e6;color:#33291c">
+            <option value="">Select supplier…</option>
+            <sc-for list="{{ supOptions }}" as="o" hint-placeholder-count="3"><option value="{{ o.id }}">{{ o.name }}</option></sc-for>
+            <option value="__new">+ Add new supplier</option>
+          </select>
+        </div>
+        <div style="flex:1 1 130px"><div style="font-size:11px;font-weight:700;color:#a5977c;margin-bottom:4px">INVOICE #</div><input value="{{ pfInvoice }}" onInput="{{ setPfInvoice }}" placeholder="e.g. MH-88213" style="width:100%;box-sizing:border-box;border:1px solid #e2d6bd;border-radius:10px;padding:9px 10px;font-size:13px;background:#f7f1e6;color:#33291c"></div>
+        <div style="flex:1 1 130px"><div style="font-size:11px;font-weight:700;color:#a5977c;margin-bottom:4px">DATE</div><input type="date" value="{{ pfDate }}" onInput="{{ setPfDate }}" style="width:100%;box-sizing:border-box;border:1px solid #e2d6bd;border-radius:10px;padding:8px 10px;font-size:13px;background:#f7f1e6;color:#33291c"></div>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:8px">
+        <sc-for list="{{ pfLines }}" as="l" hint-placeholder-count="1">
+          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end;background:#f7f1e6;border:1px solid #e2d6bd;border-radius:10px;padding:10px">
+            <div style="flex:2 1 170px"><div style="font-size:10px;font-weight:700;color:#a5977c;margin-bottom:3px">MEDICINE</div>
+              <select value="{{ l.med }}" onChange="{{ l.setMed }}" style="width:100%;border:1px solid #e2d6bd;border-radius:8px;padding:8px;font-size:12.5px;background:#fffdf7;color:#33291c">
+                <option value="">Select…</option>
+                <sc-for list="{{ medOptions }}" as="o" hint-placeholder-count="5"><option value="{{ o.id }}">{{ o.name }}</option></sc-for>
+                <option value="__new">+ Add new medicine</option>
+              </select>
+            </div>
+            <div style="flex:1 1 100px"><div style="font-size:10px;font-weight:700;color:#a5977c;margin-bottom:3px">BATCH #</div><input value="{{ l.batch }}" onInput="{{ l.setBatch }}" placeholder="AB1234" style="width:100%;box-sizing:border-box;border:1px solid #e2d6bd;border-radius:8px;padding:8px;font-size:12.5px;background:#fffdf7;color:#33291c"></div>
+            <div style="flex:1 1 110px"><div style="font-size:10px;font-weight:700;color:#a5977c;margin-bottom:3px">EXPIRY</div><input type="month" value="{{ l.exp }}" onInput="{{ l.setExp }}" style="width:100%;box-sizing:border-box;border:1px solid #e2d6bd;border-radius:8px;padding:7px 8px;font-size:12.5px;background:#fffdf7;color:#33291c"></div>
+            <div style="flex:0 1 80px"><div style="font-size:10px;font-weight:700;color:#a5977c;margin-bottom:3px">QTY</div><input type="number" min="1" value="{{ l.qty }}" onInput="{{ l.setQty }}" style="width:100%;box-sizing:border-box;border:1px solid #e2d6bd;border-radius:8px;padding:8px;font-size:12.5px;background:#fffdf7;color:#33291c"></div>
+            <div style="flex:0 1 90px"><div style="font-size:10px;font-weight:700;color:#a5977c;margin-bottom:3px">UNIT COST ₹</div><input type="number" min="0" value="{{ l.cost }}" onInput="{{ l.setCost }}" style="width:100%;box-sizing:border-box;border:1px solid #e2d6bd;border-radius:8px;padding:8px;font-size:12.5px;background:#fffdf7;color:#33291c"></div>
+            <button onClick="{{ l.rm }}" style="cursor:pointer;border:none;background:none;color:#a5977c;font-size:16px;padding:8px 4px">×</button>
+          </div>
+        </sc-for>
+        <button onClick="{{ addPfLine }}" style="cursor:pointer;align-self:flex-start;background:none;border:1px dashed #c4b493;border-radius:9px;padding:8px 14px;font-size:12.5px;color:#4b7355;font-weight:600">+ Add line</button>
+      </div>
+      <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;border-top:1px dashed #dccfb2;padding-top:12px">
+        <div style="font-size:13px;color:#7d7059">Purchase total <b style="color:#33291c;font-size:15px">{{ pfTotalF }}</b></div>
+        <div style="margin-left:auto;display:flex;gap:8px">
+          <button onClick="{{ closePf }}" style="cursor:pointer;background:none;border:1px solid #e2d6bd;border-radius:10px;padding:10px 16px;font-size:13px;font-weight:600;color:#7d7059">Cancel</button>
+          <button onClick="{{ savePf }}" style="cursor:pointer;border:none;background:#4b7355;color:#fff8ea;border-radius:10px;padding:10px 18px;font-size:13px;font-weight:700;box-shadow:0 2px 0 #3a5a42">Save purchase</button>
+        </div>
+      </div>
+    </div>
+    </sc-if>
+    <div style="background:#fffdf7;border:1px solid #e2d6bd;border-radius:14px;padding:0 16px">
+      <div style="display:flex;gap:10px;padding:12px 0 9px;font-size:10.5px;font-weight:700;color:#a5977c;text-transform:uppercase;letter-spacing:.07em;border-bottom:1.5px solid #33291c"><div style="width:82px;flex:none">Date</div><div style="flex:1">Supplier</div><div style="width:100px">Invoice</div><div style="width:60px;text-align:center">Items</div><div style="width:90px;text-align:right">Total</div></div>
+      <sc-for list="{{ purRows }}" as="p" hint-placeholder-count="3">
+        <div style="display:flex;gap:10px;align-items:center;padding:12px 0;border-top:1px dashed #dccfb2;font-size:13px">
+          <div style="width:82px;flex:none;color:#7d7059">{{ p.date }}</div>
+          <div style="flex:1;font-weight:600;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">{{ p.supplier }}</div>
+          <div style="width:100px;color:#7d7059">{{ p.invoice }}</div>
+          <div style="width:60px;text-align:center;color:#7d7059">{{ p.items }}</div>
+          <div style="width:90px;text-align:right;font-weight:700">{{ p.totalF }}</div>
+        </div>
+      </sc-for>
+    </div>
+  </div>
+  </sc-if>
+
+  <sc-if value="{{ isCust }}" hint-placeholder-val="{{ false }}">
+  <div data-screen-label="Customers" style="display:flex;flex-direction:column;gap:12px">
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px">
+      <div style="background:#fffdf7;border:1px solid #e2d6bd;border-radius:14px;padding:13px 16px"><div style="font-size:11.5px;color:#7d7059">Customers</div><div style="font-family:'Bricolage Grotesque',serif;font-size:21px;font-weight:700;margin-top:2px">{{ custCountAll }}</div></div>
+      <div style="background:#fffdf7;border:1px solid #e2d6bd;border-radius:14px;padding:13px 16px"><div style="font-size:11.5px;color:#7d7059">Credit outstanding</div><div style="font-family:'Bricolage Grotesque',serif;font-size:21px;font-weight:700;margin-top:2px">{{ creditTotalF }}</div></div>
+      <div style="background:#fffdf7;border:1px solid #e2d6bd;border-radius:14px;padding:13px 16px"><div style="font-size:11.5px;color:#7d7059">Carrying balance</div><div style="font-family:'Bricolage Grotesque',serif;font-size:21px;font-weight:700;margin-top:2px">{{ creditCount }}</div></div>
+    </div>
+    <button onClick="{{ openCustModal }}" style="cursor:pointer;align-self:flex-start;border:none;background:#4b7355;color:#fff8ea;border-radius:11px;padding:11px 18px;font-size:13px;font-weight:700;box-shadow:0 2px 0 #3a5a42">+ Add customer</button>
+    <div style="background:#fffdf7;border:1px solid #e2d6bd;border-radius:14px;padding:0 16px">
+      <sc-for list="{{ custRows }}" as="c" hint-placeholder-count="5">
+        <div onClick="{{ c.open }}" style="cursor:pointer;display:flex;align-items:center;gap:12px;padding:13px 0;border-top:1px dashed #dccfb2">
+          <div style="width:34px;height:34px;flex:none;border-radius:50%;background:#e7dcc4;color:#4b7355;display:flex;align-items:center;justify-content:center;font-size:12.5px;font-weight:700">{{ c.initial }}</div>
+          <div style="flex:1;min-width:0"><div style="font-size:13.5px;font-weight:600">{{ c.name }}</div><div style="font-size:11px;color:#7d7059">{{ c.phone }}</div></div>
+          <div style="text-align:right"><div style="{{ c.balStyle }}">{{ c.balF }}</div><div style="font-size:10px;color:#a5977c">{{ c.balLabel }}</div></div>
+          <div style="color:#a5977c;font-size:14px">›</div>
+        </div>
+      </sc-for>
+    </div>
+  </div>
+  </sc-if>
+
+  <sc-if value="{{ isCustDetail }}" hint-placeholder-val="{{ false }}">
+  <div data-screen-label="Customer detail" style="display:flex;flex-direction:column;gap:12px">
+    <button onClick="{{ goCustomers }}" style="cursor:pointer;align-self:flex-start;background:none;border:none;color:#4b7355;font-size:13px;font-weight:600;padding:0">← All customers</button>
+    <div style="background:#fffdf7;border:1px solid #e2d6bd;border-radius:14px;padding:18px;display:flex;align-items:center;gap:14px;flex-wrap:wrap">
+      <div style="width:46px;height:46px;flex:none;border-radius:50%;background:#e7dcc4;color:#4b7355;display:flex;align-items:center;justify-content:center;font-size:17px;font-weight:700">{{ cdInitial }}</div>
+      <div style="flex:1;min-width:140px"><div style="font-family:'Bricolage Grotesque',serif;font-size:19px;font-weight:700">{{ cdName }}</div><div style="font-size:12px;color:#7d7059">{{ cdPhone }}</div></div>
+      <div style="text-align:right"><div style="font-size:11px;color:#7d7059">Outstanding</div><div style="{{ cdBalStyle }}">{{ cdBalF }}</div></div>
+    </div>
+    <div style="display:flex;gap:12px;flex-wrap:wrap;align-items:flex-start">
+      <div style="flex:1 1 300px;background:#fffdf7;border:1px solid #e2d6bd;border-radius:14px;padding:6px 16px">
+        <div style="font-size:13px;font-weight:700;padding:12px 0 4px">Credit ledger</div>
+        <sc-for list="{{ cdLedger }}" as="t" hint-placeholder-count="3">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 0;border-top:1px dashed #dccfb2">
+            <div style="min-width:0"><div style="{{ t.typeStyle }}">{{ t.typeLabel }}</div><div style="font-size:10.5px;color:#7d7059;margin-top:2px">{{ t.meta }}</div></div>
+            <div style="{{ t.amtStyle }}">{{ t.amtF }}</div>
+          </div>
+        </sc-for>
+      </div>
+      <div style="flex:1 1 240px;background:#fffdf7;border:1px solid #e2d6bd;border-radius:14px;padding:16px;display:flex;flex-direction:column;gap:10px;max-width:360px">
+        <div style="font-size:13px;font-weight:700">Record a payment</div>
+        <input type="number" min="0" value="{{ payAmt }}" onInput="{{ setPayAmt }}" placeholder="Amount ₹" style="border:1px solid #e2d6bd;border-radius:10px;padding:10px 12px;font-size:14px;background:#f7f1e6;color:#33291c">
+        <input value="{{ payNote }}" onInput="{{ setPayNote }}" placeholder="Note (optional)" style="border:1px solid #e2d6bd;border-radius:10px;padding:10px 12px;font-size:13px;background:#f7f1e6;color:#33291c">
+        <button onClick="{{ recPay }}" style="cursor:pointer;border:none;background:#4b7355;color:#fff8ea;border-radius:10px;padding:12px 0;font-size:13.5px;font-weight:700;box-shadow:0 2px 0 #3a5a42">Record payment</button>
+        <div style="font-size:11px;color:#a5977c">Reduces the outstanding balance and logs an entry in the ledger. Balances are never edited directly.</div>
+      </div>
+    </div>
+  </div>
+  </sc-if>
+
+  <sc-if value="{{ isSup }}" hint-placeholder-val="{{ false }}">
+  <div data-screen-label="Suppliers" style="display:flex;flex-direction:column;gap:12px">
+    <button onClick="{{ openSupModal }}" style="cursor:pointer;align-self:flex-start;border:none;background:#4b7355;color:#fff8ea;border-radius:11px;padding:11px 18px;font-size:13px;font-weight:700;box-shadow:0 2px 0 #3a5a42">+ Add supplier</button>
+    <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px">
+      <sc-for list="{{ supRows }}" as="s" hint-placeholder-count="4">
+        <div style="background:#fffdf7;border:1px solid #e2d6bd;border-radius:14px;padding:16px;display:flex;flex-direction:column;gap:8px">
+          <div style="font-size:14px;font-weight:700">{{ s.name }}</div>
+          <div style="font-size:12px;color:#7d7059">{{ s.contact }} · {{ s.phone }}</div>
+          <div style="font-size:11px;color:#a5977c">GSTIN {{ s.gstin }}</div>
+          <div style="display:flex;gap:8px;margin-top:4px">
+            <button onClick="{{ s.newPurchase }}" style="cursor:pointer;background:#f1e9d9;border:1px solid #e2d6bd;border-radius:8px;padding:6px 12px;font-size:11.5px;font-weight:700;color:#4b7355">New purchase</button>
+            <button onClick="{{ s.del }}" style="cursor:pointer;background:none;border:1px solid #e2d6bd;border-radius:8px;padding:6px 12px;font-size:11.5px;font-weight:600;color:#a03c22">Delete</button>
+          </div>
+        </div>
+      </sc-for>
+    </div>
+  </div>
+  </sc-if>
+
+  <sc-if value="{{ isRep }}" hint-placeholder-val="{{ false }}">
+  <div data-screen-label="Reports" style="display:flex;flex-direction:column;gap:12px">
+    <div style="display:flex;gap:6px;flex-wrap:wrap">
+      <sc-for list="{{ repTabs }}" as="t" hint-placeholder-count="3"><button onClick="{{ t.set }}" style="{{ t.style }}">{{ t.label }}</button></sc-for>
+    </div>
+    <sc-if value="{{ repDaily }}" hint-placeholder-val="{{ false }}">
+    <div style="background:#fffdf7;border:1px solid #e2d6bd;border-radius:14px;padding:0 16px">
+      <div style="display:flex;gap:10px;padding:12px 0 9px;font-size:10.5px;font-weight:700;color:#a5977c;text-transform:uppercase;letter-spacing:.07em;border-bottom:1.5px solid #33291c"><div style="flex:1">Day</div><div style="width:70px;text-align:center">Sales</div><div style="width:100px;text-align:right">Total</div></div>
+      <sc-for list="{{ dailyRows }}" as="d" hint-placeholder-count="7">
+        <div style="display:flex;gap:10px;align-items:center;padding:11px 0;border-top:1px dashed #dccfb2;font-size:13px"><div style="flex:1;font-weight:{{ d.weight }}">{{ d.label }}</div><div style="width:70px;text-align:center;color:#7d7059">{{ d.count }}</div><div style="width:100px;text-align:right;font-weight:700">{{ d.totalF }}</div></div>
+      </sc-for>
+    </div>
+    </sc-if>
+    <sc-if value="{{ repLow }}" hint-placeholder-val="{{ false }}">
+    <div style="background:#fffdf7;border:1px solid #e2d6bd;border-radius:14px;padding:0 16px">
+      <div style="display:flex;gap:10px;padding:12px 0 9px;font-size:10.5px;font-weight:700;color:#a5977c;text-transform:uppercase;letter-spacing:.07em;border-bottom:1.5px solid #33291c"><div style="flex:1">Medicine</div><div style="width:90px;text-align:center">Stock</div><div style="width:90px;text-align:center">Reorder at</div><div style="width:90px"></div></div>
+      <sc-for list="{{ lowRows }}" as="m" hint-placeholder-count="3">
+        <div style="display:flex;gap:10px;align-items:center;padding:11px 0;border-top:1px dashed #dccfb2;font-size:13px"><div style="flex:1;font-weight:600;min-width:0">{{ m.name }}</div><div style="width:90px;text-align:center;color:#a03c22;font-weight:700">{{ m.stock }}</div><div style="width:90px;text-align:center;color:#7d7059">{{ m.reorder }}</div><div style="width:90px;text-align:right"><button onClick="{{ m.restock }}" style="cursor:pointer;background:#f1e9d9;border:1px solid #e2d6bd;border-radius:8px;padding:5px 12px;font-size:11px;font-weight:700;color:#4b7355">Restock</button></div></div>
+      </sc-for>
+    </div>
+    </sc-if>
+    <sc-if value="{{ repExp }}" hint-placeholder-val="{{ false }}">
+    <div style="display:flex;flex-direction:column;gap:12px">
+      <sc-for list="{{ expBands }}" as="band" hint-placeholder-count="2">
+        <div style="background:#fffdf7;border:1px solid #e2d6bd;border-radius:14px;padding:0 16px 4px">
+          <div style="display:flex;align-items:center;gap:8px;padding:13px 0 8px"><div style="{{ band.dotStyle }}"></div><div style="font-size:13px;font-weight:700">{{ band.label }}</div><div style="font-size:11px;color:#a5977c">{{ band.count }} batches</div></div>
+          <sc-for list="{{ band.rows }}" as="r" hint-placeholder-count="2">
+            <div style="display:flex;gap:10px;align-items:center;padding:10px 0;border-top:1px dashed #dccfb2;font-size:12.5px;flex-wrap:wrap"><div style="flex:1;font-weight:600;min-width:120px">{{ r.name }}</div><div style="color:#7d7059">Batch {{ r.batch }}</div><div style="color:#7d7059">Exp {{ r.exp }}</div><div style="font-weight:700">{{ r.qty }}</div><div style="{{ r.chipStyle }}">{{ r.daysLabel }}</div></div>
+          </sc-for>
+        </div>
+      </sc-for>
+    </div>
+    </sc-if>
+  </div>
+  </sc-if>
+
+  <sc-if value="{{ isSet }}" hint-placeholder-val="{{ false }}">
+  <div data-screen-label="Settings" style="display:flex;flex-direction:column;gap:12px;max-width:560px">
+    <div style="display:flex;gap:6px;flex-wrap:wrap">
+      <sc-for list="{{ setTabs }}" as="t" hint-placeholder-count="4"><button onClick="{{ t.set }}" style="{{ t.style }}">{{ t.label }}</button></sc-for>
+    </div>
+    <sc-if value="{{ setProfile }}" hint-placeholder-val="{{ false }}">
+    <div style="background:#fffdf7;border:1px solid #e2d6bd;border-radius:14px;padding:18px;display:flex;flex-direction:column;gap:12px">
+      <div><div style="font-size:12px;font-weight:600;color:#7d7059;margin-bottom:5px">Full name</div><input value="{{ pfName }}" onInput="{{ setPfName }}" style="width:100%;box-sizing:border-box;border:1px solid #e2d6bd;border-radius:10px;padding:10px 12px;font-size:13.5px;background:#f7f1e6;color:#33291c"></div>
+      <div><div style="font-size:12px;font-weight:600;color:#7d7059;margin-bottom:5px">Phone</div><input value="{{ pfPhone }}" onInput="{{ setPfPhone }}" style="width:100%;box-sizing:border-box;border:1px solid #e2d6bd;border-radius:10px;padding:10px 12px;font-size:13.5px;background:#f7f1e6;color:#33291c"></div>
+      <div><div style="font-size:12px;font-weight:600;color:#7d7059;margin-bottom:5px">Sign-in email</div><div style="border:1px solid #e2d6bd;border-radius:10px;padding:10px 12px;font-size:13.5px;background:#f1e9d9;color:#a5977c">asha@shreedatta.in · read-only</div></div>
+      <button onClick="{{ saveProfile }}" style="cursor:pointer;align-self:flex-start;border:none;background:#4b7355;color:#fff8ea;border-radius:10px;padding:10px 18px;font-size:13px;font-weight:700;box-shadow:0 2px 0 #3a5a42">Save changes</button>
+    </div>
+    </sc-if>
+    <sc-if value="{{ setPassword }}" hint-placeholder-val="{{ false }}">
+    <div style="background:#fffdf7;border:1px solid #e2d6bd;border-radius:14px;padding:18px;display:flex;flex-direction:column;gap:12px">
+      <div><div style="font-size:12px;font-weight:600;color:#7d7059;margin-bottom:5px">New password</div><input type="password" placeholder="Minimum 6 characters" style="width:100%;box-sizing:border-box;border:1px solid #e2d6bd;border-radius:10px;padding:10px 12px;font-size:13.5px;background:#f7f1e6;color:#33291c"></div>
+      <div><div style="font-size:12px;font-weight:600;color:#7d7059;margin-bottom:5px">Confirm password</div><input type="password" placeholder="Repeat it" style="width:100%;box-sizing:border-box;border:1px solid #e2d6bd;border-radius:10px;padding:10px 12px;font-size:13.5px;background:#f7f1e6;color:#33291c"></div>
+      <button onClick="{{ savePassword }}" style="cursor:pointer;align-self:flex-start;border:none;background:#4b7355;color:#fff8ea;border-radius:10px;padding:10px 18px;font-size:13px;font-weight:700;box-shadow:0 2px 0 #3a5a42">Change password</button>
+    </div>
+    </sc-if>
+    <sc-if value="{{ setStore }}" hint-placeholder-val="{{ false }}">
+    <div style="background:#fffdf7;border:1px solid #e2d6bd;border-radius:14px;padding:18px;display:flex;flex-direction:column;gap:12px">
+      <div><div style="font-size:12px;font-weight:600;color:#7d7059;margin-bottom:5px">Store name</div><input value="{{ stName }}" onInput="{{ setStName }}" style="width:100%;box-sizing:border-box;border:1px solid #e2d6bd;border-radius:10px;padding:10px 12px;font-size:13.5px;background:#f7f1e6;color:#33291c"></div>
+      <div><div style="font-size:12px;font-weight:600;color:#7d7059;margin-bottom:5px">GSTIN</div><input value="{{ stGstin }}" onInput="{{ setStGstin }}" style="width:100%;box-sizing:border-box;border:1px solid #e2d6bd;border-radius:10px;padding:10px 12px;font-size:13.5px;background:#f7f1e6;color:#33291c;text-transform:uppercase"></div>
+      <div><div style="font-size:12px;font-weight:600;color:#7d7059;margin-bottom:5px">Phone</div><input value="{{ stPhone }}" onInput="{{ setStPhone }}" style="width:100%;box-sizing:border-box;border:1px solid #e2d6bd;border-radius:10px;padding:10px 12px;font-size:13.5px;background:#f7f1e6;color:#33291c"></div>
+      <div><div style="font-size:12px;font-weight:600;color:#7d7059;margin-bottom:5px">Address</div><input value="{{ stAddr }}" onInput="{{ setStAddr }}" style="width:100%;box-sizing:border-box;border:1px solid #e2d6bd;border-radius:10px;padding:10px 12px;font-size:13.5px;background:#f7f1e6;color:#33291c"></div>
+      <div style="font-size:11px;color:#a5977c">Plan &amp; subscription are managed by the platform admin.</div>
+      <button onClick="{{ saveStore }}" style="cursor:pointer;align-self:flex-start;border:none;background:#4b7355;color:#fff8ea;border-radius:10px;padding:10px 18px;font-size:13px;font-weight:700;box-shadow:0 2px 0 #3a5a42">Save store details</button>
+    </div>
+    </sc-if>
+    <sc-if value="{{ setPrefs }}" hint-placeholder-val="{{ false }}">
+    <div style="background:#fffdf7;border:1px solid #e2d6bd;border-radius:14px;padding:18px;display:flex;flex-direction:column;gap:16px">
+      <div><div style="font-size:12px;font-weight:600;color:#7d7059;margin-bottom:8px">Interface language</div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap"><sc-for list="{{ langOpts }}" as="o" hint-placeholder-count="3"><button onClick="{{ o.set }}" style="{{ o.style }}">{{ o.label }}</button></sc-for></div>
+      </div>
+      <div><div style="font-size:12px;font-weight:600;color:#7d7059;margin-bottom:8px">Theme</div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap"><sc-for list="{{ themeOpts }}" as="o" hint-placeholder-count="3"><button onClick="{{ o.set }}" style="{{ o.style }}">{{ o.label }}</button></sc-for></div>
+      </div>
+      <div style="font-size:11px;color:#a5977c">Both are per-device preferences — they don't affect other staff.</div>
+    </div>
+    </sc-if>
+  </div>
+  </sc-if>
+
+  <sc-if value="{{ isAdminDir }}" hint-placeholder-val="{{ false }}">
+  <div data-screen-label="Platform admin" style="display:flex;flex-direction:column;gap:12px">
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px">
+      <div style="background:#fffdf7;border:1px solid #e2d6bd;border-radius:14px;padding:13px 16px"><div style="font-size:11.5px;color:#7d7059">Total stores</div><div style="font-family:'Bricolage Grotesque',serif;font-size:21px;font-weight:700;margin-top:2px">{{ adTotal }}</div></div>
+      <div style="background:#fffdf7;border:1px solid #e2d6bd;border-radius:14px;padding:13px 16px"><div style="font-size:11.5px;color:#7d7059">Active</div><div style="font-family:'Bricolage Grotesque',serif;font-size:21px;font-weight:700;margin-top:2px;color:#4b7355">{{ adActive }}</div></div>
+      <div style="background:#fffdf7;border:1px solid #e2d6bd;border-radius:14px;padding:13px 16px"><div style="font-size:11.5px;color:#7d7059">On Pro plan</div><div style="font-family:'Bricolage Grotesque',serif;font-size:21px;font-weight:700;margin-top:2px">{{ adPro }}</div></div>
+    </div>
+    <sc-if value="{{ tempPassShown }}" hint-placeholder-val="{{ false }}">
+      <div style="background:#f3e6c8;border:1px solid #e4d1a4;border-radius:12px;padding:13px 16px;display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+        <div style="flex:1;font-size:13px;color:#6b4610;min-width:200px"><b>{{ tempPassFor }}</b> — temporary password: <span style="font-family:ui-monospace,Menlo,monospace;font-weight:700;background:#fffdf7;border-radius:6px;padding:2px 8px">{{ tempPass }}</span><div style="font-size:11px;margin-top:3px">Shown once — share it with the owner now. Their old sessions are signed out.</div></div>
+        <button onClick="{{ dismissTempPass }}" style="cursor:pointer;background:none;border:1px solid #e4d1a4;border-radius:8px;padding:7px 12px;font-size:12px;font-weight:600;color:#8a5a12">Dismiss</button>
+      </div>
+    </sc-if>
+    <sc-if value="{{ nsClosed }}" hint-placeholder-val="{{ true }}">
+      <button onClick="{{ openNs }}" style="cursor:pointer;align-self:flex-start;border:none;background:#4b7355;color:#fff8ea;border-radius:11px;padding:11px 18px;font-size:13px;font-weight:700;box-shadow:0 2px 0 #3a5a42">+ Add store</button>
+    </sc-if>
+    <sc-if value="{{ nsOpen }}" hint-placeholder-val="{{ false }}">
+    <div style="background:#fffdf7;border:1px solid #e2d6bd;border-radius:14px;padding:16px;display:flex;flex-direction:column;gap:12px">
+      <div style="font-family:'Bricolage Grotesque',serif;font-size:16px;font-weight:700">Add store</div>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px">
+        <div><div style="font-size:11px;font-weight:700;color:#a5977c;margin-bottom:4px">STORE NAME</div><input value="{{ nsName }}" onInput="{{ setNsName }}" style="width:100%;box-sizing:border-box;border:1px solid #e2d6bd;border-radius:10px;padding:9px 10px;font-size:13px;background:#f7f1e6;color:#33291c"></div>
+        <div><div style="font-size:11px;font-weight:700;color:#a5977c;margin-bottom:4px">GSTIN</div><input value="{{ nsGstin }}" onInput="{{ setNsGstin }}" placeholder="15 characters" style="width:100%;box-sizing:border-box;border:1px solid #e2d6bd;border-radius:10px;padding:9px 10px;font-size:13px;background:#f7f1e6;color:#33291c;text-transform:uppercase"></div>
+        <div><div style="font-size:11px;font-weight:700;color:#a5977c;margin-bottom:4px">PHONE</div><input value="{{ nsPhone }}" onInput="{{ setNsPhone }}" placeholder="10 digits" style="width:100%;box-sizing:border-box;border:1px solid #e2d6bd;border-radius:10px;padding:9px 10px;font-size:13px;background:#f7f1e6;color:#33291c"></div>
+        <div><div style="font-size:11px;font-weight:700;color:#a5977c;margin-bottom:4px">OWNER NAME</div><input value="{{ nsOwner }}" onInput="{{ setNsOwner }}" style="width:100%;box-sizing:border-box;border:1px solid #e2d6bd;border-radius:10px;padding:9px 10px;font-size:13px;background:#f7f1e6;color:#33291c"></div>
+        <div><div style="font-size:11px;font-weight:700;color:#a5977c;margin-bottom:4px">OWNER EMAIL</div><input value="{{ nsEmail }}" onInput="{{ setNsEmail }}" style="width:100%;box-sizing:border-box;border:1px solid #e2d6bd;border-radius:10px;padding:9px 10px;font-size:13px;background:#f7f1e6;color:#33291c"></div>
+      </div>
+      <div style="display:flex;gap:8px;justify-content:flex-end">
+        <button onClick="{{ closeNs }}" style="cursor:pointer;background:none;border:1px solid #e2d6bd;border-radius:10px;padding:10px 16px;font-size:13px;font-weight:600;color:#7d7059">Cancel</button>
+        <button onClick="{{ addStore }}" style="cursor:pointer;border:none;background:#4b7355;color:#fff8ea;border-radius:10px;padding:10px 18px;font-size:13px;font-weight:700;box-shadow:0 2px 0 #3a5a42">Create store + owner login</button>
+      </div>
+    </div>
+    </sc-if>
+    <div style="background:#fffdf7;border:1px solid #e2d6bd;border-radius:14px;padding:0 16px">
+      <sc-for list="{{ storeRows }}" as="s" hint-placeholder-count="4">
+        <div style="display:flex;align-items:center;gap:12px;padding:13px 0;border-top:1px dashed #dccfb2;flex-wrap:wrap">
+          <div style="flex:1;min-width:170px"><div style="font-size:13.5px;font-weight:600;display:flex;align-items:center;gap:7px;flex-wrap:wrap">{{ s.name }}<sc-if value="{{ s.inactive }}" hint-placeholder-val="{{ false }}"><span style="font-size:9.5px;font-weight:700;color:#a03c22;background:#f6e3da;border-radius:6px;padding:2px 6px">INACTIVE</span></sc-if></div><div style="font-size:11px;color:#7d7059">{{ s.meta }}</div></div>
+          <select value="{{ s.plan }}" onChange="{{ s.setPlan }}" style="border:1px solid #e2d6bd;border-radius:8px;padding:6px 8px;font-size:12px;background:#f7f1e6;color:#33291c"><option value="free">Free</option><option value="pro">Pro</option></select>
+          <select value="{{ s.status }}" onChange="{{ s.setStatus }}" style="border:1px solid #e2d6bd;border-radius:8px;padding:6px 8px;font-size:12px;background:#f7f1e6;color:#33291c"><option value="active">Active</option><option value="past-due">Past due</option><option value="canceled">Canceled</option></select>
+          <button onClick="{{ s.toggleActive }}" style="{{ s.activeBtnStyle }}">{{ s.activeBtnLabel }}</button>
+          <button onClick="{{ s.resetPw }}" style="cursor:pointer;background:none;border:1px solid #e2d6bd;border-radius:8px;padding:6px 12px;font-size:12px;font-weight:600;color:#7d7059">Reset owner password</button>
+        </div>
+      </sc-for>
+    </div>
+  </div>
+  </sc-if>
+
+  </div>
+  </div>
+</div>
+</div>
+
+<sc-if value="{{ showTabs }}" hint-placeholder-val="{{ false }}">
+<div style="flex:none;background:#fffdf7;border-top:1px solid #e2d6bd;display:flex;align-items:stretch;text-align:center;font-size:10.5px;padding-bottom:env(safe-area-inset-bottom)">
+  <sc-for list="{{ tabItems }}" as="t" hint-placeholder-count="5">
+    <div onClick="{{ t.go }}" style="{{ t.style }}"><div style="{{ t.dotStyle }}"></div>{{ t.label }}</div>
+  </sc-for>
+</div>
+</sc-if>
+</sc-if>
+
+<sc-if value="{{ moreOpen }}" hint-placeholder-val="{{ false }}">
+<div onClick="{{ closeMore }}" style="position:fixed;inset:0;background:rgba(51,41,28,.35);z-index:60;display:flex;flex-direction:column;justify-content:flex-end">
+  <div style="background:#fffdf7;border-radius:18px 18px 0 0;padding:14px 18px 26px;display:flex;flex-direction:column;gap:2px">
+    <div style="width:36px;height:4px;border-radius:2px;background:#dccfb2;margin:0 auto 10px"></div>
+    <sc-for list="{{ moreItems }}" as="m" hint-placeholder-count="5">
+      <div onClick="{{ m.go }}" style="{{ m.style }}">{{ m.label }}</div>
+    </sc-for>
+  </div>
+</div>
+</sc-if>
+
+<sc-if value="{{ modalOpen }}" hint-placeholder-val="{{ false }}">
+<div style="position:fixed;inset:0;background:rgba(51,41,28,.35);z-index:70;display:flex;align-items:center;justify-content:center;padding:20px">
+  <div style="width:100%;max-width:420px;background:#fffdf7;border:1px solid #e2d6bd;border-radius:16px;padding:20px;display:flex;flex-direction:column;gap:12px;max-height:85vh;overflow:auto">
+    <div style="font-family:'Bricolage Grotesque',serif;font-size:17px;font-weight:700">{{ modalTitle }}</div>
+    <sc-for list="{{ modalFields }}" as="f" hint-placeholder-count="3">
+      <div><div style="font-size:11px;font-weight:700;color:#a5977c;margin-bottom:4px">{{ f.label }}</div><input value="{{ f.val }}" onInput="{{ f.set }}" placeholder="{{ f.ph }}" style="width:100%;box-sizing:border-box;border:1px solid #e2d6bd;border-radius:10px;padding:10px 11px;font-size:13.5px;background:#f7f1e6;color:#33291c"></div>
+    </sc-for>
+    <sc-if value="{{ modalIsMed }}" hint-placeholder-val="{{ false }}">
+      <div onClick="{{ toggleModalRx }}" style="cursor:pointer;display:flex;align-items:center;gap:10px;font-size:13px">
+        <div style="{{ modalRxBoxStyle }}">✓</div>
+        <div>Prescription required (Schedule H / H1 / X)</div>
+      </div>
+    </sc-if>
+    <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:4px">
+      <button onClick="{{ closeModal }}" style="cursor:pointer;background:none;border:1px solid #e2d6bd;border-radius:10px;padding:10px 16px;font-size:13px;font-weight:600;color:#7d7059">Cancel</button>
+      <button onClick="{{ saveModal }}" style="cursor:pointer;border:none;background:#4b7355;color:#fff8ea;border-radius:10px;padding:10px 18px;font-size:13px;font-weight:700;box-shadow:0 2px 0 #3a5a42">{{ modalSaveLabel }}</button>
+    </div>
+  </div>
+</div>
+</sc-if>
+
+<sc-if value="{{ hasToast }}" hint-placeholder-val="{{ false }}">
+<div style="{{ toastStyle }}">{{ toastMsg }}</div>
+</sc-if>
+
+</div>
+
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props="{&quot;storeName&quot;:{&quot;editor&quot;:&quot;text&quot;,&quot;default&quot;:&quot;Shree Datta Medical&quot;,&quot;tsType&quot;:&quot;string&quot;,&quot;section&quot;:&quot;Store&quot;},&quot;userName&quot;:{&quot;editor&quot;:&quot;text&quot;,&quot;default&quot;:&quot;Asha Deshmukh&quot;,&quot;tsType&quot;:&quot;string&quot;,&quot;section&quot;:&quot;Store&quot;},&quot;showChecklist&quot;:{&quot;editor&quot;:&quot;boolean&quot;,&quot;default&quot;:false,&quot;tsType&quot;:&quot;boolean&quot;,&quot;section&quot;:&quot;Dashboard&quot;}}">
+class Component extends DCLogic {
+  state = {
+    screen: 'login', role: null, mobile: false, moreOpen: false, toast: null,
+    loginEmail: 'asha@shreedatta.in',
+    billQ: '', cart: [], discount: '', payMode: 'Cash', custSel: '0', rxNote: '', paid: null,
+    invQ: '', openMed: null,
+    modal: null, mf: {}, mfRx: false, mfFor: null,
+    pfOpen: false, pf: { supplier: '', invoice: '', date: '2026-07-14', lines: [] },
+    custOpen: null, payAmt: '', payNote: '',
+    repTab: 'daily', setTab: 'profile',
+    profile: { name: 'Asha Deshmukh', phone: '98220 14455' },
+    store: { name: 'Shree Datta Medical', gstin: '27ABCDE1234F1Z5', phone: '98220 14455', addr: 'Shop 4, Datta Chowk, Pune 411030' },
+    ns: null, tempPass: null, tempPassFor: null,
+    invNext: 1021,
+    meds: [
+      { id: 1, name: 'Dolo 650', generic: 'Paracetamol 650mg', co: 'Micro Labs', gst: 12, price: 2.10, unit: 'tab', reorder: 60, rx: false, batches: [{ no: 'DL3811', exp: '2026-08-20', qty: 45 }, { no: 'DL4092', exp: '2026-11-15', qty: 180 }] },
+      { id: 2, name: 'Augmentin 625 Duo', generic: 'Amoxicillin + Clavulanate', co: 'GSK', gst: 12, price: 34.20, unit: 'tab', reorder: 30, rx: true, batches: [{ no: 'AG1187', exp: '2027-03-31', qty: 42 }] },
+      { id: 3, name: 'Cetirizine 10mg', generic: 'Okacet', co: 'Cipla', gst: 12, price: 1.10, unit: 'tab', reorder: 100, rx: false, batches: [{ no: 'CT2210', exp: '2026-09-30', qty: 240 }] },
+      { id: 4, name: 'Pan 40', generic: 'Pantoprazole 40mg', co: 'Alkem', gst: 12, price: 7.50, unit: 'tab', reorder: 45, rx: false, batches: [{ no: 'PN8834', exp: '2026-08-05', qty: 30 }] },
+      { id: 5, name: 'Azithral 500', generic: 'Azithromycin 500mg', co: 'Alembic', gst: 12, price: 19.80, unit: 'tab', reorder: 20, rx: true, batches: [{ no: 'AZ1290', exp: '2027-01-31', qty: 18 }] },
+      { id: 6, name: 'Crocin Advance', generic: 'Paracetamol 500mg', co: 'GSK', gst: 12, price: 1.90, unit: 'tab', reorder: 80, rx: false, batches: [{ no: 'CR5521', exp: '2026-07-28', qty: 60 }, { no: 'CR6103', exp: '2026-12-31', qty: 150 }] },
+      { id: 7, name: 'Volini Gel 30g', generic: 'Diclofenac topical', co: 'Sun Pharma', gst: 18, price: 142, unit: 'tube', reorder: 10, rx: false, batches: [{ no: 'VL0233', exp: '2027-06-30', qty: 14 }] },
+      { id: 8, name: 'Shelcal 500', generic: 'Calcium + D3', co: 'Torrent', gst: 12, price: 4.30, unit: 'tab', reorder: 50, rx: false, batches: [{ no: 'SH7719', exp: '2026-10-10', qty: 55 }] },
+      { id: 9, name: 'Benadryl Syrup 100ml', generic: 'Diphenhydramine', co: 'Kenvue', gst: 12, price: 118, unit: 'bottle', reorder: 8, rx: false, batches: [{ no: 'BD3302', exp: '2026-07-10', qty: 6 }] },
+      { id: 10, name: 'Telma 40', generic: 'Telmisartan 40mg', co: 'Glenmark', gst: 12, price: 8.90, unit: 'tab', reorder: 40, rx: true, batches: [{ no: 'TL8804', exp: '2026-09-15', qty: 20 }, { no: 'TL9917', exp: '2027-02-28', qty: 120 }] }
+    ],
+    medNext: 11,
+    sups: [
+      { id: 1, name: 'Mahavir Pharma Distributors', contact: 'Sunil Jain', phone: '98500 22110', gstin: '27AAHCM4470P1ZQ' },
+      { id: 2, name: 'Wellness Meditrade', contact: 'Rekha Shah', phone: '99700 45632', gstin: '27AABCW8821R1ZM' },
+      { id: 3, name: 'Sai Pharma Agencies', contact: 'Deepak Rao', phone: '98811 70045', gstin: '27AAFCS2205K1ZC' }
+    ],
+    supNext: 4,
+    custs: [
+      { id: 1, name: 'Ramesh Pawar', phone: '98220 33441', ledger: [{ d: '28 Jun', type: 'credit', amt: 800, note: 'Sale S-0988' }, { d: '05 Jul', type: 'payment', amt: 800, note: 'Cash received' }, { d: '14 Jul · 9:15 AM', type: 'credit', amt: 1120, note: 'Sale S-1019' }] },
+      { id: 2, name: 'Sunita Kale', phone: '99230 88712', ledger: [{ d: '02 Jul', type: 'credit', amt: 2450, note: 'Sale S-0996' }] },
+      { id: 3, name: 'Prakash Joshi', phone: '98604 11220', ledger: [{ d: '15 Jun', type: 'credit', amt: 500, note: 'Sale S-0954' }, { d: '20 Jun', type: 'payment', amt: 500, note: 'UPI received' }] },
+      { id: 4, name: 'Meena Sathe', phone: '97653 09284', ledger: [{ d: '11 Jul', type: 'credit', amt: 640, note: 'Sale S-1012' }] },
+      { id: 5, name: 'Vijay Thorat', phone: '98901 55667', ledger: [{ d: '24 Jun', type: 'credit', amt: 3300, note: 'Sale S-0981' }, { d: '09 Jul', type: 'credit', amt: 830, note: 'Sale S-1008' }] }
+    ],
+    custNext: 6,
+    sales: [
+      { inv: 'S-1016', time: '8:31 AM', cust: 'Walk-in', amount: 445, mode: 'UPI' },
+      { inv: 'S-1017', time: '8:58 AM', cust: 'Walk-in', amount: 85, mode: 'UPI' },
+      { inv: 'S-1018', time: '9:05 AM', cust: 'Walk-in', amount: 1050, mode: 'Cash' },
+      { inv: 'S-1019', time: '9:15 AM', cust: 'Ramesh Pawar', amount: 1120, mode: 'Credit' },
+      { inv: 'S-1020', time: '9:41 AM', cust: 'Walk-in', amount: 260, mode: 'Cash' }
+    ],
+    days: [
+      { label: 'W', full: 'Wed 8 Jul', t: 1840, c: 9 }, { label: 'T', full: 'Thu 9 Jul', t: 2620, c: 14 }, { label: 'F', full: 'Fri 10 Jul', t: 1480, c: 8 },
+      { label: 'S', full: 'Sat 11 Jul', t: 3110, c: 17 }, { label: 'S', full: 'Sun 12 Jul', t: 2280, c: 11 }, { label: 'M', full: 'Mon 13 Jul', t: 3540, c: 19 }
+    ],
+    purchases: [
+      { id: 3, date: '12 Jul', supplier: 'Mahavir Pharma Distributors', invoice: 'MH-88213', items: 6, total: 18420 },
+      { id: 2, date: '08 Jul', supplier: 'Sai Pharma Agencies', invoice: 'SP-4471', items: 3, total: 7150 },
+      { id: 1, date: '03 Jul', supplier: 'Wellness Meditrade', invoice: 'WM-9034', items: 9, total: 22890 }
+    ],
+    stores: [
+      { id: 1, name: 'Shree Datta Medical', gstin: '27ABCDE1234F1Z5', plan: 'pro', status: 'active', active: true, created: '02 Mar 2026', owner: 'Asha Deshmukh' },
+      { id: 2, name: 'Apte Medicals', gstin: '27AAFPA9921L1ZK', plan: 'free', status: 'active', active: true, created: '18 Apr 2026', owner: 'Nikhil Apte' },
+      { id: 3, name: 'New Life Pharmacy', gstin: '27AACCN5510M1ZT', plan: 'pro', status: 'past-due', active: true, created: '02 May 2026', owner: 'Farida Shaikh' },
+      { id: 4, name: 'test-store-old', gstin: '—', plan: 'free', status: 'canceled', active: false, created: '11 Feb 2026', owner: 'QA Team' }
+    ],
+    storeNext: 5
+  };
+
+  NOW = new Date('2026-07-14T09:45:00');
+  fmt(n) { return '₹' + Number(n).toLocaleString('en-IN', { maximumFractionDigits: 0 }); }
+  fmt2(n) { return '₹' + Number(n).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+  stock(m) { return m.batches.reduce((s, b) => s + b.qty, 0); }
+  daysTo(exp) { return Math.ceil((new Date(exp) - this.NOW) / 86400000); }
+  expStr(exp) { const d = new Date(exp); return String(d.getMonth() + 1).padStart(2, '0') + '/' + String(d.getFullYear()).slice(2); }
+  toast(msg, kind) { clearTimeout(this._tt); this.setState({ toast: { msg, kind: kind || 'ok' } }); this._tt = setTimeout(() => this.setState({ toast: null }), 2600); }
+  nav(screen) { this.setState({ screen, moreOpen: false, custOpen: null }); }
+  componentDidMount() {
+    this._rs = () => this.setState({ mobile: window.innerWidth < 760 });
+    this._rs(); window.addEventListener('resize', this._rs);
+  }
+  componentWillUnmount() { window.removeEventListener('resize', this._rs); clearTimeout(this._tt); }
+
+  addToCart(medId) {
+    const m = this.state.meds.find(x => x.id === medId);
+    if (!m) return;
+    const inCart = b => { const l = this.state.cart.find(c => c.medId === medId && c.batchNo === b.no); return l ? l.qty : 0; };
+    const avail = m.batches.filter(b => b.qty - inCart(b) > 0).sort((a, b) => new Date(a.exp) - new Date(b.exp));
+    if (!avail.length) { this.toast(this.stock(m) === 0 ? m.name + ' is out of stock' : 'All available stock of ' + m.name + ' is already in the cart', 'warn'); return; }
+    const b = avail[0];
+    const cart = this.state.cart.slice();
+    const line = cart.find(c => c.medId === medId && c.batchNo === b.no);
+    if (line) line.qty++; else cart.push({ medId, batchNo: b.no, qty: 1 });
+    this.setState({ cart, billQ: '' });
+  }
+  completeSale(calc) {
+    if (calc.block) { this.toast(calc.block, 'warn'); return; }
+    const meds = this.state.meds.map(m => ({ ...m, batches: m.batches.map(b => ({ ...b })) }));
+    for (const c of this.state.cart) {
+      const b = meds.find(m => m.id === c.medId).batches.find(b => b.no === c.batchNo);
+      if (b.qty < c.qty) { this.toast('Not enough stock in batch ' + c.batchNo, 'warn'); return; }
+      b.qty -= c.qty;
+    }
+    const inv = 'S-' + this.state.invNext;
+    const custId = parseInt(this.state.custSel);
+    const cust = this.state.custs.find(c => c.id === custId);
+    const custName = cust ? cust.name : 'Walk-in';
+    const mode = calc.shortfall > 0 ? (calc.paid > 0 ? this.state.payMode + ' + Credit' : 'Credit') : this.state.payMode;
+    const sales = this.state.sales.concat([{ inv, time: this.NOW.toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' }).toUpperCase(), cust: custName, amount: calc.total, mode }]);
+    let custs = this.state.custs;
+    if (calc.shortfall > 0 && cust) {
+      custs = custs.map(c => c.id === custId ? { ...c, ledger: c.ledger.concat([{ d: '14 Jul', type: 'credit', amt: calc.shortfall, note: 'Sale ' + inv }]) } : c);
+    }
+    this.setState({ meds, sales, custs, invNext: this.state.invNext + 1, cart: [], discount: '', rxNote: '', paid: null, payMode: 'Cash', custSel: '0' });
+    this.toast('Sale complete — ' + this.fmt2(calc.total) + ' · ' + inv + (calc.shortfall > 0 ? ' · ' + this.fmt(calc.shortfall) + ' on credit' : ''));
+  }
+  openModal(type, mfFor) { this.setState({ modal: type, mf: {}, mfRx: false, mfFor: mfFor || null }); }
+  saveModal() {
+    const { modal, mf, mfRx, mfFor } = this.state;
+    const digits = p => (p || '').replace(/[\s-]/g, '');
+    if (modal === 'med') {
+      if (!mf.name) { this.toast('Medicine name is required', 'warn'); return; }
+      const price = parseFloat(mf.price);
+      if (!(price > 0)) { this.toast('Enter a valid selling price', 'warn'); return; }
+      const id = this.state.medNext;
+      const med = { id, name: mf.name, generic: mf.generic || '', co: mf.co || '', gst: parseFloat(mf.gst) || 12, price, unit: mf.unit || 'tab', reorder: parseInt(mf.reorder) || 10, rx: mfRx, batches: [] };
+      const st = { meds: this.state.meds.concat([med]), medNext: id + 1, modal: null };
+      if (mfFor && mfFor.line !== undefined) { const pf = { ...this.state.pf, lines: this.state.pf.lines.map((l, i) => i === mfFor.line ? { ...l, med: String(id) } : l) }; st.pf = pf; }
+      this.setState(st); this.toast(mf.name + ' added to catalog — record a purchase to add stock');
+    } else if (modal === 'cust') {
+      if (!mf.name) { this.toast('Customer name is required', 'warn'); return; }
+      const ph = digits(mf.phone);
+      if (ph && !/^[6-9]\d{9}$/.test(ph)) { this.toast('Phone must be 10 digits starting 6–9', 'warn'); return; }
+      const id = this.state.custNext;
+      this.setState({ custs: this.state.custs.concat([{ id, name: mf.name, phone: mf.phone || '—', ledger: [] }]), custNext: id + 1, modal: null, custSel: mfFor === 'bill' ? String(id) : this.state.custSel });
+      this.toast(mf.name + ' added' + (mfFor === 'bill' ? ' and selected' : ''));
+    } else if (modal === 'sup') {
+      if (!mf.name) { this.toast('Supplier name is required', 'warn'); return; }
+      const ph = digits(mf.phone);
+      if (ph && !/^[6-9]\d{9}$/.test(ph)) { this.toast('Phone must be 10 digits starting 6–9', 'warn'); return; }
+      if (mf.gstin && mf.gstin.trim().length !== 15) { this.toast('GSTIN must be exactly 15 characters', 'warn'); return; }
+      const id = this.state.supNext;
+      const st = { sups: this.state.sups.concat([{ id, name: mf.name, contact: mf.contact || '—', phone: mf.phone || '—', gstin: (mf.gstin || '—').toUpperCase() }]), supNext: id + 1, modal: null };
+      if (mfFor === 'pf') st.pf = { ...this.state.pf, supplier: String(id) };
+      this.setState(st); this.toast(mf.name + ' added' + (mfFor === 'pf' ? ' and selected' : ''));
+    }
+  }
+  openPf(medId) {
+    const line = { med: medId ? String(medId) : '', batch: '', exp: '', qty: '', cost: '' };
+    this.setState({ screen: 'purchases', pfOpen: true, moreOpen: false, pf: { supplier: '', invoice: '', date: '2026-07-14', lines: [line] } });
+  }
+  savePf() {
+    const { pf } = this.state;
+    if (!pf.supplier) { this.toast('Select a supplier', 'warn'); return; }
+    if (!pf.invoice) { this.toast('Enter the supplier invoice number', 'warn'); return; }
+    const lines = pf.lines.filter(l => l.med);
+    if (!lines.length) { this.toast('Add at least one line item', 'warn'); return; }
+    for (const l of lines) {
+      if (!l.batch) { this.toast('Every line needs a batch number', 'warn'); return; }
+      if (!l.exp) { this.toast('Every line needs an expiry date', 'warn'); return; }
+      const expDate = new Date(l.exp + '-28');
+      if (expDate < this.NOW) { this.toast('Expiry date is in the past — cannot record', 'warn'); return; }
+      if (!(parseInt(l.qty) > 0)) { this.toast('Quantity must be at least 1', 'warn'); return; }
+      if (!(parseFloat(l.cost) >= 0)) { this.toast('Enter a unit cost', 'warn'); return; }
+    }
+    const meds = this.state.meds.map(m => ({ ...m, batches: m.batches.map(b => ({ ...b })) }));
+    let total = 0;
+    for (const l of lines) {
+      const m = meds.find(x => x.id === parseInt(l.med));
+      const qty = parseInt(l.qty); total += qty * parseFloat(l.cost);
+      const ex = m.batches.find(b => b.no.toLowerCase() === l.batch.toLowerCase());
+      if (ex) ex.qty += qty; else m.batches.push({ no: l.batch.toUpperCase(), exp: l.exp + '-28', qty });
+    }
+    const sup = this.state.sups.find(s => s.id === parseInt(pf.supplier));
+    const purchases = [{ id: Date.now(), date: '14 Jul', supplier: sup.name, invoice: pf.invoice, items: lines.length, total }].concat(this.state.purchases);
+    this.setState({ meds, purchases, pfOpen: false });
+    this.toast('Purchase saved — ' + this.fmt(total) + ' · stock updated');
+  }
+  recPay() {
+    const amt = parseFloat(this.state.payAmt);
+    const cust = this.state.custs.find(c => c.id === this.state.custOpen);
+    const bal = cust.ledger.reduce((s, t) => s + (t.type === 'credit' ? t.amt : -t.amt), 0);
+    if (!(amt > 0)) { this.toast('Enter a payment amount', 'warn'); return; }
+    if (amt > bal) { this.toast('Payment exceeds outstanding balance (' + this.fmt(bal) + ')', 'warn'); return; }
+    const custs = this.state.custs.map(c => c.id === cust.id ? { ...c, ledger: c.ledger.concat([{ d: '14 Jul', type: 'payment', amt, note: this.state.payNote || 'Payment received' }]) } : c);
+    this.setState({ custs, payAmt: '', payNote: '' });
+    this.toast(this.fmt(amt) + ' payment recorded for ' + cust.name);
+  }
+
+  renderVals() {
+    const S = this.state, st = this;
+    const seg = on => 'cursor:pointer;border-radius:9px;padding:8px 14px;font-size:12.5px;font-weight:600;' + (on ? 'background:#4b7355;color:#fff8ea;border:1px solid #4b7355' : 'background:#fffdf7;border:1px solid #e2d6bd;color:#7d7059');
+    const chip = days => days < 0 ? 'flex:none;font-size:10px;font-weight:700;color:#fff8ea;background:#a03c22;border-radius:6px;padding:3px 8px' : days <= 30 ? 'flex:none;font-size:10px;font-weight:700;color:#a03c22;background:#f6e3da;border-radius:6px;padding:3px 8px' : 'flex:none;font-size:10px;font-weight:700;color:#8a5a12;background:#f3e6c8;border-radius:6px;padding:3px 8px';
+    const daysLabel = d => d < 0 ? 'EXPIRED' : d + 'd left';
+    const balance = c => c.ledger.reduce((s, t) => s + (t.type === 'credit' ? t.amt : -t.amt), 0);
+    const isAdmin = S.role === 'admin';
+    const inApp = S.screen !== 'login';
+    const screen = S.custOpen !== null ? 'custDetail' : S.screen;
+
+    // cart calc
+    const cartL = S.cart.map((c, i) => {
+      const m = S.meds.find(x => x.id === c.medId);
+      const b = m.batches.find(x => x.no === c.batchNo);
+      const max = b ? b.qty : 0;
+      const atMax = c.qty >= max;
+      return {
+        key: c.medId + '-' + c.batchNo, name: m.name, rx: m.rx, qty: c.qty,
+        meta: 'B# ' + c.batchNo + ' · Exp ' + st.expStr(b.exp) + ' · ' + st.fmt2(m.price) + ' × ' + c.qty,
+        amtF: st.fmt2(m.price * c.qty),
+        incStyle: 'border:none;background:none;width:28px;padding:6px 0;font-weight:700;font-size:14px;' + (atMax ? 'color:#dccfb2;cursor:default' : 'color:#4b7355;cursor:pointer'),
+        inc: () => { if (atMax) { st.toast('Only ' + max + ' left in batch ' + c.batchNo, 'warn'); return; } const cart = S.cart.map((x, j) => j === i ? { ...x, qty: x.qty + 1 } : x); st.setState({ cart }); },
+        dec: () => { const cart = S.cart.map((x, j) => j === i ? { ...x, qty: x.qty - 1 } : x).filter(x => x.qty > 0); st.setState({ cart }); },
+        rm: () => st.setState({ cart: S.cart.filter((x, j) => j !== i) })
+      };
+    });
+    const lines = S.cart.map(c => { const m = S.meds.find(x => x.id === c.medId); return { sub: m.price * c.qty, gst: m.price * c.qty * m.gst / 100, rx: m.rx }; });
+    const subtotal = lines.reduce((s, l) => s + l.sub, 0);
+    const gstAmt = lines.reduce((s, l) => s + l.gst, 0);
+    const maxDisc = subtotal + gstAmt;
+    let discount = parseFloat(S.discount) || 0;
+    if (discount < 0) discount = 0; if (discount > maxDisc) discount = maxDisc;
+    const total = Math.max(0, subtotal + gstAmt - discount);
+    const hasRx = lines.some(l => l.rx);
+    const paid = S.paid === null ? (S.payMode === 'Credit' ? 0 : total) : (parseFloat(S.paid) || 0);
+    const shortfall = Math.max(0, total - paid);
+    const change = Math.max(0, paid - total);
+    const custId = parseInt(S.custSel);
+    let block = null;
+    if (!S.cart.length) block = 'Cart is empty';
+    else if (hasRx && !S.rxNote.trim()) block = 'Add the prescription note to complete this sale';
+    else if (shortfall > 0 && !custId) block = 'Select a customer to extend credit — walk-ins can\u2019t buy on udhaar';
+    const calc = { total, paid, shortfall, block };
+
+    // search
+    const q = S.billQ.trim().toLowerCase();
+    const billResults = q ? S.meds.filter(m => m.name.toLowerCase().includes(q) || m.generic.toLowerCase().includes(q)).slice(0, 6).map(m => {
+      const stk = st.stock(m); const out = stk === 0;
+      return {
+        name: m.name, generic: '· ' + m.generic, meta: m.co + ' · ' + st.fmt2(m.price) + '/' + m.unit + ' · GST ' + m.gst + '%' + (m.rx ? ' · Rx' : ''),
+        style: 'display:flex;align-items:center;gap:10px;padding:11px 14px;border-bottom:1px dashed #dccfb2;' + (out ? 'opacity:.5' : 'cursor:pointer'),
+        stockStyle: 'flex:none;font-size:11px;font-weight:700;' + (out ? 'color:#a03c22' : stk <= m.reorder ? 'color:#8a5a12' : 'color:#4b7355'),
+        stockLabel: out ? 'Out of stock' : stk + ' ' + m.unit,
+        add: () => { if (!out) st.addToCart(m.id); }
+      };
+    }) : [];
+
+    // dashboard
+    const todayTotal = S.sales.reduce((s, x) => s + x.amount, 0);
+    const lows = S.meds.filter(m => st.stock(m) <= m.reorder);
+    const allBatches = [];
+    S.meds.forEach(m => m.batches.forEach(b => { if (b.qty > 0) allBatches.push({ m, b, days: st.daysTo(b.exp) }); }));
+    const exp30 = allBatches.filter(x => x.days <= 30).sort((a, b) => a.days - b.days);
+    const creditRows = S.custs.map(c => ({ c, bal: balance(c) }));
+    const creditTotal = creditRows.reduce((s, x) => s + x.bal, 0);
+    const creditCount = creditRows.filter(x => x.bal > 0).length;
+    const allDays = S.days.concat([{ label: 'T', full: 'Today · Tue 14 Jul', t: todayTotal, c: S.sales.length }]);
+    const maxDay = Math.max(...allDays.map(d => d.t));
+    const titles = { dashboard: 'Dashboard', billing: 'Billing', inventory: 'Inventory', purchases: 'Purchases', customers: 'Customers', custDetail: 'Customer', suppliers: 'Suppliers', reports: 'Reports', settings: 'Settings', admin: 'Store directory' };
+
+    const navDef = isAdmin ? [['admin', 'Stores'], ['settings', 'Settings']] : [['dashboard', 'Dashboard'], ['billing', 'Billing'], ['inventory', 'Inventory'], ['purchases', 'Purchases'], ['customers', 'Customers'], ['suppliers', 'Suppliers'], ['reports', 'Reports'], ['settings', 'Settings']];
+    const navItems = navDef.map(([k, label]) => ({
+      label, go: () => st.nav(k),
+      style: 'cursor:pointer;padding:8px 12px;border-radius:10px;' + (screen === k || (k === 'customers' && screen === 'custDetail') ? 'background:#4b7355;color:#fff8ea;font-weight:600' : 'color:#7d7059')
+    }));
+    const tabDef = isAdmin ? [['admin', 'Stores'], ['settings', 'Settings']] : [['dashboard', 'Home'], ['billing', 'Billing'], ['inventory', 'Stock'], ['customers', 'Customers'], ['more', 'More']];
+    const tabItems = tabDef.map(([k, label]) => {
+      const active = k === 'more' ? S.moreOpen : (screen === k || (k === 'customers' && screen === 'custDetail'));
+      return {
+        label, go: () => { if (k === 'more') st.setState({ moreOpen: true }); else st.nav(k); },
+        style: 'flex:1;cursor:pointer;padding:9px 0 10px;font-weight:' + (active ? '700;color:#4b7355' : '500;color:#7d7059'),
+        dotStyle: 'width:5px;height:5px;border-radius:50%;margin:0 auto 4px;background:' + (active ? '#4b7355' : 'transparent')
+      };
+    });
+    const moreItems = [['purchases', 'Purchases'], ['suppliers', 'Suppliers'], ['reports', 'Reports'], ['settings', 'Settings'], ['__out', 'Sign out']].map(([k, label]) => ({
+      label, go: () => k === '__out' ? st.setState({ screen: 'login', role: null, moreOpen: false }) : st.nav(k),
+      style: 'cursor:pointer;padding:13px 4px;font-size:14.5px;border-top:1px dashed #dccfb2;' + (k === '__out' ? 'color:#a03c22;font-weight:600' : 'color:#33291c;font-weight:600')
+    }));
+
+    // inventory
+    const iq = S.invQ.trim().toLowerCase();
+    const invRows = S.meds.filter(m => !iq || m.name.toLowerCase().includes(iq) || m.generic.toLowerCase().includes(iq)).map(m => {
+      const stk = st.stock(m);
+      return {
+        name: m.name, rx: m.rx, low: stk <= m.reorder, unit: m.unit,
+        sub: m.generic + ' · ' + m.co + ' · GST ' + m.gst + '%',
+        stockLabel: stk + ' ' + m.unit, reorder: m.reorder, priceF: st.fmt2(m.price),
+        open: S.openMed === m.id, batchToggle: (S.openMed === m.id ? 'Hide' : m.batches.length + (m.batches.length === 1 ? ' batch ▾' : ' batches ▾')),
+        toggle: () => st.setState({ openMed: S.openMed === m.id ? null : m.id }),
+        batches: m.batches.map(b => { const d = st.daysTo(b.exp); return { no: b.no, exp: st.expStr(b.exp), qty: b.qty, chipStyle: chip(d), daysLabel: daysLabel(d) }; })
+      };
+    });
+
+    // purchases
+    const pfLines = S.pf.lines.map((l, i) => ({
+      med: l.med, batch: l.batch, exp: l.exp, qty: l.qty, cost: l.cost,
+      setMed: e => { const v = e.target.value; if (v === '__new') { st.openModal('med', { line: i }); return; } st.setState({ pf: { ...S.pf, lines: S.pf.lines.map((x, j) => j === i ? { ...x, med: v } : x) } }); },
+      setBatch: e => st.setState({ pf: { ...S.pf, lines: S.pf.lines.map((x, j) => j === i ? { ...x, batch: e.target.value } : x) } }),
+      setExp: e => st.setState({ pf: { ...S.pf, lines: S.pf.lines.map((x, j) => j === i ? { ...x, exp: e.target.value } : x) } }),
+      setQty: e => st.setState({ pf: { ...S.pf, lines: S.pf.lines.map((x, j) => j === i ? { ...x, qty: e.target.value } : x) } }),
+      setCost: e => st.setState({ pf: { ...S.pf, lines: S.pf.lines.map((x, j) => j === i ? { ...x, cost: e.target.value } : x) } }),
+      rm: () => st.setState({ pf: { ...S.pf, lines: S.pf.lines.filter((x, j) => j !== i) } })
+    }));
+    const pfTotal = S.pf.lines.reduce((s, l) => s + (parseInt(l.qty) || 0) * (parseFloat(l.cost) || 0), 0);
+    const purTotal = S.purchases.reduce((s, p) => s + p.total, 0);
+
+    // reports
+    const bands = [
+      { label: 'Already expired', test: d => d < 0, dot: '#a03c22' },
+      { label: 'Within 30 days', test: d => d >= 0 && d <= 30, dot: '#c2410c' },
+      { label: 'Within 60 days', test: d => d > 30 && d <= 60, dot: '#8a5a12' },
+      { label: 'Within 90 days', test: d => d > 60 && d <= 90, dot: '#4b7355' }
+    ].map(band => {
+      const rows = allBatches.filter(x => band.test(x.days)).sort((a, b) => a.days - b.days).map(x => ({ name: x.m.name, batch: x.b.no, exp: st.expStr(x.b.exp), qty: x.b.qty + ' ' + x.m.unit, chipStyle: chip(x.days), daysLabel: daysLabel(x.days) }));
+      return { label: band.label, count: rows.length, rows, dotStyle: 'width:9px;height:9px;border-radius:50%;background:' + band.dot };
+    }).filter(b => b.count > 0);
+
+    // customer detail
+    const cd = S.custs.find(c => c.id === S.custOpen);
+    const cdBal = cd ? balance(cd) : 0;
+
+    // modal
+    const mfSet = k => e => st.setState({ mf: { ...S.mf, [k]: e.target.value } });
+    const modalDefs = {
+      med: { title: 'Add medicine', save: 'Add to catalog', fields: [['name', 'NAME', 'e.g. Dolo 650'], ['generic', 'GENERIC NAME', 'e.g. Paracetamol 650mg'], ['co', 'COMPANY', 'e.g. Micro Labs'], ['price', 'SELLING PRICE ₹ / UNIT', 'e.g. 2.10'], ['gst', 'GST %', '5, 12 or 18'], ['unit', 'UNIT', 'tab / ml / bottle'], ['reorder', 'REORDER LEVEL', 'e.g. 60'], ['barcode', 'BARCODE (OPTIONAL)', 'scan or type']] },
+      cust: { title: 'Add customer', save: 'Add customer', fields: [['name', 'NAME', 'e.g. Ramesh Pawar'], ['phone', 'PHONE', '10 digits, starts 6–9'], ['addr', 'ADDRESS (OPTIONAL)', '']] },
+      sup: { title: 'Add supplier', save: 'Add supplier', fields: [['name', 'NAME', 'e.g. Mahavir Pharma'], ['contact', 'CONTACT PERSON', ''], ['phone', 'PHONE', '10 digits, starts 6–9'], ['gstin', 'GSTIN', '15 characters']] }
+    };
+    const md = modalDefs[S.modal];
+
+    const storeName = this.props.storeName ?? S.store.name;
+    const userName = this.props.userName ?? S.profile.name;
+    const checklist = [
+      { label: 'Add your first supplier', done: S.sups.length > 0 }, { label: 'Add your first medicine', done: S.meds.length > 0 },
+      { label: 'Record a purchase to bring in stock', done: S.purchases.length > 0 }, { label: 'Make your first sale', done: S.sales.length > 0 }
+    ].map(c => ({ label: c.label, dotStyle: 'width:20px;height:20px;flex:none;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:11px;' + (c.done ? 'background:#4b7355;color:#fff8ea' : 'background:#f1e9d9;color:transparent;border:1px solid #e2d6bd'), txtStyle: c.done ? 'color:#a5977c;text-decoration:line-through' : 'color:#33291c;font-weight:600' }));
+
+    const stores = S.stores;
+    return {
+      isLogin: !inApp, inApp, mobile: S.mobile, showSide: inApp && !S.mobile, showTabs: inApp && S.mobile,
+      loginEmail: S.loginEmail, setLoginEmail: e => st.setState({ loginEmail: e.target.value }),
+      signInOwner: () => st.setState({ screen: 'dashboard', role: 'owner' }),
+      signInAdmin: () => st.setState({ screen: 'admin', role: 'admin', loginEmail: 'admin@rxsync.in' }),
+      signOut: () => st.setState({ screen: 'login', role: null }),
+      brandSub: isAdmin ? 'Platform admin' : storeName,
+      userName: isAdmin ? 'Rahul Menon' : userName, userInitial: (isAdmin ? 'R' : userName[0] || 'A'), roleLabel: isAdmin ? 'Platform admin' : 'Owner',
+      screenTitle: titles[screen] || 'RxSync',
+      navItems, tabItems, moreItems, moreOpen: S.moreOpen, closeMore: () => st.setState({ moreOpen: false }),
+      isDash: screen === 'dashboard', isBill: screen === 'billing', isInv: screen === 'inventory', isPur: screen === 'purchases',
+      isCust: screen === 'customers', isCustDetail: screen === 'custDetail', isSup: screen === 'suppliers', isRep: screen === 'reports', isSet: screen === 'settings', isAdminDir: screen === 'admin',
+      goBilling: () => st.nav('billing'), goCustomers: () => st.nav('customers'), goReports: () => { st.setState({ repTab: 'low' }); st.nav('reports'); },
+      goReportsLow: () => { st.setState({ repTab: 'low' }); st.nav('reports'); }, goReportsExp: () => { st.setState({ repTab: 'exp' }); st.nav('reports'); },
+      goNewPurchase: () => st.openPf(), openMedModal: () => st.openModal('med'), openCustModal: () => st.openModal('cust', S.screen === 'billing' ? 'bill' : null), openSupModal: () => st.openModal('sup'),
+      greeting: 'Good morning', showChecklist: this.props.showChecklist ?? false, checklist,
+      todayTotalF: st.fmt(todayTotal), todayCount: S.sales.length, lowCount: lows.length, expCount: exp30.length,
+      creditTotalF: st.fmt(creditTotal), creditCount, custCountAll: S.custs.length,
+      attention: lows.length + exp30.length > 0,
+      attentionMsg: lows.length + ' item' + (lows.length === 1 ? '' : 's') + ' low on stock, ' + exp30.length + ' batch' + (exp30.length === 1 ? '' : 'es') + ' expiring within 30 days',
+      bars: allDays.map((d, i) => ({ h: Math.max(6, Math.round(d.t / maxDay * 100)), label: d.label, color: i === allDays.length - 1 ? '#4b7355' : '#e7dcc4', lcolor: i === allDays.length - 1 ? '#4b7355' : '#a5977c', lweight: i === allDays.length - 1 ? 700 : 400 })),
+      recent: S.sales.slice(-5).reverse().map(s => ({ cust: s.cust, meta: s.time + ' · ' + s.mode + ' · ' + s.inv, amtF: st.fmt(s.amount) })),
+      lowList: lows.map(m => ({ name: m.name, stockLine: st.stock(m) + ' ' + m.unit + ' on hand · reorder at ' + m.reorder, restock: () => st.openPf(m.id) })),
+      expList: exp30.slice(0, 5).map(x => ({ name: x.m.name, meta: 'Batch ' + x.b.no + ' · ' + x.b.qty + ' ' + x.m.unit + ' · Exp ' + st.expStr(x.b.exp), chipStyle: chip(x.days), daysLabel: daysLabel(x.days) })),
+      // billing
+      billQ: S.billQ, setBillQ: e => st.setState({ billQ: e.target.value }), hasResults: billResults.length > 0, billResults,
+      scan: () => { st.addToCart(1); st.toast('Scanned 8 904159 10442 → Dolo 650'); },
+      cartL, cartEmpty: !S.cart.length, hasRx, rxNote: S.rxNote, setRxNote: e => st.setState({ rxNote: e.target.value }),
+      custSel: S.custSel, setCust: e => st.setState({ custSel: e.target.value }),
+      custOptions: S.custs.map(c => ({ id: String(c.id), name: c.name })),
+      subtotalF: st.fmt2(subtotal), cgstF: st.fmt2(gstAmt / 2), sgstF: st.fmt2(gstAmt / 2),
+      discount: S.discount, setDiscount: e => { let v = e.target.value; if (parseFloat(v) > maxDisc) { v = String(Math.round(maxDisc * 100) / 100); st.toast('Discount capped at ' + st.fmt2(maxDisc), 'warn'); } if (parseFloat(v) < 0) v = '0'; st.setState({ discount: v }); },
+      totalF: st.fmt2(total),
+      payModes: ['Cash', 'Card', 'UPI', 'Credit'].map(p => ({ label: p, set: () => st.setState({ payMode: p, paid: null }), style: 'cursor:pointer;border-radius:9px;padding:9px 0;font-size:12px;font-weight:600;' + (S.payMode === p ? 'background:#4b7355;color:#fff8ea;border:1px solid #4b7355' : 'background:#fffdf7;border:1px solid #e2d6bd;color:#7d7059') })),
+      paidStr: S.paid === null ? String(Math.round(paid * 100) / 100) : S.paid,
+      setPaid: e => st.setState({ paid: e.target.value }),
+      hasShortfall: shortfall > 0 && S.cart.length > 0, shortfallF: st.fmt2(shortfall), hasChange: change > 0, changeF: st.fmt2(change),
+      complete: () => st.completeSale(calc),
+      completeStyle: 'border:none;border-radius:12px;padding:14px 0;font-size:14.5px;font-weight:700;margin-top:2px;' + (block ? 'background:#e7dcc4;color:#a5977c;cursor:default' : 'cursor:pointer;background:#4b7355;color:#fff8ea;box-shadow:0 3px 0 #3a5a42'),
+      hasBlock: !!block && S.cart.length > 0, blockMsg: block || '',
+      // inventory
+      invQ: S.invQ, setInvQ: e => st.setState({ invQ: e.target.value }), invRows,
+      // purchases
+      purCount: S.purchases.length, purTotalF: st.fmt(purTotal), purMonthF: st.fmt(S.purchases.filter(p => p.date.includes('Jul')).reduce((s, p) => s + p.total, 0)),
+      pfOpen: S.pfOpen, pfClosed: !S.pfOpen, openPf: () => st.openPf(), closePf: () => st.setState({ pfOpen: false }),
+      pfSupplier: S.pf.supplier, setPfSupplier: e => { const v = e.target.value; if (v === '__new') { st.openModal('sup', 'pf'); return; } st.setState({ pf: { ...S.pf, supplier: v } }); },
+      pfInvoice: S.pf.invoice, setPfInvoice: e => st.setState({ pf: { ...S.pf, invoice: e.target.value } }),
+      pfDate: S.pf.date, setPfDate: e => st.setState({ pf: { ...S.pf, date: e.target.value } }),
+      pfLines, addPfLine: () => st.setState({ pf: { ...S.pf, lines: S.pf.lines.concat([{ med: '', batch: '', exp: '', qty: '', cost: '' }]) } }),
+      pfTotalF: st.fmt(pfTotal), savePf: () => st.savePf(),
+      supOptions: S.sups.map(s => ({ id: String(s.id), name: s.name })),
+      medOptions: S.meds.map(m => ({ id: String(m.id), name: m.name })),
+      purRows: S.purchases.map(p => ({ ...p, totalF: st.fmt(p.total) })),
+      // customers
+      custRows: creditRows.map(({ c, bal }) => ({
+        name: c.name, phone: c.phone, initial: c.name[0],
+        balF: st.fmt(bal), balLabel: bal > 0 ? 'outstanding' : 'settled',
+        balStyle: 'font-size:14.5px;font-weight:700;' + (bal > 0 ? 'color:#8a5a12' : 'color:#4b7355'),
+        open: () => st.setState({ custOpen: c.id, payAmt: '', payNote: '' })
+      })),
+      cdName: cd ? cd.name : '', cdPhone: cd ? cd.phone : '', cdInitial: cd ? cd.name[0] : '',
+      cdBalF: st.fmt(cdBal), cdBalStyle: 'font-family:\'Bricolage Grotesque\',serif;font-size:24px;font-weight:700;' + (cdBal > 0 ? 'color:#8a5a12' : 'color:#4b7355'),
+      cdLedger: cd ? cd.ledger.slice().reverse().map(t => ({
+        typeLabel: t.type === 'credit' ? 'Credit sale' : 'Payment received',
+        typeStyle: 'font-size:13px;font-weight:700;' + (t.type === 'credit' ? 'color:#8a5a12' : 'color:#4b7355'),
+        meta: t.d + ' · ' + t.note,
+        amtF: (t.type === 'credit' ? '+' : '−') + st.fmt(t.amt),
+        amtStyle: 'font-size:14px;font-weight:700;flex:none;' + (t.type === 'credit' ? 'color:#8a5a12' : 'color:#4b7355')
+      })) : [],
+      payAmt: S.payAmt, setPayAmt: e => st.setState({ payAmt: e.target.value }), payNote: S.payNote, setPayNote: e => st.setState({ payNote: e.target.value }), recPay: () => st.recPay(),
+      // suppliers
+      supRows: S.sups.map(s => ({ ...s, newPurchase: () => { st.openPf(); st.setState({ pf: { supplier: String(s.id), invoice: '', date: '2026-07-14', lines: [{ med: '', batch: '', exp: '', qty: '', cost: '' }] }, pfOpen: true, screen: 'purchases' }); }, del: () => { if (confirm('Delete ' + s.name + '?')) { st.setState({ sups: S.sups.filter(x => x.id !== s.id) }); st.toast(s.name + ' deleted'); } } })),
+      // reports
+      repTabs: [['daily', 'Daily sales'], ['low', 'Low stock'], ['exp', 'Expiring batches']].map(([k, label]) => ({ label, set: () => st.setState({ repTab: k }), style: seg(S.repTab === k) })),
+      repDaily: S.repTab === 'daily', repLow: S.repTab === 'low', repExp: S.repTab === 'exp',
+      dailyRows: allDays.slice().reverse().map((d, i) => ({ label: d.full, count: d.c, totalF: st.fmt(d.t), weight: i === 0 ? 700 : 500 })),
+      lowRows: lows.map(m => ({ name: m.name + ' · ' + m.generic, stock: st.stock(m) + ' ' + m.unit, reorder: m.reorder, restock: () => st.openPf(m.id) })),
+      expBands: bands,
+      // settings
+      setTabs: [['profile', 'Profile'], ['password', 'Password'], ['store', 'Store details'], ['prefs', 'Preferences']].filter(([k]) => k !== 'store' || S.role === 'owner').map(([k, label]) => ({ label, set: () => st.setState({ setTab: k }), style: seg(S.setTab === k) })),
+      setProfile: S.setTab === 'profile', setPassword: S.setTab === 'password', setStore: S.setTab === 'store' && S.role === 'owner', setPrefs: S.setTab === 'prefs',
+      pfName: S.profile.name, setPfName: e => st.setState({ profile: { ...S.profile, name: e.target.value } }),
+      pfPhone: S.profile.phone, setPfPhone: e => st.setState({ profile: { ...S.profile, phone: e.target.value } }),
+      saveProfile: () => { const ph = S.profile.phone.replace(/[\s-]/g, ''); if (!/^[6-9]\d{9}$/.test(ph)) { st.toast('Phone must be 10 digits starting 6–9', 'warn'); return; } st.toast('Profile saved'); },
+      savePassword: () => st.toast('Password changed — use it on your next sign-in'),
+      stName: S.store.name, setStName: e => st.setState({ store: { ...S.store, name: e.target.value } }),
+      stGstin: S.store.gstin, setStGstin: e => st.setState({ store: { ...S.store, gstin: e.target.value.toUpperCase() } }),
+      stPhone: S.store.phone, setStPhone: e => st.setState({ store: { ...S.store, phone: e.target.value } }),
+      stAddr: S.store.addr, setStAddr: e => st.setState({ store: { ...S.store, addr: e.target.value } }),
+      saveStore: () => { if (S.store.gstin.trim().length !== 15) { st.toast('GSTIN must be exactly 15 characters', 'warn'); return; } st.toast('Store details saved'); },
+      langOpts: [['English', true], ['हिंदी', false], ['मराठी', false]].map(([label, on]) => ({ label, set: () => { if (!on) st.toast('Full app ships trilingual — this demo shows English'); }, style: seg(on) })),
+      themeOpts: [['Light', true], ['Dark', false], ['System', false]].map(([label, on]) => ({ label, set: () => { if (!on) st.toast('Theme is a per-device preference — demo shows Light'); }, style: seg(on) })),
+      // admin
+      adTotal: stores.length, adActive: stores.filter(s => s.active).length, adPro: stores.filter(s => s.plan === 'pro').length,
+      tempPassShown: !!S.tempPass, tempPass: S.tempPass, tempPassFor: S.tempPassFor, dismissTempPass: () => st.setState({ tempPass: null }),
+      nsOpen: !!S.ns, nsClosed: !S.ns, openNs: () => st.setState({ ns: {} }), closeNs: () => st.setState({ ns: null }),
+      nsName: (S.ns || {}).name || '', setNsName: e => st.setState({ ns: { ...S.ns, name: e.target.value } }),
+      nsGstin: (S.ns || {}).gstin || '', setNsGstin: e => st.setState({ ns: { ...S.ns, gstin: e.target.value.toUpperCase() } }),
+      nsPhone: (S.ns || {}).phone || '', setNsPhone: e => st.setState({ ns: { ...S.ns, phone: e.target.value } }),
+      nsOwner: (S.ns || {}).owner || '', setNsOwner: e => st.setState({ ns: { ...S.ns, owner: e.target.value } }),
+      nsEmail: (S.ns || {}).email || '', setNsEmail: e => st.setState({ ns: { ...S.ns, email: e.target.value } }),
+      addStore: () => {
+        const n = S.ns || {};
+        if (!n.name) { st.toast('Store name is required', 'warn'); return; }
+        if (!n.owner || !n.email) { st.toast('Owner name and email are required', 'warn'); return; }
+        if (n.gstin && n.gstin.trim().length !== 15) { st.toast('GSTIN must be exactly 15 characters', 'warn'); return; }
+        const ph = (n.phone || '').replace(/[\s-]/g, '');
+        if (ph && !/^[6-9]\d{9}$/.test(ph)) { st.toast('Phone must be 10 digits starting 6–9', 'warn'); return; }
+        const pass = 'Rx-' + Math.random().toString(36).slice(2, 8);
+        st.setState({ stores: stores.concat([{ id: S.storeNext, name: n.name, gstin: n.gstin || '—', plan: 'free', status: 'active', active: true, created: '14 Jul 2026', owner: n.owner }]), storeNext: S.storeNext + 1, ns: null, tempPass: pass, tempPassFor: n.name + ' · ' + n.email });
+        st.toast(n.name + ' created with owner login');
+      },
+      storeRows: stores.map(s => ({
+        name: s.name, meta: 'GSTIN ' + s.gstin + ' · Owner ' + s.owner + ' · Created ' + s.created,
+        plan: s.plan, status: s.status, inactive: !s.active,
+        setPlan: e => st.setState({ stores: stores.map(x => x.id === s.id ? { ...x, plan: e.target.value } : x) }),
+        setStatus: e => st.setState({ stores: stores.map(x => x.id === s.id ? { ...x, status: e.target.value } : x) }),
+        toggleActive: () => { st.setState({ stores: stores.map(x => x.id === s.id ? { ...x, active: !x.active } : x) }); st.toast(s.active ? s.name + ' deactivated — all its logins are now blocked' : s.name + ' reactivated', s.active ? 'warn' : 'ok'); },
+        activeBtnStyle: 'cursor:pointer;border-radius:8px;padding:6px 12px;font-size:12px;font-weight:700;' + (s.active ? 'background:none;border:1px solid #e2d6bd;color:#a03c22' : 'border:none;background:#4b7355;color:#fff8ea'),
+        activeBtnLabel: s.active ? 'Deactivate' : 'Reactivate',
+        resetPw: () => { const pass = 'Rx-' + Math.random().toString(36).slice(2, 8); st.setState({ tempPass: pass, tempPassFor: s.name + ' · ' + s.owner }); }
+      })),
+      // modal
+      modalOpen: !!S.modal, modalTitle: md ? md.title : '', modalSaveLabel: md ? md.save : 'Save',
+      modalFields: md ? md.fields.map(([k, label, ph]) => ({ label, ph, val: S.mf[k] || '', set: mfSet(k) })) : [],
+      modalIsMed: S.modal === 'med', toggleModalRx: () => st.setState({ mfRx: !S.mfRx }),
+      modalRxBoxStyle: 'width:20px;height:20px;flex:none;border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:11px;' + (S.mfRx ? 'background:#4b7355;color:#fff8ea' : 'background:#f7f1e6;border:1px solid #e2d6bd;color:transparent'),
+      closeModal: () => st.setState({ modal: null }), saveModal: () => st.saveModal(),
+      // toast
+      hasToast: !!S.toast, toastMsg: S.toast ? S.toast.msg : '',
+      toastStyle: 'position:fixed;bottom:76px;left:50%;transform:translateX(-50%);z-index:90;max-width:86vw;padding:11px 18px;border-radius:12px;font-size:13px;font-weight:600;box-shadow:0 6px 20px rgba(51,41,28,.25);animation:toastin .18s ease;' + (S.toast && S.toast.kind === 'warn' ? 'background:#8a5a12;color:#fff8ea' : 'background:#33291c;color:#fff8ea')
+    };
+  }
+}
+</script>
+</body>
+</html>

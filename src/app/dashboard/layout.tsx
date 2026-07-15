@@ -28,11 +28,15 @@ export default async function DashboardLayout({
 
   return (
     <div className="flex min-h-screen bg-background pb-16 sm:pb-0">
-      <DashboardNav storeName={store?.name} />
+      <DashboardNav
+        storeName={store?.name}
+        userName={profile.full_name}
+        roleLabel={profile.role.replace(/_/g, " ")}
+      />
       <div className="flex flex-1 flex-col overflow-hidden">
         <AppHeader />
-        <main className="flex-1 overflow-y-auto bg-muted/20 p-4 sm:p-6 lg:p-8">
-          <div className="mx-auto max-w-[1600px]">
+        <main className="flex-1 overflow-y-auto bg-background p-4 sm:p-5 lg:p-6">
+          <div className="mx-auto max-w-[1140px]">
             {children}
           </div>
         </main>

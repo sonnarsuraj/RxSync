@@ -1,0 +1,419 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet data-dc-atomics>
+<meta name="design_doc_mode" content="canvas">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,500;12..96,600;12..96,700&amp;family=Archivo:wght@400;500;600;700;800&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#f0eee9;font-family:system-ui,sans-serif}
+a{color:#0d7a5f;text-decoration:none}a:hover{color:#095c47;text-decoration:underline}
+.dv-turn{padding:40px 44px 32px;border-bottom:1px solid rgba(0,0,0,.08);scroll-margin-top:16px}
+.dv-thd{display:flex;align-items:baseline;gap:10px;margin:0 0 20px}
+.dv-tid{font:600 10px ui-monospace,Menlo,monospace;padding:3px 7px;background:#1a1a1a;color:#fff;border-radius:4px;text-decoration:none}
+.dv-tname{font:600 13px/1.2 system-ui,sans-serif;color:#1a1a1a}
+.dv-opts{display:flex;flex-wrap:wrap;gap:36px;align-items:flex-start;flex-direction:column}
+.dv-opt{flex:none;display:flex;flex-direction:column;gap:9px;scroll-margin-top:16px}
+.dv-oid{font:600 10.5px ui-monospace,Menlo,monospace;padding:3px 7px;background:rgba(0,0,0,.08);color:#1a1a1a;border-radius:5px;text-decoration:none}
+.dv-olabel{display:flex;align-items:baseline;gap:8px;font:400 11px/1.3 system-ui,sans-serif;color:rgba(0,0,0,.55)}
+.dv-card{max-width:100%;background:#fff;border:1px solid rgba(0,0,0,.08);border-radius:8px;box-shadow:0 1px 3px rgba(0,0,0,.06);overflow:hidden}
+.dv-opt:target .dv-oid{background:#2a78d6;color:#fff}
+.dv-next{margin:22px 0 0;font:12px/1.5 system-ui,sans-serif;color:rgba(0,0,0,.5)}
+</style>
+</helmet>
+
+<section class="dv-turn" id="t1">
+<div class="dv-thd"><a class="dv-tid" href="#t1">1</a><span class="dv-tname">RxSync — three visual directions (desktop POS + mobile dashboard, same content, different skin)</span></div>
+<div class="dv-opts">
+
+<div class="dv-opt" id="1a" data-screen-label="1a Clinical Calm">
+<div class="dv-olabel"><a class="dv-oid" href="#1a">1a</a>Clinical Calm — quiet medical white, one deep green, Helvetica. Trustworthy, zero noise.</div>
+<div style="display:flex;gap:20px;flex-wrap:wrap;align-items:flex-start">
+<div class="dv-card"><div style="width:1120px;height:640px;display:flex;background:#f5f8f6;font-family:'Helvetica Neue',Helvetica,'Segoe UI',sans-serif;color:#17211c;overflow:hidden">
+  <div style="width:200px;flex:none;background:#ffffff;border-right:1px solid #e2e8e4;display:flex;flex-direction:column;padding:16px 12px 12px">
+    <div style="display:flex;align-items:center;gap:10px;padding:0 8px 14px">
+      <div style="width:30px;height:30px;flex:none;border-radius:9px;background:#0d7a5f;color:#fff;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;letter-spacing:-.5px">Rx</div>
+      <div><div style="font-size:14px;font-weight:700;letter-spacing:-.2px">RxSync</div><div style="font-size:10.5px;color:#64746c">Shree Datta Medical</div></div>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:2px;font-size:13px">
+      <div style="padding:8px 12px;border-radius:8px;color:#64746c">Dashboard</div>
+      <div style="padding:8px 12px;border-radius:8px;background:#e7f2ee;color:#0d7a5f;font-weight:600">Billing</div>
+      <div style="padding:8px 12px;border-radius:8px;color:#64746c">Inventory</div>
+      <div style="padding:8px 12px;border-radius:8px;color:#64746c">Purchases</div>
+      <div style="padding:8px 12px;border-radius:8px;color:#64746c">Customers</div>
+      <div style="padding:8px 12px;border-radius:8px;color:#64746c">Suppliers</div>
+      <div style="padding:8px 12px;border-radius:8px;color:#64746c">Reports</div>
+      <div style="padding:8px 12px;border-radius:8px;color:#64746c">Settings</div>
+    </div>
+    <div style="margin-top:auto;display:flex;align-items:center;gap:8px;padding:10px 8px 0;border-top:1px solid #e2e8e4">
+      <div style="width:26px;height:26px;flex:none;border-radius:50%;background:#e7f2ee;color:#0d7a5f;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:600">A</div>
+      <div><div style="font-size:11.5px;font-weight:600">Asha Deshmukh</div><div style="font-size:10px;color:#64746c">Owner</div></div>
+    </div>
+  </div>
+  <div style="flex:1;display:flex;flex-direction:column;min-width:0">
+    <div style="height:54px;flex:none;display:flex;align-items:center;gap:12px;padding:0 20px;border-bottom:1px solid #e2e8e4;background:#fff">
+      <div style="font-size:16px;font-weight:700;letter-spacing:-.2px">New sale</div>
+      <div style="margin-left:auto;font-size:12px;color:#64746c">Tue 14 Jul · 9:41 AM</div>
+    </div>
+    <div style="padding:16px 20px 12px;display:flex;gap:10px">
+      <div style="flex:1;display:flex;align-items:center;gap:8px;background:#fff;border:1px solid #e2e8e4;border-radius:10px;padding:11px 14px;font-size:13.5px;color:#64746c;box-shadow:0 1px 2px rgba(23,33,28,.04)"><div style="width:12px;height:12px;border:1.5px solid #94a39b;border-radius:50%"></div>Search medicine by name…</div>
+      <div style="display:flex;align-items:center;gap:7px;background:#fff;border:1px solid #e2e8e4;border-radius:10px;padding:0 16px;font-size:13px;font-weight:600;color:#0d7a5f"><div style="width:12px;height:12px;border:1.5px solid #0d7a5f;border-radius:3px"></div>Scan barcode</div>
+    </div>
+    <div style="flex:1;padding:0 20px;display:flex;flex-direction:column;gap:8px;min-height:0">
+      <div style="display:flex;gap:12px;padding:0 14px;font-size:10.5px;font-weight:600;color:#94a39b;text-transform:uppercase;letter-spacing:.06em"><div style="flex:1">Item</div><div style="width:96px;text-align:center">Qty</div><div style="width:70px;text-align:right">Rate</div><div style="width:80px;text-align:right">Amount</div><div style="width:20px"></div></div>
+      <div style="background:#fff;border:1px solid #e2e8e4;border-radius:10px;display:flex;align-items:center;gap:12px;padding:12px 14px;box-shadow:0 1px 2px rgba(23,33,28,.04)">
+        <div style="flex:1;min-width:0"><div style="font-size:13.5px;font-weight:600">Dolo 650 <span style="font-weight:400;color:#64746c">· Paracetamol 650mg</span></div><div style="font-size:11px;color:#64746c;margin-top:2px">Batch DL4092 · Exp 11/26 · 12% GST</div></div>
+        <div style="width:96px;flex:none;display:flex;align-items:center;justify-content:center;gap:0;border:1px solid #e2e8e4;border-radius:8px;overflow:hidden"><div style="width:26px;text-align:center;padding:5px 0;color:#0d7a5f;font-weight:600;background:#f5f8f6">−</div><div style="width:34px;text-align:center;padding:5px 0;font-size:13px;font-weight:600">10</div><div style="width:26px;text-align:center;padding:5px 0;color:#0d7a5f;font-weight:600;background:#f5f8f6">+</div></div>
+        <div style="width:70px;text-align:right;font-size:12.5px;color:#64746c">₹2.10</div>
+        <div style="width:80px;text-align:right;font-size:13.5px;font-weight:700">₹21.00</div>
+        <div style="width:20px;text-align:center;color:#94a39b">×</div>
+      </div>
+      <div style="background:#fff;border:1px solid #e2e8e4;border-radius:10px;display:flex;align-items:center;gap:12px;padding:12px 14px;box-shadow:0 1px 2px rgba(23,33,28,.04)">
+        <div style="flex:1;min-width:0"><div style="font-size:13.5px;font-weight:600;display:flex;align-items:center;gap:7px">Augmentin 625 Duo <span style="font-size:9.5px;font-weight:700;color:#b45309;background:#fdf3e3;border-radius:5px;padding:2px 6px;letter-spacing:.04em">Rx</span></div><div style="font-size:11px;color:#64746c;margin-top:2px">Batch AG1187 · Exp 03/27 · 12% GST</div></div>
+        <div style="width:96px;flex:none;display:flex;align-items:center;justify-content:center;border:1px solid #e2e8e4;border-radius:8px;overflow:hidden"><div style="width:26px;text-align:center;padding:5px 0;color:#0d7a5f;font-weight:600;background:#f5f8f6">−</div><div style="width:34px;text-align:center;padding:5px 0;font-size:13px;font-weight:600">6</div><div style="width:26px;text-align:center;padding:5px 0;color:#0d7a5f;font-weight:600;background:#f5f8f6">+</div></div>
+        <div style="width:70px;text-align:right;font-size:12.5px;color:#64746c">₹34.20</div>
+        <div style="width:80px;text-align:right;font-size:13.5px;font-weight:700">₹205.20</div>
+        <div style="width:20px;text-align:center;color:#94a39b">×</div>
+      </div>
+      <div style="background:#fff;border:1px solid #e2e8e4;border-radius:10px;display:flex;align-items:center;gap:12px;padding:12px 14px;box-shadow:0 1px 2px rgba(23,33,28,.04)">
+        <div style="flex:1;min-width:0"><div style="font-size:13.5px;font-weight:600">Cetirizine 10mg <span style="font-weight:400;color:#64746c">· Okacet</span></div><div style="font-size:11px;color:#64746c;margin-top:2px">Batch CT2210 · Exp 09/26 · 12% GST</div></div>
+        <div style="width:96px;flex:none;display:flex;align-items:center;justify-content:center;border:1px solid #e2e8e4;border-radius:8px;overflow:hidden"><div style="width:26px;text-align:center;padding:5px 0;color:#0d7a5f;font-weight:600;background:#f5f8f6">−</div><div style="width:34px;text-align:center;padding:5px 0;font-size:13px;font-weight:600">10</div><div style="width:26px;text-align:center;padding:5px 0;color:#0d7a5f;font-weight:600;background:#f5f8f6">+</div></div>
+        <div style="width:70px;text-align:right;font-size:12.5px;color:#64746c">₹1.10</div>
+        <div style="width:80px;text-align:right;font-size:13.5px;font-weight:700">₹11.00</div>
+        <div style="width:20px;text-align:center;color:#94a39b">×</div>
+      </div>
+      <div style="display:flex;align-items:center;gap:10px;background:#fdf3e3;border:1px solid #f3e2c2;border-radius:10px;padding:10px 14px">
+        <div style="font-size:11px;font-weight:700;color:#b45309;letter-spacing:.04em;flex:none">Rx NOTE</div>
+        <div style="flex:1;background:#fff;border:1px solid #f3e2c2;border-radius:7px;padding:7px 10px;font-size:12.5px;color:#17211c">Dr. Kulkarni — OPD slip 14/07</div>
+        <div style="font-size:10.5px;color:#b45309;flex:none">Required — Rx item in cart</div>
+      </div>
+      <div style="font-size:11px;color:#94a39b;padding:2px 14px">FEFO — each item is billed from its soonest-expiring batch automatically.</div>
+    </div>
+  </div>
+  <div style="width:292px;flex:none;background:#fff;border-left:1px solid #e2e8e4;display:flex;flex-direction:column;padding:16px 18px;gap:12px">
+    <div><div style="font-size:10.5px;font-weight:600;color:#94a39b;text-transform:uppercase;letter-spacing:.06em;margin-bottom:6px">Customer</div>
+      <div style="display:flex;gap:8px"><div style="flex:1;display:flex;align-items:center;justify-content:space-between;border:1px solid #e2e8e4;border-radius:9px;padding:9px 12px;font-size:13px;font-weight:600">Walk-in <span style="color:#94a39b;font-weight:400">▾</span></div><div style="display:flex;align-items:center;border:1px dashed #b7c6be;border-radius:9px;padding:0 12px;font-size:12.5px;color:#0d7a5f;font-weight:600">+ New</div></div>
+    </div>
+    <div style="border-top:1px solid #e2e8e4;padding-top:12px;display:flex;flex-direction:column;gap:7px;font-size:13px">
+      <div style="display:flex;justify-content:space-between;color:#64746c">Subtotal <span style="color:#17211c">₹237.20</span></div>
+      <div style="display:flex;justify-content:space-between;color:#64746c">CGST <span style="color:#17211c">₹14.23</span></div>
+      <div style="display:flex;justify-content:space-between;color:#64746c">SGST <span style="color:#17211c">₹14.23</span></div>
+      <div style="display:flex;justify-content:space-between;align-items:center;color:#64746c">Discount <span style="border:1px solid #e2e8e4;border-radius:7px;padding:5px 10px;font-size:12.5px;color:#17211c;width:70px;text-align:right">₹5.66</span></div>
+    </div>
+    <div style="border-top:1px solid #e2e8e4;padding-top:12px;display:flex;justify-content:space-between;align-items:baseline"><span style="font-size:13px;font-weight:600;color:#64746c">Total</span><span style="font-size:26px;font-weight:700;letter-spacing:-.5px">₹260.00</span></div>
+    <div><div style="font-size:10.5px;font-weight:600;color:#94a39b;text-transform:uppercase;letter-spacing:.06em;margin-bottom:6px">Payment</div>
+      <div style="display:grid;grid-template-columns:1fr 1fr 1fr 1fr;gap:6px;font-size:12px;font-weight:600;text-align:center">
+        <div style="padding:8px 0;border-radius:8px;background:#0d7a5f;color:#fff">Cash</div>
+        <div style="padding:8px 0;border-radius:8px;border:1px solid #e2e8e4;color:#64746c">Card</div>
+        <div style="padding:8px 0;border-radius:8px;border:1px solid #e2e8e4;color:#64746c">UPI</div>
+        <div style="padding:8px 0;border-radius:8px;border:1px solid #e2e8e4;color:#64746c">Credit</div>
+      </div>
+    </div>
+    <div><div style="display:flex;justify-content:space-between;font-size:12px;color:#64746c;margin-bottom:5px">Amount paid <span style="font-size:10.5px">auto-filled</span></div>
+      <div style="border:1px solid #e2e8e4;border-radius:9px;padding:10px 12px;font-size:15px;font-weight:700">₹260.00</div>
+    </div>
+    <div style="margin-top:auto;background:#0d7a5f;color:#fff;border-radius:11px;padding:14px 0;text-align:center;font-size:14.5px;font-weight:700;box-shadow:0 2px 6px rgba(13,122,95,.28)">Complete sale · ₹260.00</div>
+  </div>
+</div></div>
+<div class="dv-card"><div style="width:375px;height:720px;background:#f5f8f6;font-family:'Helvetica Neue',Helvetica,'Segoe UI',sans-serif;color:#17211c;display:flex;flex-direction:column;overflow:hidden">
+  <div style="padding:18px 18px 12px;display:flex;align-items:flex-start;justify-content:space-between">
+    <div><div style="font-size:12px;color:#64746c">Good morning</div><div style="font-size:19px;font-weight:700;letter-spacing:-.3px">Asha Deshmukh</div><div style="font-size:11px;color:#64746c;margin-top:2px">Shree Datta Medical</div></div>
+    <div style="width:34px;height:34px;border-radius:50%;background:#fff;border:1px solid #e2e8e4;display:flex;align-items:center;justify-content:center"><div style="width:11px;height:11px;border:1.5px solid #64746c;border-radius:50% 50% 4px 4px"></div></div>
+  </div>
+  <div style="flex:1;overflow:hidden;padding:0 16px;display:flex;flex-direction:column;gap:10px">
+    <div style="background:#fdf3e3;border:1px solid #f3e2c2;border-radius:11px;padding:11px 14px;display:flex;align-items:center;gap:10px"><div style="width:8px;height:8px;flex:none;border-radius:50%;background:#b45309"></div><div style="flex:1;font-size:12.5px;color:#7c4a10"><b>Needs attention</b> — 3 items low, 5 batches expiring soon</div><div style="font-size:12px;font-weight:600;color:#b45309">View</div></div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+      <div style="background:#fff;border:1px solid #e2e8e4;border-radius:12px;padding:13px 14px"><div style="font-size:11px;color:#64746c">Today's sales</div><div style="font-size:20px;font-weight:700;letter-spacing:-.4px;margin-top:3px">₹12,480</div><div style="font-size:10.5px;color:#0d7a5f;margin-top:2px">12 sales</div></div>
+      <div style="background:#fff;border:1px solid #e2e8e4;border-radius:12px;padding:13px 14px"><div style="font-size:11px;color:#64746c">Credit outstanding</div><div style="font-size:20px;font-weight:700;letter-spacing:-.4px;margin-top:3px">₹8,340</div><div style="font-size:10.5px;color:#64746c;margin-top:2px">9 customers</div></div>
+      <div style="background:#fff;border:1px solid #e2e8e4;border-radius:12px;padding:13px 14px"><div style="font-size:11px;color:#64746c">Low stock</div><div style="font-size:20px;font-weight:700;letter-spacing:-.4px;margin-top:3px;color:#b45309">3</div><div style="font-size:10.5px;color:#64746c;margin-top:2px">at reorder level</div></div>
+      <div style="background:#fff;border:1px solid #e2e8e4;border-radius:12px;padding:13px 14px"><div style="font-size:11px;color:#64746c">Expiring ≤ 30d</div><div style="font-size:20px;font-weight:700;letter-spacing:-.4px;margin-top:3px;color:#b45309">5</div><div style="font-size:10.5px;color:#64746c;margin-top:2px">batches</div></div>
+    </div>
+    <div style="background:#fff;border:1px solid #e2e8e4;border-radius:12px;padding:14px">
+      <div style="font-size:12px;font-weight:600;margin-bottom:10px">Last 7 days</div>
+      <div style="display:flex;align-items:flex-end;gap:7px;height:64px">
+        <div style="flex:1;background:#dce9e3;border-radius:4px 4px 0 0;height:34%"></div><div style="flex:1;background:#dce9e3;border-radius:4px 4px 0 0;height:52%"></div><div style="flex:1;background:#dce9e3;border-radius:4px 4px 0 0;height:28%"></div><div style="flex:1;background:#dce9e3;border-radius:4px 4px 0 0;height:60%"></div><div style="flex:1;background:#dce9e3;border-radius:4px 4px 0 0;height:44%"></div><div style="flex:1;background:#dce9e3;border-radius:4px 4px 0 0;height:70%"></div><div style="flex:1;background:#0d7a5f;border-radius:4px 4px 0 0;height:58%"></div>
+      </div>
+      <div style="display:flex;gap:7px;margin-top:6px;font-size:9px;color:#94a39b;text-align:center"><div style="flex:1">W</div><div style="flex:1">T</div><div style="flex:1">F</div><div style="flex:1">S</div><div style="flex:1">S</div><div style="flex:1">M</div><div style="flex:1;color:#0d7a5f;font-weight:700">T</div></div>
+    </div>
+    <div style="background:#fff;border:1px solid #e2e8e4;border-radius:12px;padding:4px 14px">
+      <div style="display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-bottom:1px solid #eef3f0"><div><div style="font-size:13px;font-weight:600">Walk-in</div><div style="font-size:10.5px;color:#64746c">9:41 AM · Cash</div></div><div style="font-size:13.5px;font-weight:700">₹260</div></div>
+      <div style="display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-bottom:1px solid #eef3f0"><div><div style="font-size:13px;font-weight:600">Ramesh Pawar</div><div style="font-size:10.5px;color:#64746c">9:15 AM · <span style="color:#b45309;font-weight:600">Credit</span></div></div><div style="font-size:13.5px;font-weight:700">₹1,120</div></div>
+      <div style="display:flex;justify-content:space-between;align-items:center;padding:10px 0"><div><div style="font-size:13px;font-weight:600">Walk-in</div><div style="font-size:10.5px;color:#64746c">8:58 AM · UPI</div></div><div style="font-size:13.5px;font-weight:700">₹85</div></div>
+    </div>
+  </div>
+  <div style="flex:none;height:62px;background:#fff;border-top:1px solid #e2e8e4;display:flex;align-items:center;text-align:center;font-size:10.5px">
+    <div style="flex:1;color:#0d7a5f;font-weight:700"><div style="width:5px;height:5px;border-radius:50%;background:#0d7a5f;margin:0 auto 4px"></div>Home</div>
+    <div style="flex:1;color:#64746c"><div style="width:5px;height:5px;border-radius:50%;background:transparent;margin:0 auto 4px"></div>Billing</div>
+    <div style="flex:1;color:#64746c"><div style="width:5px;height:5px;border-radius:50%;background:transparent;margin:0 auto 4px"></div>Stock</div>
+    <div style="flex:1;color:#64746c"><div style="width:5px;height:5px;border-radius:50%;background:transparent;margin:0 auto 4px"></div>Customers</div>
+    <div style="flex:1;color:#64746c"><div style="width:5px;height:5px;border-radius:50%;background:transparent;margin:0 auto 4px"></div>More</div>
+  </div>
+</div></div>
+</div>
+</div>
+
+<div class="dv-opt" id="1b" data-screen-label="1b Warm Counter">
+<div class="dv-olabel"><a class="dv-oid" href="#1b">1b</a>Warm Counter — paper tones, ledger ruling, Bricolage Grotesque. The udhaar-notebook feel, digitized.</div>
+<div style="display:flex;gap:20px;flex-wrap:wrap;align-items:flex-start">
+<div class="dv-card"><div style="width:1120px;height:640px;display:flex;background:#f7f1e6;font-family:system-ui,sans-serif;color:#33291c;overflow:hidden">
+  <div style="width:200px;flex:none;background:#f1e9d9;border-right:1px solid #e2d6bd;display:flex;flex-direction:column;padding:16px 12px 12px">
+    <div style="display:flex;align-items:center;gap:10px;padding:0 8px 14px">
+      <div style="width:30px;height:30px;flex:none;border-radius:50%;background:#4b7355;color:#fff8ea;display:flex;align-items:center;justify-content:center;font-family:'Bricolage Grotesque',serif;font-size:13px;font-weight:700">Rx</div>
+      <div><div style="font-family:'Bricolage Grotesque',serif;font-size:15px;font-weight:700">RxSync</div><div style="font-size:10.5px;color:#7d7059">Shree Datta Medical</div></div>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:2px;font-size:13px">
+      <div style="padding:8px 12px;border-radius:10px;color:#7d7059">Dashboard</div>
+      <div style="padding:8px 12px;border-radius:10px;background:#4b7355;color:#fff8ea;font-weight:600">Billing</div>
+      <div style="padding:8px 12px;border-radius:10px;color:#7d7059">Inventory</div>
+      <div style="padding:8px 12px;border-radius:10px;color:#7d7059">Purchases</div>
+      <div style="padding:8px 12px;border-radius:10px;color:#7d7059">Customers</div>
+      <div style="padding:8px 12px;border-radius:10px;color:#7d7059">Suppliers</div>
+      <div style="padding:8px 12px;border-radius:10px;color:#7d7059">Reports</div>
+      <div style="padding:8px 12px;border-radius:10px;color:#7d7059">Settings</div>
+    </div>
+    <div style="margin-top:auto;display:flex;align-items:center;gap:8px;padding:10px 8px 0;border-top:1px solid #e2d6bd">
+      <div style="width:26px;height:26px;flex:none;border-radius:50%;background:#e7dcc4;color:#4b7355;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700">A</div>
+      <div><div style="font-size:11.5px;font-weight:600">Asha Deshmukh</div><div style="font-size:10px;color:#7d7059">Owner</div></div>
+    </div>
+  </div>
+  <div style="flex:1;display:flex;flex-direction:column;min-width:0">
+    <div style="height:54px;flex:none;display:flex;align-items:center;gap:12px;padding:0 20px;border-bottom:1px solid #e2d6bd">
+      <div style="font-family:'Bricolage Grotesque',serif;font-size:18px;font-weight:700">New sale</div>
+      <div style="margin-left:auto;font-size:12px;color:#7d7059">Tue 14 Jul · 9:41 AM</div>
+    </div>
+    <div style="padding:16px 20px 12px;display:flex;gap:10px">
+      <div style="flex:1;display:flex;align-items:center;gap:8px;background:#fffdf7;border:1px solid #e2d6bd;border-radius:12px;padding:11px 14px;font-size:13.5px;color:#7d7059"><div style="width:12px;height:12px;border:1.5px solid #a5977c;border-radius:50%"></div>Search medicine by name…</div>
+      <div style="display:flex;align-items:center;gap:7px;background:#fffdf7;border:1px solid #e2d6bd;border-radius:12px;padding:0 16px;font-size:13px;font-weight:600;color:#4b7355"><div style="width:12px;height:12px;border:1.5px solid #4b7355;border-radius:3px"></div>Scan barcode</div>
+    </div>
+    <div style="flex:1;margin:0 20px;background:#fffdf7;border:1px solid #e2d6bd;border-radius:14px;padding:4px 16px;min-height:0;display:flex;flex-direction:column">
+      <div style="display:flex;gap:12px;padding:10px 0 8px;font-size:10.5px;font-weight:700;color:#a5977c;text-transform:uppercase;letter-spacing:.07em;border-bottom:1.5px solid #33291c"><div style="flex:1">Item</div><div style="width:96px;text-align:center">Qty</div><div style="width:70px;text-align:right">Rate</div><div style="width:80px;text-align:right">Amount</div><div style="width:20px"></div></div>
+      <div style="display:flex;align-items:center;gap:12px;padding:11px 0;border-bottom:1px dashed #dccfb2">
+        <div style="flex:1;min-width:0"><div style="font-size:13.5px;font-weight:600">Dolo 650 <span style="font-weight:400;color:#7d7059">· Paracetamol 650mg</span></div><div style="font-size:11px;color:#7d7059;margin-top:2px">Batch DL4092 · Exp 11/26 · 12% GST</div></div>
+        <div style="width:96px;flex:none;display:flex;align-items:center;justify-content:center;border:1px solid #e2d6bd;border-radius:9px;background:#f7f1e6"><div style="width:26px;text-align:center;padding:5px 0;color:#4b7355;font-weight:700">−</div><div style="width:34px;text-align:center;padding:5px 0;font-size:13px;font-weight:700;background:#fffdf7">10</div><div style="width:26px;text-align:center;padding:5px 0;color:#4b7355;font-weight:700">+</div></div>
+        <div style="width:70px;text-align:right;font-size:12.5px;color:#7d7059">₹2.10</div>
+        <div style="width:80px;text-align:right;font-size:13.5px;font-weight:700">₹21.00</div>
+        <div style="width:20px;text-align:center;color:#a5977c">×</div>
+      </div>
+      <div style="display:flex;align-items:center;gap:12px;padding:11px 0;border-bottom:1px dashed #dccfb2">
+        <div style="flex:1;min-width:0"><div style="font-size:13.5px;font-weight:600;display:flex;align-items:center;gap:7px">Augmentin 625 Duo <span style="font-size:9.5px;font-weight:700;color:#8a5a12;background:#f3e6c8;border-radius:6px;padding:2px 6px">Rx</span></div><div style="font-size:11px;color:#7d7059;margin-top:2px">Batch AG1187 · Exp 03/27 · 12% GST</div></div>
+        <div style="width:96px;flex:none;display:flex;align-items:center;justify-content:center;border:1px solid #e2d6bd;border-radius:9px;background:#f7f1e6"><div style="width:26px;text-align:center;padding:5px 0;color:#4b7355;font-weight:700">−</div><div style="width:34px;text-align:center;padding:5px 0;font-size:13px;font-weight:700;background:#fffdf7">6</div><div style="width:26px;text-align:center;padding:5px 0;color:#4b7355;font-weight:700">+</div></div>
+        <div style="width:70px;text-align:right;font-size:12.5px;color:#7d7059">₹34.20</div>
+        <div style="width:80px;text-align:right;font-size:13.5px;font-weight:700">₹205.20</div>
+        <div style="width:20px;text-align:center;color:#a5977c">×</div>
+      </div>
+      <div style="display:flex;align-items:center;gap:12px;padding:11px 0">
+        <div style="flex:1;min-width:0"><div style="font-size:13.5px;font-weight:600">Cetirizine 10mg <span style="font-weight:400;color:#7d7059">· Okacet</span></div><div style="font-size:11px;color:#7d7059;margin-top:2px">Batch CT2210 · Exp 09/26 · 12% GST</div></div>
+        <div style="width:96px;flex:none;display:flex;align-items:center;justify-content:center;border:1px solid #e2d6bd;border-radius:9px;background:#f7f1e6"><div style="width:26px;text-align:center;padding:5px 0;color:#4b7355;font-weight:700">−</div><div style="width:34px;text-align:center;padding:5px 0;font-size:13px;font-weight:700;background:#fffdf7">10</div><div style="width:26px;text-align:center;padding:5px 0;color:#4b7355;font-weight:700">+</div></div>
+        <div style="width:70px;text-align:right;font-size:12.5px;color:#7d7059">₹1.10</div>
+        <div style="width:80px;text-align:right;font-size:13.5px;font-weight:700">₹11.00</div>
+        <div style="width:20px;text-align:center;color:#a5977c">×</div>
+      </div>
+      <div style="margin-top:auto;display:flex;align-items:center;gap:10px;background:#f3e6c8;border:1px solid #e4d1a4;border-radius:10px;padding:10px 14px;margin-bottom:12px">
+        <div style="font-size:11px;font-weight:700;color:#8a5a12;flex:none">Rx NOTE</div>
+        <div style="flex:1;background:#fffdf7;border:1px solid #e4d1a4;border-radius:8px;padding:7px 10px;font-size:12.5px">Dr. Kulkarni — OPD slip 14/07</div>
+        <div style="font-size:10.5px;color:#8a5a12;flex:none">Required — Rx item in cart</div>
+      </div>
+    </div>
+    <div style="font-size:11px;color:#a5977c;padding:8px 22px 12px">FEFO — each item is billed from its soonest-expiring batch automatically.</div>
+  </div>
+  <div style="width:292px;flex:none;background:#fffdf7;border-left:1px solid #e2d6bd;display:flex;flex-direction:column;padding:16px 18px;gap:12px">
+    <div><div style="font-size:10.5px;font-weight:700;color:#a5977c;text-transform:uppercase;letter-spacing:.07em;margin-bottom:6px">Customer</div>
+      <div style="display:flex;gap:8px"><div style="flex:1;display:flex;align-items:center;justify-content:space-between;border:1px solid #e2d6bd;border-radius:10px;padding:9px 12px;font-size:13px;font-weight:600;background:#f7f1e6">Walk-in <span style="color:#a5977c;font-weight:400">▾</span></div><div style="display:flex;align-items:center;border:1px dashed #c4b493;border-radius:10px;padding:0 12px;font-size:12.5px;color:#4b7355;font-weight:600">+ New</div></div>
+    </div>
+    <div style="border-top:1px dashed #dccfb2;padding-top:12px;display:flex;flex-direction:column;gap:7px;font-size:13px">
+      <div style="display:flex;justify-content:space-between;color:#7d7059">Subtotal <span style="color:#33291c">₹237.20</span></div>
+      <div style="display:flex;justify-content:space-between;color:#7d7059">CGST <span style="color:#33291c">₹14.23</span></div>
+      <div style="display:flex;justify-content:space-between;color:#7d7059">SGST <span style="color:#33291c">₹14.23</span></div>
+      <div style="display:flex;justify-content:space-between;align-items:center;color:#7d7059">Discount <span style="border:1px solid #e2d6bd;border-radius:8px;padding:5px 10px;font-size:12.5px;color:#33291c;width:70px;text-align:right;background:#f7f1e6">₹5.66</span></div>
+    </div>
+    <div style="border-top:1.5px solid #33291c;padding-top:12px;display:flex;justify-content:space-between;align-items:baseline"><span style="font-size:13px;font-weight:600;color:#7d7059">Total</span><span style="font-family:'Bricolage Grotesque',serif;font-size:28px;font-weight:700">₹260.00</span></div>
+    <div><div style="font-size:10.5px;font-weight:700;color:#a5977c;text-transform:uppercase;letter-spacing:.07em;margin-bottom:6px">Payment</div>
+      <div style="display:grid;grid-template-columns:1fr 1fr 1fr 1fr;gap:6px;font-size:12px;font-weight:600;text-align:center">
+        <div style="padding:8px 0;border-radius:9px;background:#4b7355;color:#fff8ea">Cash</div>
+        <div style="padding:8px 0;border-radius:9px;border:1px solid #e2d6bd;color:#7d7059">Card</div>
+        <div style="padding:8px 0;border-radius:9px;border:1px solid #e2d6bd;color:#7d7059">UPI</div>
+        <div style="padding:8px 0;border-radius:9px;border:1px solid #e2d6bd;color:#7d7059">Credit</div>
+      </div>
+    </div>
+    <div><div style="display:flex;justify-content:space-between;font-size:12px;color:#7d7059;margin-bottom:5px">Amount paid <span style="font-size:10.5px">auto-filled</span></div>
+      <div style="border:1px solid #e2d6bd;border-radius:10px;padding:10px 12px;font-size:15px;font-weight:700;background:#f7f1e6">₹260.00</div>
+    </div>
+    <div style="margin-top:auto;background:#4b7355;color:#fff8ea;border-radius:12px;padding:14px 0;text-align:center;font-size:14.5px;font-weight:700;box-shadow:0 3px 0 #3a5a42">Complete sale · ₹260.00</div>
+  </div>
+</div></div>
+<div class="dv-card"><div style="width:375px;height:720px;background:#f7f1e6;font-family:system-ui,sans-serif;color:#33291c;display:flex;flex-direction:column;overflow:hidden">
+  <div style="padding:18px 18px 12px;display:flex;align-items:flex-start;justify-content:space-between">
+    <div><div style="font-size:12px;color:#7d7059">Good morning</div><div style="font-family:'Bricolage Grotesque',serif;font-size:20px;font-weight:700">Asha Deshmukh</div><div style="font-size:11px;color:#7d7059;margin-top:2px">Shree Datta Medical</div></div>
+    <div style="width:34px;height:34px;border-radius:50%;background:#fffdf7;border:1px solid #e2d6bd;display:flex;align-items:center;justify-content:center"><div style="width:11px;height:11px;border:1.5px solid #7d7059;border-radius:50% 50% 4px 4px"></div></div>
+  </div>
+  <div style="flex:1;overflow:hidden;padding:0 16px;display:flex;flex-direction:column;gap:10px">
+    <div style="background:#f3e6c8;border:1px solid #e4d1a4;border-radius:12px;padding:11px 14px;display:flex;align-items:center;gap:10px"><div style="width:8px;height:8px;flex:none;border-radius:50%;background:#8a5a12"></div><div style="flex:1;font-size:12.5px;color:#6b4610"><b>Needs attention</b> — 3 items low, 5 batches expiring soon</div><div style="font-size:12px;font-weight:700;color:#8a5a12">View</div></div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+      <div style="background:#fffdf7;border:1px solid #e2d6bd;border-radius:14px;padding:13px 14px"><div style="font-size:11px;color:#7d7059">Today's sales</div><div style="font-family:'Bricolage Grotesque',serif;font-size:21px;font-weight:700;margin-top:3px">₹12,480</div><div style="font-size:10.5px;color:#4b7355;margin-top:2px;font-weight:600">12 sales</div></div>
+      <div style="background:#fffdf7;border:1px solid #e2d6bd;border-radius:14px;padding:13px 14px"><div style="font-size:11px;color:#7d7059">Credit outstanding</div><div style="font-family:'Bricolage Grotesque',serif;font-size:21px;font-weight:700;margin-top:3px">₹8,340</div><div style="font-size:10.5px;color:#7d7059;margin-top:2px">9 customers</div></div>
+      <div style="background:#fffdf7;border:1px solid #e2d6bd;border-radius:14px;padding:13px 14px"><div style="font-size:11px;color:#7d7059">Low stock</div><div style="font-family:'Bricolage Grotesque',serif;font-size:21px;font-weight:700;margin-top:3px;color:#8a5a12">3</div><div style="font-size:10.5px;color:#7d7059;margin-top:2px">at reorder level</div></div>
+      <div style="background:#fffdf7;border:1px solid #e2d6bd;border-radius:14px;padding:13px 14px"><div style="font-size:11px;color:#7d7059">Expiring ≤ 30d</div><div style="font-family:'Bricolage Grotesque',serif;font-size:21px;font-weight:700;margin-top:3px;color:#8a5a12">5</div><div style="font-size:10.5px;color:#7d7059;margin-top:2px">batches</div></div>
+    </div>
+    <div style="background:#fffdf7;border:1px solid #e2d6bd;border-radius:14px;padding:14px">
+      <div style="font-size:12px;font-weight:700;margin-bottom:10px">Last 7 days</div>
+      <div style="display:flex;align-items:flex-end;gap:7px;height:64px">
+        <div style="flex:1;background:#e7dcc4;border-radius:4px 4px 0 0;height:34%"></div><div style="flex:1;background:#e7dcc4;border-radius:4px 4px 0 0;height:52%"></div><div style="flex:1;background:#e7dcc4;border-radius:4px 4px 0 0;height:28%"></div><div style="flex:1;background:#e7dcc4;border-radius:4px 4px 0 0;height:60%"></div><div style="flex:1;background:#e7dcc4;border-radius:4px 4px 0 0;height:44%"></div><div style="flex:1;background:#e7dcc4;border-radius:4px 4px 0 0;height:70%"></div><div style="flex:1;background:#4b7355;border-radius:4px 4px 0 0;height:58%"></div>
+      </div>
+      <div style="display:flex;gap:7px;margin-top:6px;font-size:9px;color:#a5977c;text-align:center"><div style="flex:1">W</div><div style="flex:1">T</div><div style="flex:1">F</div><div style="flex:1">S</div><div style="flex:1">S</div><div style="flex:1">M</div><div style="flex:1;color:#4b7355;font-weight:700">T</div></div>
+    </div>
+    <div style="background:#fffdf7;border:1px solid #e2d6bd;border-radius:14px;padding:4px 14px">
+      <div style="display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-bottom:1px dashed #dccfb2"><div><div style="font-size:13px;font-weight:600">Walk-in</div><div style="font-size:10.5px;color:#7d7059">9:41 AM · Cash</div></div><div style="font-size:13.5px;font-weight:700">₹260</div></div>
+      <div style="display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-bottom:1px dashed #dccfb2"><div><div style="font-size:13px;font-weight:600">Ramesh Pawar</div><div style="font-size:10.5px;color:#7d7059">9:15 AM · <span style="color:#8a5a12;font-weight:700">Credit</span></div></div><div style="font-size:13.5px;font-weight:700">₹1,120</div></div>
+      <div style="display:flex;justify-content:space-between;align-items:center;padding:10px 0"><div><div style="font-size:13px;font-weight:600">Walk-in</div><div style="font-size:10.5px;color:#7d7059">8:58 AM · UPI</div></div><div style="font-size:13.5px;font-weight:700">₹85</div></div>
+    </div>
+  </div>
+  <div style="flex:none;height:62px;background:#fffdf7;border-top:1px solid #e2d6bd;display:flex;align-items:center;text-align:center;font-size:10.5px">
+    <div style="flex:1;color:#4b7355;font-weight:700"><div style="width:5px;height:5px;border-radius:50%;background:#4b7355;margin:0 auto 4px"></div>Home</div>
+    <div style="flex:1;color:#7d7059"><div style="width:5px;height:5px;margin:0 auto 4px"></div>Billing</div>
+    <div style="flex:1;color:#7d7059"><div style="width:5px;height:5px;margin:0 auto 4px"></div>Stock</div>
+    <div style="flex:1;color:#7d7059"><div style="width:5px;height:5px;margin:0 auto 4px"></div>Customers</div>
+    <div style="flex:1;color:#7d7059"><div style="width:5px;height:5px;margin:0 auto 4px"></div>More</div>
+  </div>
+</div></div>
+</div>
+</div>
+
+<div class="dv-opt" id="1c" data-screen-label="1c Counter Bold">
+<div class="dv-olabel"><a class="dv-oid" href="#1c">1c</a>Counter Bold — dark green rail, Archivo, big numerals, sharp corners. Fast reading under a queue.</div>
+<div style="display:flex;gap:20px;flex-wrap:wrap;align-items:flex-start">
+<div class="dv-card"><div style="width:1120px;height:640px;display:flex;background:#eef1ee;font-family:'Archivo',sans-serif;color:#0c1410;overflow:hidden">
+  <div style="width:200px;flex:none;background:#102018;color:#cfe0d6;display:flex;flex-direction:column;padding:16px 12px 12px">
+    <div style="display:flex;align-items:center;gap:10px;padding:0 8px 16px">
+      <div style="width:30px;height:30px;flex:none;border-radius:6px;background:#0fa36b;color:#06130d;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:800">Rx</div>
+      <div><div style="font-size:14px;font-weight:800;letter-spacing:-.2px;color:#fff">RXSYNC</div><div style="font-size:10px;color:#7e9a8c">Shree Datta Medical</div></div>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:2px;font-size:12.5px;font-weight:600">
+      <div style="padding:8px 12px;border-radius:6px;color:#8fa89b">Dashboard</div>
+      <div style="padding:8px 12px;border-radius:6px;background:#0fa36b;color:#06130d;font-weight:800">Billing</div>
+      <div style="padding:8px 12px;border-radius:6px;color:#8fa89b">Inventory</div>
+      <div style="padding:8px 12px;border-radius:6px;color:#8fa89b">Purchases</div>
+      <div style="padding:8px 12px;border-radius:6px;color:#8fa89b">Customers</div>
+      <div style="padding:8px 12px;border-radius:6px;color:#8fa89b">Suppliers</div>
+      <div style="padding:8px 12px;border-radius:6px;color:#8fa89b">Reports</div>
+      <div style="padding:8px 12px;border-radius:6px;color:#8fa89b">Settings</div>
+    </div>
+    <div style="margin-top:auto;display:flex;align-items:center;gap:8px;padding:10px 8px 0;border-top:1px solid #23392e">
+      <div style="width:26px;height:26px;flex:none;border-radius:6px;background:#23392e;color:#7ee0b0;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:800">A</div>
+      <div><div style="font-size:11.5px;font-weight:700;color:#fff">Asha Deshmukh</div><div style="font-size:10px;color:#7e9a8c">OWNER</div></div>
+    </div>
+  </div>
+  <div style="flex:1;display:flex;flex-direction:column;min-width:0">
+    <div style="height:54px;flex:none;display:flex;align-items:center;gap:12px;padding:0 20px;border-bottom:1.5px solid #c9d4cc;background:#fff">
+      <div style="font-size:16px;font-weight:800;letter-spacing:-.3px;text-transform:uppercase">New sale</div>
+      <div style="margin-left:auto;font-size:12px;color:#58675e;font-weight:600">TUE 14 JUL · 9:41 AM</div>
+    </div>
+    <div style="padding:16px 20px 12px;display:flex;gap:10px">
+      <div style="flex:1;display:flex;align-items:center;gap:8px;background:#fff;border:1.5px solid #c9d4cc;border-radius:6px;padding:11px 14px;font-size:13.5px;color:#58675e"><div style="width:12px;height:12px;border:2px solid #58675e;border-radius:50%"></div>Search medicine by name…</div>
+      <div style="display:flex;align-items:center;gap:7px;background:#102018;border-radius:6px;padding:0 16px;font-size:12.5px;font-weight:700;color:#7ee0b0"><div style="width:12px;height:12px;border:2px solid #7ee0b0;border-radius:2px"></div>SCAN</div>
+    </div>
+    <div style="flex:1;padding:0 20px;display:flex;flex-direction:column;gap:8px;min-height:0">
+      <div style="display:flex;gap:12px;padding:0 14px;font-size:10px;font-weight:800;color:#58675e;text-transform:uppercase;letter-spacing:.1em"><div style="flex:1">Item</div><div style="width:96px;text-align:center">Qty</div><div style="width:70px;text-align:right">Rate</div><div style="width:80px;text-align:right">Amount</div><div style="width:20px"></div></div>
+      <div style="background:#fff;border:1.5px solid #c9d4cc;border-radius:6px;display:flex;align-items:center;gap:12px;padding:12px 14px">
+        <div style="flex:1;min-width:0"><div style="font-size:13.5px;font-weight:700">Dolo 650 <span style="font-weight:400;color:#58675e">· Paracetamol 650mg</span></div><div style="font-size:11px;color:#58675e;margin-top:2px;font-weight:500">DL4092 · EXP 11/26 · GST 12%</div></div>
+        <div style="width:96px;flex:none;display:flex;align-items:center;justify-content:center;border:1.5px solid #102018;border-radius:6px;overflow:hidden"><div style="width:26px;text-align:center;padding:5px 0;font-weight:800;background:#102018;color:#7ee0b0">−</div><div style="width:34px;text-align:center;padding:5px 0;font-size:13px;font-weight:800">10</div><div style="width:26px;text-align:center;padding:5px 0;font-weight:800;background:#102018;color:#7ee0b0">+</div></div>
+        <div style="width:70px;text-align:right;font-size:12.5px;color:#58675e;font-weight:600">₹2.10</div>
+        <div style="width:80px;text-align:right;font-size:14px;font-weight:800">₹21.00</div>
+        <div style="width:20px;text-align:center;color:#8fa89b;font-weight:700">×</div>
+      </div>
+      <div style="background:#fff;border:1.5px solid #c9d4cc;border-radius:6px;display:flex;align-items:center;gap:12px;padding:12px 14px">
+        <div style="flex:1;min-width:0"><div style="font-size:13.5px;font-weight:700;display:flex;align-items:center;gap:7px">Augmentin 625 Duo <span style="font-size:9.5px;font-weight:800;color:#fff;background:#b3540e;border-radius:4px;padding:2px 6px;letter-spacing:.06em">RX</span></div><div style="font-size:11px;color:#58675e;margin-top:2px;font-weight:500">AG1187 · EXP 03/27 · GST 12%</div></div>
+        <div style="width:96px;flex:none;display:flex;align-items:center;justify-content:center;border:1.5px solid #102018;border-radius:6px;overflow:hidden"><div style="width:26px;text-align:center;padding:5px 0;font-weight:800;background:#102018;color:#7ee0b0">−</div><div style="width:34px;text-align:center;padding:5px 0;font-size:13px;font-weight:800">6</div><div style="width:26px;text-align:center;padding:5px 0;font-weight:800;background:#102018;color:#7ee0b0">+</div></div>
+        <div style="width:70px;text-align:right;font-size:12.5px;color:#58675e;font-weight:600">₹34.20</div>
+        <div style="width:80px;text-align:right;font-size:14px;font-weight:800">₹205.20</div>
+        <div style="width:20px;text-align:center;color:#8fa89b;font-weight:700">×</div>
+      </div>
+      <div style="background:#fff;border:1.5px solid #c9d4cc;border-radius:6px;display:flex;align-items:center;gap:12px;padding:12px 14px">
+        <div style="flex:1;min-width:0"><div style="font-size:13.5px;font-weight:700">Cetirizine 10mg <span style="font-weight:400;color:#58675e">· Okacet</span></div><div style="font-size:11px;color:#58675e;margin-top:2px;font-weight:500">CT2210 · EXP 09/26 · GST 12%</div></div>
+        <div style="width:96px;flex:none;display:flex;align-items:center;justify-content:center;border:1.5px solid #102018;border-radius:6px;overflow:hidden"><div style="width:26px;text-align:center;padding:5px 0;font-weight:800;background:#102018;color:#7ee0b0">−</div><div style="width:34px;text-align:center;padding:5px 0;font-size:13px;font-weight:800">10</div><div style="width:26px;text-align:center;padding:5px 0;font-weight:800;background:#102018;color:#7ee0b0">+</div></div>
+        <div style="width:70px;text-align:right;font-size:12.5px;color:#58675e;font-weight:600">₹1.10</div>
+        <div style="width:80px;text-align:right;font-size:14px;font-weight:800">₹11.00</div>
+        <div style="width:20px;text-align:center;color:#8fa89b;font-weight:700">×</div>
+      </div>
+      <div style="display:flex;align-items:center;gap:10px;background:#fff;border:1.5px solid #b3540e;border-radius:6px;padding:10px 14px">
+        <div style="font-size:10px;font-weight:800;color:#b3540e;letter-spacing:.08em;flex:none">RX NOTE</div>
+        <div style="flex:1;background:#faf6f1;border:1.5px solid #ecd9c4;border-radius:5px;padding:7px 10px;font-size:12.5px;font-weight:500">Dr. Kulkarni — OPD slip 14/07</div>
+        <div style="font-size:10px;color:#b3540e;font-weight:700;flex:none">REQUIRED</div>
+      </div>
+      <div style="font-size:10.5px;color:#58675e;padding:2px 14px;font-weight:600;letter-spacing:.03em">FEFO — BILLED FROM SOONEST-EXPIRING BATCH AUTOMATICALLY</div>
+    </div>
+  </div>
+  <div style="width:292px;flex:none;background:#fff;border-left:1.5px solid #c9d4cc;display:flex;flex-direction:column;padding:16px 18px;gap:12px">
+    <div><div style="font-size:10px;font-weight:800;color:#58675e;text-transform:uppercase;letter-spacing:.1em;margin-bottom:6px">Customer</div>
+      <div style="display:flex;gap:8px"><div style="flex:1;display:flex;align-items:center;justify-content:space-between;border:1.5px solid #c9d4cc;border-radius:6px;padding:9px 12px;font-size:13px;font-weight:700">Walk-in <span style="color:#8fa89b;font-weight:400">▾</span></div><div style="display:flex;align-items:center;border:1.5px dashed #8fa89b;border-radius:6px;padding:0 12px;font-size:12px;color:#0c6b46;font-weight:800">+ NEW</div></div>
+    </div>
+    <div style="border-top:1.5px solid #c9d4cc;padding-top:12px;display:flex;flex-direction:column;gap:7px;font-size:13px">
+      <div style="display:flex;justify-content:space-between;color:#58675e;font-weight:500">Subtotal <span style="color:#0c1410;font-weight:700">₹237.20</span></div>
+      <div style="display:flex;justify-content:space-between;color:#58675e;font-weight:500">CGST <span style="color:#0c1410;font-weight:700">₹14.23</span></div>
+      <div style="display:flex;justify-content:space-between;color:#58675e;font-weight:500">SGST <span style="color:#0c1410;font-weight:700">₹14.23</span></div>
+      <div style="display:flex;justify-content:space-between;align-items:center;color:#58675e;font-weight:500">Discount <span style="border:1.5px solid #c9d4cc;border-radius:5px;padding:5px 10px;font-size:12.5px;color:#0c1410;width:70px;text-align:right;font-weight:700">₹5.66</span></div>
+    </div>
+    <div style="border-top:2px solid #0c1410;padding-top:12px;display:flex;justify-content:space-between;align-items:baseline"><span style="font-size:11px;font-weight:800;color:#58675e;letter-spacing:.08em">TOTAL</span><span style="font-size:30px;font-weight:800;letter-spacing:-1px">₹260.00</span></div>
+    <div><div style="font-size:10px;font-weight:800;color:#58675e;text-transform:uppercase;letter-spacing:.1em;margin-bottom:6px">Payment</div>
+      <div style="display:grid;grid-template-columns:1fr 1fr 1fr 1fr;gap:6px;font-size:11.5px;font-weight:800;text-align:center">
+        <div style="padding:8px 0;border-radius:6px;background:#102018;color:#7ee0b0">CASH</div>
+        <div style="padding:8px 0;border-radius:6px;border:1.5px solid #c9d4cc;color:#58675e">CARD</div>
+        <div style="padding:8px 0;border-radius:6px;border:1.5px solid #c9d4cc;color:#58675e">UPI</div>
+        <div style="padding:8px 0;border-radius:6px;border:1.5px solid #c9d4cc;color:#58675e">CREDIT</div>
+      </div>
+    </div>
+    <div><div style="display:flex;justify-content:space-between;font-size:11px;color:#58675e;margin-bottom:5px;font-weight:700">AMOUNT PAID <span style="font-weight:500">auto-filled</span></div>
+      <div style="border:1.5px solid #c9d4cc;border-radius:6px;padding:10px 12px;font-size:16px;font-weight:800">₹260.00</div>
+    </div>
+    <div style="margin-top:auto;background:#0fa36b;color:#06130d;border-radius:8px;padding:14px 0;text-align:center;font-size:14px;font-weight:800;letter-spacing:.02em">COMPLETE SALE · ₹260.00</div>
+  </div>
+</div></div>
+<div class="dv-card"><div style="width:375px;height:720px;background:#eef1ee;font-family:'Archivo',sans-serif;color:#0c1410;display:flex;flex-direction:column;overflow:hidden">
+  <div style="padding:18px 18px 12px;display:flex;align-items:flex-start;justify-content:space-between">
+    <div><div style="font-size:11px;color:#58675e;font-weight:700;letter-spacing:.06em">GOOD MORNING</div><div style="font-size:19px;font-weight:800;letter-spacing:-.3px">Asha Deshmukh</div><div style="font-size:11px;color:#58675e;margin-top:2px;font-weight:500">Shree Datta Medical</div></div>
+    <div style="width:34px;height:34px;border-radius:8px;background:#fff;border:1.5px solid #c9d4cc;display:flex;align-items:center;justify-content:center"><div style="width:11px;height:11px;border:2px solid #58675e;border-radius:50% 50% 4px 4px"></div></div>
+  </div>
+  <div style="flex:1;overflow:hidden;padding:0 16px;display:flex;flex-direction:column;gap:10px">
+    <div style="background:#102018;border-radius:8px;padding:11px 14px;display:flex;align-items:center;gap:10px"><div style="width:8px;height:8px;flex:none;border-radius:50%;background:#ffb454"></div><div style="flex:1;font-size:12px;color:#e8f2ec;font-weight:600">3 items low · 5 batches expiring soon</div><div style="font-size:11px;font-weight:800;color:#7ee0b0">VIEW</div></div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+      <div style="background:#fff;border:1.5px solid #c9d4cc;border-radius:8px;padding:13px 14px"><div style="font-size:10px;color:#58675e;font-weight:800;letter-spacing:.08em">TODAY'S SALES</div><div style="font-size:21px;font-weight:800;letter-spacing:-.5px;margin-top:4px">₹12,480</div><div style="font-size:10.5px;color:#0c6b46;margin-top:2px;font-weight:700">12 sales</div></div>
+      <div style="background:#fff;border:1.5px solid #c9d4cc;border-radius:8px;padding:13px 14px"><div style="font-size:10px;color:#58675e;font-weight:800;letter-spacing:.08em">CREDIT DUE</div><div style="font-size:21px;font-weight:800;letter-spacing:-.5px;margin-top:4px">₹8,340</div><div style="font-size:10.5px;color:#58675e;margin-top:2px;font-weight:600">9 customers</div></div>
+      <div style="background:#fff;border:1.5px solid #c9d4cc;border-radius:8px;padding:13px 14px"><div style="font-size:10px;color:#58675e;font-weight:800;letter-spacing:.08em">LOW STOCK</div><div style="font-size:21px;font-weight:800;margin-top:4px;color:#b3540e">3</div><div style="font-size:10.5px;color:#58675e;margin-top:2px;font-weight:600">at reorder level</div></div>
+      <div style="background:#fff;border:1.5px solid #c9d4cc;border-radius:8px;padding:13px 14px"><div style="font-size:10px;color:#58675e;font-weight:800;letter-spacing:.08em">EXPIRING ≤ 30D</div><div style="font-size:21px;font-weight:800;margin-top:4px;color:#b3540e">5</div><div style="font-size:10.5px;color:#58675e;margin-top:2px;font-weight:600">batches</div></div>
+    </div>
+    <div style="background:#fff;border:1.5px solid #c9d4cc;border-radius:8px;padding:14px">
+      <div style="font-size:10px;font-weight:800;letter-spacing:.08em;color:#58675e;margin-bottom:10px">LAST 7 DAYS</div>
+      <div style="display:flex;align-items:flex-end;gap:7px;height:64px">
+        <div style="flex:1;background:#d4ddd6;height:34%"></div><div style="flex:1;background:#d4ddd6;height:52%"></div><div style="flex:1;background:#d4ddd6;height:28%"></div><div style="flex:1;background:#d4ddd6;height:60%"></div><div style="flex:1;background:#d4ddd6;height:44%"></div><div style="flex:1;background:#d4ddd6;height:70%"></div><div style="flex:1;background:#0fa36b;height:58%"></div>
+      </div>
+      <div style="display:flex;gap:7px;margin-top:6px;font-size:9px;color:#8fa89b;text-align:center;font-weight:700"><div style="flex:1">W</div><div style="flex:1">T</div><div style="flex:1">F</div><div style="flex:1">S</div><div style="flex:1">S</div><div style="flex:1">M</div><div style="flex:1;color:#0c6b46">T</div></div>
+    </div>
+    <div style="background:#fff;border:1.5px solid #c9d4cc;border-radius:8px;padding:4px 14px">
+      <div style="display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-bottom:1px solid #e4eae5"><div><div style="font-size:13px;font-weight:700">Walk-in</div><div style="font-size:10.5px;color:#58675e;font-weight:500">9:41 AM · Cash</div></div><div style="font-size:14px;font-weight:800">₹260</div></div>
+      <div style="display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-bottom:1px solid #e4eae5"><div><div style="font-size:13px;font-weight:700">Ramesh Pawar</div><div style="font-size:10.5px;color:#58675e;font-weight:500">9:15 AM · <span style="color:#b3540e;font-weight:800">CREDIT</span></div></div><div style="font-size:14px;font-weight:800">₹1,120</div></div>
+      <div style="display:flex;justify-content:space-between;align-items:center;padding:10px 0"><div><div style="font-size:13px;font-weight:700">Walk-in</div><div style="font-size:10.5px;color:#58675e;font-weight:500">8:58 AM · UPI</div></div><div style="font-size:14px;font-weight:800">₹85</div></div>
+    </div>
+  </div>
+  <div style="flex:none;height:62px;background:#102018;display:flex;align-items:center;text-align:center;font-size:10px;font-weight:800;letter-spacing:.04em">
+    <div style="flex:1;color:#7ee0b0"><div style="width:14px;height:3px;background:#0fa36b;margin:0 auto 5px;border-radius:2px"></div>HOME</div>
+    <div style="flex:1;color:#8fa89b"><div style="width:14px;height:3px;margin:0 auto 5px"></div>BILLING</div>
+    <div style="flex:1;color:#8fa89b"><div style="width:14px;height:3px;margin:0 auto 5px"></div>STOCK</div>
+    <div style="flex:1;color:#8fa89b"><div style="width:14px;height:3px;margin:0 auto 5px"></div>CREDIT</div>
+    <div style="flex:1;color:#8fa89b"><div style="width:14px;height:3px;margin:0 auto 5px"></div>MORE</div>
+  </div>
+</div></div>
+</div>
+</div>
+
+</div>
+<p class="dv-next">Try next: "build the full clickable app in <a class="dv-oid" href="#1a">1a</a>" · "<a class="dv-oid" href="#1b">1b</a> but with <a class="dv-oid" href="#1a">1a</a>'s green" · "show me the inventory screen in <a class="dv-oid" href="#1c">1c</a>"</p>
+</section>
+
+</x-dc>
+</body>
+</html>

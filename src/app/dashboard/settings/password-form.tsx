@@ -43,7 +43,7 @@ export function PasswordForm() {
 
   return (
     <Card>
-      <form ref={formRef} action={formAction}>
+      <form ref={formRef} action={formAction} className="contents">
         <CardHeader>
           <CardTitle>{t("passwordTitle")}</CardTitle>
           <CardDescription>{t("passwordDescription")}</CardDescription>

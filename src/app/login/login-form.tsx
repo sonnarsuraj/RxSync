@@ -25,7 +25,7 @@ export function LoginForm({ next }: { next?: string }) {
           type="email"
           autoComplete="email"
           required
-          className="h-11 rounded-2xl bg-white/80"
+          className="h-11"
         />
       </div>
       <div className="flex flex-col gap-2">
@@ -36,7 +36,7 @@ export function LoginForm({ next }: { next?: string }) {
           type="password"
           autoComplete="current-password"
           required
-          className="h-11 rounded-2xl bg-white/80"
+          className="h-11"
         />
       </div>
       {state.error ? (
@@ -44,7 +44,7 @@ export function LoginForm({ next }: { next?: string }) {
           {t("invalidCredentials")}
         </p>
       ) : null}
-      <Button type="submit" className="mt-2 h-11 w-full rounded-2xl" disabled={pending}>
+      <Button type="submit" className="mt-2 h-11 w-full" disabled={pending}>
         {pending ? tCommon("loading") : t("signInButton")}
       </Button>
     </form>

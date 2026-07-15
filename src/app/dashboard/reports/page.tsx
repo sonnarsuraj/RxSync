@@ -1,5 +1,4 @@
 import { getTranslations } from "next-intl/server";
-import { BarChart3 } from "lucide-react";
 import { PageIntro } from "@/components/page-intro";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -53,22 +52,17 @@ export default async function ReportsPage() {
 
   return (
     <div className="mx-auto flex w-full max-w-[1500px] flex-col gap-6">
-      <PageIntro
-        eyebrow={t("eyebrow")}
-        title={t("title")}
-        description={t("subtitle")}
-        icon={<BarChart3 className="h-5 w-5" />}
-      />
+      <PageIntro title={t("title")} description={t("subtitle")} />
 
       <Tabs defaultValue="sales">
-        <TabsList className="shell-panel w-full justify-start overflow-x-auto p-2" variant="line">
+        <TabsList className="w-full justify-start overflow-x-auto sm:w-fit">
           <TabsTrigger value="sales">{t("dailySales")}</TabsTrigger>
           <TabsTrigger value="lowStock">{t("lowStock")}</TabsTrigger>
           <TabsTrigger value="expiring">{t("expiring")}</TabsTrigger>
         </TabsList>
 
-        <TabsContent value="sales">
-          <Card className="section-panel border-0">
+        <TabsContent value="sales" className="mt-3">
+          <Card>
             <CardHeader>
               <CardTitle className="text-base">{t("dailySalesLast7Days")}</CardTitle>
             </CardHeader>
@@ -93,8 +87,8 @@ export default async function ReportsPage() {
           </Card>
         </TabsContent>
 
-        <TabsContent value="lowStock">
-          <Card className="section-panel border-0">
+        <TabsContent value="lowStock" className="mt-3">
+          <Card>
             <CardHeader>
               <CardTitle className="text-base">{t("lowStockTitle")}</CardTitle>
             </CardHeader>
@@ -127,8 +121,8 @@ export default async function ReportsPage() {
           </Card>
         </TabsContent>
 
-        <TabsContent value="expiring">
-          <Card className="section-panel border-0">
+        <TabsContent value="expiring" className="mt-3">
+          <Card>
             <CardHeader>
               <CardTitle className="text-base">{t("expiringTitle")}</CardTitle>
             </CardHeader>
@@ -157,9 +151,9 @@ export default async function ReportsPage() {
                           ) : row.days_to_expiry <= 30 ? (
                             <Badge variant="destructive">{t("within30Days")}</Badge>
                           ) : row.days_to_expiry <= 60 ? (
-                            <Badge variant="secondary">{t("within60Days")}</Badge>
+                            <Badge variant="warning">{t("within60Days")}</Badge>
                           ) : (
-                            <Badge variant="secondary">{t("within90Days")}</Badge>
+                            <Badge variant="success">{t("within90Days")}</Badge>
                           )}
                         </TableCell>
                       </TableRow>

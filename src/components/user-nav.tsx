@@ -3,7 +3,7 @@
 import { useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
-import { Settings, LogOut, Globe, Check } from "lucide-react";
+import { Settings, LogOut, Globe } from "lucide-react";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import {
   DropdownMenu,
@@ -65,18 +65,14 @@ export function UserNav({ profile }: UserNavProps) {
     <DropdownMenu>
       <DropdownMenuTrigger
         render={
-          <button className="flex items-center gap-3 rounded-full hover:bg-muted/50 p-1 pr-3 transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring" />
+          <button className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-border bg-card transition-colors outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring" />
         }
       >
-        <Avatar size="sm" title={profile.full_name} className="border bg-background shadow-sm">
-          <AvatarFallback className="bg-primary/5 text-primary text-xs font-semibold">
+        <Avatar size="sm" title={profile.full_name}>
+          <AvatarFallback className="bg-transparent text-xs font-semibold text-primary">
             {getInitials(profile.full_name)}
           </AvatarFallback>
         </Avatar>
-        <div className="hidden sm:block text-left">
-          <p className="text-sm font-medium leading-none text-foreground">{profile.full_name}</p>
-          <p className="text-[11px] capitalize mt-1 text-muted-foreground">{roleLabel}</p>
-        </div>
       </DropdownMenuTrigger>
       
       <DropdownMenuContent className="w-56" align="end" sideOffset={8}>

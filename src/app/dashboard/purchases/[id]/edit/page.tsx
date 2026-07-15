@@ -1,0 +1,79 @@
+import { notFound, redirect } from "next/navigation";
+import { getTranslations } from "next-intl/server";
+import { NewPurchaseForm, type EditingPurchase } from "../../new-purchase-form";
+import { PageIntro } from "@/components/page-intro";
+import { getCurrentProfile, canEditInventory } from "@/lib/auth/get-profile";
+import { createClient } from "@/lib/supabase/server";
+
+export default async function EditPurchasePage({
+  params,
+}: {
+  params: Promise<{ id: string }>;
+}) {
+  const { id } = await params;
+  const purchaseId = Number(id);
+  const t = await getTranslations("Purchases");
+  const profile = await getCurrentProfile();
+  if (!profile || !canEditInventory(profile.role)) {
+    redirect("/dashboard/purchases");
+  }
+
+  const supabase = await createClient();
+  const [{ data: suppliers }, { data: medicines }, { data: purchase }, { data: items }] =
+    await Promise.all([
+      supabase.from("suppliers").select("id, name").order("name"),
+      supabase
+        .from("medicines")
+        .select("id, name, unit_label")
+        .eq("is_active", true)
+        .order("name"),
+      supabase
+        .from("purchases")
+        .select("id, supplier_id, invoice_number, purchase_date")
+        .eq("id", purchaseId)
+        .maybeSingle(),
+      supabase
+        .from("purchase_items")
+        .select("id, medicine_id, quantity, unit_cost, medicine_batches(batch_no, expiry_date)")
+        .eq("purchase_id", purchaseId)
+        .returns<
+          {
+            id: number;
+            medicine_id: number;
+            quantity: number;
+            unit_cost: number;
+            medicine_batches: { batch_no: string; expiry_date: string } | null;
+          }[]
+        >(),
+    ]);
+
+  if (!purchase) notFound();
+
+  const editingPurchase: EditingPurchase = {
+    id: purchase.id,
+    supplierId: String(purchase.supplier_id),
+    invoiceNumber: purchase.invoice_number ?? "",
+    purchaseDate: purchase.purchase_date,
+    items: (items ?? []).map((item) => ({
+      key: String(item.id),
+      medicineId: String(item.medicine_id),
+      batchNo: item.medicine_batches?.batch_no ?? "",
+      expiryDate: item.medicine_batches?.expiry_date ?? "",
+      quantity: String(item.quantity),
+      unitCost: String(item.unit_cost),
+    })),
+  };
+
+  return (
+    <div className="mx-auto flex w-full max-w-[1280px] flex-col gap-6">
+      <PageIntro title={t("editPurchaseTitle")} description={t("editPurchaseSubtitle")} />
+      <div className="rounded-lg border border-border bg-card p-4 sm:p-6">
+        <NewPurchaseForm
+          suppliers={suppliers ?? []}
+          medicines={medicines ?? []}
+          editingPurchase={editingPurchase}
+        />
+      </div>
+    </div>
+  );
+}

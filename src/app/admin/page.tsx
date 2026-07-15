@@ -1,5 +1,5 @@
 import { getTranslations } from "next-intl/server";
-import { Activity, Building2, Store, Zap } from "lucide-react";
+import { Building2, Store } from "lucide-react";
 import { AddStoreForm } from "./add-store-form";
 import { StoreRowActions } from "./store-row-actions";
 import { MetricCard } from "@/components/metric-card";
@@ -32,38 +32,32 @@ export default async function AdminStoresPage() {
   return (
     <div className="mx-auto flex w-full max-w-[1500px] flex-col gap-6">
       <PageIntro
-        eyebrow={t("eyebrow")}
         title={t("title")}
         description={t("subtitle")}
-        icon={<Building2 className="h-5 w-5" />}
         action={<AddStoreForm />}
       />
 
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+      <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
         <MetricCard
           label={t("metricTotalStores")}
           value={totalStores}
           hint={t("metricTotalStoresHint")}
-          icon={<Building2 className="h-4 w-4" />}
         />
         <MetricCard
           label={t("metricActiveStores")}
           value={activeStores}
           hint={t("metricActiveStoresHint")}
-          icon={<Activity className="h-4 w-4" />}
-          iconTone="text-success"
+          tone="success"
         />
         <MetricCard
           label={t("metricProStores")}
           value={proStores}
           hint={t("metricProStoresHint")}
-          icon={<Zap className="h-4 w-4" />}
-          iconTone="text-amber-500"
         />
       </div>
 
-      <Card className="section-panel border-0">
-        <CardHeader className="soft-divider flex flex-row items-center justify-between pb-4">
+      <Card>
+        <CardHeader className="flex flex-row items-center justify-between border-b pb-4">
           <CardTitle className="flex items-center gap-2 text-base">
             <Store className="h-4 w-4 text-primary" />
             {t("directoryTitle")}
@@ -86,7 +80,7 @@ export default async function AdminStoresPage() {
                   <TableRow key={store.id}>
                     <TableCell className="font-medium">
                       <div className="flex items-center gap-3">
-                        <div className="flex h-10 w-10 items-center justify-center rounded-2xl border border-white/70 bg-white/80 text-primary shadow-sm">
+                        <div className="flex h-10 w-10 items-center justify-center rounded-full bg-primary/10 text-primary">
                           <Store className="h-4 w-4" />
                         </div>
                         <span>{store.name}</span>
@@ -121,8 +115,8 @@ export default async function AdminStoresPage() {
             </Table>
           ) : (
             <div className="flex flex-col items-center justify-center gap-4 px-4 py-16 text-center">
-              <div className="flex h-20 w-20 items-center justify-center rounded-full border border-white/70 bg-white/75 shadow-inner">
-                <Building2 className="h-10 w-10 text-primary/80" />
+              <div className="flex h-20 w-20 items-center justify-center rounded-full bg-muted">
+                <Building2 className="h-10 w-10 text-muted-foreground" />
               </div>
               <p className="max-w-sm text-sm text-muted-foreground">{t("noStoresYet")}</p>
               <AddStoreForm />

@@ -30,7 +30,15 @@ export function PreferencesForm() {
   const { theme, setTheme } = useTheme();
   const [mounted, setMounted] = useState(false);
 
-  useEffect(() => setMounted(true), []);
+  useEffect(() => {
+    let isMounted = true;
+    if (isMounted) {
+      setMounted(true);
+    }
+    return () => {
+      isMounted = false;
+    };
+  }, []);
 
   function handleLanguageChange(next: string | null) {
     if (!next || next === locale) return;
@@ -51,7 +59,7 @@ export function PreferencesForm() {
           <Label>{t("language")}</Label>
           <Select value={locale} onValueChange={handleLanguageChange} disabled={isPending}>
             <SelectTrigger>
-              <SelectValue>{() => localeLabels[locale]}</SelectValue>
+              <SelectValue>{() => localeLabels[locale as Locale]}</SelectValue>
             </SelectTrigger>
             <SelectContent>
               {locales.map((code) => (

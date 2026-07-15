@@ -1,8 +1,9 @@
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
-import { CalendarClock, IndianRupee, ShoppingCart } from "lucide-react";
+import { ShoppingCart } from "lucide-react";
 import { MetricCard } from "@/components/metric-card";
 import { PageIntro } from "@/components/page-intro";
+import { PurchaseRowActions } from "./purchase-row-actions";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
@@ -51,10 +52,8 @@ export default async function PurchasesPage() {
   return (
     <div className="mx-auto flex w-full max-w-[1500px] flex-col gap-6">
       <PageIntro
-        eyebrow={t("eyebrow")}
         title={t("title")}
         description={t("subtitle")}
-        icon={<ShoppingCart className="h-5 w-5" />}
         action={
           canEdit ? (
             <Button render={<Link href="/dashboard/purchases/new" />} nativeButton={false}>
@@ -64,30 +63,26 @@ export default async function PurchasesPage() {
         }
       />
 
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+      <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
         <MetricCard
           label={t("title")}
           value={totalPurchases}
           hint={t("metricPurchasesHint")}
-          icon={<ShoppingCart className="h-4 w-4" />}
         />
         <MetricCard
           label={t("total")}
           value={formatCurrency(totalSpend)}
           hint={t("metricTotalSpendHint")}
-          icon={<IndianRupee className="h-4 w-4" />}
         />
         <MetricCard
           label={t("thisMonth")}
           value={formatCurrency(thisMonthSpend)}
           hint={t("metricMonthSpendHint")}
-          icon={<CalendarClock className="h-4 w-4" />}
-          iconTone="text-amber-500"
         />
       </div>
 
-      <Card className="section-panel border-0">
-        <CardHeader className="soft-divider flex flex-row items-center justify-between pb-4">
+      <Card>
+        <CardHeader className="flex flex-row items-center justify-between border-b pb-4">
           <CardTitle className="text-base">{t("title")}</CardTitle>
         </CardHeader>
         <CardContent className="px-0">
@@ -99,6 +94,7 @@ export default async function PurchasesPage() {
                   <TableHead>{t("supplier")}</TableHead>
                   <TableHead>{t("invoiceNumber")}</TableHead>
                   <TableHead>{t("total")}</TableHead>
+                  {canEdit ? <TableHead className="sticky right-0 bg-card" /> : null}
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -108,14 +104,19 @@ export default async function PurchasesPage() {
                     <TableCell>{formatOptionalText(purchase.suppliers?.name)}</TableCell>
                     <TableCell>{formatOptionalText(purchase.invoice_number)}</TableCell>
                     <TableCell>{formatCurrency(purchase.total)}</TableCell>
+                    {canEdit ? (
+                      <TableCell className="sticky right-0 bg-card">
+                        <PurchaseRowActions purchaseId={purchase.id} />
+                      </TableCell>
+                    ) : null}
                   </TableRow>
                 ))}
               </TableBody>
             </Table>
           ) : (
             <div className="flex flex-col items-center justify-center gap-4 px-4 py-16 text-center">
-              <div className="flex h-20 w-20 items-center justify-center rounded-full border border-white/70 bg-white/75 shadow-inner">
-                <ShoppingCart className="h-10 w-10 text-primary/80" />
+              <div className="flex h-20 w-20 items-center justify-center rounded-full bg-muted">
+                <ShoppingCart className="h-10 w-10 text-muted-foreground" />
               </div>
               <p className="max-w-sm text-sm text-muted-foreground">{t("noPurchasesYet")}</p>
             </div>

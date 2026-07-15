@@ -1,5 +1,5 @@
 import { getTranslations } from "next-intl/server";
-import { AlertTriangle, Package, Plus, Stethoscope } from "lucide-react";
+import { Package, Plus } from "lucide-react";
 import { InventorySearch } from "./inventory-search";
 import { MedicineFormDialog } from "./medicine-form-dialog";
 import { MedicineRowActions } from "./medicine-row-actions";
@@ -59,40 +59,35 @@ export default async function InventoryPage({
   return (
     <div className="mx-auto flex w-full max-w-[1500px] flex-col gap-6">
       <PageIntro
-        eyebrow={t("eyebrow")}
         title={t("title")}
         description={t("subtitle")}
-        icon={<Package className="h-5 w-5" />}
         action={canEdit ? <MedicineFormDialog trigger={<Button>{t("addMedicine")}</Button>} /> : null}
       />
 
       {!q ? (
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+        <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
         <MetricCard
           label={t("title")}
           value={totalMedicines}
           hint={t("metricInventoryHint")}
-          icon={<Package className="h-4 w-4" />}
         />
         <MetricCard
           label={t("lowStock")}
           value={lowStockCount}
           hint={t("metricLowStockHint")}
-          icon={<AlertTriangle className="h-4 w-4" />}
-          iconTone="text-destructive"
+          tone="warning"
         />
         <MetricCard
           label={t("rxRequired")}
           value={rxRequiredCount}
           hint={t("metricRxHint")}
-          icon={<Stethoscope className="h-4 w-4" />}
-            iconTone="text-amber-500"
-          />
+          tone="warning"
+        />
         </div>
       ) : null}
 
-      <Card className="shadow-sm border">
-        <CardHeader className="border-b flex flex-col gap-4 pb-4 sm:flex-row sm:items-center sm:justify-between">
+      <Card>
+        <CardHeader className="flex flex-col gap-4 border-b pb-4 sm:flex-row sm:items-center sm:justify-between">
           <CardTitle className="text-base">{t("title")}</CardTitle>
           <div className="sm:w-80">
             <InventorySearch initialQuery={q ?? ""} />
@@ -133,7 +128,7 @@ export default async function InventoryPage({
                       </TableCell>
                       <TableCell>{formatCurrency(medicine.selling_price)}</TableCell>
                       <TableCell className="flex gap-1">
-                        {isLowStock ? <Badge variant="destructive">{t("lowStock")}</Badge> : null}
+                        {isLowStock ? <Badge variant="warning">{t("lowStock")}</Badge> : null}
                         {medicine.prescription_required ? (
                           <Badge variant="secondary">{t("rxRequired")}</Badge>
                         ) : null}
@@ -148,7 +143,7 @@ export default async function InventoryPage({
             </Table>
           ) : (
             <div className="flex flex-col items-center justify-center gap-4 px-4 py-16 text-center">
-              <div className="flex h-20 w-20 items-center justify-center rounded-full bg-muted shadow-sm">
+              <div className="flex h-20 w-20 items-center justify-center rounded-full bg-muted">
                 <Package className="h-10 w-10 text-muted-foreground" />
               </div>
               <p className="max-w-sm text-sm text-muted-foreground">

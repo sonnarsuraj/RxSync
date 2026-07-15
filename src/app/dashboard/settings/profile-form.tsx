@@ -47,7 +47,7 @@ export function ProfileForm({
 
   return (
     <Card>
-      <form action={formAction}>
+      <form action={formAction} className="contents">
         <CardHeader>
           <CardTitle>{t("profileTitle")}</CardTitle>
           <CardDescription>{t("profileDescription")}</CardDescription>

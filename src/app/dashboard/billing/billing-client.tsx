@@ -296,7 +296,7 @@ export function BillingClient({
 
   return (
     <div className="grid grid-cols-1 gap-6 xl:grid-cols-[1.65fr_0.95fr]">
-      <div className="shadow-sm border rounded-xl bg-card text-card-foreground flex flex-col gap-4 p-4 sm:p-5">
+      <div className="rounded-lg border border-border bg-card text-card-foreground flex flex-col gap-4 p-4 sm:p-5">
         <div className="flex flex-col gap-2 sm:flex-row">
           <div className="relative flex-1">
             <Input
@@ -307,14 +307,14 @@ export function BillingClient({
               className="h-11"
             />
             {searching || hasSearched ? (
-              <Card className="absolute z-10 mt-2 w-full border shadow-md">
-                <CardContent className="flex flex-col gap-1 p-1">
+              <div className="absolute z-30 mt-2 w-full overflow-hidden rounded-lg border border-border bg-popover shadow-[0_16px_40px_-24px_rgba(51,41,28,0.35)]">
+                <div className="flex max-h-72 flex-col overflow-y-auto p-1">
                   {searching ? (
-                    <p className="px-2 py-1.5 text-sm text-muted-foreground">
+                    <p className="px-3 py-2 text-sm text-muted-foreground">
                       {tCommon("loading")}
                     </p>
                   ) : results.length === 0 ? (
-                    <p className="px-2 py-1.5 text-sm text-muted-foreground">
+                    <p className="px-3 py-2 text-sm text-muted-foreground">
                       {t("noSearchResults")}
                     </p>
                   ) : null}
@@ -323,16 +323,16 @@ export function BillingClient({
                       key={medicine.id}
                       type="button"
                       onClick={() => addMedicineToCart(medicine)}
-                      className="flex items-center justify-between rounded-md px-3 py-2 text-left text-sm hover:bg-muted"
+                      className="flex items-center justify-between gap-2 rounded-md px-3 py-2.5 text-left text-sm transition-colors hover:bg-accent"
                     >
-                      <span>{medicine.name}</span>
-                      <span className="text-muted-foreground">
+                      <span className="font-medium">{medicine.name}</span>
+                      <span className="shrink-0 text-muted-foreground">
                         {formatCurrency(medicine.selling_price)}
                       </span>
                     </button>
                   ))}
-                </CardContent>
-              </Card>
+                </div>
+              </div>
             ) : null}
           </div>
           <Button
@@ -366,7 +366,9 @@ export function BillingClient({
                   <TableCell>
                     {item.medicineName}
                     {item.prescriptionRequired ? (
-                      <span className="ml-1 text-xs text-destructive">Rx</span>
+                      <span className="ml-1.5 rounded bg-warning/15 px-1.5 py-0.5 text-[10px] font-bold text-warning">
+                        Rx
+                      </span>
                     ) : null}
                   </TableCell>
                   <TableCell>
@@ -374,6 +376,7 @@ export function BillingClient({
                       type="number"
                       min="1"
                       max={item.availableQty}
+                      step="1"
                       inputMode="numeric"
                       value={item.quantity}
                       onChange={(event) =>
@@ -419,7 +422,7 @@ export function BillingClient({
         ) : null}
       </div>
 
-      <Card className="shadow-sm border">
+      <Card>
         <CardContent className="flex flex-col gap-4 p-4 sm:p-5">
           <div className="flex flex-col gap-2">
             <Label>{t("customer")}</Label>
@@ -478,35 +481,34 @@ export function BillingClient({
 
           <div className="flex flex-col gap-2">
             <Label>{t("paymentMode")}</Label>
-            <Select
-              value={paymentMode}
-              onValueChange={(value) => {
-                if (!value) return;
-                setPaymentMode(value as typeof paymentMode);
-                if (!amountPaidTouched) {
-                  setAmountPaid((value === "credit" ? 0 : total).toFixed(2));
-                }
-              }}
-            >
-              <SelectTrigger className="h-11">
-                <SelectValue>
-                  {() =>
-                    ({
-                      cash: t("paymentCash"),
-                      card: t("paymentCard"),
-                      upi: t("paymentUpi"),
-                      credit: t("paymentCredit"),
-                    })[paymentMode]
+            <div className="grid grid-cols-4 gap-1.5">
+              {(
+                [
+                  ["cash", t("paymentCash")],
+                  ["card", t("paymentCard")],
+                  ["upi", t("paymentUpi")],
+                  ["credit", t("paymentCredit")],
+                ] as const
+              ).map(([mode, label]) => (
+                <button
+                  key={mode}
+                  type="button"
+                  onClick={() => {
+                    setPaymentMode(mode);
+                    if (!amountPaidTouched) {
+                      setAmountPaid((mode === "credit" ? 0 : total).toFixed(2));
+                    }
+                  }}
+                  className={
+                    paymentMode === mode
+                      ? "rounded-lg border border-primary bg-primary py-2 text-xs font-semibold text-primary-foreground"
+                      : "rounded-lg border border-border bg-card py-2 text-xs font-semibold text-muted-foreground transition-colors hover:bg-accent"
                   }
-                </SelectValue>
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="cash">{t("paymentCash")}</SelectItem>
-                <SelectItem value="card">{t("paymentCard")}</SelectItem>
-                <SelectItem value="upi">{t("paymentUpi")}</SelectItem>
-                <SelectItem value="credit">{t("paymentCredit")}</SelectItem>
-              </SelectContent>
-            </Select>
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
           </div>
 
           <div className="flex flex-col gap-2">
@@ -526,7 +528,7 @@ export function BillingClient({
             />
           </div>
 
-          <div className="flex flex-col gap-2 rounded-lg border bg-muted/20 p-4 text-sm shadow-sm">
+          <div className="flex flex-col gap-1.5 rounded-lg bg-muted/50 p-4 text-sm">
             <div className="flex justify-between">
               <span className="text-muted-foreground">{t("subtotal")}</span>
               <span>{formatCurrency(subtotal)}</span>
@@ -539,18 +541,22 @@ export function BillingClient({
               <span className="text-muted-foreground">{t("discount")}</span>
               <span>-{formatCurrency(discount)}</span>
             </div>
-            <div className="flex justify-between text-2xl font-bold py-2 border-t mt-2">
-              <span>{t("total")}</span>
-              <span className="text-primary">{formatCurrency(total)}</span>
+            <div className="mt-1 flex items-baseline justify-between border-t border-foreground/80 py-2.5">
+              <span className="text-sm font-semibold text-muted-foreground">{t("total")}</span>
+              <span className="font-heading text-2xl font-bold">{formatCurrency(total)}</span>
             </div>
-            <div className="flex justify-between">
-              <span className="text-muted-foreground">{t("balanceDue")}</span>
-              <span>{formatCurrency(balanceDue)}</span>
-            </div>
-            <div className="flex justify-between">
-              <span className="text-muted-foreground">{t("changeDue")}</span>
-              <span>{formatCurrency(changeDue)}</span>
-            </div>
+            {balanceDue > 0 ? (
+              <div className="flex justify-between font-semibold text-warning">
+                <span>{t("balanceDue")}</span>
+                <span>{formatCurrency(balanceDue)}</span>
+              </div>
+            ) : null}
+            {changeDue > 0 ? (
+              <div className="flex justify-between">
+                <span className="text-muted-foreground">{t("changeDue")}</span>
+                <span>{formatCurrency(changeDue)}</span>
+              </div>
+            ) : null}
           </div>
 
           <Button
