@@ -3,7 +3,6 @@
 import { z } from "zod";
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
-import type { SupabaseClient } from "@supabase/supabase-js";
 import { firstZodErrorCode } from "@/lib/validators";
 
 function revalidateStockAffectedPaths() {
@@ -60,72 +59,6 @@ export type CreatePurchaseResult = { error?: string; purchaseId?: number };
 export type UpdatePurchaseResult = { error?: string; medicineName?: string };
 export type DeletePurchaseResult = { error?: string; medicineName?: string };
 
-type PurchaseItemToApply = {
-  medicineId: number;
-  batchNo: string;
-  expiryDate: string;
-  quantity: number;
-  unitCost: number;
-};
-
-async function applyPurchaseItems(
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  supabase: SupabaseClient<any>,
-  storeId: number,
-  purchaseId: number,
-  items: PurchaseItemToApply[],
-): Promise<{ error?: string }> {
-  for (const item of items) {
-    const { data: existingBatch } = await supabase
-      .from("medicine_batches")
-      .select("id, quantity_on_hand")
-      .eq("medicine_id", item.medicineId)
-      .eq("batch_no", item.batchNo)
-      .maybeSingle();
-
-    let batchId: number;
-
-    if (existingBatch) {
-      const { error: updateError } = await supabase
-        .from("medicine_batches")
-        .update({
-          quantity_on_hand: existingBatch.quantity_on_hand + item.quantity,
-          purchase_price: item.unitCost,
-          expiry_date: item.expiryDate,
-        })
-        .eq("id", existingBatch.id);
-      if (updateError) return { error: "saveFailed" };
-      batchId = existingBatch.id;
-    } else {
-      const { data: newBatch, error: insertError } = await supabase
-        .from("medicine_batches")
-        .insert({
-          store_id: storeId,
-          medicine_id: item.medicineId,
-          batch_no: item.batchNo,
-          expiry_date: item.expiryDate,
-          quantity_on_hand: item.quantity,
-          purchase_price: item.unitCost,
-        })
-        .select("id")
-        .single();
-      if (insertError || !newBatch) return { error: "saveFailed" };
-      batchId = newBatch.id;
-    }
-
-    const { error: itemError } = await supabase.from("purchase_items").insert({
-      purchase_id: purchaseId,
-      medicine_id: item.medicineId,
-      batch_id: batchId,
-      quantity: item.quantity,
-      unit_cost: item.unitCost,
-    });
-    if (itemError) return { error: "saveFailed" };
-  }
-
-  return {};
-}
-
 export async function createPurchase(
   input: CreatePurchaseInput,
 ): Promise<CreatePurchaseResult> {
@@ -139,77 +72,24 @@ export async function createPurchase(
   } = await supabase.auth.getUser();
   if (!user) return { error: "notAuthenticated" };
 
+  const { data: profile } = await supabase.from("profiles").select("store_id").eq("id", user.id).single();
+  if (!profile?.store_id) return { error: "notAuthorized" };
+
   const total = items.reduce((sum, item) => sum + item.quantity * item.unitCost, 0);
 
-  const { data: purchase, error: purchaseError } = await supabase
-    .from("purchases")
-    .insert({
-      supplier_id: supplierId,
-      invoice_number: invoiceNumber || null,
-      purchase_date: purchaseDate,
-      total,
-      user_id: user.id,
-    })
-    .select("id, store_id")
-    .single();
+  const { data: purchaseId, error } = await supabase.rpc("create_purchase", {
+    p_store_id: profile.store_id,
+    p_supplier_id: supplierId,
+    p_invoice_number: invoiceNumber || null,
+    p_purchase_date: purchaseDate,
+    p_items: items,
+    p_total: total
+  });
 
-  if (purchaseError || !purchase) return { error: "saveFailed" };
-
-  const applyResult = await applyPurchaseItems(supabase, purchase.store_id, purchase.id, items);
-  if (applyResult.error) return applyResult;
+  if (error || !purchaseId) return { error: "saveFailed" };
 
   revalidateStockAffectedPaths();
-  return { purchaseId: purchase.id };
-}
-
-/**
- * Reverses the stock impact of an existing purchase's line items — used by
- * both editPurchase (reverse-then-reapply) and deletePurchase. Refuses to
- * touch anything if any line's batch no longer has enough stock to reverse
- * (i.e. some of it has already been sold), returning the offending
- * medicine's name so the caller can show a specific, actionable message.
- */
-async function reversePurchaseStock(
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  supabase: SupabaseClient<any>,
-  purchaseId: number,
-): Promise<{ error?: string; medicineName?: string }> {
-  const { data: existingItems, error: itemsError } = await supabase
-    .from("purchase_items")
-    .select(
-      "id, batch_id, quantity, medicines(name), medicine_batches(quantity_on_hand)",
-    )
-    .eq("purchase_id", purchaseId);
-
-  if (itemsError) return { error: "saveFailed" };
-
-  type ExistingItem = {
-    id: number;
-    batch_id: number | null;
-    quantity: number;
-    medicines: { name: string } | null;
-    medicine_batches: { quantity_on_hand: number } | null;
-  };
-  const rows = (existingItems ?? []) as unknown as ExistingItem[];
-
-  for (const row of rows) {
-    if (row.batch_id === null || !row.medicine_batches) continue;
-    if (row.medicine_batches.quantity_on_hand < row.quantity) {
-      return { error: "stockAlreadySold", medicineName: row.medicines?.name };
-    }
-  }
-
-  for (const row of rows) {
-    if (row.batch_id === null) continue;
-    const currentQty = row.medicine_batches?.quantity_on_hand ?? 0;
-    const { error: decrementError } = await supabase
-      .from("medicine_batches")
-      .update({ quantity_on_hand: currentQty - row.quantity })
-      .eq("id", row.batch_id);
-    if (decrementError) return { error: "saveFailed" };
-  }
-
-  return {};
+  return { purchaseId: purchaseId as number };
 }
 
 export async function updatePurchase(
@@ -225,64 +105,57 @@ export async function updatePurchase(
   } = await supabase.auth.getUser();
   if (!user) return { error: "notAuthenticated" };
 
-  const { data: purchase } = await supabase
-    .from("purchases")
-    .select("id, store_id")
-    .eq("id", purchaseId)
-    .maybeSingle();
-  if (!purchase) return { error: "notFound" };
-
-  const reversal = await reversePurchaseStock(supabase, purchaseId);
-  if (reversal.error) return reversal;
-
-  const { error: deleteItemsError } = await supabase
-    .from("purchase_items")
-    .delete()
-    .eq("purchase_id", purchaseId);
-  if (deleteItemsError) return { error: "saveFailed" };
-
-  const applyResult = await applyPurchaseItems(supabase, purchase.store_id, purchaseId, items);
-  if (applyResult.error) return applyResult;
+  const { data: profile } = await supabase.from("profiles").select("store_id").eq("id", user.id).single();
+  if (!profile?.store_id) return { error: "notAuthorized" };
 
   const total = items.reduce((sum, item) => sum + item.quantity * item.unitCost, 0);
-  const { error: updateError } = await supabase
-    .from("purchases")
-    .update({
-      supplier_id: supplierId,
-      invoice_number: invoiceNumber || null,
-      purchase_date: purchaseDate,
-      total,
-    })
-    .eq("id", purchaseId);
-  if (updateError) return { error: "saveFailed" };
+
+  const { error } = await supabase.rpc("update_purchase", {
+    p_purchase_id: purchaseId,
+    p_store_id: profile.store_id,
+    p_supplier_id: supplierId,
+    p_invoice_number: invoiceNumber || null,
+    p_purchase_date: purchaseDate,
+    p_items: items,
+    p_total: total
+  });
+
+  if (error) {
+    if (error.message.includes("stockAlreadySold:")) {
+      const medicineName = error.message.split(":")[1];
+      return { error: "stockAlreadySold", medicineName };
+    }
+    return { error: "saveFailed" };
+  }
 
   revalidateStockAffectedPaths();
   return {};
 }
 
-export async function deletePurchase(purchaseId: number): Promise<DeletePurchaseResult> {
+export async function deletePurchase(
+  purchaseId: number,
+): Promise<DeletePurchaseResult> {
   const supabase = await createClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();
   if (!user) return { error: "notAuthenticated" };
 
-  const { data: purchase } = await supabase
-    .from("purchases")
-    .select("id")
-    .eq("id", purchaseId)
-    .maybeSingle();
-  if (!purchase) return { error: "notFound" };
+  const { data: profile } = await supabase.from("profiles").select("store_id").eq("id", user.id).single();
+  if (!profile?.store_id) return { error: "notAuthorized" };
 
-  const reversal = await reversePurchaseStock(supabase, purchaseId);
-  if (reversal.error) return reversal;
+  const { error } = await supabase.rpc("delete_purchase", {
+    p_purchase_id: purchaseId,
+    p_store_id: profile.store_id
+  });
 
-  // purchase_items cascade-deletes with the purchase row.
-  const { error: deleteError } = await supabase
-    .from("purchases")
-    .delete()
-    .eq("id", purchaseId);
-  if (deleteError) return { error: "saveFailed" };
+  if (error) {
+    if (error.message.includes("stockAlreadySold:")) {
+      const medicineName = error.message.split(":")[1];
+      return { error: "stockAlreadySold", medicineName };
+    }
+    return { error: "saveFailed" };
+  }
 
   revalidateStockAffectedPaths();
   return {};
