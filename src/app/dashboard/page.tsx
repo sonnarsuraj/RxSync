@@ -117,7 +117,8 @@ export default async function DashboardPage() {
   const hasPurchase = (purchaseCount ?? 0) > 0;
   const hasSale = (totalSalesCount ?? 0) > 0;
 
-  const skipOnboarding = cookies().get("rxsync_skip_onboarding")?.value === "1";
+  const cookieStore = await cookies();
+  const skipOnboarding = cookieStore.get("rxsync_skip_onboarding")?.value === "1";
   const isNewStore = (!hasSupplier || !hasMedicine || !hasPurchase || !hasSale) && !skipOnboarding;
   const needsAttention = (lowStockCount ?? 0) + (expiringCount ?? 0) > 0;
 
