@@ -72,14 +72,14 @@ export function AddStoreForm() {
 
             <div className="flex flex-col gap-2">
               <Label htmlFor="storeName">{t("storeName")}</Label>
-              <Input id="storeName" name="storeName" autoComplete="organization" required />
+              <Input id="storeName" name="storeName" defaultValue={state.fields?.storeName ?? ""} autoComplete="organization" required />
             </div>
             <div className="grid grid-cols-2 gap-4">
               <div className="flex flex-col gap-2">
                 <Label htmlFor="gstin">{t("gstin")}</Label>
                 <Input
                   id="gstin"
-                  name="gstin"
+                  name="gstin" defaultValue={state.fields?.gstin ?? ""}
                   autoCapitalize="characters"
                   autoComplete="off"
                   maxLength={15}
@@ -89,7 +89,7 @@ export function AddStoreForm() {
                 <Label htmlFor="phone">{t("phone")}</Label>
                 <Input
                   id="phone"
-                  name="phone"
+                  name="phone" defaultValue={state.fields?.phone ?? ""}
                   type="tel"
                   autoComplete="tel"
                   inputMode="numeric"
@@ -99,17 +99,17 @@ export function AddStoreForm() {
             </div>
             <div className="flex flex-col gap-2">
               <Label htmlFor="address">{t("address")}</Label>
-              <Input id="address" name="address" autoComplete="street-address" />
+              <Input id="address" name="address" defaultValue={state.fields?.address ?? ""} autoComplete="street-address" />
             </div>
             <div className="flex flex-col gap-2">
               <Label htmlFor="ownerFullName">{t("ownerFullName")}</Label>
-              <Input id="ownerFullName" name="ownerFullName" autoComplete="name" required />
+              <Input id="ownerFullName" name="ownerFullName" defaultValue={state.fields?.ownerFullName ?? ""} autoComplete="name" required />
             </div>
             <div className="flex flex-col gap-2">
               <Label htmlFor="ownerEmail">{t("ownerEmail")}</Label>
               <Input
                 id="ownerEmail"
-                name="ownerEmail"
+                name="ownerEmail" defaultValue={state.fields?.ownerEmail ?? ""}
                 type="email"
                 autoComplete="email"
                 required

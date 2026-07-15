@@ -86,7 +86,7 @@ export function SupplierFormDialog({
 
           <div className="flex flex-col gap-2">
             <Label htmlFor="name">{t("name")}</Label>
-            <Input id="name" name="name" defaultValue={supplier?.name} required />
+            <Input id="name" name="name" defaultValue={state.fields?.name ?? supplier?.name} required />
           </div>
           <div className="grid grid-cols-2 gap-4">
             <div className="flex flex-col gap-2">
@@ -95,7 +95,7 @@ export function SupplierFormDialog({
                 id="contactPerson"
                 name="contactPerson"
                 autoComplete="name"
-                defaultValue={supplier?.contact_person ?? ""}
+                defaultValue={state.fields?.contactPerson ?? supplier?.contact_person ?? ""}
               />
             </div>
             <div className="flex flex-col gap-2">
@@ -107,7 +107,7 @@ export function SupplierFormDialog({
                 autoComplete="tel"
                 inputMode="numeric"
                 maxLength={10}
-                defaultValue={supplier?.phone ?? ""}
+                defaultValue={state.fields?.phone ?? supplier?.phone ?? ""}
               />
             </div>
           </div>
@@ -119,7 +119,7 @@ export function SupplierFormDialog({
               autoCapitalize="characters"
               autoComplete="off"
               maxLength={15}
-              defaultValue={supplier?.gst_no ?? ""}
+              defaultValue={state.fields?.gstNo ?? supplier?.gst_no ?? ""}
             />
           </div>
           <div className="flex flex-col gap-2">
@@ -128,7 +128,7 @@ export function SupplierFormDialog({
               id="address"
               name="address"
               autoComplete="street-address"
-              defaultValue={supplier?.address ?? ""}
+              defaultValue={state.fields?.address ?? supplier?.address ?? ""}
             />
           </div>
 

@@ -21,19 +21,21 @@ const updateStoreSchema = z.object({
 export type UpdateStoreState = {
   error?: string;
   success?: boolean;
+  fields?: Record<string, any>;
 };
 
 export async function updateStore(
   _prevState: UpdateStoreState,
   formData: FormData,
 ): Promise<UpdateStoreState> {
+  const fields = Object.fromEntries(formData.entries());
   const supabase = await createClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();
 
   if (!user) {
-    return { error: "notAuthenticated" };
+    return { error: "notAuthenticated", fields };
   }
 
   const { data: callerProfile } = await supabase
@@ -43,7 +45,7 @@ export async function updateStore(
     .single();
 
   if (callerProfile?.role !== "platform_admin") {
-    return { error: "notAuthorized" };
+    return { error: "notAuthorized", fields };
   }
 
   const parsed = updateStoreSchema.safeParse({
@@ -58,7 +60,7 @@ export async function updateStore(
   });
 
   if (!parsed.success) {
-    return { error: firstZodErrorCode(parsed.error) };
+    return { error: firstZodErrorCode(parsed.error), fields };
   }
 
   const admin = createAdminClient();
@@ -76,7 +78,7 @@ export async function updateStore(
     .eq("id", parsed.data.storeId);
 
   if (error) {
-    return { error: "storeUpdateFailed" };
+    return { error: "storeUpdateFailed", fields };
   }
 
   revalidatePath("/admin");
@@ -88,6 +90,7 @@ export type ResetPasswordState = {
   success?: {
     ownerEmail: string;
   };
+  fields?: Record<string, any>;
 };
 
 const updateStoreOwnerPasswordSchema = z
@@ -105,13 +108,14 @@ export async function updateStoreOwnerPassword(
   _prevState: ResetPasswordState,
   formData: FormData,
 ): Promise<ResetPasswordState> {
+  const fields = Object.fromEntries(formData.entries());
   const supabase = await createClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();
 
   if (!user) {
-    return { error: "notAuthenticated" };
+    return { error: "notAuthenticated", fields };
   }
 
   const { data: callerProfile } = await supabase
@@ -121,7 +125,7 @@ export async function updateStoreOwnerPassword(
     .single();
 
   if (callerProfile?.role !== "platform_admin") {
-    return { error: "notAuthorized" };
+    return { error: "notAuthorized", fields };
   }
 
   const parsed = updateStoreOwnerPasswordSchema.safeParse({
@@ -131,7 +135,7 @@ export async function updateStoreOwnerPassword(
   });
 
   if (!parsed.success) {
-    return { error: firstZodErrorCode(parsed.error) };
+    return { error: firstZodErrorCode(parsed.error), fields };
   }
 
   const admin = createAdminClient();
@@ -145,7 +149,7 @@ export async function updateStoreOwnerPassword(
     .single();
 
   if (profileError || !ownerProfile) {
-    return { error: "ownerNotFound" };
+    return { error: "ownerNotFound", fields };
   }
 
   const { data: updatedUser, error: updateError } = await admin.auth.admin.updateUserById(
@@ -154,7 +158,7 @@ export async function updateStoreOwnerPassword(
   );
 
   if (updateError || !updatedUser.user) {
-    return { error: "passwordResetFailed" };
+    return { error: "passwordResetFailed", fields };
   }
 
   return {

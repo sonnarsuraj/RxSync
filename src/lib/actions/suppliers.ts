@@ -16,6 +16,7 @@ const supplierSchema = z.object({
 export type SupplierFormState = {
   error?: string;
   success?: boolean | { id: number; name: string };
+  fields?: Record<string, any>;
 };
 
 function parseSupplierForm(formData: FormData) {
@@ -32,8 +33,9 @@ export async function createSupplier(
   _prevState: SupplierFormState,
   formData: FormData,
 ): Promise<SupplierFormState> {
+  const fields = Object.fromEntries(formData.entries());
   const parsed = parseSupplierForm(formData);
-  if (!parsed.success) return { error: firstZodErrorCode(parsed.error) };
+  if (!parsed.success) return { error: firstZodErrorCode(parsed.error), fields };
 
   const supabase = await createClient();
   const { data, error } = await supabase
@@ -48,7 +50,7 @@ export async function createSupplier(
     .select("id, name")
     .single();
 
-  if (error || !data) return { error: "saveFailed" };
+  if (error || !data) return { error: "saveFailed", fields };
 
   revalidatePath("/dashboard/suppliers");
   return { success: data };
@@ -59,8 +61,9 @@ export async function updateSupplier(
   _prevState: SupplierFormState,
   formData: FormData,
 ): Promise<SupplierFormState> {
+  const fields = Object.fromEntries(formData.entries());
   const parsed = parseSupplierForm(formData);
-  if (!parsed.success) return { error: firstZodErrorCode(parsed.error) };
+  if (!parsed.success) return { error: firstZodErrorCode(parsed.error), fields };
 
   const supabase = await createClient();
   const { error } = await supabase
@@ -74,7 +77,7 @@ export async function updateSupplier(
     })
     .eq("id", supplierId);
 
-  if (error) return { error: "saveFailed" };
+  if (error) return { error: "saveFailed", fields };
 
   revalidatePath("/dashboard/suppliers");
   return { success: true };

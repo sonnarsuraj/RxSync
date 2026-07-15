@@ -14,6 +14,7 @@ const customerSchema = z.object({
 export type CustomerFormState = {
   error?: string;
   success?: boolean | { id: number; name: string; phone: string | null };
+  fields?: Record<string, any>;
 };
 
 function parseCustomerForm(formData: FormData) {
@@ -28,8 +29,9 @@ export async function createCustomer(
   _prevState: CustomerFormState,
   formData: FormData,
 ): Promise<CustomerFormState> {
+  const fields = Object.fromEntries(formData.entries());
   const parsed = parseCustomerForm(formData);
-  if (!parsed.success) return { error: firstZodErrorCode(parsed.error) };
+  if (!parsed.success) return { error: firstZodErrorCode(parsed.error), fields };
 
   const supabase = await createClient();
   const { data, error } = await supabase
@@ -42,7 +44,7 @@ export async function createCustomer(
     .select("id, name, phone")
     .single();
 
-  if (error || !data) return { error: "saveFailed" };
+  if (error || !data) return { error: "saveFailed", fields };
   revalidatePath("/dashboard/customers");
   return { success: data };
 }
@@ -52,8 +54,9 @@ export async function updateCustomer(
   _prevState: CustomerFormState,
   formData: FormData,
 ): Promise<CustomerFormState> {
+  const fields = Object.fromEntries(formData.entries());
   const parsed = parseCustomerForm(formData);
-  if (!parsed.success) return { error: firstZodErrorCode(parsed.error) };
+  if (!parsed.success) return { error: firstZodErrorCode(parsed.error), fields };
 
   const supabase = await createClient();
   const { error } = await supabase
@@ -65,7 +68,7 @@ export async function updateCustomer(
     })
     .eq("id", customerId);
 
-  if (error) return { error: "saveFailed" };
+  if (error) return { error: "saveFailed", fields };
   revalidatePath("/dashboard/customers");
   revalidatePath(`/dashboard/customers/${customerId}`);
   return { success: true };
@@ -76,31 +79,32 @@ const paymentSchema = z.object({
   note: z.string().trim().optional(),
 });
 
-export type PaymentFormState = { error?: string; success?: boolean };
+export type PaymentFormState = { error?: string; success?: boolean; fields?: Record<string, any> };
 
 export async function recordPayment(
   customerId: number,
   _prevState: PaymentFormState,
   formData: FormData,
 ): Promise<PaymentFormState> {
+  const fields = Object.fromEntries(formData.entries());
   const parsed = paymentSchema.safeParse({
     amount: formData.get("amount"),
     note: formData.get("note") || undefined,
   });
-  if (!parsed.success) return { error: firstZodErrorCode(parsed.error) };
+  if (!parsed.success) return { error: firstZodErrorCode(parsed.error), fields };
 
   const supabase = await createClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();
-  if (!user) return { error: "notAuthenticated" };
+  if (!user) return { error: "notAuthenticated", fields };
 
   const { data: customer } = await supabase
     .from("customers")
     .select("store_id")
     .eq("id", customerId)
     .single();
-  if (!customer) return { error: "saveFailed" };
+  if (!customer) return { error: "saveFailed", fields };
 
   const { error } = await supabase.from("customer_credit_transactions").insert({
     store_id: customer.store_id,
@@ -111,7 +115,7 @@ export async function recordPayment(
     created_by: user.id,
   });
 
-  if (error) return { error: "saveFailed" };
+  if (error) return { error: "saveFailed", fields };
 
   revalidatePath("/dashboard/customers");
   revalidatePath(`/dashboard/customers/${customerId}`);

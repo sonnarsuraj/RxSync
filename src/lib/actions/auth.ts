@@ -11,26 +11,28 @@ const signInSchema = z.object({
 
 export type SignInState = {
   error?: string;
+  fields?: Record<string, any>;
 };
 
 export async function signIn(
   _prevState: SignInState,
   formData: FormData,
 ): Promise<SignInState> {
+  const fields = Object.fromEntries(formData.entries());
   const parsed = signInSchema.safeParse({
     email: formData.get("email"),
     password: formData.get("password"),
   });
 
   if (!parsed.success) {
-    return { error: "invalidCredentials" };
+    return { error: "invalidCredentials", fields };
   }
 
   const supabase = await createClient();
   const { error } = await supabase.auth.signInWithPassword(parsed.data);
 
   if (error) {
-    return { error: "invalidCredentials" };
+    return { error: "invalidCredentials", fields };
   }
 
   const next = formData.get("next");

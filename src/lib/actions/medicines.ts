@@ -22,6 +22,7 @@ const medicineSchema = z.object({
 export type MedicineFormState = {
   error?: string;
   success?: boolean | { id: number; name: string; unit_label: string };
+  fields?: Record<string, any>;
 };
 
 function parseMedicineForm(formData: FormData) {
@@ -45,8 +46,9 @@ export async function createMedicine(
   _prevState: MedicineFormState,
   formData: FormData,
 ): Promise<MedicineFormState> {
+  const fields = Object.fromEntries(formData.entries());
   const parsed = parseMedicineForm(formData);
-  if (!parsed.success) return { error: "invalidInput" };
+  if (!parsed.success) return { error: "invalidInput", fields };
   const d = parsed.data;
 
   const supabase = await createClient();
@@ -72,6 +74,7 @@ export async function createMedicine(
   if (error || !data) {
     return {
       error: error?.code === "23505" ? "duplicateBarcode" : "saveFailed",
+      fields,
     };
   }
 
@@ -84,8 +87,9 @@ export async function updateMedicine(
   _prevState: MedicineFormState,
   formData: FormData,
 ): Promise<MedicineFormState> {
+  const fields = Object.fromEntries(formData.entries());
   const parsed = parseMedicineForm(formData);
-  if (!parsed.success) return { error: "invalidInput" };
+  if (!parsed.success) return { error: "invalidInput", fields };
   const d = parsed.data;
 
   const supabase = await createClient();
@@ -110,6 +114,7 @@ export async function updateMedicine(
   if (error) {
     return {
       error: error.code === "23505" ? "duplicateBarcode" : "saveFailed",
+      fields,
     };
   }
 

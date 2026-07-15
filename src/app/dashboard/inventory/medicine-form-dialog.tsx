@@ -92,7 +92,7 @@ export function MedicineFormDialog({
 
           <div className="flex flex-col gap-2">
             <Label htmlFor="name">{t("name")}</Label>
-            <Input id="name" name="name" defaultValue={medicine?.name} required />
+            <Input id="name" name="name" defaultValue={state.fields?.name ?? medicine?.name} required />
           </div>
           <div className="grid grid-cols-2 gap-4">
             <div className="flex flex-col gap-2">
@@ -100,12 +100,12 @@ export function MedicineFormDialog({
               <Input
                 id="genericName"
                 name="genericName"
-                defaultValue={medicine?.generic_name ?? ""}
+                defaultValue={state.fields?.genericName ?? medicine?.generic_name ?? ""}
               />
             </div>
             <div className="flex flex-col gap-2">
               <Label htmlFor="company">{t("company")}</Label>
-              <Input id="company" name="company" defaultValue={medicine?.company ?? ""} />
+              <Input id="company" name="company" defaultValue={state.fields?.company ?? medicine?.company ?? ""} />
             </div>
           </div>
           <div className="grid grid-cols-2 gap-4">
@@ -114,7 +114,7 @@ export function MedicineFormDialog({
               <Input
                 id="category"
                 name="category"
-                defaultValue={medicine?.category ?? ""}
+                defaultValue={state.fields?.category ?? medicine?.category ?? ""}
               />
             </div>
             <div className="flex flex-col gap-2">
@@ -124,7 +124,7 @@ export function MedicineFormDialog({
                 name="barcode"
                 autoComplete="off"
                 inputMode="numeric"
-                defaultValue={medicine?.barcode ?? ""}
+                defaultValue={state.fields?.barcode ?? medicine?.barcode ?? ""}
               />
             </div>
           </div>
@@ -136,7 +136,7 @@ export function MedicineFormDialog({
                 name="hsnCode"
                 autoComplete="off"
                 autoCapitalize="characters"
-                defaultValue={medicine?.hsn_code ?? ""}
+                defaultValue={state.fields?.hsnCode ?? medicine?.hsn_code ?? ""}
               />
             </div>
             <div className="flex flex-col gap-2">
@@ -148,7 +148,7 @@ export function MedicineFormDialog({
                 step="0.01"
                 min="0"
                 max="100"
-                defaultValue={medicine?.gst_percent ?? 0}
+                defaultValue={state.fields?.gstPercent ?? medicine?.gst_percent ?? 0}
                 required
               />
             </div>
@@ -160,7 +160,7 @@ export function MedicineFormDialog({
                 type="number"
                 step="0.01"
                 min="0"
-                defaultValue={medicine?.selling_price ?? ""}
+                defaultValue={state.fields?.sellingPrice ?? medicine?.selling_price ?? ""}
                 required
               />
             </div>
@@ -174,7 +174,7 @@ export function MedicineFormDialog({
                 type="number"
                 step="1"
                 min="1"
-                defaultValue={medicine?.pack_size ?? 1}
+                defaultValue={state.fields?.packSize ?? medicine?.pack_size ?? 1}
                 required
               />
             </div>
@@ -184,7 +184,7 @@ export function MedicineFormDialog({
                 id="unitLabel"
                 name="unitLabel"
                 placeholder={t("unitLabelPlaceholder")}
-                defaultValue={medicine?.unit_label ?? ""}
+                defaultValue={state.fields?.unitLabel ?? medicine?.unit_label ?? ""}
                 required
               />
             </div>
@@ -196,7 +196,7 @@ export function MedicineFormDialog({
                 type="number"
                 step="1"
                 min="0"
-                defaultValue={medicine?.reorder_level ?? 0}
+                defaultValue={state.fields?.reorderLevel ?? medicine?.reorder_level ?? 0}
                 required
               />
             </div>
@@ -207,7 +207,7 @@ export function MedicineFormDialog({
               id="prescriptionRequired"
               type="checkbox"
               name="prescriptionRequired"
-              defaultChecked={medicine?.prescription_required}
+              defaultChecked={state.fields?.prescriptionRequired === "on" ?? medicine?.prescription_required}
               className="h-4 w-4 rounded border-input"
             />
             {t("prescriptionRequired")}

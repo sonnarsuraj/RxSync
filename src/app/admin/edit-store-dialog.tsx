@@ -75,7 +75,7 @@ export function EditStoreDialog({
             <DialogDescription>{t("editStoreDescription")}</DialogDescription>
           </DialogHeader>
 
-          <input type="hidden" name="storeId" value={store.id} />
+          <input type="hidden" name="storeId" defaultValue={state.fields?.storeId ?? ""} value={store.id} />
 
           <div className="flex flex-col gap-2">
             <Label htmlFor="storeName">{t("storeName")}</Label>
@@ -83,7 +83,7 @@ export function EditStoreDialog({
               id="storeName"
               name="storeName"
               autoComplete="organization"
-              defaultValue={store.name}
+              defaultValue={state.fields?.storeName ?? store.name}
               required
             />
           </div>
@@ -97,7 +97,7 @@ export function EditStoreDialog({
                 autoCapitalize="characters"
                 autoComplete="off"
                 maxLength={15}
-                defaultValue={store.gstin || ""}
+                defaultValue={state.fields?.gstin ?? (store.gstin || "")}
               />
             </div>
             <div className="flex flex-col gap-2">
@@ -109,7 +109,7 @@ export function EditStoreDialog({
                 autoComplete="tel"
                 inputMode="numeric"
                 maxLength={10}
-                defaultValue={store.phone || ""}
+                defaultValue={state.fields?.phone ?? (store.phone || "")}
               />
             </div>
           </div>
@@ -120,7 +120,7 @@ export function EditStoreDialog({
               id="address"
               name="address"
               autoComplete="street-address"
-              defaultValue={store.address || ""}
+              defaultValue={state.fields?.address ?? (store.address || "")}
             />
           </div>
 
@@ -159,7 +159,7 @@ export function EditStoreDialog({
                 {t("storeActiveStatusDescription")}
               </p>
             </div>
-            <input type="hidden" name="is_active" value={isActive.toString()} />
+            <input type="hidden" name="is_active" defaultValue={state.fields?.is_active ?? ""} value={isActive.toString()} />
             <input
               id="is_active_toggle"
               type="checkbox"

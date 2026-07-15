@@ -99,7 +99,7 @@ export function ResetPasswordDialog({
               </DialogDescription>
             </DialogHeader>
 
-            <input type="hidden" name="storeId" value={storeId} />
+            <input type="hidden" name="storeId" defaultValue={state.fields?.storeId ?? ""} value={storeId} />
 
             <div className="flex flex-col gap-2">
               <div className="flex items-center justify-between gap-3">
@@ -110,7 +110,7 @@ export function ResetPasswordDialog({
               </div>
               <Input
                 id="password"
-                name="password"
+                name="password" defaultValue={state.fields?.password ?? ""}
                 type="password"
                 autoComplete="new-password"
                 maxLength={72}
@@ -126,7 +126,7 @@ export function ResetPasswordDialog({
               <Label htmlFor="confirmPassword">{t("confirmPassword")}</Label>
               <Input
                 id="confirmPassword"
-                name="confirmPassword"
+                name="confirmPassword" defaultValue={state.fields?.confirmPassword ?? ""}
                 type="password"
                 autoComplete="new-password"
                 maxLength={72}

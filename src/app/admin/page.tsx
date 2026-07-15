@@ -1,33 +1,29 @@
 import { getTranslations } from "next-intl/server";
-import { Building2, Store } from "lucide-react";
+import { Store, IndianRupee } from "lucide-react";
 import { AddStoreForm } from "./add-store-form";
-import { StoreRowActions } from "./store-row-actions";
+import { StoreListClient, type AdminStore } from "./store-list-client";
 import { MetricCard } from "@/components/metric-card";
 import { PageIntro } from "@/components/page-intro";
-import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
 import { createClient } from "@/lib/supabase/server";
-import { formatDate } from "@/lib/utils";
 
 export default async function AdminStoresPage() {
   const t = await getTranslations("Admin");
   const supabase = await createClient();
-  const { data: stores } = await supabase
+  const { data: storesData } = await supabase
     .from("stores")
     .select("id, name, plan, subscription_status, is_active, created_at, gstin, phone, address")
     .order("created_at", { ascending: false });
+    
+  const stores = (storesData || []) as AdminStore[];
 
-  const totalStores = stores?.length ?? 0;
-  const activeStores = stores?.filter((store) => store.is_active).length ?? 0;
-  const proStores = stores?.filter((store) => store.plan === "pro").length ?? 0;
+  const totalStores = stores.length;
+  const activeStores = stores.filter((store) => store.is_active).length;
+  const proStores = stores.filter((store) => store.plan === "pro").length;
+  
+  // MRR Calculation
+  const MRR_PER_PRO = 1999;
+  const estimatedMrr = proStores * MRR_PER_PRO;
 
   return (
     <div className="mx-auto flex w-full max-w-[1500px] flex-col gap-6">
@@ -37,7 +33,14 @@ export default async function AdminStoresPage() {
         action={<AddStoreForm />}
       />
 
-      <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <MetricCard
+          label="Est. MRR (Monthly Revenue)"
+          value={`₹${estimatedMrr.toLocaleString("en-IN")}`}
+          hint="Based on active Pro subscriptions"
+          tone="success"
+          icon={<IndianRupee className="h-4 w-4" />}
+        />
         <MetricCard
           label={t("metricTotalStores")}
           value={totalStores}
@@ -63,65 +66,8 @@ export default async function AdminStoresPage() {
             {t("directoryTitle")}
           </CardTitle>
         </CardHeader>
-        <CardContent className="px-0">
-          {stores && stores.length > 0 ? (
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead className="w-[300px]">{t("columnName")}</TableHead>
-                  <TableHead>{t("columnPlan")}</TableHead>
-                  <TableHead>{t("columnStatus")}</TableHead>
-                  <TableHead className="text-right">{t("columnCreated")}</TableHead>
-                  <TableHead className="w-[50px]" />
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {stores.map((store) => (
-                  <TableRow key={store.id}>
-                    <TableCell className="font-medium">
-                      <div className="flex items-center gap-3">
-                        <div className="flex h-10 w-10 items-center justify-center rounded-full bg-primary/10 text-primary">
-                          <Store className="h-4 w-4" />
-                        </div>
-                        <span>{store.name}</span>
-                      </div>
-                    </TableCell>
-                    <TableCell>
-                      <Badge variant={store.plan === "pro" ? "default" : "secondary"} className="capitalize">
-                        {store.plan}
-                      </Badge>
-                    </TableCell>
-                    <TableCell>
-                      <div className="flex items-center gap-2">
-                        <div
-                          className={`h-2.5 w-2.5 rounded-full ${
-                            store.is_active ? "bg-success" : "bg-destructive"
-                          }`}
-                        />
-                        <span className="capitalize text-muted-foreground">
-                          {store.subscription_status.replace(/_/g, " ")}
-                        </span>
-                      </div>
-                    </TableCell>
-                    <TableCell className="text-right text-muted-foreground">
-                      {formatDate(store.created_at)}
-                    </TableCell>
-                    <TableCell>
-                      <StoreRowActions store={store} />
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          ) : (
-            <div className="flex flex-col items-center justify-center gap-4 px-4 py-16 text-center">
-              <div className="flex h-20 w-20 items-center justify-center rounded-full bg-muted">
-                <Building2 className="h-10 w-10 text-muted-foreground" />
-              </div>
-              <p className="max-w-sm text-sm text-muted-foreground">{t("noStoresYet")}</p>
-              <AddStoreForm />
-            </div>
-          )}
+        <CardContent className="p-0">
+          <StoreListClient initialStores={stores} />
         </CardContent>
       </Card>
     </div>

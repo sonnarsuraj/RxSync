@@ -52,11 +52,11 @@ export function PasswordForm() {
           <div className="grid grid-cols-2 gap-4">
             <div className="flex flex-col gap-2">
               <Label htmlFor="newPassword">{t("newPassword")}</Label>
-              <Input id="newPassword" name="newPassword" type="password" required />
+              <Input id="newPassword" name="newPassword" defaultValue={state.fields?.newPassword ?? ""} type="password" required />
             </div>
             <div className="flex flex-col gap-2">
               <Label htmlFor="confirmPassword">{t("confirmPassword")}</Label>
-              <Input id="confirmPassword" name="confirmPassword" type="password" required />
+              <Input id="confirmPassword" name="confirmPassword" defaultValue={state.fields?.confirmPassword ?? ""} type="password" required />
             </div>
           </div>
           <p className="text-xs text-muted-foreground">{t("passwordMinLengthHint")}</p>

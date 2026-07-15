@@ -11,23 +11,24 @@ const profileSchema = z.object({
   phone: phoneSchema,
 });
 
-export type ProfileFormState = { error?: string; success?: boolean };
+export type ProfileFormState = { error?: string; success?: boolean; fields?: Record<string, any>; };
 
 export async function updateProfile(
   _prevState: ProfileFormState,
   formData: FormData,
 ): Promise<ProfileFormState> {
+  const fields = Object.fromEntries(formData.entries());
   const parsed = profileSchema.safeParse({
     fullName: formData.get("fullName"),
     phone: formData.get("phone") || undefined,
   });
-  if (!parsed.success) return { error: firstZodErrorCode(parsed.error) };
+  if (!parsed.success) return { error: firstZodErrorCode(parsed.error), fields };
 
   const supabase = await createClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();
-  if (!user) return { error: "notAuthenticated" };
+  if (!user) return { error: "notAuthenticated", fields };
 
   const { error } = await supabase
     .from("profiles")
@@ -37,7 +38,7 @@ export async function updateProfile(
     })
     .eq("id", user.id);
 
-  if (error) return { error: "saveFailed" };
+  if (error) return { error: "saveFailed", fields };
 
   revalidatePath("/dashboard/settings");
   return { success: true };
@@ -53,12 +54,13 @@ const passwordSchema = z
     path: ["confirmPassword"],
   });
 
-export type PasswordFormState = { error?: string; success?: boolean };
+export type PasswordFormState = { error?: string; success?: boolean; fields?: Record<string, any>; };
 
 export async function updatePassword(
   _prevState: PasswordFormState,
   formData: FormData,
 ): Promise<PasswordFormState> {
+  const fields = Object.fromEntries(formData.entries());
   const parsed = passwordSchema.safeParse({
     newPassword: formData.get("newPassword"),
     confirmPassword: formData.get("confirmPassword"),
@@ -67,7 +69,7 @@ export async function updatePassword(
     const issue = parsed.error.issues.find(
       (i) => i.message === "passwordTooShort" || i.message === "passwordsDoNotMatch",
     );
-    return { error: issue?.message ?? "invalidInput" };
+    return { error: issue?.message ?? "invalidInput", fields };
   }
 
   const supabase = await createClient();
@@ -75,7 +77,7 @@ export async function updatePassword(
     password: parsed.data.newPassword,
   });
 
-  if (error) return { error: "saveFailed" };
+  if (error) return { error: "saveFailed", fields };
   return { success: true };
 }
 
@@ -86,25 +88,26 @@ const storeDetailsSchema = z.object({
   address: z.string().trim().optional(),
 });
 
-export type StoreDetailsFormState = { error?: string; success?: boolean };
+export type StoreDetailsFormState = { error?: string; success?: boolean; fields?: Record<string, any>; };
 
 export async function updateStoreDetails(
   _prevState: StoreDetailsFormState,
   formData: FormData,
 ): Promise<StoreDetailsFormState> {
+  const fields = Object.fromEntries(formData.entries());
   const parsed = storeDetailsSchema.safeParse({
     storeName: formData.get("storeName"),
     gstin: formData.get("gstin") || undefined,
     phone: formData.get("phone") || undefined,
     address: formData.get("address") || undefined,
   });
-  if (!parsed.success) return { error: firstZodErrorCode(parsed.error) };
+  if (!parsed.success) return { error: firstZodErrorCode(parsed.error), fields };
 
   const supabase = await createClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();
-  if (!user) return { error: "notAuthenticated" };
+  if (!user) return { error: "notAuthenticated", fields };
 
   const { data: callerProfile } = await supabase
     .from("profiles")
@@ -113,7 +116,7 @@ export async function updateStoreDetails(
     .single();
 
   if (callerProfile?.role !== "owner" || !callerProfile.store_id) {
-    return { error: "notAuthorized" };
+    return { error: "notAuthorized", fields };
   }
 
   // profiles/stores RLS has no owner-scoped UPDATE policy on `stores` yet, so
@@ -131,7 +134,7 @@ export async function updateStoreDetails(
     })
     .eq("id", callerProfile.store_id);
 
-  if (error) return { error: "saveFailed" };
+  if (error) return { error: "saveFailed", fields };
 
   revalidatePath("/dashboard/settings");
   revalidatePath("/dashboard");
