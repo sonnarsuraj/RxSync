@@ -1,7 +1,7 @@
 import { notFound } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { formatCurrency, formatDate } from "@/lib/utils";
-import { Printer } from "lucide-react";
+import { PrintButton } from "./print-button";
 
 export default async function InvoicePage(props: { params: Promise<{ id: string }> }) {
   const params = await props.params;
@@ -43,17 +43,8 @@ export default async function InvoicePage(props: { params: Promise<{ id: string 
       <div className="mx-auto max-w-3xl bg-white shadow-sm print:shadow-none p-8 md:p-12 relative">
         {/* Print Action */}
         <div className="absolute top-4 right-4 print:hidden">
-          <button 
-            onClick="window.print()" 
-            type="button" 
-            className="inline-flex items-center gap-2 rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground shadow transition-colors hover:bg-primary/90"
-          >
-            <Printer className="h-4 w-4" /> Print Invoice
-          </button>
+          <PrintButton />
         </div>
-        <script dangerouslySetInnerHTML={{ __html: `
-          document.querySelector('button[type="button"]').addEventListener('click', () => window.print());
-        `}} />
 
         {/* Header */}
         <div className="flex flex-col md:flex-row justify-between items-start border-b border-neutral-200 pb-6 mb-6">

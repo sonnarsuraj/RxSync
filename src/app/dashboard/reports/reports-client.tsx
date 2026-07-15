@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { Download, TrendingUp, AlertTriangle, Clock, ShoppingCart } from "lucide-react";
+import { Download, TrendingUp, AlertTriangle, Clock, ShoppingCart, FileText, Printer } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
