@@ -19,6 +19,9 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Badge } from "@/components/ui/badge";
 import { MetricCard } from "@/components/metric-card";
 import { SalesTrendChart } from "@/components/sales-trend-chart";
+import { getDetailedSalesCSV } from "@/lib/actions/reports";
+import { toast } from "sonner";
+import Link from "next/link";
 import { formatCurrency, formatDate } from "@/lib/utils";
 
 type SalesData = { date: string; label: string; total: number }[];
@@ -32,6 +35,7 @@ export function ReportsClient({
   totalOrders,
   lowStock,
   expiring,
+  invoices,
 }: {
   days: number;
   salesData: SalesData;
@@ -39,16 +43,46 @@ export function ReportsClient({
   totalOrders: number;
   lowStock: LowStockData;
   expiring: ExpiringData;
+  invoices?: {
+    id: number;
+    sale_number: string;
+    sale_date: string;
+    total: number;
+    payment_mode: string;
+    customer_name: string | null;
+  }[];
 }) {
   const t = useTranslations("Reports");
   const router = useRouter();
   const searchParams = useSearchParams();
+
+  const [isExportingDetailed, setIsExportingDetailed] = useState(false);
 
   const handleDaysChange = (val: string | null) => {
     if (!val) return;
     const params = new URLSearchParams(searchParams.toString());
     params.set("days", val);
     router.push(`?${params.toString()}`);
+  };
+
+  const handleDetailedExport = async () => {
+    try {
+      setIsExportingDetailed(true);
+      const csvContent = await getDetailedSalesCSV(days);
+      const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.setAttribute("href", url);
+      link.setAttribute("download", `rxsync_detailed_sales_${new Date().toISOString().split('T')[0]}.csv`);
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      toast.success("Detailed report exported");
+    } catch (error) {
+      toast.error("Failed to export detailed report");
+    } finally {
+      setIsExportingDetailed(false);
+    }
   };
 
   const downloadCSV = (type: "sales" | "lowStock" | "expiring") => {
@@ -110,6 +144,7 @@ export function ReportsClient({
       <Tabs defaultValue="sales">
         <TabsList className="w-full justify-start overflow-x-auto sm:w-fit">
           <TabsTrigger value="sales" className="flex items-center gap-2"><TrendingUp className="w-4 h-4" /> {t("dailySales")}</TabsTrigger>
+          <TabsTrigger value="invoices" className="flex items-center gap-2"><FileText className="w-4 h-4" /> All Invoices</TabsTrigger>
           <TabsTrigger value="lowStock" className="flex items-center gap-2"><AlertTriangle className="w-4 h-4" /> {t("lowStock")}</TabsTrigger>
           <TabsTrigger value="expiring" className="flex items-center gap-2"><Clock className="w-4 h-4" /> {t("expiring")}</TabsTrigger>
         </TabsList>
@@ -118,9 +153,14 @@ export function ReportsClient({
           <Card>
             <CardHeader className="flex flex-row items-center justify-between pb-2">
               <CardTitle className="text-base font-semibold">Sales Trend</CardTitle>
-              <Button variant="outline" size="sm" onClick={() => downloadCSV("sales")} className="h-8 gap-2">
-                <Download className="w-3.5 h-3.5" /> Export CSV
-              </Button>
+              <div className="flex items-center gap-2">
+                <Button variant="outline" size="sm" onClick={() => downloadCSV("sales")} className="h-8 gap-2">
+                  <Download className="w-3.5 h-3.5" /> Export Summary
+                </Button>
+                <Button variant="default" size="sm" onClick={handleDetailedExport} disabled={isExportingDetailed} className="h-8 gap-2">
+                  <FileText className="w-3.5 h-3.5" /> {isExportingDetailed ? "Exporting..." : "Detailed Export"}
+                </Button>
+              </div>
             </CardHeader>
             <CardContent>
               <SalesTrendChart data={salesData} />
@@ -149,6 +189,56 @@ export function ReportsClient({
                   {salesData.length === 0 && (
                     <TableRow>
                       <TableCell colSpan={2} className="text-center text-muted-foreground py-6">No sales data for this period</TableCell>
+                    </TableRow>
+                  )}
+                </TableBody>
+              </Table>
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        <TabsContent value="invoices" className="mt-4">
+          <Card>
+            <CardHeader className="flex flex-row items-center justify-between pb-2">
+              <CardTitle className="text-base font-semibold">All Invoices</CardTitle>
+              <Button variant="default" size="sm" onClick={handleDetailedExport} disabled={isExportingDetailed} className="h-8 gap-2">
+                <FileText className="w-3.5 h-3.5" /> {isExportingDetailed ? "Exporting..." : "Detailed Export"}
+              </Button>
+            </CardHeader>
+            <CardContent className="px-0">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Invoice #</TableHead>
+                    <TableHead>Date</TableHead>
+                    <TableHead>Customer</TableHead>
+                    <TableHead>Payment Mode</TableHead>
+                    <TableHead className="text-right">Total</TableHead>
+                    <TableHead className="text-right">Action</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {(invoices ?? []).map((row) => (
+                    <TableRow key={row.id}>
+                      <TableCell className="font-medium">{row.sale_number}</TableCell>
+                      <TableCell>{formatDate(row.sale_date)}</TableCell>
+                      <TableCell>{row.customer_name || "Walk-in"}</TableCell>
+                      <TableCell className="capitalize">{row.payment_mode}</TableCell>
+                      <TableCell className="text-right font-semibold">{formatCurrency(row.total)}</TableCell>
+                      <TableCell className="text-right">
+                        <Button variant="outline" size="sm" className="h-7 px-2 gap-1.5" asChild>
+                          <Link href={`/dashboard/sales/${row.id}/invoice`} target="_blank">
+                            <Printer className="w-3 h-3" /> Print
+                          </Link>
+                        </Button>
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                  {(invoices ?? []).length === 0 && (
+                    <TableRow>
+                      <TableCell colSpan={6} className="text-center h-24 text-muted-foreground">
+                        No invoices found for this period.
+                      </TableCell>
                     </TableRow>
                   )}
                 </TableBody>

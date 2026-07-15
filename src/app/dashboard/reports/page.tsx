@@ -29,9 +29,10 @@ export default async function ReportsPage(props: {
       .order("days_to_expiry"),
     supabase
       .from("sales")
-      .select("sale_date, total")
+      .select("id, sale_number, sale_date, total, payment_mode, customers(name)")
       .eq("status", "completed")
-      .gte("sale_date", startDate.toISOString()),
+      .gte("sale_date", startDate.toISOString())
+      .order("sale_date", { ascending: false }),
   ]);
 
   const salesByDay = new Map<string, number>();
@@ -58,6 +59,15 @@ export default async function ReportsPage(props: {
     total,
   }));
 
+  const invoices = (recentSales ?? []).map(sale => ({
+    id: sale.id,
+    sale_number: sale.sale_number,
+    sale_date: sale.sale_date,
+    total: sale.total,
+    payment_mode: sale.payment_mode,
+    customer_name: sale.customers ? (sale.customers as any).name : null,
+  }));
+
   return (
     <div className="mx-auto flex w-full max-w-[1500px] flex-col gap-6">
       <PageIntro title={t("title")} description={t("subtitle")} />
@@ -69,6 +79,7 @@ export default async function ReportsPage(props: {
         totalOrders={totalOrders}
         lowStock={lowStock ?? []}
         expiring={expiring ?? []}
+        invoices={invoices}
       />
     </div>
   );
