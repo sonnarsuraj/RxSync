@@ -44,7 +44,8 @@ export function ReportsClient({
   const router = useRouter();
   const searchParams = useSearchParams();
 
-  const handleDaysChange = (val: string) => {
+  const handleDaysChange = (val: string | null) => {
+    if (!val) return;
     const params = new URLSearchParams(searchParams.toString());
     params.set("days", val);
     router.push(`?${params.toString()}`);
