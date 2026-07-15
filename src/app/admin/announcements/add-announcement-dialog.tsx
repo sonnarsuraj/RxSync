@@ -29,8 +29,12 @@ export function AddAnnouncementDialog() {
     try {
       await createAnnouncement(formData);
       setOpen(false);
-    } catch (e: any) {
-      setError(e.message);
+    } catch (e: unknown) {
+      if (e instanceof Error) {
+        setError(e.message);
+      } else {
+        setError(String(e));
+      }
     } finally {
       setPending(false);
     }
@@ -47,7 +51,7 @@ export function AddAnnouncementDialog() {
           <DialogHeader>
             <DialogTitle>Create Broadcast Announcement</DialogTitle>
             <DialogDescription>
-              This message will appear as a banner in every pharmacy's dashboard immediately.
+              This message will appear as a banner in every pharmacy&apos;s dashboard immediately.
             </DialogDescription>
           </DialogHeader>
           <div className="grid gap-4 py-4">

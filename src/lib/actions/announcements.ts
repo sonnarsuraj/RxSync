@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { getCurrentProfile } from "@/lib/auth/get-profile";
 
 export async function createAnnouncement(formData: FormData) {
@@ -15,7 +15,7 @@ export async function createAnnouncement(formData: FormData) {
   const message = formData.get("message") as string;
   const type = formData.get("type") as string;
 
-  const supabase = await createClient();
+  const supabase = createAdminClient();
   const { error } = await supabase.from("platform_announcements").insert({
     title,
     message,
@@ -38,7 +38,7 @@ export async function toggleAnnouncement(id: number, currentStatus: boolean) {
     throw new Error("Unauthorized");
   }
 
-  const supabase = await createClient();
+  const supabase = createAdminClient();
   const { error } = await supabase
     .from("platform_announcements")
     .update({ is_active: !currentStatus })

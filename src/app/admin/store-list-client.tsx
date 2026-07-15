@@ -102,7 +102,6 @@ export function StoreListClient({ initialStores }: { initialStores: AdminStore[]
 
   useEffect(() => {
     if (selectedStore) {
-      setMetrics(null);
       getStoreUsageMetrics(selectedStore.id).then(setMetrics).catch(console.error);
     }
   }, [selectedStore]);
@@ -191,7 +190,10 @@ export function StoreListClient({ initialStores }: { initialStores: AdminStore[]
                 <TableRow 
                   key={store.id} 
                   className="cursor-pointer hover:bg-muted/50 transition-colors"
-                  onClick={() => setSelectedStore(store)}
+                  onClick={() => {
+                    setSelectedStore(store);
+                    setMetrics(null);
+                  }}
                 >
                   <TableCell className="pl-4" onClick={(e) => e.stopPropagation()}>
                     <Checkbox 
@@ -249,7 +251,12 @@ export function StoreListClient({ initialStores }: { initialStores: AdminStore[]
         )}
       </div>
 
-      <Sheet open={!!selectedStore} onOpenChange={(open) => !open && setSelectedStore(null)}>
+      <Sheet open={!!selectedStore} onOpenChange={(open) => {
+        if (!open) {
+          setSelectedStore(null);
+          setMetrics(null);
+        }
+      }}>
         <SheetContent className="sm:max-w-md overflow-y-auto">
           {selectedStore && (
             <>

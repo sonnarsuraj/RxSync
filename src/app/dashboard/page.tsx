@@ -167,7 +167,7 @@ export default async function DashboardPage() {
       {isNewStore ? (
         <Card className="border-primary/20 bg-primary/5">
           <CardHeader className="pb-3">
-            <CardTitle className="text-base text-primary font-bold tracking-tight">Welcome to RxSync! Let's get you set up.</CardTitle>
+            <CardTitle className="text-base text-primary font-bold tracking-tight">Welcome to RxSync! Let&apos;s get you set up.</CardTitle>
           </CardHeader>
           <CardContent>
             <div className="flex flex-col gap-4 md:flex-row md:items-start md:gap-6">

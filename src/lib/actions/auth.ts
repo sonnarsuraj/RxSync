@@ -11,7 +11,7 @@ const signInSchema = z.object({
 
 export type SignInState = {
   error?: string;
-  fields?: Record<string, any>;
+  fields?: Record<string, unknown>;
 };
 
 export async function signIn(
