@@ -155,9 +155,9 @@ export default async function DashboardPage() {
           className="flex items-center gap-2.5 rounded-lg border border-warning/30 bg-warning/15 px-4 py-3 text-sm transition-colors hover:bg-warning/20"
         >
           <span className="h-2 w-2 shrink-0 rounded-full bg-warning" />
-          <span className="flex-1 text-warning-foreground/90">
-            <strong className="font-semibold">{t("attentionNeededTitle")}</strong>{" "}
-            <span className="text-warning">
+          <span className="flex-1 text-warning">
+            <strong className="font-semibold text-warning">{t("attentionNeededTitle")}</strong>{" "}
+            <span className="text-warning/90">
               {t("attentionNeededDescription", {
                 lowStock: lowStockCount ?? 0,
                 expiring: expiringCount ?? 0,
