@@ -3,10 +3,9 @@
 import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { Plus, ScanBarcode } from "lucide-react";
+import { Plus } from "lucide-react";
 import { toast } from "sonner";
 import { CustomerFormDialog } from "@/app/dashboard/customers/customer-form-dialog";
-import { BarcodeScanner } from "@/components/barcode-scanner";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -74,7 +73,6 @@ export function BillingClient({
   const [results, setResults] = useState<SearchResult[]>([]);
   const [searching, setSearching] = useState(false);
   const [hasSearched, setHasSearched] = useState(false);
-  const [scannerOpen, setScannerOpen] = useState(false);
   const [cart, setCart] = useState<CartItem[]>([]);
   const [customerId, setCustomerId] = useState<string>("");
   const [customerList, setCustomerList] = useState(customers);
@@ -207,27 +205,6 @@ export function BillingClient({
     setHasSearched(false);
   }
 
-  async function handleScanResult(barcode: string) {
-    const { data: medicine, error } = await supabase
-      .from("medicines")
-      .select("id, name, unit_label, selling_price, gst_percent, prescription_required, barcode")
-      .eq("barcode", barcode)
-      .eq("is_active", true)
-      .maybeSingle();
-
-    if (error) {
-      toast.error(t("searchFailed"));
-      return;
-    }
-
-    if (!medicine) {
-      toast.error(t("barcodeNotFound"));
-      return;
-    }
-
-    addMedicineToCart(medicine);
-  }
-
   function updateQuantity(batchId: number, quantity: number) {
     setCart((prev) =>
       prev.map((item) =>
@@ -352,15 +329,6 @@ export function BillingClient({
               </div>
             ) : null}
           </div>
-          <Button
-            type="button"
-            variant="outline"
-            onClick={() => setScannerOpen(true)}
-            className="h-11"
-          >
-            <ScanBarcode className="h-4 w-4" />
-            {t("scanBarcode")}
-          </Button>
         </div>
         <p id="billing-search-help" className="text-xs text-muted-foreground">
           {t("searchHelp")}
@@ -589,12 +557,6 @@ export function BillingClient({
         </CardContent>
       </Card>
 
-      <BarcodeScanner
-        key={scannerOpen ? "scanner-open" : "scanner-closed"}
-        open={scannerOpen}
-        onOpenChange={setScannerOpen}
-        onScanResult={handleScanResult}
-      />
       <CustomerFormDialog
         open={addCustomerOpen}
         onOpenChange={setAddCustomerOpen}

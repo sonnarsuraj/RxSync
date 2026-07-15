@@ -15,8 +15,6 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { ScanLine, Search, Loader2 } from "lucide-react";
-import { BarcodeScanner } from "@/components/barcode-scanner";
 import {
   createMedicine,
   updateMedicine,
@@ -65,9 +63,6 @@ export function MedicineFormDialog({
   const [internalOpen, setInternalOpen] = useState(false);
   const open = controlledOpen ?? internalOpen;
   const setOpen = setControlledOpen ?? setInternalOpen;
-  const [scannerOpen, setScannerOpen] = useState(false);
-  const [isFetchingBarcode, setIsFetchingBarcode] = useState(false);
-  const formRef = useRef<HTMLFormElement>(null);
   const action = medicine
     ? updateMedicine.bind(null, medicine.id)
     : createMedicine;
@@ -85,50 +80,13 @@ export function MedicineFormDialog({
     }
   }, [state, onCreated]);
 
-  const handleScanResult = async (barcode: string) => {
-    if (!barcode.trim()) return;
-    if (formRef.current) {
-      const barcodeInput = formRef.current.elements.namedItem("barcode") as HTMLInputElement;
-      if (barcodeInput && barcodeInput.value !== barcode) {
-        barcodeInput.value = barcode;
-      }
-      
-      setIsFetchingBarcode(true);
-      try {
-        const res = await fetch(`https://api.upcitemdb.com/prod/trial/lookup?upc=${barcode}`);
-        if (!res.ok) return;
-        const data = await res.json();
-        
-        if (data.items && data.items.length > 0) {
-          const item = data.items[0];
-          const nameInput = formRef.current.elements.namedItem("name") as HTMLInputElement;
-          const companyInput = formRef.current.elements.namedItem("company") as HTMLInputElement;
-          
-          if (nameInput && item.title) nameInput.value = item.title;
-          if (companyInput && item.brand) companyInput.value = item.brand;
-        }
-      } catch (e) {
-        console.error("Failed to fetch product details:", e);
-      } finally {
-        setIsFetchingBarcode(false);
-      }
-    }
-  };
-
   return (
-    <>
     <Dialog open={open} onOpenChange={setOpen}>
       {trigger ? <DialogTrigger render={trigger} /> : null}
       <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
-        <form ref={formRef} key={open ? `open-${medicine?.id ?? "new"}` : "closed"} action={formAction} className="flex flex-col gap-4">
+        <form key={open ? `open-${medicine?.id ?? "new"}` : "closed"} action={formAction} className="flex flex-col gap-4">
           <DialogHeader>
-            <DialogTitle className="flex items-center justify-between">
-              <span>{medicine ? t("editTitle") : t("addTitle")}</span>
-              <Button type="button" variant="outline" size="sm" onClick={() => setScannerOpen(true)} className="gap-2 shrink-0">
-                <ScanLine className="h-4 w-4" />
-                Scan Barcode
-              </Button>
-            </DialogTitle>
+            <DialogTitle>{medicine ? t("editTitle") : t("addTitle")}</DialogTitle>
             <DialogDescription>{t("formDescription")}</DialogDescription>
           </DialogHeader>
 
@@ -161,36 +119,13 @@ export function MedicineFormDialog({
             </div>
             <div className="flex flex-col gap-2">
               <Label htmlFor="barcode">{t("barcode")}</Label>
-              <div className="flex gap-2">
-                <Input
-                  id="barcode"
-                  name="barcode"
-                  autoComplete="off"
-                  inputMode="numeric"
-                  defaultValue={state.fields?.barcode ?? medicine?.barcode ?? ""}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter') {
-                      e.preventDefault();
-                      handleScanResult(e.currentTarget.value);
-                    }
-                  }}
-                />
-                <Button 
-                  type="button" 
-                  variant="secondary" 
-                  size="icon"
-                  disabled={isFetchingBarcode}
-                  className="shrink-0"
-                  onClick={() => {
-                    if (formRef.current) {
-                      const val = (formRef.current.elements.namedItem("barcode") as HTMLInputElement).value;
-                      handleScanResult(val);
-                    }
-                  }}
-                >
-                  {isFetchingBarcode ? <Loader2 className="h-4 w-4 animate-spin" /> : <Search className="h-4 w-4" />}
-                </Button>
-              </div>
+              <Input
+                id="barcode"
+                name="barcode"
+                autoComplete="off"
+                inputMode="numeric"
+                defaultValue={state.fields?.barcode ?? medicine?.barcode ?? ""}
+              />
             </div>
           </div>
           <div className="grid grid-cols-3 gap-4">
@@ -295,11 +230,5 @@ export function MedicineFormDialog({
         </form>
       </DialogContent>
     </Dialog>
-    <BarcodeScanner 
-      open={scannerOpen}
-      onOpenChange={setScannerOpen}
-      onScanResult={handleScanResult}
-    />
-    </>
   );
 }
