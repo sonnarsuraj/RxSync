@@ -10,6 +10,8 @@ import { MedicineFormDialog } from "@/app/dashboard/inventory/medicine-form-dial
 import { getCurrentProfile } from "@/lib/auth/get-profile";
 import { createClient } from "@/lib/supabase/server";
 import { formatCurrency, formatDateTime } from "@/lib/utils";
+import { cookies } from "next/headers";
+import { dismissOnboarding } from "@/lib/actions/ui";
 
 function greetingKey(hour: number) {
   if (hour < 12) return "greetingMorning";
@@ -115,7 +117,8 @@ export default async function DashboardPage() {
   const hasPurchase = (purchaseCount ?? 0) > 0;
   const hasSale = (totalSalesCount ?? 0) > 0;
 
-  const isNewStore = !hasSupplier || !hasMedicine || !hasPurchase || !hasSale;
+  const skipOnboarding = cookies().get("rxsync_skip_onboarding")?.value === "1";
+  const isNewStore = (!hasSupplier || !hasMedicine || !hasPurchase || !hasSale) && !skipOnboarding;
   const needsAttention = (lowStockCount ?? 0) + (expiringCount ?? 0) > 0;
 
   const steps = [
@@ -165,9 +168,14 @@ export default async function DashboardPage() {
       ) : null}
 
       {isNewStore ? (
-        <Card className="border-primary/20 bg-primary/5">
-          <CardHeader className="pb-3">
+        <Card className="border-primary/20 bg-primary/5 relative">
+          <CardHeader className="pb-3 flex flex-row items-center justify-between">
             <CardTitle className="text-base text-primary font-bold tracking-tight">Welcome to RxSync! Let&apos;s get you set up.</CardTitle>
+            <form action={dismissOnboarding}>
+              <Button type="submit" variant="ghost" size="sm" className="h-8 text-xs text-muted-foreground hover:text-foreground">
+                Skip
+              </Button>
+            </form>
           </CardHeader>
           <CardContent>
             <div className="flex flex-col gap-4 md:flex-row md:items-start md:gap-6">

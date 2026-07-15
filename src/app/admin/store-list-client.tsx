@@ -272,7 +272,7 @@ export function StoreListClient({ initialStores }: { initialStores: AdminStore[]
                 </SheetDescription>
               </SheetHeader>
               
-              <div className="space-y-6">
+              <div className="space-y-6 px-4 pb-4">
                 <div>
                   <h4 className="text-sm font-semibold text-foreground mb-4 flex items-center gap-2">
                     <Activity className="h-4 w-4 text-primary" />
