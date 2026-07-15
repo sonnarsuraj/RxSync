@@ -20,7 +20,7 @@ export default async function CustomerDetailPage({
   const t = await getTranslations("Customers");
 
   const supabase = await createClient();
-  const [{ data: customer }, { data: transactions }] = await Promise.all([
+  const [{ data: customer }, { data: transactions }, { data: sales }] = await Promise.all([
     supabase
       .from("customers")
       .select("id, name, phone, address, credit_balance")
@@ -31,6 +31,11 @@ export default async function CustomerDetailPage({
       .select("id, type, amount, note, created_at, sale_id")
       .eq("customer_id", customerId)
       .order("created_at", { ascending: false }),
+    supabase
+      .from("sales")
+      .select("id, sale_number, sale_date, total, payment_mode")
+      .eq("customer_id", customerId)
+      .order("sale_date", { ascending: false }),
   ]);
 
   if (!customer) notFound();
@@ -148,6 +153,47 @@ export default async function CustomerDetailPage({
             })
           ) : (
             <p className="py-6 text-center text-sm text-muted-foreground">{t("noTransactionsYet")}</p>
+          )}
+        </CardContent>
+      </Card>
+
+      <Card className="gap-0 py-1.5">
+        <CardHeader className="pb-1">
+          <CardTitle className="text-sm">All Bills & Invoices</CardTitle>
+        </CardHeader>
+        <CardContent className="flex flex-col">
+          {sales && sales.length > 0 ? (
+            sales.map((sale) => (
+              <div
+                key={sale.id}
+                className="flex items-center justify-between gap-3 border-t border-dashed border-border py-2.5 first:border-t-0"
+              >
+                <div className="min-w-0">
+                  <p className="text-sm font-bold text-foreground">
+                    #{sale.sale_number}
+                  </p>
+                  <p className="truncate text-[10.5px] text-muted-foreground">
+                    {formatDateTime(sale.sale_date)} · {sale.payment_mode}
+                  </p>
+                </div>
+                <div className="flex items-center gap-3">
+                  <span className="shrink-0 font-bold text-foreground">
+                    {formatCurrency(sale.total)}
+                  </span>
+                  <a 
+                    href={`/dashboard/sales/${sale.id}/invoice`} 
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-muted-foreground hover:text-primary transition-colors"
+                    title="Print Invoice"
+                  >
+                    <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><path d="M6 9V3a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v6"/><rect x="6" y="14" width="12" height="8" rx="1"/></svg>
+                  </a>
+                </div>
+              </div>
+            ))
+          ) : (
+            <p className="py-6 text-center text-sm text-muted-foreground">No bills created yet.</p>
           )}
         </CardContent>
       </Card>

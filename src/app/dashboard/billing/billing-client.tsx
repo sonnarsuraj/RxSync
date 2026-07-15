@@ -306,7 +306,13 @@ export function BillingClient({
         return;
       }
 
-      toast.success(t("saleCompleted"));
+      toast.success(t("saleCompleted"), {
+        action: {
+          label: "Print Invoice",
+          onClick: () => window.open(`/dashboard/sales/${result.saleId}/invoice`, "_blank"),
+        },
+        duration: 5000,
+      });
       setCart([]);
       setCustomerId("");
       setDiscountAmount("0");
