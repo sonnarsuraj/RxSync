@@ -3,6 +3,36 @@ import { createClient } from "@/lib/supabase/server";
 import { formatCurrency, formatDate } from "@/lib/utils";
 import { PrintButton } from "./print-button";
 
+type Customer = {
+  name: string;
+  phone: string | null;
+  address: string | null;
+};
+
+type Store = {
+  name: string;
+  phone: string | null;
+  address: string | null;
+  gstin: string | null;
+  invoice_title: string | null;
+  invoice_footer_text: string | null;
+  invoice_notes: string | null;
+  signature_url: string | null;
+  bank_details: string | null;
+};
+
+type SaleItem = {
+  id: number;
+  quantity: number;
+  unit_price: number;
+  line_total: number;
+  gst_percent: number;
+  medicines: {
+    name: string;
+    hsn_code: string | null;
+  } | null;
+};
+
 export default async function InvoicePage(props: { params: Promise<{ id: string }> }) {
   const params = await props.params;
   const saleId = parseInt(params.id, 10);
@@ -15,7 +45,7 @@ export default async function InvoicePage(props: { params: Promise<{ id: string 
     .select(`
       *,
       customers (name, phone, address),
-      stores (name, address, phone, gstin, invoice_title, invoice_footer_text, invoice_notes),
+      stores (name, address, phone, gstin, invoice_title, invoice_footer_text, invoice_notes, signature_url, bank_details),
       sale_items (
         id,
         quantity,
@@ -30,9 +60,9 @@ export default async function InvoicePage(props: { params: Promise<{ id: string 
 
   if (error || !sale) return notFound();
 
-  const customer = sale.customers as any;
-  const store = sale.stores as any;
-  const items = (sale.sale_items as any[]) || [];
+  const customer = sale.customers as unknown as Customer | null;
+  const store = sale.stores as unknown as Store | null;
+  const items = (sale.sale_items as unknown as SaleItem[]) || [];
 
   const invoiceTitle = store?.invoice_title || "TAX INVOICE";
   const footerText = store?.invoice_footer_text || "Thank you for your business!";
