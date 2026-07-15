@@ -24,6 +24,7 @@ export function LoginForm({ next }: { next?: string }) {
           name="email"
           type="email"
           autoComplete="email"
+          placeholder="name@example.com"
           required
           className="h-11"
         />
@@ -35,6 +36,7 @@ export function LoginForm({ next }: { next?: string }) {
           name="password"
           type="password"
           autoComplete="current-password"
+          placeholder="••••••••"
           required
           className="h-11"
         />

@@ -8,6 +8,8 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { createClient } from "@/lib/supabase/server";
 import { cn, formatCurrency, formatDateTime, formatOptionalText } from "@/lib/utils";
 
+import { MessageCircle } from "lucide-react";
+
 export default async function CustomerDetailPage({
   params,
 }: {
@@ -34,6 +36,16 @@ export default async function CustomerDetailPage({
   if (!customer) notFound();
 
   const hasBalance = customer.credit_balance > 0;
+
+  let whatsappUrl = "";
+  if (hasBalance && customer.phone) {
+    const whatsappNumber = customer.phone.replace(/\D/g, "");
+    const finalNumber = whatsappNumber.length === 10 ? `91${whatsappNumber}` : whatsappNumber;
+    const whatsappMessage = encodeURIComponent(
+      `Hello ${customer.name},\nThis is a friendly reminder that your outstanding credit balance is ${formatCurrency(customer.credit_balance)}. Please arrange for payment at your earliest convenience. Thank you!`
+    );
+    whatsappUrl = `https://wa.me/${finalNumber}?text=${whatsappMessage}`;
+  }
 
   return (
     <div className="flex flex-col gap-3.5">
@@ -62,7 +74,20 @@ export default async function CustomerDetailPage({
               {formatCurrency(customer.credit_balance)}
             </p>
           </div>
-          <div className="flex w-full gap-2 sm:w-auto">
+          <div className="flex w-full gap-2 sm:w-auto flex-wrap">
+            {hasBalance && customer.phone && (
+              <a
+                href={whatsappUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="flex-1 sm:flex-none"
+              >
+                <Button variant="outline" className="w-full text-[#25D366] hover:text-[#128C7E] hover:bg-[#25D366]/10 border-[#25D366]/30">
+                  <MessageCircle className="h-4 w-4 mr-2" />
+                  Reminder
+                </Button>
+              </a>
+            )}
             <CustomerFormDialog
               customer={customer}
               trigger={

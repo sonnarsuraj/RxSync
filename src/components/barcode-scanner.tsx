@@ -54,7 +54,13 @@ export function BarcodeScanner({
 
     reader
       .decodeFromConstraints(
-        { video: { facingMode: "environment" } },
+        { 
+          video: { 
+            facingMode: "environment",
+            width: { ideal: 1280 },
+            height: { ideal: 720 }
+          } 
+        },
         videoEl,
         (result, err) => {
           if (cancelled) return;
@@ -94,7 +100,7 @@ export function BarcodeScanner({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent>
+      <DialogContent className="w-[95vw] max-w-md sm:w-full sm:max-w-lg p-4 sm:p-6 rounded-2xl">
         <DialogHeader>
           <DialogTitle>{t("scanBarcode")}</DialogTitle>
           <DialogDescription>{t("scanBarcodeDescription")}</DialogDescription>
@@ -102,13 +108,19 @@ export function BarcodeScanner({
         {securityError || error ? (
           <p className="text-sm text-destructive">{t(securityError ?? error ?? "cameraUnavailable")}</p>
         ) : (
-          <video
-            ref={videoRefCallback}
-            className="aspect-video w-full rounded-md bg-black"
-            autoPlay
-            muted
-            playsInline
-          />
+          <div className="relative overflow-hidden rounded-xl bg-black border border-border shadow-inner">
+            <video
+              ref={videoRefCallback}
+              className="w-full h-[50vh] sm:h-auto sm:aspect-video object-cover"
+              autoPlay
+              muted
+              playsInline
+            />
+            {/* Target Reticle Overlay */}
+            <div className="absolute inset-0 pointer-events-none flex items-center justify-center">
+              <div className="w-[70%] h-[40%] border-2 border-primary/50 rounded-lg shadow-[0_0_0_4000px_rgba(0,0,0,0.4)]" />
+            </div>
+          </div>
         )}
       </DialogContent>
     </Dialog>

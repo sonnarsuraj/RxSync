@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useTranslations } from "next-intl";
@@ -14,6 +14,8 @@ import {
   BarChart3,
   MoreHorizontal,
   LogOut,
+  ChevronLeft,
+  ChevronRight,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import {
@@ -54,6 +56,18 @@ export function DashboardNav({
   const tCommon = useTranslations("Common");
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
+  const [isCollapsed, setIsCollapsed] = useState(false);
+
+  useEffect(() => {
+    const saved = localStorage.getItem("sidebar-collapsed");
+    if (saved === "true") setIsCollapsed(true);
+  }, []);
+
+  function toggleCollapse() {
+    const nextState = !isCollapsed;
+    setIsCollapsed(nextState);
+    localStorage.setItem("sidebar-collapsed", nextState.toString());
+  }
 
   return (
     <>
@@ -142,20 +156,38 @@ export function DashboardNav({
       </div>
 
       {/* Desktop Sidebar */}
-      <nav className="hidden sm:flex h-screen w-52 shrink-0 sticky top-0 flex-col overflow-y-auto border-r border-sidebar-border bg-sidebar px-3 py-4 text-sidebar-foreground">
-        <div className="flex items-center gap-2.5 px-2 pb-4">
-          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary font-heading text-sm font-bold text-primary-foreground">
+      <nav 
+        className={cn(
+          "hidden sm:flex h-screen shrink-0 sticky top-0 flex-col overflow-y-auto border-r border-sidebar-border bg-sidebar py-4 text-sidebar-foreground transition-all duration-300",
+          isCollapsed ? "w-16 px-2 text-center" : "w-52 px-3"
+        )}
+      >
+        <div className="relative flex items-center gap-2.5 px-2 pb-4">
+          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary font-heading text-sm font-bold text-primary-foreground mx-auto sm:mx-0">
             Rx
           </div>
-          <div className="min-w-0">
-            <p className="font-heading text-base font-bold leading-tight">{tCommon("appName")}</p>
-            {storeName ? (
-              <p className="truncate text-[10.5px] text-muted-foreground">{storeName}</p>
-            ) : null}
-          </div>
+          {!isCollapsed && (
+            <div className="min-w-0 flex-1">
+              <p className="font-heading text-base font-bold leading-tight">{tCommon("appName")}</p>
+              {storeName ? (
+                <p className="truncate text-[10.5px] text-muted-foreground">{storeName}</p>
+              ) : null}
+            </div>
+          )}
+          
+          <button
+            onClick={toggleCollapse}
+            className={cn(
+              "absolute top-1 right-[-12px] flex h-6 w-6 items-center justify-center rounded-full border border-sidebar-border bg-sidebar shadow-sm text-muted-foreground hover:text-foreground hover:bg-sidebar-accent transition-colors z-10",
+              isCollapsed && "right-[-12px]"
+            )}
+            title={isCollapsed ? tCommon("expand") : tCommon("collapse")}
+          >
+            {isCollapsed ? <ChevronRight className="h-3 w-3" /> : <ChevronLeft className="h-3 w-3" />}
+          </button>
         </div>
 
-        <div className="flex flex-1 flex-col gap-0.5 overflow-y-auto text-[13.5px]">
+        <div className="flex flex-1 flex-col gap-0.5 overflow-y-auto text-[13.5px] mt-2">
           {links.map((link) => {
             const isActive = isLinkActive(pathname, link.href);
             const Icon = link.icon;
@@ -163,47 +195,58 @@ export function DashboardNav({
               <Link
                 key={link.href}
                 href={link.href}
+                title={isCollapsed ? t(link.key) : undefined}
                 className={cn(
-                  "flex items-center gap-2.5 rounded-lg px-3 py-2 font-medium transition-colors",
+                  "flex items-center rounded-lg py-2 font-medium transition-colors",
+                  isCollapsed ? "justify-center px-0" : "gap-2.5 px-3",
                   isActive
                     ? "bg-primary text-primary-foreground font-semibold"
                     : "text-muted-foreground hover:bg-sidebar-accent hover:text-foreground"
                 )}
               >
                 <Icon className="h-4 w-4 shrink-0" />
-                {t(link.key)}
+                {!isCollapsed && t(link.key)}
               </Link>
             );
           })}
           <Link
             href="/dashboard/settings"
+            title={isCollapsed ? tCommon("settings") : undefined}
             className={cn(
-              "flex items-center gap-2.5 rounded-lg px-3 py-2 font-medium transition-colors",
+              "flex items-center rounded-lg py-2 font-medium transition-colors",
+              isCollapsed ? "justify-center px-0" : "gap-2.5 px-3",
               pathname === "/dashboard/settings"
                 ? "bg-primary text-primary-foreground font-semibold"
                 : "text-muted-foreground hover:bg-sidebar-accent hover:text-foreground"
             )}
           >
-            {tCommon("settings")}
+            <MoreHorizontal className="h-4 w-4 shrink-0" />
+            {!isCollapsed && tCommon("settings")}
           </Link>
         </div>
 
         <div className="mt-auto flex flex-col gap-2 border-t border-sidebar-border pt-3">
-          <div className="flex items-center gap-2 px-1">
+          <div className={cn("flex items-center px-1", isCollapsed ? "justify-center" : "gap-2")}>
             <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-sidebar-accent text-[11px] font-bold text-primary">
               {getInitial(userName)}
             </div>
-            <div className="min-w-0">
-              <p className="truncate text-xs font-semibold leading-tight">{userName}</p>
-              <p className="truncate text-[10px] capitalize text-muted-foreground">{roleLabel}</p>
-            </div>
+            {!isCollapsed && (
+              <div className="min-w-0">
+                <p className="truncate text-xs font-semibold leading-tight">{userName}</p>
+                <p className="truncate text-[10px] capitalize text-muted-foreground">{roleLabel}</p>
+              </div>
+            )}
           </div>
           <button
             type="button"
             onClick={() => signOut()}
-            className="rounded-lg border border-sidebar-border py-1.5 text-[11.5px] font-semibold text-muted-foreground transition-colors hover:bg-sidebar-accent hover:text-foreground"
+            title={isCollapsed ? tCommon("signOut") : undefined}
+            className={cn(
+              "rounded-lg border border-sidebar-border py-1.5 transition-colors hover:bg-sidebar-accent hover:text-foreground flex items-center justify-center",
+              isCollapsed ? "px-0 text-muted-foreground" : "text-[11.5px] font-semibold text-muted-foreground"
+            )}
           >
-            {tCommon("signOut")}
+            {isCollapsed ? <LogOut className="h-4 w-4" /> : tCommon("signOut")}
           </button>
         </div>
       </nav>

@@ -137,10 +137,26 @@ export function BillingClient({
     return () => {
       if (debounceRef.current) clearTimeout(debounceRef.current);
     };
-    // The Supabase browser client is request-scoped; we intentionally debounce
-    // only on the search input here.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [query]);
+
+  useEffect(() => {
+    function handleKeyDown(e: KeyboardEvent) {
+      if (e.key === "/" && e.target !== document.getElementById("search-input") && !(e.target instanceof HTMLInputElement) && !(e.target instanceof HTMLTextAreaElement)) {
+        e.preventDefault();
+        document.getElementById("search-input")?.focus();
+      }
+      if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) {
+        e.preventDefault();
+        const checkoutBtn = document.getElementById("checkout-btn");
+        if (checkoutBtn && !(checkoutBtn as HTMLButtonElement).disabled) {
+          checkoutBtn.click();
+        }
+      }
+    }
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, []);
 
   async function addMedicineToCart(medicine: SearchResult) {
     const { data: batch, error } = await supabase
@@ -300,6 +316,7 @@ export function BillingClient({
         <div className="flex flex-col gap-2 sm:flex-row">
           <div className="relative flex-1">
             <Input
+              id="search-input"
               placeholder={t("searchPlaceholder")}
               value={query}
               onChange={(event) => handleQueryChange(event.target.value)}
@@ -560,6 +577,7 @@ export function BillingClient({
           </div>
 
           <Button
+            id="checkout-btn"
             type="button"
             size="lg"
             disabled={cart.length === 0 || isPending}
