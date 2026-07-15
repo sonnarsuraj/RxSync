@@ -28,7 +28,7 @@ export default async function CustomerDetailPage({
       .single(),
     supabase
       .from("customer_credit_transactions")
-      .select("id, type, amount, note, created_at")
+      .select("id, type, amount, note, created_at, sale_id")
       .eq("customer_id", customerId)
       .order("created_at", { ascending: false }),
   ]);
@@ -126,10 +126,23 @@ export default async function CustomerDetailPage({
                       {formatOptionalText(transaction.note, t("noNote"))}
                     </p>
                   </div>
-                  <span className={cn("shrink-0 font-bold", isCredit ? "text-warning" : "text-success")}>
-                    {isCredit ? "+" : "−"}
-                    {formatCurrency(Math.abs(transaction.amount))}
-                  </span>
+                  <div className="flex items-center gap-3">
+                    <span className={cn("shrink-0 font-bold", isCredit ? "text-warning" : "text-success")}>
+                      {isCredit ? "+" : "−"}
+                      {formatCurrency(Math.abs(transaction.amount))}
+                    </span>
+                    {transaction.type === "sale_credit" && transaction.sale_id && (
+                      <a 
+                        href={`/dashboard/sales/${transaction.sale_id}/invoice`} 
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="text-muted-foreground hover:text-primary transition-colors"
+                        title="Print Invoice"
+                      >
+                        <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><path d="M6 9V3a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v6"/><rect x="6" y="14" width="12" height="8" rx="1"/></svg>
+                      </a>
+                    )}
+                  </div>
                 </div>
               );
             })

@@ -15,6 +15,7 @@ export default async function InvoicePage(props: { params: Promise<{ id: string 
     .select(`
       *,
       customers (name, phone, address),
+      stores (name, address, phone, gstin, invoice_title, invoice_footer_text, invoice_notes),
       sale_items (
         id,
         quantity,
@@ -30,7 +31,12 @@ export default async function InvoicePage(props: { params: Promise<{ id: string 
   if (error || !sale) return notFound();
 
   const customer = sale.customers as any;
+  const store = sale.stores as any;
   const items = (sale.sale_items as any[]) || [];
+
+  const invoiceTitle = store?.invoice_title || "INVOICE";
+  const footerText = store?.invoice_footer_text || "Thank you for your business!";
+  const invoiceNotes = store?.invoice_notes || "This is a computer generated invoice and does not require a signature.";
 
   return (
     <div className="min-h-screen bg-neutral-100 py-8 print:py-0 print:bg-white">
@@ -52,13 +58,14 @@ export default async function InvoicePage(props: { params: Promise<{ id: string 
         {/* Header */}
         <div className="flex flex-col md:flex-row justify-between items-start border-b border-neutral-200 pb-6 mb-6">
           <div>
-            <h1 className="text-3xl font-bold text-neutral-900 tracking-tight">INVOICE</h1>
+            <h1 className="text-3xl font-bold text-neutral-900 tracking-tight">{invoiceTitle}</h1>
             <p className="text-sm text-neutral-500 mt-1">#{sale.sale_number}</p>
           </div>
           <div className="text-right mt-4 md:mt-0">
-            <h2 className="font-semibold text-lg">RxSync Pharmacy</h2>
-            <p className="text-sm text-neutral-600">123 Health Street, MedCity</p>
-            <p className="text-sm text-neutral-600">GSTIN: 27AAAAA0000A1Z5</p>
+            <h2 className="font-semibold text-lg">{store?.name || "RxSync Pharmacy"}</h2>
+            {store?.address && <p className="text-sm text-neutral-600 whitespace-pre-wrap">{store.address}</p>}
+            {store?.phone && <p className="text-sm text-neutral-600">Ph: {store.phone}</p>}
+            {store?.gstin && <p className="text-sm text-neutral-600 mt-1">GSTIN: {store.gstin}</p>}
           </div>
         </div>
 
@@ -145,8 +152,8 @@ export default async function InvoicePage(props: { params: Promise<{ id: string 
 
         {/* Footer */}
         <div className="mt-16 pt-8 border-t border-neutral-200 text-center text-xs text-neutral-500">
-          <p>Thank you for your business!</p>
-          <p className="mt-1">This is a computer generated invoice and does not require a signature.</p>
+          {footerText && <p className="font-medium text-neutral-700">{footerText}</p>}
+          {invoiceNotes && <p className="mt-1 whitespace-pre-wrap">{invoiceNotes}</p>}
         </div>
       </div>
     </div>

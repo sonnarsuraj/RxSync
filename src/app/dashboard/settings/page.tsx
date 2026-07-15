@@ -23,12 +23,15 @@ export default async function SettingsPage() {
     gstin: string | null;
     phone: string | null;
     address: string | null;
+    invoice_title: string | null;
+    invoice_footer_text: string | null;
+    invoice_notes: string | null;
   } | null = null;
 
   if (profile.role === "owner" && profile.store_id) {
     const { data } = await supabase
       .from("stores")
-      .select("id, name, gstin, phone, address")
+      .select("id, name, gstin, phone, address, invoice_title, invoice_footer_text, invoice_notes")
       .eq("id", profile.store_id)
       .single();
     store = data;

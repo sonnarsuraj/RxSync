@@ -86,6 +86,9 @@ const storeDetailsSchema = z.object({
   gstin: gstinSchema,
   phone: phoneSchema,
   address: z.string().trim().optional(),
+  invoiceTitle: z.string().trim().optional(),
+  invoiceFooterText: z.string().trim().optional(),
+  invoiceNotes: z.string().trim().optional(),
 });
 
 export type StoreDetailsFormState = { error?: string; success?: boolean; fields?: any; };
@@ -100,6 +103,9 @@ export async function updateStoreDetails(
     gstin: formData.get("gstin") || undefined,
     phone: formData.get("phone") || undefined,
     address: formData.get("address") || undefined,
+    invoiceTitle: formData.get("invoiceTitle") || undefined,
+    invoiceFooterText: formData.get("invoiceFooterText") || undefined,
+    invoiceNotes: formData.get("invoiceNotes") || undefined,
   });
   if (!parsed.success) return { error: firstZodErrorCode(parsed.error), fields };
 
@@ -131,6 +137,9 @@ export async function updateStoreDetails(
       gstin: parsed.data.gstin || null,
       phone: parsed.data.phone || null,
       address: parsed.data.address || null,
+      invoice_title: parsed.data.invoiceTitle || null,
+      invoice_footer_text: parsed.data.invoiceFooterText || null,
+      invoice_notes: parsed.data.invoiceNotes || null,
     })
     .eq("id", callerProfile.store_id);
 

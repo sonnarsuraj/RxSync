@@ -32,6 +32,9 @@ type Store = {
   gstin: string | null;
   phone: string | null;
   address: string | null;
+  invoice_title: string | null;
+  invoice_footer_text: string | null;
+  invoice_notes: string | null;
 };
 
 export function StoreForm({ store }: { store: Store }) {
@@ -78,6 +81,24 @@ export function StoreForm({ store }: { store: Store }) {
             <Label htmlFor="address">{t("address")}</Label>
             <Input id="address" name="address" defaultValue={state.fields?.address ?? store.address ?? ""} />
           </div>
+          <div className="flex flex-col gap-2 pt-4 border-t border-border mt-2">
+            <h3 className="font-semibold text-lg">Invoice Branding</h3>
+            <p className="text-sm text-muted-foreground mb-2">Customize the appearance of your printed invoices.</p>
+            
+            <div className="flex flex-col gap-2">
+              <Label htmlFor="invoiceTitle">Invoice Title</Label>
+              <Input id="invoiceTitle" name="invoiceTitle" placeholder="e.g. TAX INVOICE" defaultValue={state.fields?.invoiceTitle ?? store.invoice_title ?? "TAX INVOICE"} />
+            </div>
+            <div className="flex flex-col gap-2">
+              <Label htmlFor="invoiceFooterText">Footer Text</Label>
+              <Input id="invoiceFooterText" name="invoiceFooterText" placeholder="e.g. Thank you for your business!" defaultValue={state.fields?.invoiceFooterText ?? store.invoice_footer_text ?? "Thank you for your business!"} />
+            </div>
+            <div className="flex flex-col gap-2">
+              <Label htmlFor="invoiceNotes">Invoice Notes / Terms</Label>
+              <Input id="invoiceNotes" name="invoiceNotes" placeholder="e.g. This is a computer generated invoice." defaultValue={state.fields?.invoiceNotes ?? store.invoice_notes ?? "This is a computer generated invoice and does not require a signature."} />
+            </div>
+          </div>
+          
           {state.error ? (
             <p className="text-sm text-destructive" role="alert">
               {t(errorKeys[state.error] ?? "errorStoreSaveFailed")}
