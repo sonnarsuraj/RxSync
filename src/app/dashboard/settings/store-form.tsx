@@ -35,6 +35,8 @@ type Store = {
   invoice_title: string | null;
   invoice_footer_text: string | null;
   invoice_notes: string | null;
+  signature_url: string | null;
+  bank_details: string | null;
 };
 
 export function StoreForm({ store }: { store: Store }) {
@@ -96,6 +98,14 @@ export function StoreForm({ store }: { store: Store }) {
             <div className="flex flex-col gap-2">
               <Label htmlFor="invoiceNotes">Invoice Notes / Terms</Label>
               <Input id="invoiceNotes" name="invoiceNotes" placeholder="e.g. This is a computer generated invoice." defaultValue={state.fields?.invoiceNotes ?? store.invoice_notes ?? "This is a computer generated invoice and does not require a signature."} />
+            </div>
+            <div className="flex flex-col gap-2">
+              <Label htmlFor="bankDetails">Bank Details</Label>
+              <Input id="bankDetails" name="bankDetails" placeholder="e.g. Acct Name, Acct No, IFSC" defaultValue={state.fields?.bankDetails ?? store.bank_details ?? ""} />
+            </div>
+            <div className="flex flex-col gap-2">
+              <Label htmlFor="signatureUrl">Digital Signature URL</Label>
+              <Input id="signatureUrl" name="signatureUrl" type="url" placeholder="https://example.com/signature.png" defaultValue={state.fields?.signatureUrl ?? store.signature_url ?? ""} />
             </div>
           </div>
           

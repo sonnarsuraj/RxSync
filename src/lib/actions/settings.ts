@@ -89,6 +89,8 @@ const storeDetailsSchema = z.object({
   invoiceTitle: z.string().trim().optional(),
   invoiceFooterText: z.string().trim().optional(),
   invoiceNotes: z.string().trim().optional(),
+  signatureUrl: z.string().url("Must be a valid URL").optional().or(z.literal("")),
+  bankDetails: z.string().trim().optional(),
 });
 
 export type StoreDetailsFormState = { error?: string; success?: boolean; fields?: any; };
@@ -106,6 +108,8 @@ export async function updateStoreDetails(
     invoiceTitle: formData.get("invoiceTitle") || undefined,
     invoiceFooterText: formData.get("invoiceFooterText") || undefined,
     invoiceNotes: formData.get("invoiceNotes") || undefined,
+    signatureUrl: formData.get("signatureUrl") || undefined,
+    bankDetails: formData.get("bankDetails") || undefined,
   });
   if (!parsed.success) return { error: firstZodErrorCode(parsed.error), fields };
 
@@ -140,6 +144,8 @@ export async function updateStoreDetails(
       invoice_title: parsed.data.invoiceTitle || null,
       invoice_footer_text: parsed.data.invoiceFooterText || null,
       invoice_notes: parsed.data.invoiceNotes || null,
+      signature_url: parsed.data.signatureUrl || null,
+      bank_details: parsed.data.bankDetails || null,
     })
     .eq("id", callerProfile.store_id);
 

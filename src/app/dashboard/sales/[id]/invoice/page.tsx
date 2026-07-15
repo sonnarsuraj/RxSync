@@ -39,130 +39,163 @@ export default async function InvoicePage(props: { params: Promise<{ id: string 
   const invoiceNotes = store?.invoice_notes || "This is a computer generated invoice and does not require a signature.";
 
   return (
-    <div className="min-h-screen bg-muted/30 py-8 print:py-0 print:bg-white">
-      <div className="mx-auto max-w-[21cm] bg-white shadow-lg ring-1 ring-neutral-200 print:shadow-none print:ring-0 p-10 md:p-14 relative overflow-hidden rounded-xl print:rounded-none">
+    <div className="min-h-screen bg-neutral-100 py-8 print:py-0 print:bg-white flex justify-center">
+      {/* Wrapper to control width and simulate A4 */}
+      <div className="w-full max-w-[21cm] bg-white shadow-lg ring-1 ring-neutral-200 print:shadow-none print:ring-0 relative flex flex-col">
         
-        {/* Decorative Top Accent */}
-        <div className="absolute top-0 left-0 w-full h-2 bg-primary print:bg-black" />
-
         {/* Print Action */}
-        <div className="absolute top-6 right-6 print:hidden">
+        <div className="absolute top-4 right-4 print:hidden z-10">
           <PrintButton />
         </div>
 
-        {/* Header */}
-        <div className="flex flex-col md:flex-row justify-between items-start pb-8 mb-8 border-b border-neutral-100">
-          <div className="flex flex-col gap-1">
-            <h1 className="text-4xl font-extrabold tracking-tight text-primary print:text-black uppercase">{invoiceTitle}</h1>
-            <p className="text-sm font-medium text-muted-foreground flex items-center gap-2 mt-1">
-              Invoice No: <span className="text-foreground font-semibold">#{sale.sale_number}</span>
-            </p>
-          </div>
-          <div className="text-left md:text-right mt-6 md:mt-0">
-            <h2 className="text-2xl font-bold text-neutral-900 tracking-tight">{store?.name || "RxSync Pharmacy"}</h2>
-            <div className="mt-2 space-y-1 text-sm text-neutral-500">
-              {store?.address && <p className="whitespace-pre-wrap leading-relaxed">{store.address}</p>}
-              {store?.phone && <p>Ph: <span className="font-medium text-neutral-700">{store.phone}</span></p>}
-              {store?.gstin && <p>GSTIN: <span className="font-medium text-neutral-700">{store.gstin}</span></p>}
+        {/* Dark Header Banner */}
+        <div className="bg-[#1c2a4c] text-white px-10 py-12 flex flex-col md:flex-row justify-between items-start print:bg-[#1c2a4c]" style={{ WebkitPrintColorAdjust: 'exact', printColorAdjust: 'exact' }}>
+          {/* Left Side: Store Info */}
+          <div className="space-y-2 max-w-sm">
+            <h1 className="text-3xl font-extrabold tracking-tight flex items-center gap-2">
+              <svg className="w-8 h-8 text-orange-500" viewBox="0 0 24 24" fill="currentColor">
+                <path d="M12 2L2 22h20L12 2zm0 3.8l7.2 14.2H4.8L12 5.8z" />
+              </svg>
+              {store?.name || "RxSync Pharmacy"}
+            </h1>
+            <div className="text-slate-300 text-xs space-y-0.5 mt-4 leading-tight">
+              {store?.address && <p>{store.address}</p>}
+              {store?.gstin && <p>Tax ID: {store.gstin}</p>}
+              {store?.phone && <p>Tel: {store.phone}</p>}
             </div>
+          </div>
+          {/* Right Side: Invoice Meta */}
+          <div className="text-right mt-8 md:mt-0">
+            <h2 className="text-5xl font-black uppercase tracking-wider mb-2">{invoiceTitle}</h2>
+            <p className="text-slate-300 text-sm mb-4">Ref No. {sale.sale_number}</p>
+            <table className="text-sm text-slate-300 ml-auto">
+              <tbody>
+                <tr>
+                  <td className="pr-4 py-0.5 font-medium text-slate-400">Invoice Date</td>
+                  <td className="text-white">{formatDate(sale.sale_date)}</td>
+                </tr>
+                <tr>
+                  <td className="pr-4 py-0.5 font-medium text-slate-400">Payment Mode</td>
+                  <td className="text-white capitalize">{sale.payment_mode}</td>
+                </tr>
+              </tbody>
+            </table>
           </div>
         </div>
 
-        {/* Info Grid */}
-        <div className="grid grid-cols-2 gap-12 mb-10">
-          <div className="bg-neutral-50 p-5 rounded-lg border border-neutral-100">
-            <h3 className="text-[11px] font-bold text-primary print:text-black uppercase tracking-widest mb-3">Billed To</h3>
+        <div className="p-10 flex-1 flex flex-col">
+          {/* Billed To */}
+          <div className="mb-10 w-1/2 pr-8">
+            <h3 className="text-sm font-bold text-neutral-800 mb-2 border-b-2 border-neutral-200 pb-1">Billed To:</h3>
             {customer ? (
-              <div className="space-y-1.5">
-                <p className="font-bold text-neutral-900 text-lg">{customer.name}</p>
-                {customer.phone && <p className="text-sm text-neutral-600 font-medium">{customer.phone}</p>}
-                {customer.address && <p className="text-sm text-neutral-500 whitespace-pre-wrap leading-relaxed">{customer.address}</p>}
+              <div className="text-sm text-neutral-600 leading-relaxed mt-2">
+                <p className="font-bold text-neutral-900">{customer.name}</p>
+                {customer.address && <p className="whitespace-pre-wrap">{customer.address}</p>}
+                {customer.phone && <p>Tel: {customer.phone}</p>}
               </div>
             ) : (
-              <p className="font-bold text-neutral-900 text-lg italic">Walk-in Customer</p>
+              <div className="text-sm text-neutral-600 mt-2">
+                <p className="font-bold text-neutral-900">Walk-in Customer</p>
+              </div>
             )}
           </div>
-          <div className="flex flex-col justify-center items-end text-right space-y-4">
-            <div>
-              <h3 className="text-[11px] font-bold text-neutral-400 uppercase tracking-widest mb-1">Date of Issue</h3>
-              <p className="font-semibold text-neutral-900 text-base">{formatDate(sale.sale_date)}</p>
-            </div>
-            <div>
-              <h3 className="text-[11px] font-bold text-neutral-400 uppercase tracking-widest mb-1">Payment Method</h3>
-              <div className="inline-flex items-center rounded-full bg-primary/10 px-2.5 py-0.5 text-sm font-semibold text-primary print:border print:border-black print:text-black">
-                {sale.payment_mode.toUpperCase()}
+
+          {/* Items Table */}
+          <div className="mb-8 flex-1">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="bg-[#1c2a4c] text-white print:bg-[#1c2a4c]" style={{ WebkitPrintColorAdjust: 'exact', printColorAdjust: 'exact' }}>
+                  <th className="px-4 py-2 font-semibold text-left">No.</th>
+                  <th className="px-4 py-2 font-semibold text-left">Description</th>
+                  <th className="px-4 py-2 font-semibold text-center">Quantity</th>
+                  <th className="px-4 py-2 font-semibold text-right">Unit Price</th>
+                  <th className="px-4 py-2 font-semibold text-right">Amount</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-neutral-100">
+                {items.map((item, idx) => (
+                  <tr key={item.id} className={idx % 2 === 0 ? "bg-neutral-50 print:bg-neutral-50" : "bg-white"} style={{ WebkitPrintColorAdjust: 'exact', printColorAdjust: 'exact' }}>
+                    <td className="px-4 py-3 text-neutral-500">{idx + 1}</td>
+                    <td className="px-4 py-3 text-neutral-900">
+                      {item.medicines?.name}
+                      {item.medicines?.hsn_code && <span className="text-xs text-neutral-400 ml-2">HSN: {item.medicines.hsn_code}</span>}
+                    </td>
+                    <td className="px-4 py-3 text-center text-neutral-600">{item.quantity}</td>
+                    <td className="px-4 py-3 text-right text-neutral-600">{formatCurrency(item.unit_price)}</td>
+                    <td className="px-4 py-3 text-right text-neutral-900">{formatCurrency(item.line_total)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+
+            {/* Totals Section */}
+            <div className="mt-4 flex justify-end">
+              <div className="w-64 text-sm">
+                <div className="flex justify-between py-1.5 text-neutral-600">
+                  <span>Subtotal</span>
+                  <span>{formatCurrency(sale.subtotal)}</span>
+                </div>
+                {sale.discount_amount > 0 && (
+                  <div className="flex justify-between py-1.5 text-neutral-600">
+                    <span>Discount</span>
+                    <span>-{formatCurrency(sale.discount_amount)}</span>
+                  </div>
+                )}
+                <div className="flex justify-between py-1.5 text-neutral-600">
+                  <span>CGST</span>
+                  <span>{formatCurrency(sale.cgst_amount)}</span>
+                </div>
+                <div className="flex justify-between py-1.5 text-neutral-600">
+                  <span>SGST</span>
+                  <span>{formatCurrency(sale.sgst_amount)}</span>
+                </div>
+                
+                <div className="mt-2 flex justify-between items-center bg-[#e2e2fa] print:bg-[#e2e2fa] p-3 font-bold text-[#1c2a4c]" style={{ WebkitPrintColorAdjust: 'exact', printColorAdjust: 'exact' }}>
+                  <span>Amount Due</span>
+                  <span className="text-lg">{formatCurrency(sale.total)}</span>
+                </div>
               </div>
             </div>
           </div>
-        </div>
 
-        {/* Items Table */}
-        <div className="mb-8 overflow-hidden rounded-xl border border-neutral-200 shadow-sm">
-          <table className="w-full text-left text-sm">
-            <thead className="bg-neutral-100/80 text-neutral-600 border-b border-neutral-200">
-              <tr>
-                <th className="px-5 py-4 font-semibold tracking-wide text-xs uppercase">Description</th>
-                <th className="px-5 py-4 font-semibold tracking-wide text-xs uppercase text-center">Qty</th>
-                <th className="px-5 py-4 font-semibold tracking-wide text-xs uppercase text-right">Rate</th>
-                <th className="px-5 py-4 font-semibold tracking-wide text-xs uppercase text-right">GST %</th>
-                <th className="px-5 py-4 font-semibold tracking-wide text-xs uppercase text-right">Total</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-neutral-100 bg-white">
-              {items.map((item) => (
-                <tr key={item.id} className="hover:bg-neutral-50/50 transition-colors">
-                  <td className="px-5 py-4">
-                    <p className="font-medium text-neutral-900">{item.medicines?.name}</p>
-                    {item.medicines?.hsn_code && <p className="text-[11px] text-neutral-400 font-medium mt-0.5">HSN: {item.medicines.hsn_code}</p>}
-                  </td>
-                  <td className="px-5 py-4 text-center font-medium text-neutral-700">{item.quantity}</td>
-                  <td className="px-5 py-4 text-right text-neutral-600">{formatCurrency(item.unit_price)}</td>
-                  <td className="px-5 py-4 text-right text-neutral-500">{item.gst_percent}%</td>
-                  <td className="px-5 py-4 text-right font-medium text-neutral-900">{formatCurrency(item.line_total)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-
-        {/* Totals */}
-        <div className="flex justify-end mb-12">
-          <div className="w-full max-w-sm rounded-xl bg-neutral-50 p-6 border border-neutral-100">
-            <div className="space-y-3 text-sm">
-              <div className="flex justify-between text-neutral-600 font-medium">
-                <span>Subtotal</span>
-                <span className="text-neutral-900">{formatCurrency(sale.subtotal)}</span>
-              </div>
-              {sale.discount_amount > 0 && (
-                <div className="flex justify-between text-emerald-600 font-medium">
-                  <span>Discount</span>
-                  <span>-{formatCurrency(sale.discount_amount)}</span>
+          {/* Footer content */}
+          <div className="mt-8 flex justify-between items-end">
+            <div className="w-1/2 pr-4 space-y-4">
+              {store?.bank_details && (
+                <div>
+                  <h4 className="text-sm font-bold text-neutral-900 mb-1">Payment Info</h4>
+                  <p className="text-xs text-neutral-500 leading-tight whitespace-pre-wrap">
+                    {store.bank_details}
+                  </p>
                 </div>
               )}
-              <div className="flex justify-between text-neutral-500">
-                <span>CGST</span>
-                <span>{formatCurrency(sale.cgst_amount)}</span>
+              <div>
+                <h4 className="text-sm font-bold text-neutral-900 mb-1">Notes</h4>
+                <p className="text-xs text-neutral-500 leading-tight">
+                  {invoiceNotes}
+                </p>
               </div>
-              <div className="flex justify-between text-neutral-500">
-                <span>SGST</span>
-                <span>{formatCurrency(sale.sgst_amount)}</span>
-              </div>
-              <div className="mt-4 pt-4 flex justify-between border-t border-neutral-200/80">
-                <span className="text-base font-bold text-neutral-900 uppercase tracking-wide">Grand Total</span>
-                <span className="text-xl font-black text-primary print:text-black">{formatCurrency(sale.total)}</span>
+            </div>
+            <div className="w-1/3 text-center flex flex-col items-center">
+              {store?.signature_url && (
+                <div className="h-16 mb-2 flex items-end justify-center">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={store.signature_url} alt="Authorized Signature" className="max-h-full max-w-full object-contain mix-blend-multiply" />
+                </div>
+              )}
+              <div className="border-t border-neutral-300 w-full pt-2 mt-auto">
+                <p className="text-xs text-neutral-500">Authorized Signature</p>
               </div>
             </div>
           </div>
         </div>
-
-        {/* Footer */}
-        <div className="pt-8 border-t-2 border-dashed border-neutral-200 text-center">
-          {footerText && <h4 className="text-lg font-bold text-neutral-900 tracking-tight mb-2">{footerText}</h4>}
-          {invoiceNotes && <p className="text-sm text-neutral-500 whitespace-pre-wrap max-w-xl mx-auto leading-relaxed">{invoiceNotes}</p>}
-          <div className="mt-8 text-[10px] text-neutral-400 font-medium uppercase tracking-widest">
-            Generated by RxSync
-          </div>
+        
+        {/* Very bottom footer */}
+        <div className="px-10 py-4 border-t border-neutral-200 flex justify-between items-center text-[10px] text-neutral-500 bg-white">
+          <p className="font-bold text-neutral-700">{footerText}</p>
+          <p>Generated by RxSync POS</p>
         </div>
+
       </div>
     </div>
   );
