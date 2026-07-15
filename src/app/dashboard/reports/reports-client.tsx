@@ -226,11 +226,9 @@ export function ReportsClient({
                       <TableCell className="capitalize">{row.payment_mode}</TableCell>
                       <TableCell className="text-right font-semibold">{formatCurrency(row.total)}</TableCell>
                       <TableCell className="text-right">
-                        <Button variant="outline" size="sm" className="h-7 px-2 gap-1.5" asChild>
-                          <Link href={`/dashboard/sales/${row.id}/invoice`} target="_blank">
-                            <Printer className="w-3 h-3" /> Print
-                          </Link>
-                        </Button>
+                        <Link href={`/dashboard/sales/${row.id}/invoice`} target="_blank" className="inline-flex h-7 items-center justify-center gap-1.5 rounded-lg border border-border bg-card px-2 text-[0.8rem] font-medium transition-colors hover:bg-accent hover:text-accent-foreground">
+                          <Printer className="w-3 h-3" /> Print
+                        </Link>
                       </TableCell>
                     </TableRow>
                   ))}
