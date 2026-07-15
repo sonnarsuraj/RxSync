@@ -26,12 +26,14 @@ export default async function SettingsPage() {
     invoice_title: string | null;
     invoice_footer_text: string | null;
     invoice_notes: string | null;
+    signature_url: string | null;
+    bank_details: string | null;
   } | null = null;
 
   if (profile.role === "owner" && profile.store_id) {
     const { data } = await supabase
       .from("stores")
-      .select("id, name, gstin, phone, address, invoice_title, invoice_footer_text, invoice_notes")
+      .select("id, name, gstin, phone, address, invoice_title, invoice_footer_text, invoice_notes, signature_url, bank_details")
       .eq("id", profile.store_id)
       .single();
     store = data;
