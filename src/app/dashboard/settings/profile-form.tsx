@@ -55,7 +55,7 @@ export function ProfileForm({
         <CardContent className="flex flex-col gap-4">
           <div className="flex flex-col gap-2">
             <Label htmlFor="fullName">{t("fullName")}</Label>
-            <Input id="fullName" name="fullName" defaultValue={state.fields?.fullName ?? fullName} required />
+            <Input id="fullName" name="fullName" defaultValue={state.fields?.fullName ?? fullName ?? ""} required />
           </div>
           <div className="grid grid-cols-2 gap-4">
             <div className="flex flex-col gap-2">
