@@ -74,7 +74,21 @@ export function BillingClient({
   const [searching, setSearching] = useState(false);
   const [hasSearched, setHasSearched] = useState(false);
   const [isFocused, setIsFocused] = useState(false);
-  const [cart, setCart] = useState<CartItem[]>([]);
+  const [cart, setCart] = useState<CartItem[]>(() => {
+    if (typeof window !== "undefined") {
+      try {
+        const saved = sessionStorage.getItem("rxsync_billing_cart");
+        if (saved) return JSON.parse(saved);
+      } catch (e) {
+        console.error("Failed to parse cart from sessionStorage", e);
+      }
+    }
+    return [];
+  });
+
+  useEffect(() => {
+    sessionStorage.setItem("rxsync_billing_cart", JSON.stringify(cart));
+  }, [cart]);
   const [customerId, setCustomerId] = useState<string>("");
   const [customerList, setCustomerList] = useState(customers);
   const [addCustomerOpen, setAddCustomerOpen] = useState(false);

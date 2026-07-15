@@ -1,0 +1,249 @@
+"use client";
+
+import { useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { useTranslations } from "next-intl";
+import { Download, TrendingUp, AlertTriangle, Clock, ShoppingCart } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Badge } from "@/components/ui/badge";
+import { MetricCard } from "@/components/metric-card";
+import { SalesTrendChart } from "@/components/sales-trend-chart";
+import { formatCurrency, formatDate } from "@/lib/utils";
+
+type SalesData = { date: string; label: string; total: number }[];
+type LowStockData = { medicine_id: number; name: string; unit_label: string; reorder_level: number; total_quantity_on_hand: number }[];
+type ExpiringData = { batch_id: number; medicine_name: string; batch_no: string; expiry_date: string; quantity_on_hand: number; days_to_expiry: number }[];
+
+export function ReportsClient({
+  days,
+  salesData,
+  totalSales,
+  totalOrders,
+  lowStock,
+  expiring,
+}: {
+  days: number;
+  salesData: SalesData;
+  totalSales: number;
+  totalOrders: number;
+  lowStock: LowStockData;
+  expiring: ExpiringData;
+}) {
+  const t = useTranslations("Reports");
+  const router = useRouter();
+  const searchParams = useSearchParams();
+
+  const handleDaysChange = (val: string) => {
+    const params = new URLSearchParams(searchParams.toString());
+    params.set("days", val);
+    router.push(`?${params.toString()}`);
+  };
+
+  const downloadCSV = (type: "sales" | "lowStock" | "expiring") => {
+    let csvContent = "data:text/csv;charset=utf-8,";
+    
+    if (type === "sales") {
+      csvContent += "Date,Total Sales\n";
+      salesData.forEach(row => {
+        csvContent += `"${formatDate(row.date)}","${row.total}"\n`;
+      });
+    } else if (type === "lowStock") {
+      csvContent += "Medicine,Stock,Reorder Level\n";
+      lowStock.forEach(row => {
+        csvContent += `"${row.name}","${row.total_quantity_on_hand} ${row.unit_label}","${row.reorder_level}"\n`;
+      });
+    } else if (type === "expiring") {
+      csvContent += "Medicine,Batch No,Expiry Date,Quantity,Days to Expiry\n";
+      expiring.forEach(row => {
+        csvContent += `"${row.medicine_name}","${row.batch_no}","${formatDate(row.expiry_date)}","${row.quantity_on_hand}","${row.days_to_expiry}"\n`;
+      });
+    }
+
+    const encodedUri = encodeURI(csvContent);
+    const link = document.createElement("a");
+    link.setAttribute("href", encodedUri);
+    link.setAttribute("download", `rxsync_report_${type}_${new Date().toISOString().split('T')[0]}.csv`);
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+  };
+
+  return (
+    <div className="flex flex-col gap-6">
+      <div className="flex items-center justify-between flex-wrap gap-4">
+        <h2 className="text-xl font-semibold tracking-tight">{t("title")}</h2>
+        <div className="flex items-center gap-3">
+          <span className="text-sm text-muted-foreground font-medium">Date Range:</span>
+          <Select value={days.toString()} onValueChange={handleDaysChange}>
+            <SelectTrigger className="w-[140px] bg-background">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="7">Last 7 Days</SelectItem>
+              <SelectItem value="15">Last 15 Days</SelectItem>
+              <SelectItem value="30">Last 30 Days</SelectItem>
+              <SelectItem value="90">Last 90 Days</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <MetricCard label="Total Sales" value={formatCurrency(totalSales)} hint={`Last ${days} days`} />
+        <MetricCard label="Total Orders" value={totalOrders.toString()} hint={`Last ${days} days`} />
+        <MetricCard label="Low Stock Items" value={lowStock.length.toString()} hint="Needs reorder" tone={lowStock.length > 0 ? "warning" : "default"} />
+        <MetricCard label="Expiring Batches" value={expiring.length.toString()} hint="Within 90 days" tone={expiring.length > 0 ? "warning" : "default"} />
+      </div>
+
+      <Tabs defaultValue="sales">
+        <TabsList className="w-full justify-start overflow-x-auto sm:w-fit">
+          <TabsTrigger value="sales" className="flex items-center gap-2"><TrendingUp className="w-4 h-4" /> {t("dailySales")}</TabsTrigger>
+          <TabsTrigger value="lowStock" className="flex items-center gap-2"><AlertTriangle className="w-4 h-4" /> {t("lowStock")}</TabsTrigger>
+          <TabsTrigger value="expiring" className="flex items-center gap-2"><Clock className="w-4 h-4" /> {t("expiring")}</TabsTrigger>
+        </TabsList>
+
+        <TabsContent value="sales" className="mt-4 flex flex-col gap-4">
+          <Card>
+            <CardHeader className="flex flex-row items-center justify-between pb-2">
+              <CardTitle className="text-base font-semibold">Sales Trend</CardTitle>
+              <Button variant="outline" size="sm" onClick={() => downloadCSV("sales")} className="h-8 gap-2">
+                <Download className="w-3.5 h-3.5" /> Export CSV
+              </Button>
+            </CardHeader>
+            <CardContent>
+              <SalesTrendChart data={salesData} />
+            </CardContent>
+          </Card>
+          
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-base">Daily Sales Breakdown</CardTitle>
+            </CardHeader>
+            <CardContent className="px-0">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>{t("date")}</TableHead>
+                    <TableHead className="text-right">{t("total")}</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {salesData.map((row) => (
+                    <TableRow key={row.date}>
+                      <TableCell className="font-medium">{formatDate(row.date)}</TableCell>
+                      <TableCell className="text-right font-semibold">{formatCurrency(row.total)}</TableCell>
+                    </TableRow>
+                  ))}
+                  {salesData.length === 0 && (
+                    <TableRow>
+                      <TableCell colSpan={2} className="text-center text-muted-foreground py-6">No sales data for this period</TableCell>
+                    </TableRow>
+                  )}
+                </TableBody>
+              </Table>
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        <TabsContent value="lowStock" className="mt-4">
+          <Card>
+            <CardHeader className="flex flex-row items-center justify-between">
+              <CardTitle className="text-base">{t("lowStockTitle")}</CardTitle>
+              <Button variant="outline" size="sm" onClick={() => downloadCSV("lowStock")} className="h-8 gap-2">
+                <Download className="w-3.5 h-3.5" /> Export CSV
+              </Button>
+            </CardHeader>
+            <CardContent className="px-0">
+              {lowStock && lowStock.length > 0 ? (
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>{t("medicine")}</TableHead>
+                      <TableHead>{t("stock")}</TableHead>
+                      <TableHead>{t("reorderLevel")}</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {lowStock.map((row) => (
+                      <TableRow key={row.medicine_id}>
+                        <TableCell className="font-medium">{row.name}</TableCell>
+                        <TableCell>
+                          <Badge variant="outline" className="font-semibold text-destructive border-destructive/30">
+                            {row.total_quantity_on_hand} {row.unit_label}
+                          </Badge>
+                        </TableCell>
+                        <TableCell>{row.reorder_level}</TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              ) : (
+                <div className="px-6 pb-6 text-sm text-muted-foreground">{t("noLowStock")}</div>
+              )}
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        <TabsContent value="expiring" className="mt-4">
+          <Card>
+            <CardHeader className="flex flex-row items-center justify-between">
+              <CardTitle className="text-base">{t("expiringTitle")}</CardTitle>
+              <Button variant="outline" size="sm" onClick={() => downloadCSV("expiring")} className="h-8 gap-2">
+                <Download className="w-3.5 h-3.5" /> Export CSV
+              </Button>
+            </CardHeader>
+            <CardContent className="px-0">
+              {expiring && expiring.length > 0 ? (
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>{t("medicine")}</TableHead>
+                      <TableHead>{t("batchNo")}</TableHead>
+                      <TableHead>{t("expiryDate")}</TableHead>
+                      <TableHead>{t("quantity")}</TableHead>
+                      <TableHead />
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {expiring.map((row) => (
+                      <TableRow key={row.batch_id}>
+                        <TableCell className="font-medium">{row.medicine_name}</TableCell>
+                        <TableCell>{row.batch_no}</TableCell>
+                        <TableCell>{formatDate(row.expiry_date)}</TableCell>
+                        <TableCell>{row.quantity_on_hand}</TableCell>
+                        <TableCell>
+                          {row.days_to_expiry < 0 ? (
+                            <Badge variant="destructive">{t("expired")}</Badge>
+                          ) : row.days_to_expiry <= 30 ? (
+                            <Badge variant="destructive">in {row.days_to_expiry} days</Badge>
+                          ) : (
+                            <Badge variant="secondary" className="bg-warning/15 text-warning border-warning/30 hover:bg-warning/20">
+                              in {row.days_to_expiry} days
+                            </Badge>
+                          )}
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              ) : (
+                <div className="px-6 pb-6 text-sm text-muted-foreground">No expiring batches found.</div>
+              )}
+            </CardContent>
+          </Card>
+        </TabsContent>
+      </Tabs>
+    </div>
+  );
+}
