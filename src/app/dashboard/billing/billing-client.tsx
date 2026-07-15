@@ -230,7 +230,17 @@ export function BillingClient({
     (sum, item) => sum + (item.quantity * item.unitPrice * item.gstPercent) / 100,
     0,
   );
-  const discount = Number(discountAmount) || 0;
+  
+  let discount = 0;
+  if (discountAmount.trim().endsWith("%")) {
+    const percent = Number(discountAmount.replace("%", "").trim());
+    if (!isNaN(percent)) {
+      discount = (subtotal + gstTotal) * (percent / 100);
+    }
+  } else {
+    discount = Number(discountAmount) || 0;
+  }
+  
   const maxDiscount = subtotal + gstTotal;
   const total = Math.max(0, subtotal - discount + gstTotal);
   const requiresPrescription = cart.some((item) => item.prescriptionRequired);
@@ -455,14 +465,12 @@ export function BillingClient({
           </div>
 
           <div className="flex flex-col gap-2">
-            <Label htmlFor="discountAmount">{t("discount")}</Label>
+            <Label htmlFor="discountAmount">Discount (₹ or %)</Label>
             <Input
               id="discountAmount"
-              type="number"
-              inputMode="decimal"
-              min="0"
-              max={maxDiscount}
-              step="0.01"
+              type="text"
+              placeholder="e.g. 10 or 15%"
+              autoComplete="off"
               value={discountAmount}
               onChange={(event) => setDiscountAmount(event.target.value)}
               className="h-11"
