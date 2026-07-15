@@ -27,9 +27,10 @@ export type CreateStoreState = {
 };
 
 function generateTemporaryPassword() {
-  // 16 random bytes -> base64url, trimmed to a length that's easy to read
-  // aloud/type but still well above any reasonable brute-force floor.
-  return randomBytes(16).toString("base64url").slice(0, 20);
+  // Use hex instead of base64url so there are no hyphens/underscores,
+  // making it trivial for the user to double-click and copy exactly.
+  // 12 bytes = 24 hex characters.
+  return randomBytes(12).toString("hex");
 }
 
 export async function createStore(
