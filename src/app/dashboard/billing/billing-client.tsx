@@ -73,6 +73,7 @@ export function BillingClient({
   const [results, setResults] = useState<SearchResult[]>([]);
   const [searching, setSearching] = useState(false);
   const [hasSearched, setHasSearched] = useState(false);
+  const [isFocused, setIsFocused] = useState(false);
   const [cart, setCart] = useState<CartItem[]>([]);
   const [customerId, setCustomerId] = useState<string>("");
   const [customerList, setCustomerList] = useState(customers);
@@ -95,31 +96,36 @@ export function BillingClient({
 
   function handleQueryChange(nextQuery: string) {
     setQuery(nextQuery);
-    if (!nextQuery.trim()) {
-      setResults([]);
-      setSearching(false);
-      setHasSearched(false);
-      return;
-    }
-
     setSearching(true);
     setHasSearched(false);
   }
 
   useEffect(() => {
     if (debounceRef.current) clearTimeout(debounceRef.current);
-    if (!query.trim()) {
+    
+    if (!query.trim() && !isFocused) {
+      setResults([]);
+      setSearching(false);
+      setHasSearched(false);
       return;
     }
 
     debounceRef.current = setTimeout(async () => {
+      setSearching(true);
       const searchTerm = query.trim();
-      const { data, error } = await supabase
+      
+      let queryBuilder = supabase
         .from("medicines")
         .select("id, name, unit_label, selling_price, gst_percent, prescription_required, barcode")
-        .eq("is_active", true)
-        .or(`name.ilike.%${searchTerm}%,barcode.ilike.%${searchTerm}%`)
-        .limit(8);
+        .eq("is_active", true);
+
+      if (searchTerm) {
+        queryBuilder = queryBuilder.or(`name.ilike.%${searchTerm}%,barcode.ilike.%${searchTerm}%`).limit(8);
+      } else {
+        queryBuilder = queryBuilder.order("name", { ascending: true }).limit(20);
+      }
+
+      const { data, error } = await queryBuilder;
 
       if (error) {
         toast.error(t("searchFailed"));
@@ -136,7 +142,7 @@ export function BillingClient({
       if (debounceRef.current) clearTimeout(debounceRef.current);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [query]);
+  }, [query, isFocused]);
 
   useEffect(() => {
     function handleKeyDown(e: KeyboardEvent) {
@@ -297,10 +303,12 @@ export function BillingClient({
               placeholder={t("searchPlaceholder")}
               value={query}
               onChange={(event) => handleQueryChange(event.target.value)}
+              onFocus={() => setIsFocused(true)}
+              onBlur={() => setTimeout(() => setIsFocused(false), 200)}
               aria-describedby="billing-search-help"
               className="h-11"
             />
-            {searching || hasSearched ? (
+            {(searching || hasSearched) && isFocused ? (
               <div className="absolute z-30 mt-2 w-full overflow-hidden rounded-lg border border-border bg-popover shadow-[0_16px_40px_-24px_rgba(51,41,28,0.35)]">
                 <div className="flex max-h-72 flex-col overflow-y-auto p-1">
                   {searching ? (
