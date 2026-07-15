@@ -246,8 +246,11 @@ export default async function DashboardPage() {
         </Card>
 
         <Card className="min-w-[280px] flex-1 basis-[300px] gap-0 py-1.5">
-          <CardHeader className="pb-1">
+          <CardHeader className="flex-row items-center justify-between pb-1">
             <CardTitle className="text-sm">{t("recentSalesTitle")}</CardTitle>
+            <Link href="/dashboard/reports" className="text-[11px] text-muted-foreground hover:text-primary transition-colors">
+              {t("viewAllSales")}
+            </Link>
           </CardHeader>
           <CardContent className="flex flex-col">
             {recentSales && recentSales.length > 0 ? (
