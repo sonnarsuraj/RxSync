@@ -563,18 +563,6 @@ export function BillingClient({
         onCreated={handleCustomerCreated}
       />
 
-      {/* Mobile FAB for Scan Barcode */}
-      <div className="sm:hidden fixed bottom-20 right-4 z-40">
-        <Button
-          type="button"
-          size="icon"
-          onClick={() => setScannerOpen(true)}
-          className="h-14 w-14 rounded-full shadow-lg transition-transform active:scale-95 animate-in slide-in-from-bottom-6"
-        >
-          <ScanBarcode className="h-6 w-6" />
-          <span className="sr-only">{t("scanBarcode")}</span>
-        </Button>
-      </div>
     </div>
   );
 }
