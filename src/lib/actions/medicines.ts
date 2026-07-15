@@ -22,7 +22,7 @@ const medicineSchema = z.object({
 export type MedicineFormState = {
   error?: string;
   success?: boolean | { id: number; name: string; unit_label: string };
-  fields?: Record<string, unknown>;
+  fields?: any;
 };
 
 function parseMedicineForm(formData: FormData) {

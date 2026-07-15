@@ -21,7 +21,7 @@ const updateStoreSchema = z.object({
 export type UpdateStoreState = {
   error?: string;
   success?: boolean;
-  fields?: Record<string, unknown>;
+  fields?: any;
 };
 
 export async function updateStore(
@@ -90,7 +90,7 @@ export type ResetPasswordState = {
   success?: {
     ownerEmail: string;
   };
-  fields?: Record<string, unknown>;
+  fields?: any;
 };
 
 const updateStoreOwnerPasswordSchema = z

@@ -16,7 +16,7 @@ const supplierSchema = z.object({
 export type SupplierFormState = {
   error?: string;
   success?: boolean | { id: number; name: string };
-  fields?: Record<string, unknown>;
+  fields?: any;
 };
 
 function parseSupplierForm(formData: FormData) {

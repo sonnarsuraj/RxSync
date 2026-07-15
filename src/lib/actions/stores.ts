@@ -23,7 +23,7 @@ export type CreateStoreState = {
     ownerEmail: string;
     temporaryPassword: string;
   };
-  fields?: Record<string, unknown>;
+  fields?: any;
 };
 
 function generateTemporaryPassword() {

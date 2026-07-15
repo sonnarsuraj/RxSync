@@ -11,7 +11,7 @@ const profileSchema = z.object({
   phone: phoneSchema,
 });
 
-export type ProfileFormState = { error?: string; success?: boolean; fields?: Record<string, unknown>; };
+export type ProfileFormState = { error?: string; success?: boolean; fields?: any; };
 
 export async function updateProfile(
   _prevState: ProfileFormState,
@@ -54,7 +54,7 @@ const passwordSchema = z
     path: ["confirmPassword"],
   });
 
-export type PasswordFormState = { error?: string; success?: boolean; fields?: Record<string, unknown>; };
+export type PasswordFormState = { error?: string; success?: boolean; fields?: any; };
 
 export async function updatePassword(
   _prevState: PasswordFormState,
@@ -88,7 +88,7 @@ const storeDetailsSchema = z.object({
   address: z.string().trim().optional(),
 });
 
-export type StoreDetailsFormState = { error?: string; success?: boolean; fields?: Record<string, unknown>; };
+export type StoreDetailsFormState = { error?: string; success?: boolean; fields?: any; };
 
 export async function updateStoreDetails(
   _prevState: StoreDetailsFormState,

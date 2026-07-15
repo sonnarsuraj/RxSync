@@ -14,7 +14,7 @@ const customerSchema = z.object({
 export type CustomerFormState = {
   error?: string;
   success?: boolean | { id: number; name: string; phone: string | null };
-  fields?: Record<string, unknown>;
+  fields?: any;
 };
 
 function parseCustomerForm(formData: FormData) {
@@ -79,7 +79,7 @@ const paymentSchema = z.object({
   note: z.string().trim().optional(),
 });
 
-export type PaymentFormState = { error?: string; success?: boolean; fields?: Record<string, unknown> };
+export type PaymentFormState = { error?: string; success?: boolean; fields?: any };
 
 export async function recordPayment(
   customerId: number,
