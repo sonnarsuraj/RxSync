@@ -29,7 +29,7 @@ const errorKeys: Record<string, string> = {
 };
 
 export type StoreData = {
-  id: number;
+  id: string | number;
   name: string;
   gstin: string | null;
   phone: string | null;

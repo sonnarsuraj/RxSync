@@ -1,21 +1,20 @@
 import { getTranslations } from "next-intl/server";
-import { Store, IndianRupee } from "lucide-react";
-import { AddStoreForm } from "./add-store-form";
-import { StoreListClient, type AdminStore } from "./store-list-client";
+import { IndianRupee, Store, TrendingUp, Users } from "lucide-react";
 import { MetricCard } from "@/components/metric-card";
 import { PageIntro } from "@/components/page-intro";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { createClient } from "@/lib/supabase/server";
+import { AnalyticsCharts } from "./analytics-charts";
 
-export default async function AdminStoresPage() {
+export default async function AdminDashboardPage() {
   const t = await getTranslations("Admin");
   const supabase = await createClient();
+  
+  // Fetch stores for metrics
   const { data: storesData } = await supabase
     .from("stores")
-    .select("id, name, plan, subscription_status, is_active, created_at, gstin, phone, address")
-    .order("created_at", { ascending: false });
+    .select("id, name, plan, subscription_status, is_active, created_at");
     
-  const stores = (storesData || []) as AdminStore[];
+  const stores = storesData || [];
 
   const totalStores = stores.length;
   const activeStores = stores.filter((store) => store.is_active).length;
@@ -25,12 +24,14 @@ export default async function AdminStoresPage() {
   const MRR_PER_PRO = 1999;
   const estimatedMrr = proStores * MRR_PER_PRO;
 
+  // We need to pass data to AnalyticsCharts for visualization
+  // E.g., aggregate signups by month
+  
   return (
     <div className="mx-auto flex w-full max-w-[1500px] flex-col gap-6">
       <PageIntro
-        title={t("title")}
-        description={t("subtitle")}
-        action={<AddStoreForm />}
+        title="Platform Overview"
+        description="Monitor revenue, growth, and overall platform health."
       />
 
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -39,7 +40,6 @@ export default async function AdminStoresPage() {
           value={`₹${estimatedMrr.toLocaleString("en-IN")}`}
           hint="Based on active Pro subscriptions"
           tone="success"
-          icon={<IndianRupee className="h-4 w-4" />}
         />
         <MetricCard
           label={t("metricTotalStores")}
@@ -59,17 +59,9 @@ export default async function AdminStoresPage() {
         />
       </div>
 
-      <Card>
-        <CardHeader className="flex flex-row items-center justify-between border-b pb-4">
-          <CardTitle className="flex items-center gap-2 text-base">
-            <Store className="h-4 w-4 text-primary" />
-            {t("directoryTitle")}
-          </CardTitle>
-        </CardHeader>
-        <CardContent className="p-0">
-          <StoreListClient initialStores={stores} />
-        </CardContent>
-      </Card>
+      {/* Recharts Analytics Component */}
+      <AnalyticsCharts stores={stores} />
+      
     </div>
   );
 }

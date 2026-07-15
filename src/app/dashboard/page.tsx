@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { CheckCircle2, Circle, ArrowRight } from "lucide-react";
 import { getTranslations } from "next-intl/server";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -37,6 +38,9 @@ export default async function DashboardPage() {
     { data: expiringItems },
     { data: recentSales },
     { count: medicineCount },
+    { count: supplierCount },
+    { count: purchaseCount },
+    { count: totalSalesCount },
   ] = await Promise.all([
     supabase.from("v_low_stock").select("*", { count: "exact", head: true }),
     supabase
@@ -81,6 +85,9 @@ export default async function DashboardPage() {
         }[]
       >(),
     supabase.from("medicines").select("*", { count: "exact", head: true }),
+    supabase.from("suppliers").select("*", { count: "exact", head: true }),
+    supabase.from("purchases").select("*", { count: "exact", head: true }),
+    supabase.from("sales").select("*", { count: "exact", head: true }),
   ]);
 
   const todayTotal = (todaySales ?? []).reduce((sum, sale) => sum + Number(sale.total), 0);
@@ -103,15 +110,22 @@ export default async function DashboardPage() {
     };
   });
 
-  const isNewStore = (medicineCount ?? 0) === 0;
+  const hasSupplier = (supplierCount ?? 0) > 0;
+  const hasMedicine = (medicineCount ?? 0) > 0;
+  const hasPurchase = (purchaseCount ?? 0) > 0;
+  const hasSale = (totalSalesCount ?? 0) > 0;
+
+  const isNewStore = !hasSupplier || !hasMedicine || !hasPurchase || !hasSale;
   const needsAttention = (lowStockCount ?? 0) + (expiringCount ?? 0) > 0;
 
-  const checklist = [
-    { key: "checklistSupplier", href: "/dashboard/suppliers", done: false },
-    { key: "checklistMedicine", href: "/dashboard/inventory", done: (medicineCount ?? 0) > 0 },
-    { key: "checklistPurchase", href: "/dashboard/purchases/new", done: false },
-    { key: "checklistSale", href: "/dashboard/billing", done: (recentSales?.length ?? 0) > 0 },
-  ] as const;
+  const steps = [
+    { key: "checklistSupplier", href: "/dashboard/suppliers", done: hasSupplier, title: "Add Supplier", desc: "Start by adding a distributor" },
+    { key: "checklistMedicine", href: "/dashboard/inventory", done: hasMedicine, title: "Add Medicine", desc: "Add inventory details" },
+    { key: "checklistPurchase", href: "/dashboard/purchases/new", done: hasPurchase, title: "Purchase Stock", desc: "Create your first purchase" },
+    { key: "checklistSale", href: "/dashboard/billing", done: hasSale, title: "Start Billing", desc: "Make your first sale!" },
+  ];
+
+  const activeStepIndex = steps.findIndex(s => !s.done);
 
   return (
     <div className="flex flex-col gap-3.5">
@@ -151,31 +165,42 @@ export default async function DashboardPage() {
       ) : null}
 
       {isNewStore ? (
-        <Card>
-          <CardHeader className="pb-2">
-            <CardTitle className="text-sm">{t("checklistTitle")}</CardTitle>
+        <Card className="border-primary/20 bg-primary/5">
+          <CardHeader className="pb-3">
+            <CardTitle className="text-base text-primary font-bold tracking-tight">Welcome to RxSync! Let's get you set up.</CardTitle>
           </CardHeader>
-          <CardContent className="flex flex-col gap-2">
-            {checklist.map((item) => (
-              <Link
-                key={item.key}
-                href={item.href}
-                className="flex items-center gap-2.5 text-sm"
-              >
-                <span
-                  className={
-                    item.done
-                      ? "flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-primary text-[11px] text-primary-foreground"
-                      : "flex h-5 w-5 shrink-0 items-center justify-center rounded-full border border-border"
-                  }
-                >
-                  {item.done ? "✓" : ""}
-                </span>
-                <span className={item.done ? "text-muted-foreground line-through" : "font-medium"}>
-                  {t(item.key)}
-                </span>
-              </Link>
-            ))}
+          <CardContent>
+            <div className="flex flex-col gap-4 md:flex-row md:items-start md:gap-6">
+              {steps.map((item, index) => {
+                const isActive = index === activeStepIndex;
+                const isPast = index < activeStepIndex;
+                
+                return (
+                  <div key={item.key} className={`flex flex-col gap-2 flex-1 ${!isPast && !isActive ? 'opacity-50 grayscale' : ''}`}>
+                    <div className="flex items-center gap-2">
+                      {isPast ? (
+                        <CheckCircle2 className="h-5 w-5 text-success" />
+                      ) : isActive ? (
+                        <Circle className="h-5 w-5 text-primary fill-primary/20" />
+                      ) : (
+                        <Circle className="h-5 w-5 text-muted-foreground" />
+                      )}
+                      <span className={`text-sm font-semibold ${isPast ? 'text-muted-foreground line-through' : isActive ? 'text-foreground' : 'text-muted-foreground'}`}>
+                        {item.title}
+                      </span>
+                    </div>
+                    {isActive && (
+                      <div className="pl-7 pr-2">
+                        <p className="text-xs text-muted-foreground mb-3">{item.desc}</p>
+                        <Button size="sm" render={<Link href={item.href} />} nativeButton={false} className="w-full justify-between">
+                          Start <ArrowRight className="h-3 w-3 ml-2" />
+                        </Button>
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
           </CardContent>
         </Card>
       ) : null}

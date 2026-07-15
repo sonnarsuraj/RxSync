@@ -3,6 +3,8 @@ import { getCurrentProfile } from "@/lib/auth/get-profile";
 import { createClient } from "@/lib/supabase/server";
 import { AppHeader } from "@/components/app-header";
 import { DashboardNav } from "@/components/dashboard-nav";
+import { ImpersonationBanner } from "./impersonation-banner";
+import { AnnouncementBanner } from "./announcement-banner";
 
 export default async function DashboardLayout({
   children,
@@ -15,7 +17,10 @@ export default async function DashboardLayout({
     redirect("/login");
   }
 
-  if (profile.role === "platform_admin" || !profile.store_id) {
+  const isAdmin = profile.role === "platform_admin";
+  const isImpersonating = isAdmin && profile.store_id !== null;
+
+  if ((isAdmin && !isImpersonating) || (!isAdmin && !profile.store_id)) {
     redirect("/admin");
   }
 
@@ -26,6 +31,14 @@ export default async function DashboardLayout({
     .eq("id", profile.store_id)
     .single();
 
+  const { data: announcementsData } = await supabase
+    .from("platform_announcements")
+    .select("id, title, message, type")
+    .eq("is_active", true)
+    .order("created_at", { ascending: false });
+
+  const announcements = announcementsData || [];
+
   return (
     <div className="flex min-h-screen bg-background pb-16 sm:pb-0">
       <DashboardNav
@@ -34,6 +47,8 @@ export default async function DashboardLayout({
         roleLabel={profile.role.replace(/_/g, " ")}
       />
       <div className="flex flex-1 flex-col overflow-hidden">
+        {isImpersonating && <ImpersonationBanner />}
+        <AnnouncementBanner announcements={announcements} />
         <AppHeader />
         <main className="flex-1 overflow-y-auto bg-background p-4 sm:p-5 lg:p-6">
           <div className="mx-auto max-w-[1140px]">

@@ -16,10 +16,11 @@ export function LoginForm({ next }: { next?: string }) {
 
   return (
     <form action={formAction} className="flex flex-col gap-4">
-      {next ? <input type="hidden" name="next" defaultValue={state.fields?.next ?? ""} value={next} /> : null}
+      {next ? <input type="hidden" name="next" value={next} /> : null}
       <div className="flex flex-col gap-2">
         <Label htmlFor="email">{t("emailLabel")}</Label>
         <Input
+          key={`email-${state.fields?.email ?? ""}`}
           id="email"
           name="email" defaultValue={state.fields?.email ?? ""}
           type="email"
@@ -32,6 +33,7 @@ export function LoginForm({ next }: { next?: string }) {
       <div className="flex flex-col gap-2">
         <Label htmlFor="password">{t("passwordLabel")}</Label>
         <Input
+          key={`password-${state.fields?.password ?? ""}`}
           id="password"
           name="password" defaultValue={state.fields?.password ?? ""}
           type="password"

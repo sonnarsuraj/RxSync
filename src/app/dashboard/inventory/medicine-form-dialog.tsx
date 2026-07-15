@@ -207,7 +207,7 @@ export function MedicineFormDialog({
               id="prescriptionRequired"
               type="checkbox"
               name="prescriptionRequired"
-              defaultChecked={state.fields?.prescriptionRequired === "on" ?? medicine?.prescription_required}
+              defaultChecked={state.fields ? state.fields.prescriptionRequired === "on" : (medicine?.prescription_required ?? false)}
               className="h-4 w-4 rounded border-input"
             />
             {t("prescriptionRequired")}

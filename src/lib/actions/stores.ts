@@ -23,6 +23,7 @@ export type CreateStoreState = {
     ownerEmail: string;
     temporaryPassword: string;
   };
+  fields?: Record<string, any>;
 };
 
 function generateTemporaryPassword() {
@@ -41,7 +42,7 @@ export async function createStore(
   } = await supabase.auth.getUser();
 
   if (!user) {
-    return { error: "notAuthenticated" };
+    return { error: "notAuthenticated", fields: Object.fromEntries(formData) };
   }
 
   const { data: callerProfile } = await supabase
@@ -51,7 +52,7 @@ export async function createStore(
     .single();
 
   if (callerProfile?.role !== "platform_admin") {
-    return { error: "notAuthorized" };
+    return { error: "notAuthorized", fields: Object.fromEntries(formData) };
   }
 
   const parsed = createStoreSchema.safeParse({
@@ -64,7 +65,7 @@ export async function createStore(
   });
 
   if (!parsed.success) {
-    return { error: firstZodErrorCode(parsed.error) };
+    return { error: firstZodErrorCode(parsed.error), fields: Object.fromEntries(formData) };
   }
 
   const { storeName, gstin, phone, address, ownerFullName, ownerEmail } =
@@ -82,7 +83,7 @@ export async function createStore(
     });
 
   if (createUserError || !createdUser.user) {
-    return { error: "ownerCreationFailed" };
+    return { error: "ownerCreationFailed", fields: Object.fromEntries(formData) };
   }
 
   const { data: store, error: storeError } = await admin
@@ -99,7 +100,7 @@ export async function createStore(
 
   if (storeError || !store) {
     await admin.auth.admin.deleteUser(createdUser.user.id);
-    return { error: "storeCreationFailed" };
+    return { error: "storeCreationFailed", fields: Object.fromEntries(formData) };
   }
 
   const { error: profileError } = await admin.from("profiles").insert({
@@ -112,7 +113,7 @@ export async function createStore(
   if (profileError) {
     await admin.auth.admin.deleteUser(createdUser.user.id);
     await admin.from("stores").delete().eq("id", store.id);
-    return { error: "ownerCreationFailed" };
+    return { error: "ownerCreationFailed", fields: Object.fromEntries(formData) };
   }
 
   revalidatePath("/admin");

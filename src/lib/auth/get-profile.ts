@@ -1,6 +1,7 @@
 import "server-only";
 import { cache } from "react";
 import { createClient } from "@/lib/supabase/server";
+import { cookies } from "next/headers";
 
 export type Profile = {
   id: string;
@@ -11,7 +12,7 @@ export type Profile = {
   is_active: boolean;
 };
 
-export const getCurrentProfile = cache(async (): Promise<Profile | null> => {
+export const getCurrentProfile = cache(async (skipImpersonation = false): Promise<Profile | null> => {
   const supabase = await createClient();
   const {
     data: { user },
@@ -24,6 +25,17 @@ export const getCurrentProfile = cache(async (): Promise<Profile | null> => {
     .select("id, store_id, role, full_name, phone, is_active")
     .eq("id", user.id)
     .single();
+
+  if (data?.role === "platform_admin" && !skipImpersonation) {
+    const cookieStore = await cookies();
+    const impersonated = cookieStore.get("impersonated_store_id")?.value;
+    if (impersonated) {
+      return {
+        ...data,
+        store_id: parseInt(impersonated, 10),
+      };
+    }
+  }
 
   return data;
 });

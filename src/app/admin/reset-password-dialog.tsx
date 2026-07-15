@@ -37,7 +37,7 @@ export function ResetPasswordDialog({
   open,
   onOpenChange,
 }: {
-  storeId: number;
+  storeId: number | string;
   storeName: string;
   open: boolean;
   onOpenChange: (open: boolean) => void;
