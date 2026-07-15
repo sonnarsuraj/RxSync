@@ -41,17 +41,21 @@ export default async function DashboardLayout({
 
   return (
     <div className="flex min-h-screen bg-background pb-16 sm:pb-0">
-      <DashboardNav
-        storeName={store?.name}
-        userName={profile.full_name}
-        roleLabel={profile.role.replace(/_/g, " ")}
-      />
+      <div className="print:hidden z-50">
+        <DashboardNav
+          storeName={store?.name}
+          userName={profile.full_name}
+          roleLabel={profile.role.replace(/_/g, " ")}
+        />
+      </div>
       <div className="flex flex-1 flex-col overflow-hidden">
-        {isImpersonating && <ImpersonationBanner />}
-        <AnnouncementBanner announcements={announcements} />
-        <AppHeader />
-        <main className="flex-1 overflow-y-auto bg-background p-4 sm:p-5 lg:p-6">
-          <div className="mx-auto max-w-[1140px]">
+        <div className="print:hidden flex flex-col">
+          {isImpersonating && <ImpersonationBanner />}
+          <AnnouncementBanner announcements={announcements} />
+          <AppHeader />
+        </div>
+        <main className="flex-1 overflow-y-auto bg-background p-4 sm:p-5 lg:p-6 print:p-0 print:overflow-visible">
+          <div className="mx-auto max-w-[1140px] print:max-w-none">
             {children}
           </div>
         </main>
