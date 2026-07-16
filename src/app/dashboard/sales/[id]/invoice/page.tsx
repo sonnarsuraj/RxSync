@@ -24,6 +24,9 @@ type Store = {
 type SaleItem = {
   id: number;
   quantity: number;
+  free_quantity: number;
+  mrp: number;
+  discount_percent: number;
   unit_price: number;
   line_total: number;
   gst_percent: number;
@@ -49,6 +52,9 @@ export default async function InvoicePage(props: { params: Promise<{ id: string 
       sale_items (
         id,
         quantity,
+        free_quantity,
+        mrp,
+        discount_percent,
         unit_price,
         line_total,
         gst_percent,
@@ -154,8 +160,11 @@ export default async function InvoicePage(props: { params: Promise<{ id: string 
                   <tr>
                     <th className="px-6 py-4 font-semibold text-xs uppercase tracking-wider w-16 text-center">#</th>
                     <th className="px-6 py-4 font-semibold text-xs uppercase tracking-wider">Item Description</th>
+                    <th className="px-6 py-4 font-semibold text-xs uppercase tracking-wider text-right">MRP</th>
                     <th className="px-6 py-4 font-semibold text-xs uppercase tracking-wider text-center">Qty</th>
-                    <th className="px-6 py-4 font-semibold text-xs uppercase tracking-wider text-right">Price</th>
+                    <th className="px-6 py-4 font-semibold text-xs uppercase tracking-wider text-center">Free</th>
+                    <th className="px-6 py-4 font-semibold text-xs uppercase tracking-wider text-center">Dis%</th>
+                    <th className="px-6 py-4 font-semibold text-xs uppercase tracking-wider text-right">Rate</th>
                     <th className="px-6 py-4 font-semibold text-xs uppercase tracking-wider text-right">Total</th>
                   </tr>
                 </thead>
@@ -167,13 +176,16 @@ export default async function InvoicePage(props: { params: Promise<{ id: string 
                         <p className="font-bold text-neutral-900">{item.medicines?.name}</p>
                         {item.medicines?.hsn_code && <p className="text-xs text-neutral-400 mt-1">HSN: {item.medicines.hsn_code}</p>}
                       </td>
+                      <td className="px-6 py-4 text-right text-neutral-600 font-medium">{formatCurrency(item.mrp)}</td>
                       <td className="px-6 py-4 text-center">
                         <span className="inline-flex items-center justify-center bg-neutral-100 text-neutral-700 font-semibold h-7 px-3 rounded-full text-xs">
                           {item.quantity}
                         </span>
                       </td>
+                      <td className="px-6 py-4 text-center text-neutral-600 font-medium">{item.free_quantity}</td>
+                      <td className="px-6 py-4 text-center text-neutral-600 font-medium">{item.discount_percent}%</td>
                       <td className="px-6 py-4 text-right text-neutral-600 font-medium">{formatCurrency(item.unit_price)}</td>
-                      <td className="px-6 py-4 text-right font-bold text-neutral-900">{formatCurrency(item.line_total)}</td>
+                      <td className="px-6 py-4 text-right font-bold text-neutral-900">{formatCurrency(item.quantity * item.unit_price * (1 - item.discount_percent / 100))}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -185,7 +197,7 @@ export default async function InvoicePage(props: { params: Promise<{ id: string 
               <div className="w-80">
                 <div className="space-y-3 text-sm text-neutral-600 px-2 mb-4">
                   <div className="flex justify-between items-center">
-                    <span>Subtotal</span>
+                    <span>Taxable Value</span>
                     <span className="font-medium text-neutral-900">{formatCurrency(sale.subtotal)}</span>
                   </div>
                   {sale.discount_amount > 0 && (

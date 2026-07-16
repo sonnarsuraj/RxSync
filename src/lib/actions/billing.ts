@@ -12,7 +12,10 @@ const checkoutSchema = z.object({
       z.object({
         medicineId: z.number().int(),
         batchId: z.number().int(),
-        quantity: z.number().int().min(1),
+        quantity: z.number().int().min(0),
+        freeQuantity: z.number().int().min(0).default(0),
+        mrp: z.number().min(0).default(0),
+        discountPercent: z.number().min(0).max(100).default(0),
       }),
     )
     .min(1),
@@ -37,6 +40,9 @@ export async function checkout(input: CheckoutInput): Promise<CheckoutResult> {
       medicine_id: i.medicineId,
       batch_id: i.batchId,
       quantity: i.quantity,
+      free_quantity: i.freeQuantity,
+      mrp: i.mrp,
+      discount_percent: i.discountPercent,
     })),
     p_customer_id: d.customerId,
     p_discount_amount: d.discountAmount,

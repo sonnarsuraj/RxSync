@@ -21,7 +21,11 @@ const purchaseItemSchema = z.object({
     .refine((v) => v >= new Date().toISOString().slice(0, 10), {
       message: "expiredBatch",
     }),
-  quantity: z.number().int().min(1),
+  quantity: z.number().int().min(0),
+  freeQuantity: z.number().int().min(0).default(0),
+  mrp: z.number().min(0).default(0),
+  discountPercent: z.number().min(0).max(100).default(0),
+  schemePercent: z.number().min(0).max(100).default(0),
   unitCost: z.number().min(0),
 });
 
@@ -40,7 +44,11 @@ const updatePurchaseItemSchema = z.object({
   medicineId: z.number().int(),
   batchNo: z.string().trim().min(1),
   expiryDate: z.string().min(1),
-  quantity: z.number().int().min(1),
+  quantity: z.number().int().min(0),
+  freeQuantity: z.number().int().min(0).default(0),
+  mrp: z.number().min(0).default(0),
+  discountPercent: z.number().min(0).max(100).default(0),
+  schemePercent: z.number().min(0).max(100).default(0),
   unitCost: z.number().min(0),
 });
 

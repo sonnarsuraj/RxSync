@@ -33,6 +33,10 @@ type LineItem = {
   batchNo: string;
   expiryDate: string;
   quantity: string;
+  freeQuantity: string;
+  mrp: string;
+  discountPercent: string;
+  schemePercent: string;
   unitCost: string;
 };
 
@@ -43,6 +47,10 @@ function emptyItem(): LineItem {
     batchNo: "",
     expiryDate: "",
     quantity: "",
+    freeQuantity: "",
+    mrp: "",
+    discountPercent: "",
+    schemePercent: "",
     unitCost: "",
   };
 }
@@ -109,7 +117,8 @@ export function NewPurchaseForm({
   const total = items.reduce((sum, item) => {
     const qty = Number(item.quantity) || 0;
     const cost = Number(item.unitCost) || 0;
-    return sum + qty * cost;
+    const discount = Number(item.discountPercent) || 0;
+    return sum + qty * cost * (1 - discount / 100);
   }, 0);
 
   function handleSubmit(event: React.FormEvent) {
@@ -126,6 +135,10 @@ export function NewPurchaseForm({
       batchNo: item.batchNo.trim(),
       expiryDate: item.expiryDate,
       quantity: Number(item.quantity),
+      freeQuantity: Number(item.freeQuantity) || 0,
+      mrp: Number(item.mrp) || 0,
+      discountPercent: Number(item.discountPercent) || 0,
+      schemePercent: Number(item.schemePercent) || 0,
       unitCost: Number(item.unitCost),
     }));
 
@@ -255,7 +268,7 @@ export function NewPurchaseForm({
           {items.map((item) => (
             <div
               key={item.key}
-              className="grid grid-cols-1 items-end gap-3 rounded-lg border border-border bg-muted/40 p-3 sm:grid-cols-6"
+              className="grid grid-cols-1 items-end gap-3 rounded-lg border border-border bg-muted/40 p-3 sm:grid-cols-2 md:grid-cols-5"
             >
               <div className="flex flex-col gap-1 sm:col-span-2">
                 <Label className="text-xs">{t("medicine")}</Label>
@@ -313,6 +326,17 @@ export function NewPurchaseForm({
               </div>
 
               <div className="flex flex-col gap-1">
+                <Label className="text-xs">MRP</Label>
+                <Input
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  value={item.mrp}
+                  onChange={(event) => updateItem(item.key, { mrp: event.target.value })}
+                />
+              </div>
+
+              <div className="flex flex-col gap-1">
                 <div className="flex items-center justify-between gap-1">
                   <Label className="text-xs">{t("quantity")}</Label>
                   {getMedicineUnitLabel(item.medicineId) ? (
@@ -328,6 +352,42 @@ export function NewPurchaseForm({
                   inputMode="numeric"
                   value={item.quantity}
                   onChange={(event) => updateItem(item.key, { quantity: event.target.value })}
+                />
+              </div>
+
+              <div className="flex flex-col gap-1">
+                <Label className="text-xs">Free Qty</Label>
+                <Input
+                  type="number"
+                  min="0"
+                  step="1"
+                  inputMode="numeric"
+                  value={item.freeQuantity}
+                  onChange={(event) => updateItem(item.key, { freeQuantity: event.target.value })}
+                />
+              </div>
+
+              <div className="flex flex-col gap-1">
+                <Label className="text-xs">Dis %</Label>
+                <Input
+                  type="number"
+                  min="0"
+                  max="100"
+                  step="0.01"
+                  value={item.discountPercent}
+                  onChange={(event) => updateItem(item.key, { discountPercent: event.target.value })}
+                />
+              </div>
+
+              <div className="flex flex-col gap-1">
+                <Label className="text-xs">Sch %</Label>
+                <Input
+                  type="number"
+                  min="0"
+                  max="100"
+                  step="0.01"
+                  value={item.schemePercent}
+                  onChange={(event) => updateItem(item.key, { schemePercent: event.target.value })}
                 />
               </div>
 
@@ -355,10 +415,14 @@ export function NewPurchaseForm({
                 </Button>
               </div>
 
-              <div className="flex flex-col gap-1 sm:col-span-6 sm:items-end">
+              <div className="flex flex-col gap-1 sm:col-span-2 md:col-span-5 md:items-end">
                 <span className="text-xs text-muted-foreground">{t("lineTotal")}</span>
                 <span className="text-sm font-medium">
-                  {formatCurrency((Number(item.quantity) || 0) * (Number(item.unitCost) || 0))}
+                  {formatCurrency(
+                    (Number(item.quantity) || 0) * 
+                    (Number(item.unitCost) || 0) * 
+                    (1 - (Number(item.discountPercent) || 0) / 100)
+                  )}
                 </span>
               </div>
             </div>

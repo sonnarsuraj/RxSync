@@ -52,6 +52,9 @@ type CartItem = {
   batchId: number;
   availableQty: number;
   quantity: number;
+  freeQuantity: number;
+  mrp: number;
+  discountPercent: number;
   unitPrice: number;
   gstPercent: number;
   prescriptionRequired: boolean;
@@ -179,7 +182,7 @@ export function BillingClient({
   async function addMedicineToCart(medicine: SearchResult) {
     const { data: batch, error } = await supabase
       .from("medicine_batches")
-      .select("id, expiry_date, quantity_on_hand")
+      .select("id, expiry_date, quantity_on_hand, mrp")
       .eq("medicine_id", medicine.id)
       .gt("quantity_on_hand", 0)
       .order("expiry_date", { ascending: true })
@@ -214,6 +217,9 @@ export function BillingClient({
           batchId: batch.id,
           availableQty: batch.quantity_on_hand,
           quantity: 1,
+          freeQuantity: 0,
+          mrp: batch.mrp || medicine.selling_price,
+          discountPercent: 0,
           unitPrice: medicine.selling_price,
           gstPercent: medicine.gst_percent,
           prescriptionRequired: medicine.prescription_required,
@@ -225,13 +231,22 @@ export function BillingClient({
     setHasSearched(false);
   }
 
-  function updateQuantity(batchId: number, quantity: number) {
+  function updateItem(batchId: number, field: keyof CartItem, value: number) {
     setCart((prev) =>
-      prev.map((item) =>
-        item.batchId === batchId
-          ? { ...item, quantity: Math.max(1, Math.min(quantity, item.availableQty)) }
-          : item,
-      ),
+      prev.map((item) => {
+        if (item.batchId !== batchId) return item;
+        
+        let newValue = value;
+        if (field === 'quantity') {
+          newValue = Math.max(0, Math.min(value, item.availableQty));
+        } else if (field === 'freeQuantity') {
+          newValue = Math.max(0, Math.min(value, item.availableQty - item.quantity));
+        } else if (field === 'discountPercent') {
+          newValue = Math.max(0, Math.min(value, 100));
+        }
+
+        return { ...item, [field]: newValue };
+      }),
     );
   }
 
@@ -239,24 +254,32 @@ export function BillingClient({
     setCart((prev) => prev.filter((item) => item.batchId !== batchId));
   }
 
-  const subtotal = cart.reduce((sum, item) => sum + item.quantity * item.unitPrice, 0);
-  const gstTotal = cart.reduce(
-    (sum, item) => sum + (item.quantity * item.unitPrice * item.gstPercent) / 100,
-    0,
-  );
+  let subtotal = 0; // Taxable Value
+  let gstTotal = 0;
+  let inclusiveTotal = 0;
+
+  for (const item of cart) {
+    const itemInclusiveTotal = item.quantity * item.unitPrice * (1 - item.discountPercent / 100);
+    const itemTaxableValue = itemInclusiveTotal / (1 + item.gstPercent / 100);
+    const itemGst = itemInclusiveTotal - itemTaxableValue;
+
+    inclusiveTotal += itemInclusiveTotal;
+    subtotal += itemTaxableValue;
+    gstTotal += itemGst;
+  }
   
   let discount = 0;
   if (discountAmount.trim().endsWith("%")) {
     const percent = Number(discountAmount.replace("%", "").trim());
     if (!isNaN(percent)) {
-      discount = (subtotal + gstTotal) * (percent / 100);
+      discount = inclusiveTotal * (percent / 100);
     }
   } else {
     discount = Number(discountAmount) || 0;
   }
   
-  const maxDiscount = subtotal + gstTotal;
-  const total = Math.max(0, subtotal - discount + gstTotal);
+  const maxDiscount = inclusiveTotal;
+  const total = Math.max(0, inclusiveTotal - discount);
   const requiresPrescription = cart.some((item) => item.prescriptionRequired);
   const effectiveAmountPaid = amountPaidTouched
     ? amountPaid
@@ -289,6 +312,9 @@ export function BillingClient({
           medicineId: item.medicineId,
           batchId: item.batchId,
           quantity: item.quantity,
+          freeQuantity: item.freeQuantity,
+          mrp: item.mrp,
+          discountPercent: item.discountPercent,
         })),
         discountAmount: discount,
         paymentMode,
@@ -377,7 +403,10 @@ export function BillingClient({
             <TableHeader>
               <TableRow>
                 <TableHead>{t("medicine")}</TableHead>
+                <TableHead>MRP</TableHead>
                 <TableHead>{t("quantity")}</TableHead>
+                <TableHead>Free Qty</TableHead>
+                <TableHead>Dis%</TableHead>
                 <TableHead>{t("unitPrice")}</TableHead>
                 <TableHead>{t("lineTotal")}</TableHead>
                 <TableHead />
@@ -394,23 +423,51 @@ export function BillingClient({
                       </span>
                     ) : null}
                   </TableCell>
+                  <TableCell>{formatCurrency(item.mrp)}</TableCell>
                   <TableCell>
                     <Input
                       type="number"
-                      min="1"
+                      min="0"
                       max={item.availableQty}
                       step="1"
                       inputMode="numeric"
                       value={item.quantity}
                       onChange={(event) =>
-                        updateQuantity(item.batchId, Number(event.target.value))
+                        updateItem(item.batchId, 'quantity', Number(event.target.value))
                       }
-                      className="w-24"
+                      className="w-20"
                     />
-                    <span className="ml-1 text-xs text-muted-foreground">{item.unitLabel}</span>
+                  </TableCell>
+                  <TableCell>
+                    <Input
+                      type="number"
+                      min="0"
+                      max={item.availableQty - item.quantity}
+                      step="1"
+                      inputMode="numeric"
+                      value={item.freeQuantity}
+                      onChange={(event) =>
+                        updateItem(item.batchId, 'freeQuantity', Number(event.target.value))
+                      }
+                      className="w-16"
+                    />
+                  </TableCell>
+                  <TableCell>
+                    <Input
+                      type="number"
+                      min="0"
+                      max="100"
+                      step="1"
+                      inputMode="numeric"
+                      value={item.discountPercent}
+                      onChange={(event) =>
+                        updateItem(item.batchId, 'discountPercent', Number(event.target.value))
+                      }
+                      className="w-16"
+                    />
                   </TableCell>
                   <TableCell>{formatCurrency(item.unitPrice)}</TableCell>
-                  <TableCell>{formatCurrency(item.quantity * item.unitPrice)}</TableCell>
+                  <TableCell>{formatCurrency(item.quantity * item.unitPrice * (1 - item.discountPercent / 100))}</TableCell>
                   <TableCell>
                     <Button
                       type="button"

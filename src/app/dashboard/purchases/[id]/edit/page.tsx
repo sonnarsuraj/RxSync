@@ -34,13 +34,17 @@ export default async function EditPurchasePage({
         .maybeSingle(),
       supabase
         .from("purchase_items")
-        .select("id, medicine_id, quantity, unit_cost, medicine_batches(batch_no, expiry_date)")
+        .select("id, medicine_id, quantity, free_quantity, mrp, discount_percent, scheme_percent, unit_cost, medicine_batches(batch_no, expiry_date)")
         .eq("purchase_id", purchaseId)
         .returns<
           {
             id: number;
             medicine_id: number;
             quantity: number;
+            free_quantity: number;
+            mrp: number;
+            discount_percent: number;
+            scheme_percent: number;
             unit_cost: number;
             medicine_batches: { batch_no: string; expiry_date: string } | null;
           }[]
@@ -60,6 +64,10 @@ export default async function EditPurchasePage({
       batchNo: item.medicine_batches?.batch_no ?? "",
       expiryDate: item.medicine_batches?.expiry_date ?? "",
       quantity: String(item.quantity),
+      freeQuantity: String(item.free_quantity),
+      mrp: String(item.mrp),
+      discountPercent: String(item.discount_percent),
+      schemePercent: String(item.scheme_percent),
       unitCost: String(item.unit_cost),
     })),
   };
