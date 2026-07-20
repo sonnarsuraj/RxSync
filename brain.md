@@ -42,12 +42,20 @@ onboards store owners as tenants; shared Postgres schema, `store_id` + RLS isola
   life-saving), 5% (standard medicines), 18% (supplements/equipment). `gstPercent` inputs are
   locked to a `<Select>` of exactly these three, not a free number — a free field previously
   let real typos (10%, 12%) into the live catalog.
-- `customers.credit_balance` only updates via an `AFTER INSERT` trigger on
-  `customer_credit_transactions` — deleting a ledger row does NOT reverse the balance, and a
-  direct `UPDATE customers SET credit_balance = ...` is blocked by a guard trigger
-  (`pg_trigger_depth() <= 1`). To correct a balance, delete the stale row(s) and INSERT a new
-  `type = 'adjustment'` row for the delta — that runs inside the trigger's own call depth, so
-  the guard doesn't block it.
+- `customers.credit_balance` (receivables) and `suppliers.payable_balance` (payables, Phase 1
+  of the stockist feature set) both work identically: an `AFTER INSERT` trigger on their ledger
+  table (`customer_credit_transactions` / `supplier_payable_transactions`) is the only thing
+  that updates the balance; a direct `UPDATE ... SET credit_balance/payable_balance = ...` is
+  blocked by a guard trigger (`pg_trigger_depth() <= 1`). To correct a balance, INSERT a new
+  `type = 'adjustment'` row for the delta — never delete/rewrite old ledger rows in place.
+  **Gotcha found by a live multi-edit test**: when a function needs to reverse "what this
+  purchase/sale currently contributes to the balance" (e.g. `update_purchase`/`delete_purchase`
+  reversing a prior payable posting before re-computing), sum **all** ledger rows tied to that
+  purchase/sale id — not just the original posting's `type`. Filtering to one type misses
+  earlier `'adjustment'` reversals from previous edits and reverses a stale amount, corrupting
+  the balance on the second edit. This only surfaces after 2+ edits or an edit-then-delete, so
+  a single-pass test won't catch it — always test edit-edit-delete sequences for ledger-backed
+  RPCs, not just create-once.
 - `DropdownMenuItem` → always `onClick`, never `onSelect` (Base UI: silent no-op).
 - `Select.Value` needs an explicit `(value) => label` formatter — no auto-resolve.
 - Composition uses `render={<X/>}` prop, not `asChild`.
@@ -85,6 +93,21 @@ the pre-discount total. **Lesson: a full `CREATE OR REPLACE FUNCTION` on `create
 `create_purchase`/`update_purchase` can silently drop guards added in an earlier migration
 — always diff against the previous full function body, don't just bolt on the new feature.**
 
+**Stockist/distributor feature set** (a separate 5-phase plan, unrelated to the "Phase 1"
+above — that name collision is unfortunate, call this one "the stockist phases" to
+disambiguate): a domain-expert review requested accounts payable to suppliers, credit
+notes (sale/purchase returns), stock adjustments, nested pack sizes, a GST inclusive/
+exclusive toggle, and ~10 report types. Plan at
+`C:\Users\Suraj S\.claude\plans\ethereal-sniffing-scroll.md`. **Stockist Phase 1 (accounts
+payable) shipped 2026-07-20**: `suppliers.payable_balance` + `supplier_payable_transactions`
+ledger (identical guard/apply-trigger shape to the customer credit system — see the gotcha
+above), `purchases.amount_paid`, an Amount Paid field on the purchase form, and a new
+Supplier detail page (`suppliers/[id]/page.tsx`) mirroring the Customer detail page.
+Verified with a live multi-edit test (create → edit → edit → payment → delete), which is
+what caught the reversal-summing bug documented above before it shipped broken.
+Remaining stockist phases (2–5: stock adjustments, credit notes, nested pack size + GST
+toggle + customer area, reports) not started yet.
+
 **Open/deferred** (full list: SPECS.md §6): GST invoice PDF export, prescription image
 upload to Storage, offline PWA, subscription billing, multi-branch — none started.
 
@@ -108,7 +131,7 @@ Root
 │
 ├── supabase/
 │   ├── config.toml
-│   └── migrations/          16 files, chronological, never hand-edit live schema:
+│   └── migrations/          18 files, chronological, never hand-edit live schema:
 │       20260713125104_init_schema.sql
 │       20260713125109_security_helpers_and_rls.sql
 │       20260713125114_triggers_and_functions.sql
@@ -125,6 +148,8 @@ Root
 │       20260720165819_purchase_gst_reverse_calc.sql
 │       20260720175716_purchase_gst_percent_client_supplied.sql
 │       20260720180728_fix_create_sale_discount_guards.sql
+│       20260720192221_supplier_payable_ledger.sql       (stockist Phase 1)
+│       20260720194457_fix_supplier_payable_reversal.sql  (stockist Phase 1 bugfix)
 │
 └── src/
     ├── proxy.ts              Next 16's middleware.ts equivalent (renamed per framework convention)
@@ -147,7 +172,8 @@ Root
     │       │                    new/page.tsx, [id]/edit/page.tsx
     │       ├── customers/       page.tsx, customer-form-dialog.tsx, record-payment-dialog.tsx,
     │       │                    [id]/page.tsx
-    │       ├── suppliers/       page.tsx, supplier-form-dialog.tsx, supplier-row-actions.tsx
+    │       ├── suppliers/       page.tsx, supplier-form-dialog.tsx, supplier-row-actions.tsx,
+    │       │                    record-supplier-payment-dialog.tsx, [id]/page.tsx
     │       ├── sales/           [id]/invoice/page.tsx, [id]/invoice/print-button.tsx
     │       ├── reports/         page.tsx, reports-client.tsx
     │       └── settings/        page.tsx, profile-form.tsx, password-form.tsx,
