@@ -21,7 +21,7 @@ const medicineSchema = z.object({
 
 export type MedicineFormState = {
   error?: string;
-  success?: boolean | { id: number; name: string; unit_label: string };
+  success?: boolean | { id: number; name: string; unit_label: string; gst_percent: number };
   fields?: any;
 };
 
@@ -46,7 +46,8 @@ export async function createMedicine(
   _prevState: MedicineFormState,
   formData: FormData,
 ): Promise<MedicineFormState> {
-  const fields = Object.fromEntries(formData.entries());
+  const rawFields = Object.fromEntries(formData.entries());
+  const fields = Object.fromEntries(Object.entries(rawFields).filter(([k]) => !k.startsWith("$")));
   const parsed = parseMedicineForm(formData);
   if (!parsed.success) return { error: "invalidInput", fields };
   const d = parsed.data;
@@ -68,7 +69,7 @@ export async function createMedicine(
       reorder_level: d.reorderLevel,
       prescription_required: d.prescriptionRequired,
     })
-    .select("id, name, unit_label")
+    .select("id, name, unit_label, gst_percent")
     .single();
 
   if (error || !data) {
@@ -87,7 +88,8 @@ export async function updateMedicine(
   _prevState: MedicineFormState,
   formData: FormData,
 ): Promise<MedicineFormState> {
-  const fields = Object.fromEntries(formData.entries());
+  const rawFields = Object.fromEntries(formData.entries());
+  const fields = Object.fromEntries(Object.entries(rawFields).filter(([k]) => !k.startsWith("$")));
   const parsed = parseMedicineForm(formData);
   if (!parsed.success) return { error: "invalidInput", fields };
   const d = parsed.data;

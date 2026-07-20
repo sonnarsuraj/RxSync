@@ -33,13 +33,13 @@ export function AnalyticsCharts({ stores }: { stores: Store[] }) {
     // Initialize last 6 months
     for (let i = 5; i >= 0; i--) {
       const d = subMonths(new Date(), i);
-      const monthStr = format(d, 'MMM yyyy');
+      const monthStr = format(d, 'MM/yy');
       months[monthStr] = { free: 0, pro: 0 };
     }
 
     stores.forEach(store => {
       if (!store.created_at) return;
-      const monthStr = format(parseISO(store.created_at), 'MMM yyyy');
+      const monthStr = format(parseISO(store.created_at), 'MM/yy');
       if (months[monthStr]) {
         if (store.plan === 'pro') months[monthStr].pro += 1;
         else months[monthStr].free += 1;

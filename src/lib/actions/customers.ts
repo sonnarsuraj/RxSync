@@ -29,7 +29,8 @@ export async function createCustomer(
   _prevState: CustomerFormState,
   formData: FormData,
 ): Promise<CustomerFormState> {
-  const fields = Object.fromEntries(formData.entries());
+  const rawFields = Object.fromEntries(formData.entries());
+  const fields = Object.fromEntries(Object.entries(rawFields).filter(([k]) => !k.startsWith("$")));
   const parsed = parseCustomerForm(formData);
   if (!parsed.success) return { error: firstZodErrorCode(parsed.error), fields };
 
@@ -54,7 +55,8 @@ export async function updateCustomer(
   _prevState: CustomerFormState,
   formData: FormData,
 ): Promise<CustomerFormState> {
-  const fields = Object.fromEntries(formData.entries());
+  const rawFields = Object.fromEntries(formData.entries());
+  const fields = Object.fromEntries(Object.entries(rawFields).filter(([k]) => !k.startsWith("$")));
   const parsed = parseCustomerForm(formData);
   if (!parsed.success) return { error: firstZodErrorCode(parsed.error), fields };
 
@@ -86,7 +88,8 @@ export async function recordPayment(
   _prevState: PaymentFormState,
   formData: FormData,
 ): Promise<PaymentFormState> {
-  const fields = Object.fromEntries(formData.entries());
+  const rawFields = Object.fromEntries(formData.entries());
+  const fields = Object.fromEntries(Object.entries(rawFields).filter(([k]) => !k.startsWith("$")));
   const parsed = paymentSchema.safeParse({
     amount: formData.get("amount"),
     note: formData.get("note") || undefined,

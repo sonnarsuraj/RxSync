@@ -5,10 +5,17 @@ import { RecordPaymentDialog } from "../record-payment-dialog";
 import { PageIntro } from "@/components/page-intro";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
 import { createClient } from "@/lib/supabase/server";
 import { cn, formatCurrency, formatDateTime, formatOptionalText } from "@/lib/utils";
-
-import { MessageCircle } from "lucide-react";
+import { MessageCircle, Printer } from "lucide-react";
 
 export default async function CustomerDetailPage({
   params,
@@ -33,7 +40,17 @@ export default async function CustomerDetailPage({
       .order("created_at", { ascending: false }),
     supabase
       .from("sales")
-      .select("id, sale_number, sale_date, total, payment_mode")
+      .select(`
+        id, 
+        sale_number, 
+        sale_date, 
+        total, 
+        payment_mode,
+        sale_items (
+          quantity,
+          medicines (name)
+        )
+      `)
       .eq("customer_id", customerId)
       .order("sale_date", { ascending: false }),
   ]);
@@ -53,33 +70,33 @@ export default async function CustomerDetailPage({
   }
 
   return (
-    <div className="flex flex-col gap-3.5">
+    <div className="flex flex-col gap-6">
       <PageIntro title={customer.name} />
 
       <Card>
-        <CardContent className="flex flex-wrap items-center gap-4 pt-1">
-          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-secondary font-heading text-lg font-bold text-primary">
+        <CardContent className="flex flex-wrap items-center gap-6 pt-6">
+          <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-full bg-secondary font-heading text-3xl font-bold text-primary">
             {customer.name[0]}
           </div>
           <div className="min-w-[140px] flex-1">
-            <p className="font-heading text-lg font-bold">{customer.name}</p>
-            <p className="text-xs text-muted-foreground">{formatOptionalText(customer.phone)}</p>
+            <p className="font-heading text-xl font-bold">{customer.name}</p>
+            <p className="text-sm text-muted-foreground">{formatOptionalText(customer.phone)}</p>
             {customer.address ? (
-              <p className="mt-0.5 text-xs text-muted-foreground">{customer.address}</p>
+              <p className="mt-1 text-sm text-muted-foreground">{customer.address}</p>
             ) : null}
           </div>
           <div className="text-right">
-            <p className="text-[11px] text-muted-foreground">{t("creditBalance")}</p>
+            <p className="text-sm text-muted-foreground">{t("creditBalance")}</p>
             <p
               className={cn(
-                "font-heading text-2xl font-bold",
+                "font-heading text-3xl font-bold",
                 hasBalance ? "text-warning" : "text-success",
               )}
             >
               {formatCurrency(customer.credit_balance)}
             </p>
           </div>
-          <div className="flex w-full gap-2 sm:w-auto flex-wrap">
+          <div className="flex w-full gap-3 sm:w-auto flex-wrap">
             {hasBalance && customer.phone && (
               <a
                 href={whatsappUrl}
@@ -109,91 +126,148 @@ export default async function CustomerDetailPage({
         </CardContent>
       </Card>
 
-      <Card className="gap-0 py-1.5">
-        <CardHeader className="pb-1">
-          <CardTitle className="text-sm">{t("ledgerTitle")}</CardTitle>
+      <Card>
+        <CardHeader>
+          <CardTitle>Detailed Purchase History (Bills)</CardTitle>
         </CardHeader>
-        <CardContent className="flex flex-col">
-          {transactions && transactions.length > 0 ? (
-            transactions.map((transaction) => {
-              const isCredit = transaction.amount > 0;
-              return (
-                <div
-                  key={transaction.id}
-                  className="flex items-center justify-between gap-3 border-t border-dashed border-border py-2.5 first:border-t-0"
-                >
-                  <div className="min-w-0">
-                    <p className={cn("text-sm font-bold", isCredit ? "text-warning" : "text-success")}>
-                      {transaction.type === "sale_credit" ? t("typeSaleCredit") : t("typePayment")}
-                    </p>
-                    <p className="truncate text-[10.5px] text-muted-foreground">
-                      {formatDateTime(transaction.created_at)} ·{" "}
-                      {formatOptionalText(transaction.note, t("noNote"))}
-                    </p>
-                  </div>
-                  <div className="flex items-center gap-3">
-                    <span className={cn("shrink-0 font-bold", isCredit ? "text-warning" : "text-success")}>
-                      {isCredit ? "+" : "−"}
-                      {formatCurrency(Math.abs(transaction.amount))}
-                    </span>
-                    {transaction.type === "sale_credit" && transaction.sale_id && (
-                      <a 
-                        href={`/dashboard/sales/${transaction.sale_id}/invoice`} 
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="text-muted-foreground hover:text-primary transition-colors"
-                        title="Print Invoice"
-                      >
-                        <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><path d="M6 9V3a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v6"/><rect x="6" y="14" width="12" height="8" rx="1"/></svg>
-                      </a>
-                    )}
-                  </div>
-                </div>
-              );
-            })
+        <CardContent>
+          {sales && sales.length > 0 ? (
+            <div className="overflow-x-auto rounded-lg border border-border">
+              <Table>
+                <TableHeader className="bg-muted/30">
+                  <TableRow>
+                    <TableHead>Bill No.</TableHead>
+                    <TableHead>Date</TableHead>
+                    <TableHead>Items Purchased</TableHead>
+                    <TableHead>Payment Mode</TableHead>
+                    <TableHead className="text-right">Total Amount</TableHead>
+                    <TableHead className="w-[50px]"></TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {sales.map((sale: any) => {
+                    const itemsList = sale.sale_items
+                      ?.map((item: any) => `${item.medicines?.name} (x${item.quantity})`)
+                      .join(", ");
+
+                    return (
+                      <TableRow key={sale.id}>
+                        <TableCell className="font-medium whitespace-nowrap">
+                          #{sale.sale_number}
+                        </TableCell>
+                        <TableCell className="whitespace-nowrap text-muted-foreground">
+                          {formatDateTime(sale.sale_date)}
+                        </TableCell>
+                        <TableCell className="max-w-[300px] truncate">
+                          {itemsList || "—"}
+                        </TableCell>
+                        <TableCell>
+                          <span className="inline-flex items-center rounded-md bg-secondary px-2 py-1 text-xs font-medium text-secondary-foreground">
+                            {sale.payment_mode}
+                          </span>
+                        </TableCell>
+                        <TableCell className="text-right font-bold">
+                          {formatCurrency(sale.total)}
+                        </TableCell>
+                        <TableCell className="text-right">
+                          <a
+                            href={`/dashboard/sales/${sale.id}/invoice`}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-primary transition-colors"
+                            title="Print Invoice"
+                          >
+                            <Printer className="h-4 w-4" />
+                          </a>
+                        </TableCell>
+                      </TableRow>
+                    );
+                  })}
+                </TableBody>
+              </Table>
+            </div>
           ) : (
-            <p className="py-6 text-center text-sm text-muted-foreground">{t("noTransactionsYet")}</p>
+            <div className="flex h-32 items-center justify-center rounded-lg border border-dashed border-border">
+              <p className="text-sm text-muted-foreground">No bills created yet.</p>
+            </div>
           )}
         </CardContent>
       </Card>
 
-      <Card className="gap-0 py-1.5">
-        <CardHeader className="pb-1">
-          <CardTitle className="text-sm">All Bills & Invoices</CardTitle>
+      <Card>
+        <CardHeader>
+          <CardTitle>{t("ledgerTitle")}</CardTitle>
         </CardHeader>
-        <CardContent className="flex flex-col">
-          {sales && sales.length > 0 ? (
-            sales.map((sale) => (
-              <div
-                key={sale.id}
-                className="flex items-center justify-between gap-3 border-t border-dashed border-border py-2.5 first:border-t-0"
-              >
-                <div className="min-w-0">
-                  <p className="text-sm font-bold text-foreground">
-                    #{sale.sale_number}
-                  </p>
-                  <p className="truncate text-[10.5px] text-muted-foreground">
-                    {formatDateTime(sale.sale_date)} · {sale.payment_mode}
-                  </p>
-                </div>
-                <div className="flex items-center gap-3">
-                  <span className="shrink-0 font-bold text-foreground">
-                    {formatCurrency(sale.total)}
-                  </span>
-                  <a 
-                    href={`/dashboard/sales/${sale.id}/invoice`} 
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="text-muted-foreground hover:text-primary transition-colors"
-                    title="Print Invoice"
-                  >
-                    <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><path d="M6 9V3a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v6"/><rect x="6" y="14" width="12" height="8" rx="1"/></svg>
-                  </a>
-                </div>
-              </div>
-            ))
+        <CardContent>
+          {transactions && transactions.length > 0 ? (
+            <div className="overflow-x-auto rounded-lg border border-border">
+              <Table>
+                <TableHeader className="bg-muted/30">
+                  <TableRow>
+                    <TableHead>Date & Time</TableHead>
+                    <TableHead>Type</TableHead>
+                    <TableHead>Note / Details</TableHead>
+                    <TableHead className="text-right">Amount</TableHead>
+                    <TableHead className="w-[50px]"></TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {transactions.map((transaction) => {
+                    const isCredit = transaction.amount > 0;
+                    return (
+                      <TableRow key={transaction.id}>
+                        <TableCell className="whitespace-nowrap text-muted-foreground">
+                          {formatDateTime(transaction.created_at)}
+                        </TableCell>
+                        <TableCell>
+                          <span
+                            className={cn(
+                              "inline-flex items-center rounded-md px-2 py-1 text-xs font-medium",
+                              isCredit
+                                ? "bg-warning/10 text-warning"
+                                : "bg-success/10 text-success"
+                            )}
+                          >
+                            {transaction.type === "sale_credit"
+                              ? t("typeSaleCredit")
+                              : t("typePayment")}
+                          </span>
+                        </TableCell>
+                        <TableCell className="max-w-[300px] truncate text-muted-foreground">
+                          {formatOptionalText(transaction.note, t("noNote"))}
+                        </TableCell>
+                        <TableCell
+                          className={cn(
+                            "text-right font-bold",
+                            isCredit ? "text-warning" : "text-success"
+                          )}
+                        >
+                          {isCredit ? "+" : "−"}
+                          {formatCurrency(Math.abs(transaction.amount))}
+                        </TableCell>
+                        <TableCell className="text-right">
+                          {transaction.type === "sale_credit" && transaction.sale_id && (
+                            <a
+                              href={`/dashboard/sales/${transaction.sale_id}/invoice`}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-primary transition-colors"
+                              title="Print Invoice"
+                            >
+                              <Printer className="h-4 w-4" />
+                            </a>
+                          )}
+                        </TableCell>
+                      </TableRow>
+                    );
+                  })}
+                </TableBody>
+              </Table>
+            </div>
           ) : (
-            <p className="py-6 text-center text-sm text-muted-foreground">No bills created yet.</p>
+            <div className="flex h-32 items-center justify-center rounded-lg border border-dashed border-border">
+              <p className="text-sm text-muted-foreground">{t("noTransactionsYet")}</p>
+            </div>
           )}
         </CardContent>
       </Card>

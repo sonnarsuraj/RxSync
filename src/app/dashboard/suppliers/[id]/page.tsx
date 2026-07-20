@@ -1,0 +1,162 @@
+import { notFound } from "next/navigation";
+import { getTranslations } from "next-intl/server";
+import { SupplierFormDialog } from "../supplier-form-dialog";
+import { RecordSupplierPaymentDialog } from "../record-supplier-payment-dialog";
+import { PageIntro } from "@/components/page-intro";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { createClient } from "@/lib/supabase/server";
+import { cn, formatCurrency, formatDateTime, formatOptionalText } from "@/lib/utils";
+
+const TYPE_KEY: Record<string, string> = {
+  purchase_payable: "typePurchasePayable",
+  payment: "typePayment",
+  adjustment: "typeAdjustment",
+};
+
+export default async function SupplierDetailPage({
+  params,
+}: {
+  params: Promise<{ id: string }>;
+}) {
+  const { id } = await params;
+  const supplierId = Number(id);
+  const t = await getTranslations("Suppliers");
+
+  const supabase = await createClient();
+  const [{ data: supplier }, { data: transactions }, { data: purchases }] = await Promise.all([
+    supabase
+      .from("suppliers")
+      .select("id, name, phone, contact_person, gst_no, address, payable_balance")
+      .eq("id", supplierId)
+      .single(),
+    supabase
+      .from("supplier_payable_transactions")
+      .select("id, type, amount, note, created_at, purchase_id")
+      .eq("supplier_id", supplierId)
+      .order("created_at", { ascending: false }),
+    supabase
+      .from("purchases")
+      .select("id, purchase_date, invoice_number, total, amount_paid")
+      .eq("supplier_id", supplierId)
+      .order("purchase_date", { ascending: false }),
+  ]);
+
+  if (!supplier) notFound();
+
+  const hasBalance = supplier.payable_balance > 0;
+
+  return (
+    <div className="flex flex-col gap-3.5">
+      <PageIntro title={supplier.name} />
+
+      <Card>
+        <CardContent className="flex flex-wrap items-center gap-4 pt-1">
+          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-secondary font-heading text-lg font-bold text-primary">
+            {supplier.name[0]}
+          </div>
+          <div className="min-w-[140px] flex-1">
+            <p className="font-heading text-lg font-bold">{supplier.name}</p>
+            <p className="text-xs text-muted-foreground">{formatOptionalText(supplier.phone)}</p>
+            {supplier.contact_person ? (
+              <p className="mt-0.5 text-xs text-muted-foreground">{supplier.contact_person}</p>
+            ) : null}
+          </div>
+          <div className="text-right">
+            <p className="text-[11px] text-muted-foreground">{t("outstandingBalance")}</p>
+            <p
+              className={cn(
+                "font-heading text-2xl font-bold",
+                hasBalance ? "text-warning" : "text-success",
+              )}
+            >
+              {formatCurrency(supplier.payable_balance)}
+            </p>
+          </div>
+          <div className="flex w-full gap-2 sm:w-auto flex-wrap">
+            <SupplierFormDialog
+              supplier={supplier}
+              trigger={
+                <Button variant="outline" className="flex-1 sm:flex-none">
+                  {t("editTitle")}
+                </Button>
+              }
+            />
+            <RecordSupplierPaymentDialog
+              supplierId={supplier.id}
+              trigger={<Button className="flex-1 sm:flex-none">{t("recordPayment")}</Button>}
+            />
+          </div>
+        </CardContent>
+      </Card>
+
+      <Card className="gap-0 py-1.5">
+        <CardHeader className="pb-1">
+          <CardTitle className="text-sm">{t("ledgerTitle")}</CardTitle>
+        </CardHeader>
+        <CardContent className="flex flex-col">
+          {transactions && transactions.length > 0 ? (
+            transactions.map((transaction) => {
+              const isPayable = transaction.amount > 0;
+              return (
+                <div
+                  key={transaction.id}
+                  className="flex items-center justify-between gap-3 border-t border-dashed border-border py-2.5 first:border-t-0"
+                >
+                  <div className="min-w-0">
+                    <p className={cn("text-sm font-bold", isPayable ? "text-warning" : "text-success")}>
+                      {t(TYPE_KEY[transaction.type] ?? "typeAdjustment")}
+                    </p>
+                    <p className="truncate text-[10.5px] text-muted-foreground">
+                      {formatDateTime(transaction.created_at)} ·{" "}
+                      {formatOptionalText(transaction.note, t("noNote"))}
+                    </p>
+                  </div>
+                  <span className={cn("shrink-0 font-bold", isPayable ? "text-warning" : "text-success")}>
+                    {isPayable ? "+" : "−"}
+                    {formatCurrency(Math.abs(transaction.amount))}
+                  </span>
+                </div>
+              );
+            })
+          ) : (
+            <p className="py-6 text-center text-sm text-muted-foreground">{t("noTransactionsYet")}</p>
+          )}
+        </CardContent>
+      </Card>
+
+      <Card className="gap-0 py-1.5">
+        <CardHeader className="pb-1">
+          <CardTitle className="text-sm">{t("title")}</CardTitle>
+        </CardHeader>
+        <CardContent className="flex flex-col">
+          {purchases && purchases.length > 0 ? (
+            purchases.map((purchase) => (
+              <div
+                key={purchase.id}
+                className="flex items-center justify-between gap-3 border-t border-dashed border-border py-2.5 first:border-t-0"
+              >
+                <div className="min-w-0">
+                  <p className="text-sm font-bold text-foreground">
+                    {formatOptionalText(purchase.invoice_number)}
+                  </p>
+                  <p className="truncate text-[10.5px] text-muted-foreground">
+                    {formatDateTime(purchase.purchase_date)}
+                    {purchase.amount_paid < purchase.total
+                      ? ` · ${formatCurrency(purchase.total - purchase.amount_paid)} due`
+                      : ""}
+                  </p>
+                </div>
+                <span className="shrink-0 font-bold text-foreground">
+                  {formatCurrency(purchase.total)}
+                </span>
+              </div>
+            ))
+          ) : (
+            <p className="py-6 text-center text-sm text-muted-foreground">{t("noPurchasesYet")}</p>
+          )}
+        </CardContent>
+      </Card>
+    </div>
+  );
+}

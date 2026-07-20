@@ -184,7 +184,20 @@
     "errorInvalidPhone": "Enter a valid 10-digit phone number.",
     "errorInvalidGstin": "Enter a valid 15-character GSTIN (e.g. 27ABCDE1234F1Z5).",
     "errorSaveFailed": "Could not save the supplier. Please try again.",
-    "errorDeleteFailed": "Could not delete the supplier. Please try again."
+    "errorDeleteFailed": "Could not delete the supplier. Please try again.",
+    "outstandingBalance": "Outstanding balance",
+    "recordPayment": "Record payment",
+    "recordPaymentTitle": "Record a payment",
+    "recordPaymentDescription": "This reduces the amount outstanding to this supplier.",
+    "amount": "Amount (₹)",
+    "note": "Note",
+    "ledgerTitle": "Payment history",
+    "typePurchasePayable": "Purchase on credit",
+    "typePayment": "Payment made",
+    "typeAdjustment": "Adjustment",
+    "noNote": "No note",
+    "noTransactionsYet": "No activity yet.",
+    "noPurchasesYet": "No purchases recorded yet."
   },
   "Inventory": {
     "title": "Inventory",
@@ -201,6 +214,9 @@
     "barcode": "Barcode",
     "hsnCode": "HSN code",
     "gstPercent": "GST %",
+    "gstOption0": "0% — Nil-rated / life-saving",
+    "gstOption5": "5% — Standard medicines",
+    "gstOption18": "18% — Supplements & equipment",
     "sellingPrice": "Selling price (₹)",
     "packSize": "Pack size",
     "unitLabel": "Unit",
@@ -265,6 +281,8 @@
     "unitCost": "Unit cost (₹)",
     "lineTotal": "Line total",
     "addItem": "Add item",
+    "subtotal": "Subtotal",
+    "gst": "GST",
     "total": "Total",
     "metricPurchasesHint": "Purchase entries captured in the system.",
     "metricTotalSpendHint": "Total stock procurement spend recorded so far.",
@@ -275,7 +293,10 @@
     "errorSelectSupplier": "Please select a supplier.",
     "errorIncompleteItems": "Please fill in medicine, batch, expiry, and quantity for every item.",
     "errorExpiredBatch": "Expiry date can't be in the past. Please check the date for each item.",
-    "errorSaveFailed": "Could not save the purchase. Please try again."
+    "errorSaveFailed": "Could not save the purchase. Please try again.",
+    "amountPaid": "Amount paid (₹)",
+    "outstandingToStockist": "Outstanding to stockist",
+    "errorAmountPaidExceedsTotal": "Amount paid can't be more than the purchase total."
   },
   "Customers": {
     "title": "Customers",

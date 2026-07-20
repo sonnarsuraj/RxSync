@@ -78,7 +78,7 @@ export function CustomerFormDialog({
 
           <div className="flex flex-col gap-2">
             <Label htmlFor="name">{t("name")}</Label>
-            <Input id="name" name="name" defaultValue={state.fields?.name ?? customer?.name} required />
+            <Input id="name" name="name" defaultValue={customer?.name} required />
           </div>
           <div className="flex flex-col gap-2">
             <Label htmlFor="phone">{t("phone")}</Label>
@@ -89,7 +89,7 @@ export function CustomerFormDialog({
               autoComplete="tel"
               inputMode="numeric"
               maxLength={10}
-              defaultValue={state.fields?.phone ?? customer?.phone ?? ""}
+              defaultValue={customer?.phone ?? ""}
             />
           </div>
           <div className="flex flex-col gap-2">
@@ -98,7 +98,7 @@ export function CustomerFormDialog({
               id="address"
               name="address"
               autoComplete="street-address"
-              defaultValue={state.fields?.address ?? customer?.address ?? ""}
+              defaultValue={customer?.address ?? ""}
             />
           </div>
 

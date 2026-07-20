@@ -62,12 +62,12 @@ export function StoreForm({ store }: { store: Store }) {
         <CardContent className="flex flex-col gap-4">
           <div className="flex flex-col gap-2">
             <Label htmlFor="storeName">{t("storeName")}</Label>
-            <Input id="storeName" name="storeName" defaultValue={state.fields?.storeName ?? store.name} required />
+            <Input id="storeName" name="storeName" defaultValue={store.name} required />
           </div>
           <div className="grid grid-cols-2 gap-4">
             <div className="flex flex-col gap-2">
               <Label htmlFor="gstin">{t("gstin")}</Label>
-              <Input id="gstin" name="gstin" defaultValue={state.fields?.gstin ?? store.gstin ?? ""} />
+              <Input id="gstin" name="gstin" defaultValue={store.gstin ?? ""} />
             </div>
             <div className="flex flex-col gap-2">
               <Label htmlFor="storePhone">{t("phone")}</Label>
@@ -75,13 +75,13 @@ export function StoreForm({ store }: { store: Store }) {
                 id="storePhone"
                 name="phone"
                 type="tel"
-                defaultValue={state.fields?.phone ?? store.phone ?? ""}
+                defaultValue={store.phone ?? ""}
               />
             </div>
           </div>
           <div className="flex flex-col gap-2">
             <Label htmlFor="address">{t("address")}</Label>
-            <Input id="address" name="address" defaultValue={state.fields?.address ?? store.address ?? ""} />
+            <Input id="address" name="address" defaultValue={store.address ?? ""} />
           </div>
           <div className="flex flex-col gap-2 pt-4 border-t border-border mt-2">
             <h3 className="font-semibold text-lg">Invoice Branding</h3>
@@ -89,23 +89,23 @@ export function StoreForm({ store }: { store: Store }) {
             
             <div className="flex flex-col gap-2">
               <Label htmlFor="invoiceTitle">Invoice Title</Label>
-              <Input id="invoiceTitle" name="invoiceTitle" placeholder="e.g. TAX INVOICE" defaultValue={state.fields?.invoiceTitle ?? store.invoice_title ?? "TAX INVOICE"} />
+              <Input id="invoiceTitle" name="invoiceTitle" placeholder="e.g. TAX INVOICE" defaultValue={store.invoice_title ?? "TAX INVOICE"} />
             </div>
             <div className="flex flex-col gap-2">
               <Label htmlFor="invoiceFooterText">Footer Text</Label>
-              <Input id="invoiceFooterText" name="invoiceFooterText" placeholder="e.g. Thank you for your business!" defaultValue={state.fields?.invoiceFooterText ?? store.invoice_footer_text ?? "Thank you for your business!"} />
+              <Input id="invoiceFooterText" name="invoiceFooterText" placeholder="e.g. Thank you for your business!" defaultValue={store.invoice_footer_text ?? "Thank you for your business!"} />
             </div>
             <div className="flex flex-col gap-2">
               <Label htmlFor="invoiceNotes">Invoice Notes / Terms</Label>
-              <Input id="invoiceNotes" name="invoiceNotes" placeholder="e.g. This is a computer generated invoice." defaultValue={state.fields?.invoiceNotes ?? store.invoice_notes ?? "This is a computer generated invoice and does not require a signature."} />
+              <Input id="invoiceNotes" name="invoiceNotes" placeholder="e.g. This is a computer generated invoice." defaultValue={store.invoice_notes ?? "This is a computer generated invoice and does not require a signature."} />
             </div>
             <div className="flex flex-col gap-2">
               <Label htmlFor="bankDetails">Bank Details</Label>
-              <Input id="bankDetails" name="bankDetails" placeholder="e.g. Acct Name, Acct No, IFSC" defaultValue={state.fields?.bankDetails ?? store.bank_details ?? ""} />
+              <Input id="bankDetails" name="bankDetails" placeholder="e.g. Acct Name, Acct No, IFSC" defaultValue={store.bank_details ?? ""} />
             </div>
             <div className="flex flex-col gap-2">
               <Label htmlFor="signatureUrl">Digital Signature URL</Label>
-              <Input id="signatureUrl" name="signatureUrl" type="url" placeholder="https://example.com/signature.png" defaultValue={state.fields?.signatureUrl ?? store.signature_url ?? ""} />
+              <Input id="signatureUrl" name="signatureUrl" type="url" placeholder="https://example.com/signature.png" defaultValue={store.signature_url ?? ""} />
             </div>
           </div>
           

@@ -24,17 +24,17 @@ export default async function EditPurchasePage({
       supabase.from("suppliers").select("id, name").order("name"),
       supabase
         .from("medicines")
-        .select("id, name, unit_label")
+        .select("id, name, unit_label, gst_percent")
         .eq("is_active", true)
         .order("name"),
       supabase
         .from("purchases")
-        .select("id, supplier_id, invoice_number, purchase_date")
+        .select("id, supplier_id, invoice_number, purchase_date, amount_paid")
         .eq("id", purchaseId)
         .maybeSingle(),
       supabase
         .from("purchase_items")
-        .select("id, medicine_id, quantity, free_quantity, mrp, discount_percent, scheme_percent, unit_cost, medicine_batches(batch_no, expiry_date)")
+        .select("id, medicine_id, quantity, free_quantity, mrp, discount_percent, scheme_percent, unit_cost, gst_percent, medicine_batches(batch_no, expiry_date)")
         .eq("purchase_id", purchaseId)
         .returns<
           {
@@ -46,6 +46,7 @@ export default async function EditPurchasePage({
             discount_percent: number;
             scheme_percent: number;
             unit_cost: number;
+            gst_percent: number;
             medicine_batches: { batch_no: string; expiry_date: string } | null;
           }[]
         >(),
@@ -58,6 +59,7 @@ export default async function EditPurchasePage({
     supplierId: String(purchase.supplier_id),
     invoiceNumber: purchase.invoice_number ?? "",
     purchaseDate: purchase.purchase_date,
+    amountPaid: String(purchase.amount_paid),
     items: (items ?? []).map((item) => ({
       key: String(item.id),
       medicineId: String(item.medicine_id),
@@ -69,6 +71,7 @@ export default async function EditPurchasePage({
       discountPercent: String(item.discount_percent),
       schemePercent: String(item.scheme_percent),
       unitCost: String(item.unit_cost),
+      gstPercent: String(item.gst_percent),
     })),
   };
 

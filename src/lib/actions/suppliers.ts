@@ -33,7 +33,8 @@ export async function createSupplier(
   _prevState: SupplierFormState,
   formData: FormData,
 ): Promise<SupplierFormState> {
-  const fields = Object.fromEntries(formData.entries());
+  const rawFields = Object.fromEntries(formData.entries());
+  const fields = Object.fromEntries(Object.entries(rawFields).filter(([k]) => !k.startsWith("$")));
   const parsed = parseSupplierForm(formData);
   if (!parsed.success) return { error: firstZodErrorCode(parsed.error), fields };
 
@@ -61,7 +62,8 @@ export async function updateSupplier(
   _prevState: SupplierFormState,
   formData: FormData,
 ): Promise<SupplierFormState> {
-  const fields = Object.fromEntries(formData.entries());
+  const rawFields = Object.fromEntries(formData.entries());
+  const fields = Object.fromEntries(Object.entries(rawFields).filter(([k]) => !k.startsWith("$")));
   const parsed = parseSupplierForm(formData);
   if (!parsed.success) return { error: firstZodErrorCode(parsed.error), fields };
 
@@ -88,4 +90,53 @@ export async function deleteSupplier(supplierId: number) {
   const { error } = await supabase.from("suppliers").delete().eq("id", supplierId);
   revalidatePath("/dashboard/suppliers");
   return { error: error ? "deleteFailed" : undefined };
+}
+
+const supplierPaymentSchema = z.object({
+  amount: z.coerce.number().positive(),
+  note: z.string().trim().optional(),
+});
+
+export type SupplierPaymentFormState = { error?: string; success?: boolean; fields?: any };
+
+export async function recordSupplierPayment(
+  supplierId: number,
+  _prevState: SupplierPaymentFormState,
+  formData: FormData,
+): Promise<SupplierPaymentFormState> {
+  const rawFields = Object.fromEntries(formData.entries());
+  const fields = Object.fromEntries(Object.entries(rawFields).filter(([k]) => !k.startsWith("$")));
+  const parsed = supplierPaymentSchema.safeParse({
+    amount: formData.get("amount"),
+    note: formData.get("note") || undefined,
+  });
+  if (!parsed.success) return { error: firstZodErrorCode(parsed.error), fields };
+
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return { error: "notAuthenticated", fields };
+
+  const { data: supplier } = await supabase
+    .from("suppliers")
+    .select("store_id")
+    .eq("id", supplierId)
+    .single();
+  if (!supplier) return { error: "saveFailed", fields };
+
+  const { error } = await supabase.from("supplier_payable_transactions").insert({
+    store_id: supplier.store_id,
+    supplier_id: supplierId,
+    type: "payment",
+    amount: -parsed.data.amount,
+    note: parsed.data.note || null,
+    created_by: user.id,
+  });
+
+  if (error) return { error: "saveFailed", fields };
+
+  revalidatePath("/dashboard/suppliers");
+  revalidatePath(`/dashboard/suppliers/${supplierId}`);
+  return { success: true };
 }

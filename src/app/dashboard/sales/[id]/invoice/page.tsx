@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
-import { formatCurrency, formatDate } from "@/lib/utils";
+import { formatCurrency, formatDate, numberToWords } from "@/lib/utils";
 import { PrintButton } from "./print-button";
 
 type Customer = {
@@ -33,7 +33,20 @@ type SaleItem = {
   medicines: {
     name: string;
     hsn_code: string | null;
+    company: string | null;
+    pack_size: number;
   } | null;
+  medicine_batches: {
+    batch_no: string;
+    expiry_date: string;
+  } | null;
+};
+
+type GSTSummaryRow = {
+  rate: number;
+  taxableValue: number;
+  cgst: number;
+  sgst: number;
 };
 
 export default async function InvoicePage(props: { params: Promise<{ id: string }> }) {
@@ -58,7 +71,8 @@ export default async function InvoicePage(props: { params: Promise<{ id: string 
         unit_price,
         line_total,
         gst_percent,
-        medicines (name, hsn_code)
+        medicines (name, hsn_code, company, pack_size),
+        medicine_batches (batch_no, expiry_date)
       )
     `)
     .eq("id", saleId)
@@ -72,199 +86,328 @@ export default async function InvoicePage(props: { params: Promise<{ id: string 
 
   const invoiceTitle = store?.invoice_title || "TAX INVOICE";
   const footerText = store?.invoice_footer_text || "Thank you for your business!";
-  const invoiceNotes = store?.invoice_notes || "This is a computer generated invoice and does not require a signature.";
+  
+  // The database previously defaulted to "does not require a signature", which contradicts
+  // our new formal signature boxes. If it's still the exact default, we override it with standard T&C.
+  const defaultNote = "This is a computer generated invoice and does not require a signature.";
+  const termsText = store?.invoice_notes === defaultNote
+    ? "Goods once sold will not be taken back or exchanged.\nBills not paid due date will attract 24% interest."
+    : (store?.invoice_notes || "Goods once sold will not be taken back or exchanged.\nBills not paid due date will attract 24% interest.");
+
+  const gstSummaryMap = new Map<number, GSTSummaryRow>();
+  items.forEach(item => {
+    const rate = item.gst_percent || 0;
+    const taxInclusive = item.line_total;
+    const taxable = Number((taxInclusive / (1 + rate / 100)).toFixed(2));
+    const taxAmount = taxInclusive - taxable;
+    const cgst = Number((taxAmount / 2).toFixed(2));
+    const sgst = Number((taxAmount / 2).toFixed(2));
+
+    if (!gstSummaryMap.has(rate)) {
+      gstSummaryMap.set(rate, { rate, taxableValue: 0, cgst: 0, sgst: 0 });
+    }
+    const row = gstSummaryMap.get(rate)!;
+    row.taxableValue += taxable;
+    row.cgst += cgst;
+    row.sgst += sgst;
+  });
+
+  const gstSummary = Array.from(gstSummaryMap.values()).sort((a, b) => a.rate - b.rate);
 
   return (
-    <div className="min-h-screen bg-neutral-100 py-12 print:py-0 print:bg-white flex justify-center font-sans text-neutral-900">
-      {/* Wrapper to control width and simulate A4 */}
-      <div className="w-full max-w-[21cm] bg-white shadow-2xl ring-1 ring-neutral-200/60 print:shadow-none print:ring-0 relative flex flex-col overflow-hidden rounded-xl print:rounded-none">
+    <>
+      <style dangerouslySetInnerHTML={{__html: `
+        @media print {
+          @page {
+            size: A4 portrait;
+            margin: 15mm;
+          }
+        }
+      `}} />
+      <div className="min-h-screen bg-gray-100 py-12 print:py-0 print:bg-white flex justify-center font-sans text-neutral-900 selection:bg-blue-100">
+        
+        {/* A4 Container */}
+      <div className="w-full max-w-[21cm] bg-white border border-gray-300 print:border-none shadow-xl print:shadow-none relative flex flex-col text-[12px] leading-snug print:w-full print:max-w-none">
         
         {/* Print Action */}
-        <div className="absolute top-6 right-6 print:hidden z-10">
+        <div className="absolute -top-14 right-0 print:hidden z-10">
           <PrintButton />
         </div>
 
-        {/* Decorative Top Accent */}
-        <div className="h-2 w-full bg-gradient-to-r from-blue-600 via-indigo-600 to-purple-600 print:from-[#1c2a4c] print:to-[#1c2a4c]" style={{ WebkitPrintColorAdjust: 'exact', printColorAdjust: 'exact' }} />
+        {/* Invoice Border Wrapper */}
+        <div className="border-[1.5px] border-black m-2 print:m-0 flex flex-col h-full">
 
-        <div className="p-12 flex-1 flex flex-col">
-          {/* Header Section */}
-          <header className="flex justify-between items-start mb-12">
-            <div className="space-y-4 max-w-sm">
-              <div className="flex items-center gap-3">
-                <div className="w-10 h-10 bg-indigo-50 rounded-xl flex items-center justify-center text-indigo-600 print:bg-neutral-100 print:text-neutral-900">
-                  <svg className="w-6 h-6" viewBox="0 0 24 24" fill="currentColor">
-                    <path d="M12 2L2 22h20L12 2zm0 3.8l7.2 14.2H4.8L12 5.8z" />
-                  </svg>
-                </div>
-                <h1 className="text-2xl font-bold tracking-tight text-neutral-900">
+          {/* --- TOP HEADER --- */}
+          <div className="flex border-b-[1.5px] border-black">
+            
+            {/* Seller Info */}
+            <div className="w-[55%] p-3 border-r-[1.5px] border-black flex flex-col justify-between">
+              <div>
+                <h1 className="text-2xl font-bold text-blue-800 print:text-black uppercase tracking-wide">
                   {store?.name || "RxSync Pharmacy"}
                 </h1>
+                <div className="text-gray-800 print:text-black mt-2 text-xs uppercase leading-relaxed">
+                  {store?.address && <p>{store.address}</p>}
+                  {store?.phone && <p>Phone : <span className="font-medium">{store.phone}</span></p>}
+                </div>
               </div>
-              <div className="text-neutral-500 text-sm space-y-1 leading-relaxed">
-                {store?.address && <p>{store.address}</p>}
-                {store?.gstin && <p>GSTIN: <span className="font-medium text-neutral-700">{store.gstin}</span></p>}
-                {store?.phone && <p>Tel: <span className="font-medium text-neutral-700">{store.phone}</span></p>}
+              <div className="mt-4 font-bold text-gray-900 text-sm">
+                GSTIN : {store?.gstin || "URP"}
+              </div>
+            </div>
+
+            {/* Buyer Info & Meta */}
+            <div className="w-[45%] flex flex-col">
+              {/* Buyer Details */}
+              <div className="p-3 flex-1">
+                <h2 className="font-bold text-gray-600 uppercase text-xs mb-1">Billed To</h2>
+                <div className="uppercase font-semibold text-gray-900 text-sm">
+                  {customer?.name || "Cash Customer"}
+                </div>
+                <div className="uppercase text-gray-700 mt-1">
+                  {customer?.address && <p>{customer.address}</p>}
+                  {customer?.phone && <p className="mt-1">Ph.No.: {customer.phone}</p>}
+                </div>
+              </div>
+
+              {/* Invoice Meta */}
+              <div className="flex border-t-[1.5px] border-black bg-gray-50 print:bg-transparent">
+                <div className="w-[45%] border-r-[1.5px] border-black flex items-center justify-center p-2">
+                  <h2 className="text-sm font-bold tracking-widest uppercase text-gray-800 text-center leading-tight">
+                    {invoiceTitle}
+                  </h2>
+                </div>
+                <div className="w-[55%] p-2 bg-white flex flex-col gap-1 text-xs">
+                  <div className="flex justify-between items-center">
+                    <span className="font-semibold text-gray-600">Invoice No:</span>
+                    <span className="font-bold text-gray-900">{sale.sale_number}</span>
+                  </div>
+                  <div className="flex justify-between items-center">
+                    <span className="font-semibold text-gray-600">Date:</span>
+                    <span className="font-medium">{formatDate(sale.sale_date)}</span>
+                  </div>
+                  <div className="flex justify-between items-center">
+                    <span className="font-semibold text-gray-600">Sales Man:</span>
+                    <span className="uppercase font-medium">ADMIN</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* --- ITEMS TABLE --- */}
+          {/* We use a min-height here to stretch the invoice body out. */}
+          <div className="flex-1 min-h-[400px] flex flex-col border-b-[1.5px] border-black relative z-0">
+            {/* Watermark */}
+            <div className="absolute inset-0 flex items-center justify-center -z-10 overflow-hidden pointer-events-none opacity-[0.03] print:opacity-[0.03]">
+              <span className="text-[120px] font-black uppercase rotate-[-35deg] tracking-widest whitespace-nowrap">
+                {store?.name || "RXSYNC"}
+              </span>
+            </div>
+
+            <table className="w-full text-center border-collapse h-full">
+              <thead className="bg-gray-100 print:bg-transparent font-semibold border-b-[1.5px] border-black text-[11px] text-gray-800 h-[30px]">
+                <tr>
+                  <th className="border-r border-black py-2 px-1 w-8">Sn.</th>
+                  <th className="border-r border-black py-2 px-1 w-12">MFG</th>
+                  <th className="border-r border-black py-2 px-1 w-14">HSN</th>
+                  <th className="border-r border-black py-2 px-2 text-left">PRODUCT NAME</th>
+                  <th className="border-r border-black py-2 px-1 w-10">Pack</th>
+                  <th className="border-r border-black py-2 px-1 w-10">Qty</th>
+                  <th className="border-r border-black py-2 px-1 w-10">Sch.</th>
+                  <th className="border-r border-black py-2 px-1 w-16">Batch</th>
+                  <th className="border-r border-black py-2 px-1 w-12">Exp.</th>
+                  <th className="border-r border-black py-2 px-1 w-14">MRP</th>
+                  <th className="border-r border-black py-2 px-1 w-14">RATE</th>
+                  <th className="border-r border-black py-2 px-1 w-12">Dis%</th>
+                  <th className="border-r border-black py-2 px-1 w-12">GST%</th>
+                  <th className="py-2 px-2 w-20 text-right">Amount</th>
+                </tr>
+              </thead>
+              <tbody className="align-top h-full">
+                {items.map((item, idx) => {
+                  const mfg = item.medicines?.company?.substring(0, 4).toUpperCase() || "";
+                  const expDate = item.medicine_batches?.expiry_date 
+                    ? new Date(item.medicine_batches.expiry_date) 
+                    : null;
+                  const expStr = expDate ? `${(expDate.getMonth() + 1).toString().padStart(2, '0')}/${expDate.getFullYear().toString().slice(-2)}` : "";
+
+                  return (
+                    // We don't want a bottom border for the very last item because it will be followed by the filler row.
+                    // Actually, if we don't have border-b, then items don't have horizontal lines between them. 
+                    // Usually B2B invoices don't have horizontal lines between items, just vertical lines! 
+                    // Let's remove the border-b entirely for all items, matching the standard formal look.
+                    <tr key={item.id}>
+                      <td className="border-r border-black py-1.5 px-1 text-gray-600">{idx + 1}.</td>
+                      <td className="border-r border-black py-1.5 px-1 font-medium">{mfg}</td>
+                      <td className="border-r border-black py-1.5 px-1 text-gray-600">{item.medicines?.hsn_code || ""}</td>
+                      <td className="border-r border-black py-1.5 px-2 text-left font-bold text-gray-900 truncate">
+                        {item.medicines?.name}
+                      </td>
+                      <td className="border-r border-black py-1.5 px-1">{item.medicines?.pack_size || 1}</td>
+                      <td className="border-r border-black py-1.5 px-1 font-semibold">{item.quantity}</td>
+                      <td className="border-r border-black py-1.5 px-1">{item.free_quantity > 0 ? item.free_quantity : ""}</td>
+                      <td className="border-r border-black py-1.5 px-1">{item.medicine_batches?.batch_no || ""}</td>
+                      <td className="border-r border-black py-1.5 px-1">{expStr}</td>
+                      <td className="border-r border-black py-1.5 px-1 text-right">{item.mrp.toFixed(2)}</td>
+                      <td className="border-r border-black py-1.5 px-1 text-right">{item.unit_price.toFixed(2)}</td>
+                      <td className="border-r border-black py-1.5 px-1">{item.discount_percent > 0 ? item.discount_percent.toFixed(2) : ""}</td>
+                      <td className="border-r border-black py-1.5 px-1">{item.gst_percent > 0 ? item.gst_percent.toFixed(2) : ""}</td>
+                      <td className="py-1.5 px-2 text-right font-bold text-gray-900">{item.line_total.toFixed(2)}</td>
+                    </tr>
+                  );
+                })}
+                {/* Filler row to stretch vertical lines to the bottom */}
+                <tr className="h-full">
+                  <td className="border-r border-black"></td>
+                  <td className="border-r border-black"></td>
+                  <td className="border-r border-black"></td>
+                  <td className="border-r border-black"></td>
+                  <td className="border-r border-black"></td>
+                  <td className="border-r border-black"></td>
+                  <td className="border-r border-black"></td>
+                  <td className="border-r border-black"></td>
+                  <td className="border-r border-black"></td>
+                  <td className="border-r border-black"></td>
+                  <td className="border-r border-black"></td>
+                  <td className="border-r border-black"></td>
+                  <td className="border-r border-black"></td>
+                  <td></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          {/* --- FOOTER TOTALS --- */}
+          <div className="flex border-b-[1.5px] border-black bg-white">
+            
+            {/* GST Summary Table */}
+            <div className="w-[65%] border-r-[1.5px] border-black flex flex-col justify-end">
+              <table className="w-full text-center border-collapse text-[11px]">
+                <thead className="border-t border-black font-semibold bg-gray-50 print:bg-transparent text-gray-700">
+                  <tr>
+                    <th className="border-r border-black p-1.5 text-left w-24">CLASS</th>
+                    <th className="border-r border-black p-1.5">TAXABLE VAL</th>
+                    <th className="border-r border-black p-1.5">CGST</th>
+                    <th className="p-1.5">SGST</th>
+                  </tr>
+                </thead>
+                <tbody className="border-t border-black text-gray-800">
+                  {gstSummary.map(row => (
+                    <tr key={row.rate}>
+                      <td className="border-r border-black p-1.5 text-left font-medium">GST {row.rate.toFixed(2)}%</td>
+                      <td className="border-r border-black p-1.5 text-right">{row.taxableValue.toFixed(2)}</td>
+                      <td className="border-r border-black p-1.5 text-right">{row.cgst.toFixed(2)}</td>
+                      <td className="p-1.5 text-right">{row.sgst.toFixed(2)}</td>
+                    </tr>
+                  ))}
+                  {gstSummary.length === 0 && (
+                    <tr>
+                      <td className="border-r border-black p-1.5 text-left text-gray-400 italic">No Tax Applied</td>
+                      <td className="border-r border-black p-1.5 text-right">0.00</td>
+                      <td className="border-r border-black p-1.5 text-right">0.00</td>
+                      <td className="p-1.5 text-right">0.00</td>
+                    </tr>
+                  )}
+                </tbody>
+                <tfoot className="border-t border-black font-bold text-gray-900 bg-gray-50 print:bg-transparent">
+                  <tr>
+                    <td className="border-r border-black p-1.5 text-left">TOTAL</td>
+                    <td className="border-r border-black p-1.5 text-right">
+                      {gstSummary.reduce((acc, val) => acc + val.taxableValue, 0).toFixed(2)}
+                    </td>
+                    <td className="border-r border-black p-1.5 text-right">
+                      {gstSummary.reduce((acc, val) => acc + val.cgst, 0).toFixed(2)}
+                    </td>
+                    <td className="p-1.5 text-right">
+                      {gstSummary.reduce((acc, val) => acc + val.sgst, 0).toFixed(2)}
+                    </td>
+                  </tr>
+                </tfoot>
+              </table>
+            </div>
+
+            {/* Grand Totals */}
+            <div className="w-[35%] bg-white">
+              <table className="w-full border-collapse h-full text-xs">
+                <tbody>
+                  <tr>
+                    <td className="p-1.5 pl-3 font-semibold text-gray-700">SUB TOTAL</td>
+                    <td className="p-1.5 text-right pr-3 font-medium">{sale.subtotal.toFixed(2)}</td>
+                  </tr>
+                  <tr>
+                    <td className="p-1.5 pl-3 font-semibold text-gray-700">Discount</td>
+                    <td className="p-1.5 text-right pr-3 font-medium">{sale.discount_amount.toFixed(2)}</td>
+                  </tr>
+                  <tr>
+                    <td className="p-1.5 pl-3 font-semibold text-gray-700">CGST</td>
+                    <td className="p-1.5 text-right pr-3 font-medium">{sale.cgst_amount.toFixed(2)}</td>
+                  </tr>
+                  <tr>
+                    <td className="p-1.5 pl-3 font-semibold text-gray-700">SGST</td>
+                    <td className="p-1.5 text-right pr-3 font-medium">{sale.sgst_amount.toFixed(2)}</td>
+                  </tr>
+                  <tr className="border-t-[1.5px] border-black text-sm bg-gray-50 print:bg-transparent">
+                    <td className="p-2 pl-3 font-black text-gray-900 tracking-wide">GRAND TOTAL</td>
+                    <td className="p-2 text-right pr-3 font-black text-gray-900">{sale.total.toFixed(2)}</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          {/* --- VERY BOTTOM INFO --- */}
+          <div className="flex min-h-[100px] bg-white">
+            
+            {/* Terms & Bank */}
+            <div className="w-[65%] border-r-[1.5px] border-black p-3 flex flex-col justify-between">
+              <div>
+                <span className="text-gray-600 font-semibold mr-1">Amount in Words:</span>
+                <span className="font-bold text-gray-900">{numberToWords(sale.total)}</span>
+              </div>
+              <div className="flex gap-6 mt-4">
+                <div className="w-1/2">
+                  <h4 className="font-bold text-[10px] text-gray-500 uppercase tracking-wider mb-1">Terms & Conditions</h4>
+                  <p className="text-[10px] leading-relaxed text-gray-700 whitespace-pre-wrap">{termsText}</p>
+                </div>
+                <div className="w-1/2">
+                  <h4 className="font-bold text-[10px] text-gray-500 uppercase tracking-wider mb-1">Bank Details</h4>
+                  <p className="text-[10px] leading-relaxed text-gray-700 whitespace-pre-wrap font-medium">
+                    {store?.bank_details || "No Bank Details Provided"}
+                  </p>
+                </div>
               </div>
             </div>
             
-            <div className="text-right">
-              <h2 className="text-4xl font-black uppercase tracking-widest text-neutral-200 print:text-neutral-300 mb-2">{invoiceTitle}</h2>
-              <p className="text-lg font-semibold text-neutral-800">#{sale.sale_number}</p>
-            </div>
-          </header>
-
-          {/* Info Grid (Billed To & Details) */}
-          <div className="grid grid-cols-2 gap-8 mb-12">
-            <div className="bg-neutral-50 rounded-2xl p-6 border border-neutral-100 print:bg-neutral-50/50 print:border-neutral-200">
-              <h3 className="text-xs font-bold text-neutral-400 uppercase tracking-wider mb-4">Billed To</h3>
-              {customer ? (
-                <div className="text-sm text-neutral-600 leading-relaxed space-y-1">
-                  <p className="font-bold text-base text-neutral-900 mb-2">{customer.name}</p>
-                  {customer.address && <p className="whitespace-pre-wrap">{customer.address}</p>}
-                  {customer.phone && <p className="pt-2">Tel: <span className="font-medium text-neutral-800">{customer.phone}</span></p>}
-                </div>
-              ) : (
-                <div className="text-sm text-neutral-600">
-                  <p className="font-bold text-base text-neutral-900">Walk-in Customer</p>
-                </div>
-              )}
-            </div>
-
-            <div className="bg-neutral-50 rounded-2xl p-6 border border-neutral-100 print:bg-neutral-50/50 print:border-neutral-200">
-              <h3 className="text-xs font-bold text-neutral-400 uppercase tracking-wider mb-4">Invoice Details</h3>
-              <table className="w-full text-sm">
-                <tbody className="divide-y divide-neutral-200/60">
-                  <tr>
-                    <td className="py-2 text-neutral-500">Issue Date</td>
-                    <td className="py-2 text-right font-medium text-neutral-900">{formatDate(sale.sale_date)}</td>
-                  </tr>
-                  <tr>
-                    <td className="py-2 text-neutral-500">Payment Mode</td>
-                    <td className="py-2 text-right font-medium text-neutral-900 capitalize">{sale.payment_mode}</td>
-                  </tr>
-                  <tr>
-                    <td className="py-2 text-neutral-500">Total Items</td>
-                    <td className="py-2 text-right font-medium text-neutral-900">{items.length}</td>
-                  </tr>
-                </tbody>
-              </table>
-            </div>
-          </div>
-
-          {/* Items Table */}
-          <div className="mb-8 flex-1">
-            <div className="rounded-2xl border border-neutral-200 overflow-hidden">
-              <table className="w-full text-sm text-left">
-                <thead className="bg-neutral-100/80 text-neutral-600 print:bg-neutral-100" style={{ WebkitPrintColorAdjust: 'exact', printColorAdjust: 'exact' }}>
-                  <tr>
-                    <th className="px-6 py-4 font-semibold text-xs uppercase tracking-wider w-16 text-center">#</th>
-                    <th className="px-6 py-4 font-semibold text-xs uppercase tracking-wider">Item Description</th>
-                    <th className="px-6 py-4 font-semibold text-xs uppercase tracking-wider text-right">MRP</th>
-                    <th className="px-6 py-4 font-semibold text-xs uppercase tracking-wider text-center">Qty</th>
-                    <th className="px-6 py-4 font-semibold text-xs uppercase tracking-wider text-center">Free</th>
-                    <th className="px-6 py-4 font-semibold text-xs uppercase tracking-wider text-center">Dis%</th>
-                    <th className="px-6 py-4 font-semibold text-xs uppercase tracking-wider text-right">Rate</th>
-                    <th className="px-6 py-4 font-semibold text-xs uppercase tracking-wider text-right">Total</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-neutral-200 bg-white">
-                  {items.map((item, idx) => (
-                    <tr key={item.id} className="hover:bg-neutral-50/50 transition-colors">
-                      <td className="px-6 py-4 text-center text-neutral-500 font-medium">{idx + 1}</td>
-                      <td className="px-6 py-4">
-                        <p className="font-bold text-neutral-900">{item.medicines?.name}</p>
-                        {item.medicines?.hsn_code && <p className="text-xs text-neutral-400 mt-1">HSN: {item.medicines.hsn_code}</p>}
-                      </td>
-                      <td className="px-6 py-4 text-right text-neutral-600 font-medium">{formatCurrency(item.mrp)}</td>
-                      <td className="px-6 py-4 text-center">
-                        <span className="inline-flex items-center justify-center bg-neutral-100 text-neutral-700 font-semibold h-7 px-3 rounded-full text-xs">
-                          {item.quantity}
-                        </span>
-                      </td>
-                      <td className="px-6 py-4 text-center text-neutral-600 font-medium">{item.free_quantity}</td>
-                      <td className="px-6 py-4 text-center text-neutral-600 font-medium">{item.discount_percent}%</td>
-                      <td className="px-6 py-4 text-right text-neutral-600 font-medium">{formatCurrency(item.unit_price)}</td>
-                      <td className="px-6 py-4 text-right font-bold text-neutral-900">{formatCurrency(item.quantity * item.unit_price * (1 - item.discount_percent / 100))}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-
-            {/* Totals Section */}
-            <div className="mt-8 flex justify-end">
-              <div className="w-80">
-                <div className="space-y-3 text-sm text-neutral-600 px-2 mb-4">
-                  <div className="flex justify-between items-center">
-                    <span>Taxable Value</span>
-                    <span className="font-medium text-neutral-900">{formatCurrency(sale.subtotal)}</span>
-                  </div>
-                  {sale.discount_amount > 0 && (
-                    <div className="flex justify-between items-center text-emerald-600">
-                      <span>Discount</span>
-                      <span className="font-medium">-{formatCurrency(sale.discount_amount)}</span>
-                    </div>
+            {/* Signatures */}
+            <div className="w-[35%] flex">
+              <div className="w-1/2 border-r-[1px] border-gray-300 p-2 flex flex-col justify-end items-center text-[10px] text-gray-500 font-medium">
+                Receiver Signature
+              </div>
+              <div className="w-1/2 p-2 flex flex-col justify-between items-center text-[10px]">
+                <div className="font-bold text-gray-800 text-center uppercase">For {store?.name || "RXSYNC"}</div>
+                <div className="h-12 w-24 flex items-end justify-center">
+                  {store?.signature_url ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={store.signature_url} alt="Signature" className="h-full w-full object-contain mix-blend-multiply opacity-90" />
+                  ) : (
+                    <span className="text-gray-400 italic">Authorized Signatory</span>
                   )}
-                  <div className="flex justify-between items-center">
-                    <span>CGST</span>
-                    <span className="font-medium text-neutral-900">{formatCurrency(sale.cgst_amount)}</span>
-                  </div>
-                  <div className="flex justify-between items-center">
-                    <span>SGST</span>
-                    <span className="font-medium text-neutral-900">{formatCurrency(sale.sgst_amount)}</span>
-                  </div>
-                </div>
-                
-                <div className="rounded-2xl bg-neutral-900 text-white p-6 shadow-md print:bg-black print:text-white" style={{ WebkitPrintColorAdjust: 'exact', printColorAdjust: 'exact' }}>
-                  <div className="flex justify-between items-end">
-                    <span className="text-sm font-medium text-neutral-300">Total Amount</span>
-                    <span className="text-3xl font-bold tracking-tight">{formatCurrency(sale.total)}</span>
-                  </div>
                 </div>
               </div>
             </div>
-          </div>
 
-          {/* Footer content */}
-          <div className="mt-12 flex justify-between items-end pt-8 border-t border-neutral-100">
-            <div className="w-1/2 pr-4 space-y-6">
-              {store?.bank_details && (
-                <div>
-                  <h4 className="text-xs font-bold text-neutral-400 uppercase tracking-wider mb-2">Payment Information</h4>
-                  <p className="text-sm font-medium text-neutral-800 leading-relaxed whitespace-pre-wrap">
-                    {store.bank_details}
-                  </p>
-                </div>
-              )}
-              <div>
-                <h4 className="text-xs font-bold text-neutral-400 uppercase tracking-wider mb-2">Terms & Notes</h4>
-                <p className="text-xs text-neutral-500 leading-relaxed max-w-sm">
-                  {invoiceNotes}
-                </p>
-              </div>
-            </div>
-            <div className="w-1/3 text-center flex flex-col items-center">
-              {store?.signature_url && (
-                <div className="h-20 mb-3 flex items-end justify-center">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={store.signature_url} alt="Authorized Signature" className="max-h-full max-w-full object-contain mix-blend-multiply opacity-90" />
-                </div>
-              )}
-              <div className="border-t-2 border-neutral-200 w-full pt-3 mt-auto">
-                <p className="text-xs font-bold text-neutral-500 uppercase tracking-widest">Authorized Signature</p>
-              </div>
-            </div>
           </div>
+          
         </div>
         
-        {/* Very bottom footer */}
-        <div className="bg-neutral-50 px-12 py-6 flex justify-between items-center text-xs text-neutral-400 print:bg-white print:border-t print:border-neutral-100">
-          <p className="font-semibold text-neutral-600">{footerText}</p>
-          <p className="flex items-center gap-1 font-medium">Generated securely by <span className="text-neutral-900 font-bold">RxSync</span></p>
+        {/* Absolute bottom footer */}
+        <div className="text-center text-[10px] text-gray-500 py-2 print:py-1">
+          {footerText} <span className="mx-1">•</span> Generated securely by <span className="font-bold">RxSync</span>
         </div>
 
       </div>
     </div>
+    </>
   );
 }

@@ -18,7 +18,8 @@ export async function signIn(
   _prevState: SignInState,
   formData: FormData,
 ): Promise<SignInState> {
-  const fields = Object.fromEntries(formData.entries());
+  const rawFields = Object.fromEntries(formData.entries());
+  const fields = Object.fromEntries(Object.entries(rawFields).filter(([k]) => !k.startsWith("$")));
   const parsed = signInSchema.safeParse({
     email: formData.get("email"),
     password: formData.get("password"),

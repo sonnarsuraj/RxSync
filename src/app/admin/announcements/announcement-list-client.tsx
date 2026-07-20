@@ -52,7 +52,7 @@ export function AnnouncementListClient({ announcements }: { announcements: any[]
               <p className="text-sm text-muted-foreground line-clamp-1">{a.message}</p>
             </TableCell>
             <TableCell className="text-muted-foreground">
-              {format(new Date(a.created_at), "MMM d, yyyy")}
+              {format(new Date(a.created_at), "dd/MM/yy")}
             </TableCell>
             <TableCell className="text-right pr-4">
               <Switch

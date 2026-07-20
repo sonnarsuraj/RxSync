@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { getTranslations } from "next-intl/server";
 import { Truck } from "lucide-react";
 import { SupplierFormDialog } from "./supplier-form-dialog";
@@ -15,7 +16,7 @@ import {
 } from "@/components/ui/table";
 import { getCurrentProfile, canEditInventory } from "@/lib/auth/get-profile";
 import { createClient } from "@/lib/supabase/server";
-import { formatOptionalText } from "@/lib/utils";
+import { cn, formatCurrency, formatOptionalText } from "@/lib/utils";
 
 export default async function SuppliersPage() {
   const t = await getTranslations("Suppliers");
@@ -25,7 +26,7 @@ export default async function SuppliersPage() {
   const supabase = await createClient();
   const { data: suppliers } = await supabase
     .from("suppliers")
-    .select("id, name, contact_person, phone, gst_no, address")
+    .select("id, name, contact_person, phone, gst_no, address, payable_balance")
     .order("name");
 
   return (
@@ -49,16 +50,29 @@ export default async function SuppliersPage() {
                   <TableHead>{t("contactPerson")}</TableHead>
                   <TableHead>{t("phone")}</TableHead>
                   <TableHead>{t("gstNo")}</TableHead>
+                  <TableHead className="text-right">{t("outstandingBalance")}</TableHead>
                   {canEdit ? <TableHead className="sticky right-0 bg-card" /> : null}
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {suppliers.map((supplier) => (
                   <TableRow key={supplier.id}>
-                    <TableCell className="font-medium">{supplier.name}</TableCell>
+                    <TableCell className="font-medium">
+                      <Link href={`/dashboard/suppliers/${supplier.id}`} className="hover:underline">
+                        {supplier.name}
+                      </Link>
+                    </TableCell>
                     <TableCell>{formatOptionalText(supplier.contact_person)}</TableCell>
                     <TableCell>{formatOptionalText(supplier.phone)}</TableCell>
                     <TableCell>{formatOptionalText(supplier.gst_no)}</TableCell>
+                    <TableCell
+                      className={cn(
+                        "text-right font-semibold",
+                        supplier.payable_balance > 0 ? "text-warning" : "text-muted-foreground",
+                      )}
+                    >
+                      {formatCurrency(supplier.payable_balance)}
+                    </TableCell>
                     {canEdit ? (
                       <TableCell className="sticky right-0 bg-card">
                         <SupplierRowActions supplier={supplier} />

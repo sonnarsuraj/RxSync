@@ -48,7 +48,7 @@ export function RecordPaymentDialog({
             <Label htmlFor="amount">{t("amount")}</Label>
             <Input
               id="amount"
-              name="amount" defaultValue={state.fields?.amount ?? ""}
+              name="amount" defaultValue={""}
               type="number"
               inputMode="decimal"
               min="0.01"
@@ -58,7 +58,7 @@ export function RecordPaymentDialog({
           </div>
           <div className="flex flex-col gap-2">
             <Label htmlFor="note">{t("note")}</Label>
-            <Input id="note" name="note" defaultValue={state.fields?.note ?? ""} autoComplete="off" />
+            <Input id="note" name="note" defaultValue={""} autoComplete="off" />
           </div>
 
           {state.error ? (

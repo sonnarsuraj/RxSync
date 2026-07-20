@@ -5,11 +5,13 @@ import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { firstZodErrorCode } from "@/lib/validators";
 
-function revalidateStockAffectedPaths() {
+function revalidateStockAffectedPaths(supplierId?: number) {
   revalidatePath("/dashboard/purchases");
   revalidatePath("/dashboard/inventory");
   revalidatePath("/dashboard/reports");
+  revalidatePath("/dashboard/suppliers");
   revalidatePath("/dashboard");
+  if (supplierId) revalidatePath(`/dashboard/suppliers/${supplierId}`);
 }
 
 const purchaseItemSchema = z.object({
@@ -27,6 +29,7 @@ const purchaseItemSchema = z.object({
   discountPercent: z.number().min(0).max(100).default(0),
   schemePercent: z.number().min(0).max(100).default(0),
   unitCost: z.number().min(0),
+  gstPercent: z.number().min(0).max(100).default(0),
 });
 
 const purchaseSchema = z.object({
@@ -34,6 +37,8 @@ const purchaseSchema = z.object({
   invoiceNumber: z.string().trim().optional(),
   purchaseDate: z.string().min(1),
   items: z.array(purchaseItemSchema).min(1),
+  // null/undefined = "paid in full" (the RPC defaults to the computed total).
+  amountPaid: z.number().min(0).nullable().optional(),
 });
 
 // Unlike purchaseItemSchema, this doesn't reject an expiry date already in
@@ -50,6 +55,7 @@ const updatePurchaseItemSchema = z.object({
   discountPercent: z.number().min(0).max(100).default(0),
   schemePercent: z.number().min(0).max(100).default(0),
   unitCost: z.number().min(0),
+  gstPercent: z.number().min(0).max(100).default(0),
 });
 
 const updatePurchaseSchema = z.object({
@@ -58,6 +64,7 @@ const updatePurchaseSchema = z.object({
   invoiceNumber: z.string().trim().optional(),
   purchaseDate: z.string().min(1),
   items: z.array(updatePurchaseItemSchema).min(1),
+  amountPaid: z.number().min(0).nullable().optional(),
 });
 
 export type CreatePurchaseInput = z.infer<typeof purchaseSchema>;
@@ -72,7 +79,7 @@ export async function createPurchase(
 ): Promise<CreatePurchaseResult> {
   const parsed = purchaseSchema.safeParse(input);
   if (!parsed.success) return { error: firstZodErrorCode(parsed.error) };
-  const { supplierId, invoiceNumber, purchaseDate, items } = parsed.data;
+  const { supplierId, invoiceNumber, purchaseDate, items, amountPaid } = parsed.data;
 
   const supabase = await createClient();
   const {
@@ -83,20 +90,22 @@ export async function createPurchase(
   const { data: profile } = await supabase.from("profiles").select("store_id").eq("id", user.id).single();
   if (!profile?.store_id) return { error: "notAuthorized" };
 
-  const total = items.reduce((sum, item) => sum + item.quantity * item.unitCost, 0);
-
   const { data: purchaseId, error } = await supabase.rpc("create_purchase", {
     p_store_id: profile.store_id,
     p_supplier_id: supplierId,
     p_invoice_number: invoiceNumber || null,
     p_purchase_date: purchaseDate,
     p_items: items,
-    p_total: total
+    p_amount_paid: amountPaid ?? null,
   });
 
-  if (error || !purchaseId) return { error: "saveFailed" };
+  if (error) {
+    if (error.message.includes("amount paid cannot exceed")) return { error: "amountPaidExceedsTotal" };
+    return { error: "saveFailed" };
+  }
+  if (!purchaseId) return { error: "saveFailed" };
 
-  revalidateStockAffectedPaths();
+  revalidateStockAffectedPaths(supplierId);
   return { purchaseId: purchaseId as number };
 }
 
@@ -105,7 +114,7 @@ export async function updatePurchase(
 ): Promise<UpdatePurchaseResult> {
   const parsed = updatePurchaseSchema.safeParse(input);
   if (!parsed.success) return { error: firstZodErrorCode(parsed.error) };
-  const { purchaseId, supplierId, invoiceNumber, purchaseDate, items } = parsed.data;
+  const { purchaseId, supplierId, invoiceNumber, purchaseDate, items, amountPaid } = parsed.data;
 
   const supabase = await createClient();
   const {
@@ -116,8 +125,6 @@ export async function updatePurchase(
   const { data: profile } = await supabase.from("profiles").select("store_id").eq("id", user.id).single();
   if (!profile?.store_id) return { error: "notAuthorized" };
 
-  const total = items.reduce((sum, item) => sum + item.quantity * item.unitCost, 0);
-
   const { error } = await supabase.rpc("update_purchase", {
     p_purchase_id: purchaseId,
     p_store_id: profile.store_id,
@@ -125,7 +132,7 @@ export async function updatePurchase(
     p_invoice_number: invoiceNumber || null,
     p_purchase_date: purchaseDate,
     p_items: items,
-    p_total: total
+    p_amount_paid: amountPaid ?? null,
   });
 
   if (error) {
@@ -133,10 +140,11 @@ export async function updatePurchase(
       const medicineName = error.message.split(":")[1];
       return { error: "stockAlreadySold", medicineName };
     }
+    if (error.message.includes("amount paid cannot exceed")) return { error: "amountPaidExceedsTotal" };
     return { error: "saveFailed" };
   }
 
-  revalidateStockAffectedPaths();
+  revalidateStockAffectedPaths(supplierId);
   return {};
 }
 
@@ -152,6 +160,8 @@ export async function deletePurchase(
   const { data: profile } = await supabase.from("profiles").select("store_id").eq("id", user.id).single();
   if (!profile?.store_id) return { error: "notAuthorized" };
 
+  const { data: purchase } = await supabase.from("purchases").select("supplier_id").eq("id", purchaseId).single();
+
   const { error } = await supabase.rpc("delete_purchase", {
     p_purchase_id: purchaseId,
     p_store_id: profile.store_id
@@ -165,6 +175,6 @@ export async function deletePurchase(
     return { error: "saveFailed" };
   }
 
-  revalidateStockAffectedPaths();
+  revalidateStockAffectedPaths(purchase?.supplier_id);
   return {};
 }

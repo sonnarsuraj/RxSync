@@ -28,7 +28,8 @@ export async function updateStore(
   _prevState: UpdateStoreState,
   formData: FormData,
 ): Promise<UpdateStoreState> {
-  const fields = Object.fromEntries(formData.entries());
+  const rawFields = Object.fromEntries(formData.entries());
+  const fields = Object.fromEntries(Object.entries(rawFields).filter(([k]) => !k.startsWith("$")));
   const supabase = await createClient();
   const {
     data: { user },
@@ -108,7 +109,8 @@ export async function updateStoreOwnerPassword(
   _prevState: ResetPasswordState,
   formData: FormData,
 ): Promise<ResetPasswordState> {
-  const fields = Object.fromEntries(formData.entries());
+  const rawFields = Object.fromEntries(formData.entries());
+  const fields = Object.fromEntries(Object.entries(rawFields).filter(([k]) => !k.startsWith("$")));
   const supabase = await createClient();
   const {
     data: { user },

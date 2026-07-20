@@ -24,8 +24,13 @@ import { formatCurrency } from "@/lib/utils";
 const NEW_MEDICINE_VALUE = "__new__";
 const NEW_SUPPLIER_VALUE = "__new__";
 
+// The only GST slabs that apply to medical products under the current
+// (post 22-Sept-2025) GST rate card — a free-number field let real typos
+// like 10%/12% (the old, now-abolished slab) into purchase records.
+const GST_SLABS = ["0", "5", "18"];
+
 type Supplier = { id: number; name: string };
-type Medicine = { id: number; name: string; unit_label: string };
+type Medicine = { id: number; name: string; unit_label: string; gst_percent: number };
 
 type LineItem = {
   key: string;
@@ -38,6 +43,7 @@ type LineItem = {
   discountPercent: string;
   schemePercent: string;
   unitCost: string;
+  gstPercent: string;
 };
 
 function emptyItem(): LineItem {
@@ -52,6 +58,7 @@ function emptyItem(): LineItem {
     discountPercent: "",
     schemePercent: "",
     unitCost: "",
+    gstPercent: "",
   };
 }
 
@@ -61,6 +68,13 @@ export type EditingPurchase = {
   invoiceNumber: string;
   purchaseDate: string;
   items: LineItem[];
+  amountPaid: string;
+};
+
+const getLocalToday = () => {
+  const d = new Date();
+  d.setMinutes(d.getMinutes() - d.getTimezoneOffset());
+  return d.toISOString().slice(0, 10);
 };
 
 export function NewPurchaseForm({
@@ -78,9 +92,13 @@ export function NewPurchaseForm({
   const [supplierId, setSupplierId] = useState(editingPurchase?.supplierId ?? "");
   const [invoiceNumber, setInvoiceNumber] = useState(editingPurchase?.invoiceNumber ?? "");
   const [purchaseDate, setPurchaseDate] = useState(
-    editingPurchase?.purchaseDate ?? new Date().toISOString().slice(0, 10),
+    editingPurchase?.purchaseDate ?? getLocalToday(),
   );
   const [items, setItems] = useState<LineItem[]>(editingPurchase?.items ?? [emptyItem()]);
+  const [amountPaid, setAmountPaid] = useState(editingPurchase?.amountPaid ?? "");
+  // When editing, the persisted amount_paid should show as-is (not silently
+  // reset to the live total) until the user actually changes it.
+  const [amountPaidTouched, setAmountPaidTouched] = useState(!!editingPurchase);
   const [isPending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const [medicineList, setMedicineList] = useState(medicines);
@@ -88,10 +106,13 @@ export function NewPurchaseForm({
   const [supplierList, setSupplierList] = useState(suppliers);
   const [addSupplierOpen, setAddSupplierOpen] = useState(false);
 
-  function handleMedicineCreated(medicine: { id: number; name: string; unit_label: string }) {
+  function handleMedicineCreated(medicine: Medicine) {
     setMedicineList((prev) => [...prev, medicine].sort((a, b) => a.name.localeCompare(b.name)));
     if (addMedicineForKey) {
-      updateItem(addMedicineForKey, { medicineId: String(medicine.id) });
+      updateItem(addMedicineForKey, {
+        medicineId: String(medicine.id),
+        gstPercent: String(medicine.gst_percent),
+      });
     }
     setAddMedicineForKey(null);
   }
@@ -114,12 +135,26 @@ export function NewPurchaseForm({
     return medicineList.find((medicine) => String(medicine.id) === medicineId)?.unit_label;
   }
 
-  const total = items.reduce((sum, item) => {
+  // Unit cost is treated as GST-inclusive, same reverse calc as Billing.
+  let subtotal = 0; // Taxable value
+  let gstTotal = 0;
+  let total = 0;
+  for (const item of items) {
     const qty = Number(item.quantity) || 0;
     const cost = Number(item.unitCost) || 0;
     const discount = Number(item.discountPercent) || 0;
-    return sum + qty * cost * (1 - discount / 100);
-  }, 0);
+    const gstPercent = Number(item.gstPercent) || 0;
+
+    const lineInclusive = qty * cost * (1 - discount / 100);
+    const lineTaxable = lineInclusive / (1 + gstPercent / 100);
+
+    total += lineInclusive;
+    subtotal += lineTaxable;
+    gstTotal += lineInclusive - lineTaxable;
+  }
+
+  const effectiveAmountPaid = amountPaidTouched ? Number(amountPaid) || 0 : total;
+  const outstanding = Math.max(0, total - effectiveAmountPaid);
 
   function handleSubmit(event: React.FormEvent) {
     event.preventDefault();
@@ -140,6 +175,7 @@ export function NewPurchaseForm({
       discountPercent: Number(item.discountPercent) || 0,
       schemePercent: Number(item.schemePercent) || 0,
       unitCost: Number(item.unitCost),
+      gstPercent: Number(item.gstPercent) || 0,
     }));
 
     if (
@@ -160,11 +196,18 @@ export function NewPurchaseForm({
 
     // An existing line's batch may have legitimately expired since the
     // purchase was first recorded — only block genuinely new expiry dates.
-    const today = new Date().toISOString().slice(0, 10);
+    const today = getLocalToday();
     if (!editingPurchase && parsedItems.some((item) => item.expiryDate < today)) {
       setError("errorExpiredBatch");
       return;
     }
+
+    if (amountPaidTouched && effectiveAmountPaid > total) {
+      setError("errorAmountPaidExceedsTotal");
+      return;
+    }
+
+    const parsedAmountPaid = amountPaidTouched ? effectiveAmountPaid : null;
 
     startTransition(async () => {
       const result = editingPurchase
@@ -174,12 +217,14 @@ export function NewPurchaseForm({
             invoiceNumber: invoiceNumber.trim(),
             purchaseDate,
             items: parsedItems,
+            amountPaid: parsedAmountPaid,
           })
         : await createPurchase({
             supplierId: Number(supplierId),
             invoiceNumber: invoiceNumber.trim(),
             purchaseDate,
             items: parsedItems,
+            amountPaid: parsedAmountPaid,
           });
 
       if (result.error) {
@@ -191,6 +236,8 @@ export function NewPurchaseForm({
               ? t("errorStockAlreadySoldNamed", { medicine: result.medicineName })
               : t("errorStockAlreadySold"),
           );
+        } else if (result.error === "amountPaidExceedsTotal") {
+          toast.error(t("errorAmountPaidExceedsTotal"));
         } else {
           toast.error(t("errorSaveFailed"));
         }
@@ -268,7 +315,7 @@ export function NewPurchaseForm({
           {items.map((item) => (
             <div
               key={item.key}
-              className="grid grid-cols-1 items-end gap-3 rounded-lg border border-border bg-muted/40 p-3 sm:grid-cols-2 md:grid-cols-5"
+              className="grid grid-cols-1 items-end gap-3 rounded-lg border border-border bg-muted/40 p-3 sm:grid-cols-2 md:grid-cols-6"
             >
               <div className="flex flex-col gap-1 sm:col-span-2">
                 <Label className="text-xs">{t("medicine")}</Label>
@@ -279,7 +326,13 @@ export function NewPurchaseForm({
                       setAddMedicineForKey(item.key);
                       return;
                     }
-                    updateItem(item.key, { medicineId: value ?? "" });
+                    const selected = medicineList.find((m) => String(m.id) === value);
+                    updateItem(item.key, {
+                      medicineId: value ?? "",
+                      // Pre-fill from the medicine's catalog rate; still editable below
+                      // in case this specific invoice states a different rate.
+                      gstPercent: selected ? String(selected.gst_percent) : item.gstPercent,
+                    });
                   }}
                 >
                   <SelectTrigger>
@@ -318,7 +371,7 @@ export function NewPurchaseForm({
                 <Label className="text-xs">{t("expiryDate")}</Label>
                 <Input
                   type="date"
-                  min={editingPurchase ? undefined : new Date().toISOString().slice(0, 10)}
+                  min={editingPurchase ? undefined : getLocalToday()}
                   value={item.expiryDate}
                   required
                   onChange={(event) => updateItem(item.key, { expiryDate: event.target.value })}
@@ -334,6 +387,27 @@ export function NewPurchaseForm({
                   value={item.mrp}
                   onChange={(event) => updateItem(item.key, { mrp: event.target.value })}
                 />
+              </div>
+
+              <div className="flex flex-col gap-1">
+                <Label className="text-xs">GST %</Label>
+                <Select
+                  value={item.gstPercent}
+                  onValueChange={(value) => updateItem(item.key, { gstPercent: value ?? "" })}
+                >
+                  <SelectTrigger>
+                    <SelectValue placeholder="GST %">
+                      {(value: string | null) => (value ? `${value}%` : "GST %")}
+                    </SelectValue>
+                  </SelectTrigger>
+                  <SelectContent>
+                    {GST_SLABS.map((slab) => (
+                      <SelectItem key={slab} value={slab}>
+                        {slab}%
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
               </div>
 
               <div className="flex flex-col gap-1">
@@ -415,7 +489,7 @@ export function NewPurchaseForm({
                 </Button>
               </div>
 
-              <div className="flex flex-col gap-1 sm:col-span-2 md:col-span-5 md:items-end">
+              <div className="flex flex-col gap-1 sm:col-span-2 md:col-span-6 md:items-end">
                 <span className="text-xs text-muted-foreground">{t("lineTotal")}</span>
                 <span className="text-sm font-medium">
                   {formatCurrency(
@@ -444,10 +518,44 @@ export function NewPurchaseForm({
           </p>
         ) : null}
 
-        <div className="flex items-center justify-between border-t border-border pt-4">
-          <div className="font-heading text-lg font-bold">
-            {t("total")}: {formatCurrency(total)}
+        <div className="flex flex-col gap-4 border-t border-border pt-4 sm:flex-row sm:items-end sm:justify-between">
+          <div className="flex flex-col gap-1 text-sm">
+            <div className="flex justify-between gap-6 text-muted-foreground">
+              <span>{t("subtotal")}</span>
+              <span>{formatCurrency(subtotal)}</span>
+            </div>
+            <div className="flex justify-between gap-6 text-muted-foreground">
+              <span>{t("gst")}</span>
+              <span>{formatCurrency(gstTotal)}</span>
+            </div>
+            <div className="font-heading text-lg font-bold">
+              {t("total")}: {formatCurrency(total)}
+            </div>
           </div>
+
+          <div className="flex flex-col gap-2 sm:w-56">
+            <Label htmlFor="amountPaid" className="text-xs">
+              {t("amountPaid")}
+            </Label>
+            <Input
+              id="amountPaid"
+              type="number"
+              min="0"
+              step="0.01"
+              inputMode="decimal"
+              value={amountPaidTouched ? amountPaid : total.toFixed(2)}
+              onChange={(event) => {
+                setAmountPaidTouched(true);
+                setAmountPaid(event.target.value);
+              }}
+            />
+            {outstanding > 0 ? (
+              <p className="text-xs font-medium text-warning">
+                {t("outstandingToStockist")}: {formatCurrency(outstanding)}
+              </p>
+            ) : null}
+          </div>
+
           <Button type="submit" disabled={isPending}>
             {isPending
               ? tCommon("loading")

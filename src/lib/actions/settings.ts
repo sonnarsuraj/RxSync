@@ -17,7 +17,8 @@ export async function updateProfile(
   _prevState: ProfileFormState,
   formData: FormData,
 ): Promise<ProfileFormState> {
-  const fields = Object.fromEntries(formData.entries());
+  const rawFields = Object.fromEntries(formData.entries());
+  const fields = Object.fromEntries(Object.entries(rawFields).filter(([k]) => !k.startsWith("$")));
   const parsed = profileSchema.safeParse({
     fullName: formData.get("fullName"),
     phone: formData.get("phone") || undefined,
@@ -60,7 +61,8 @@ export async function updatePassword(
   _prevState: PasswordFormState,
   formData: FormData,
 ): Promise<PasswordFormState> {
-  const fields = Object.fromEntries(formData.entries());
+  const rawFields = Object.fromEntries(formData.entries());
+  const fields = Object.fromEntries(Object.entries(rawFields).filter(([k]) => !k.startsWith("$")));
   const parsed = passwordSchema.safeParse({
     newPassword: formData.get("newPassword"),
     confirmPassword: formData.get("confirmPassword"),
@@ -99,7 +101,8 @@ export async function updateStoreDetails(
   _prevState: StoreDetailsFormState,
   formData: FormData,
 ): Promise<StoreDetailsFormState> {
-  const fields = Object.fromEntries(formData.entries());
+  const rawFields = Object.fromEntries(formData.entries());
+  const fields = Object.fromEntries(Object.entries(rawFields).filter(([k]) => !k.startsWith("$")));
   const parsed = storeDetailsSchema.safeParse({
     storeName: formData.get("storeName"),
     gstin: formData.get("gstin") || undefined,
