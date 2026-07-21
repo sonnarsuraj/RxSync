@@ -23,6 +23,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { deletePurchase } from "@/lib/actions/purchases";
+import { PurchaseReturnDialog } from "./purchase-return-dialog";
 
 export function PurchaseRowActions({ purchaseId }: { purchaseId: number }) {
   const t = useTranslations("Purchases");
@@ -30,6 +31,7 @@ export function PurchaseRowActions({ purchaseId }: { purchaseId: number }) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
   const [confirmOpen, setConfirmOpen] = useState(false);
+  const [returnOpen, setReturnOpen] = useState(false);
 
   function handleDelete() {
     setConfirmOpen(false);
@@ -66,11 +68,15 @@ export function PurchaseRowActions({ purchaseId }: { purchaseId: number }) {
           <DropdownMenuItem onClick={() => router.push(`/dashboard/purchases/${purchaseId}/edit`)}>
             {tCommon("edit")}
           </DropdownMenuItem>
+          <DropdownMenuItem onClick={() => setReturnOpen(true)}>
+            {t("returnToStockist")}
+          </DropdownMenuItem>
           <DropdownMenuItem variant="destructive" onClick={() => setConfirmOpen(true)}>
             {tCommon("delete")}
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
+      <PurchaseReturnDialog purchaseId={purchaseId} open={returnOpen} onOpenChange={setReturnOpen} />
       <AlertDialog open={confirmOpen} onOpenChange={setConfirmOpen}>
         <AlertDialogContent>
           <AlertDialogHeader>

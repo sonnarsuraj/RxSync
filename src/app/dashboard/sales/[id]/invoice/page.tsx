@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { formatCurrency, formatDate, numberToWords } from "@/lib/utils";
 import { PrintButton } from "./print-button";
+import { ReturnItemsDialog } from "./return-items-dialog";
 
 type Customer = {
   name: string;
@@ -84,6 +85,20 @@ export default async function InvoicePage(props: { params: Promise<{ id: string 
   const store = sale.stores as unknown as Store | null;
   const items = (sale.sale_items as unknown as SaleItem[]) || [];
 
+  const { data: returnedRows } = await supabase
+    .from("sale_return_items")
+    .select("sale_item_id, quantity")
+    .in("sale_item_id", items.map((item) => item.id));
+  const returnedByItem = new Map<number, number>();
+  for (const row of returnedRows ?? []) {
+    returnedByItem.set(row.sale_item_id, (returnedByItem.get(row.sale_item_id) ?? 0) + row.quantity);
+  }
+  const returnableItems = items.map((item) => ({
+    saleItemId: item.id,
+    medicineName: item.medicines?.name ?? "Unknown",
+    returnable: item.quantity + item.free_quantity - (returnedByItem.get(item.id) ?? 0),
+  }));
+
   const invoiceTitle = store?.invoice_title || "TAX INVOICE";
   const footerText = store?.invoice_footer_text || "Thank you for your business!";
   
@@ -130,7 +145,8 @@ export default async function InvoicePage(props: { params: Promise<{ id: string 
       <div className="w-full max-w-[21cm] bg-white border border-gray-300 print:border-none shadow-xl print:shadow-none relative flex flex-col text-[12px] leading-snug print:w-full print:max-w-none">
         
         {/* Print Action */}
-        <div className="absolute -top-14 right-0 print:hidden z-10">
+        <div className="absolute -top-14 right-0 print:hidden z-10 flex gap-2">
+          <ReturnItemsDialog saleId={sale.id} items={returnableItems} />
           <PrintButton />
         </div>
 

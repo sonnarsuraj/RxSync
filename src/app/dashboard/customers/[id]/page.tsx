@@ -30,7 +30,7 @@ export default async function CustomerDetailPage({
   const [{ data: customer }, { data: transactions }, { data: sales }] = await Promise.all([
     supabase
       .from("customers")
-      .select("id, name, phone, address, credit_balance")
+      .select("id, name, phone, address, area, credit_balance")
       .eq("id", customerId)
       .single(),
     supabase

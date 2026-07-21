@@ -1,0 +1,154 @@
+import { notFound } from "next/navigation";
+import { createClient } from "@/lib/supabase/server";
+import { formatCurrency, formatDate } from "@/lib/utils";
+import { PrintButton } from "@/app/dashboard/sales/[id]/invoice/print-button";
+
+type ReturnItem = {
+  quantity: number;
+  credit_amount: number;
+  medicines: { name: string; hsn_code: string | null } | null;
+};
+
+export default async function PurchaseCreditNotePage(props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
+  const returnId = parseInt(params.id, 10);
+  if (isNaN(returnId)) return notFound();
+
+  const supabase = await createClient();
+  const { data: creditNote, error } = await supabase
+    .from("purchase_returns")
+    .select(
+      `
+      id, return_number, return_date, total_credit, reason,
+      purchases (
+        invoice_number, purchase_date,
+        suppliers (name, phone, address, gst_no)
+      ),
+      purchase_return_items (
+        quantity, credit_amount,
+        medicines (name, hsn_code)
+      )
+    `,
+    )
+    .eq("id", returnId)
+    .single();
+
+  if (error || !creditNote) return notFound();
+
+  const purchase = creditNote.purchases as unknown as {
+    invoice_number: string | null;
+    purchase_date: string;
+    suppliers: { name: string; phone: string | null; address: string | null; gst_no: string | null } | null;
+  } | null;
+  const items = (creditNote.purchase_return_items as unknown as ReturnItem[]) || [];
+  const supplier = purchase?.suppliers ?? null;
+
+  return (
+    <div className="min-h-screen bg-neutral-100 py-12 print:py-0 print:bg-white flex justify-center font-sans text-neutral-900">
+      <div className="w-full max-w-[21cm] bg-white shadow-2xl ring-1 ring-neutral-200/60 print:shadow-none print:ring-0 relative flex flex-col overflow-hidden rounded-xl print:rounded-none">
+        <div className="absolute top-6 right-6 print:hidden z-10">
+          <PrintButton />
+        </div>
+
+        <div className="h-2 w-full bg-gradient-to-r from-amber-600 via-orange-600 to-rose-600 print:from-[#7a4a1f] print:to-[#7a4a1f]" style={{ WebkitPrintColorAdjust: "exact", printColorAdjust: "exact" }} />
+
+        <div className="p-12 flex-1 flex flex-col">
+          <header className="flex justify-between items-start mb-12">
+            <div className="space-y-4 max-w-sm">
+              <h2 className="text-xs font-bold text-neutral-400 uppercase tracking-wider mb-1">Debit Note to Stockist</h2>
+              <h1 className="text-2xl font-bold tracking-tight text-neutral-900">{supplier?.name || "Supplier"}</h1>
+              <div className="text-neutral-500 text-sm space-y-1 leading-relaxed">
+                {supplier?.address && <p>{supplier.address}</p>}
+                {supplier?.gst_no && (
+                  <p>
+                    GSTIN: <span className="font-medium text-neutral-700">{supplier.gst_no}</span>
+                  </p>
+                )}
+                {supplier?.phone && (
+                  <p>
+                    Tel: <span className="font-medium text-neutral-700">{supplier.phone}</span>
+                  </p>
+                )}
+              </div>
+            </div>
+            <div className="text-right">
+              <h2 className="text-4xl font-black uppercase tracking-widest text-amber-200 print:text-amber-300 mb-2">Return Note</h2>
+              <p className="text-lg font-semibold text-neutral-800">#{creditNote.return_number}</p>
+            </div>
+          </header>
+
+          <div className="bg-neutral-50 rounded-2xl p-6 border border-neutral-100 mb-12 max-w-sm">
+            <h3 className="text-xs font-bold text-neutral-400 uppercase tracking-wider mb-4">Return Details</h3>
+            <table className="w-full text-sm">
+              <tbody className="divide-y divide-neutral-200/60">
+                <tr>
+                  <td className="py-2 text-neutral-500">Return Date</td>
+                  <td className="py-2 text-right font-medium text-neutral-900">{formatDate(creditNote.return_date)}</td>
+                </tr>
+                <tr>
+                  <td className="py-2 text-neutral-500">Against Purchase Invoice</td>
+                  <td className="py-2 text-right font-medium text-neutral-900">{purchase?.invoice_number || "—"}</td>
+                </tr>
+                {creditNote.reason && (
+                  <tr>
+                    <td className="py-2 text-neutral-500">Reason</td>
+                    <td className="py-2 text-right font-medium text-neutral-900">{creditNote.reason}</td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          </div>
+
+          <div className="mb-8 flex-1">
+            <div className="rounded-2xl border border-neutral-200 overflow-hidden">
+              <table className="w-full text-sm text-left">
+                <thead className="bg-neutral-100/80 text-neutral-600" style={{ WebkitPrintColorAdjust: "exact", printColorAdjust: "exact" }}>
+                  <tr>
+                    <th className="px-6 py-4 font-semibold text-xs uppercase tracking-wider w-16 text-center">#</th>
+                    <th className="px-6 py-4 font-semibold text-xs uppercase tracking-wider">Item</th>
+                    <th className="px-6 py-4 font-semibold text-xs uppercase tracking-wider text-center">Qty Returned</th>
+                    <th className="px-6 py-4 font-semibold text-xs uppercase tracking-wider text-right">Amount Credited</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-neutral-200 bg-white">
+                  {items.map((item, idx) => (
+                    <tr key={idx}>
+                      <td className="px-6 py-4 text-center text-neutral-500 font-medium">{idx + 1}</td>
+                      <td className="px-6 py-4">
+                        <p className="font-bold text-neutral-900">{item.medicines?.name}</p>
+                        {item.medicines?.hsn_code && <p className="text-xs text-neutral-400 mt-1">HSN: {item.medicines.hsn_code}</p>}
+                      </td>
+                      <td className="px-6 py-4 text-center font-semibold text-neutral-700">{item.quantity}</td>
+                      <td className="px-6 py-4 text-right font-bold text-neutral-900">{formatCurrency(item.credit_amount)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+
+            <div className="mt-8 flex justify-end">
+              <div className="w-80 rounded-2xl bg-neutral-900 text-white p-6 shadow-md print:bg-black" style={{ WebkitPrintColorAdjust: "exact", printColorAdjust: "exact" }}>
+                <div className="flex justify-between items-end">
+                  <span className="text-sm font-medium text-neutral-300">Total Credited by Stockist</span>
+                  <span className="text-3xl font-bold tracking-tight">{formatCurrency(creditNote.total_credit)}</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <p className="text-xs text-neutral-400 max-w-sm">
+            This reduces the amount owed to the supplier above. It does not modify the original purchase invoice{" "}
+            {purchase?.invoice_number}, dated {purchase?.purchase_date ? formatDate(purchase.purchase_date) : ""}.
+          </p>
+        </div>
+
+        <div className="bg-neutral-50 px-12 py-6 flex justify-between items-center text-xs text-neutral-400 print:bg-white print:border-t print:border-neutral-100">
+          <p className="font-semibold text-neutral-600">Purchase Return Note</p>
+          <p className="flex items-center gap-1 font-medium">
+            Generated securely by <span className="text-neutral-900 font-bold">RxSync</span>
+          </p>
+        </div>
+      </div>
+    </div>
+  );
+}

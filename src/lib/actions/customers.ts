@@ -9,6 +9,7 @@ const customerSchema = z.object({
   name: z.string().trim().min(1),
   phone: phoneSchema,
   address: z.string().trim().optional(),
+  area: z.string().trim().optional(),
 });
 
 export type CustomerFormState = {
@@ -22,6 +23,7 @@ function parseCustomerForm(formData: FormData) {
     name: formData.get("name"),
     phone: formData.get("phone") || undefined,
     address: formData.get("address") || undefined,
+    area: formData.get("area") || undefined,
   });
 }
 
@@ -41,6 +43,7 @@ export async function createCustomer(
       name: parsed.data.name,
       phone: parsed.data.phone || null,
       address: parsed.data.address || null,
+      area: parsed.data.area || null,
     })
     .select("id, name, phone")
     .single();
@@ -67,6 +70,7 @@ export async function updateCustomer(
       name: parsed.data.name,
       phone: parsed.data.phone || null,
       address: parsed.data.address || null,
+      area: parsed.data.area || null,
     })
     .eq("id", customerId);
 

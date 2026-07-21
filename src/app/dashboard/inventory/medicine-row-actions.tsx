@@ -23,6 +23,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { MedicineFormDialog } from "./medicine-form-dialog";
 import { BatchesDialog } from "./batches-dialog";
+import { StockAdjustmentDialog } from "./stock-adjustment-dialog";
 import { deactivateMedicine } from "@/lib/actions/medicines";
 
 type Medicine = Parameters<typeof MedicineFormDialog>[0]["medicine"];
@@ -32,6 +33,7 @@ export function MedicineRowActions({ medicine }: { medicine: NonNullable<Medicin
   const tCommon = useTranslations("Common");
   const [isPending, startTransition] = useTransition();
   const [batchesOpen, setBatchesOpen] = useState(false);
+  const [adjustOpen, setAdjustOpen] = useState(false);
   const [editOpen, setEditOpen] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
 
@@ -57,6 +59,9 @@ export function MedicineRowActions({ medicine }: { medicine: NonNullable<Medicin
           <DropdownMenuItem onClick={() => setBatchesOpen(true)}>
             {t("viewBatches")}
           </DropdownMenuItem>
+          <DropdownMenuItem onClick={() => setAdjustOpen(true)}>
+            {t("adjustStock")}
+          </DropdownMenuItem>
           <DropdownMenuItem onClick={() => setEditOpen(true)}>
             {tCommon("edit")}
           </DropdownMenuItem>
@@ -70,6 +75,13 @@ export function MedicineRowActions({ medicine }: { medicine: NonNullable<Medicin
         medicineName={medicine.name}
         open={batchesOpen}
         onOpenChange={setBatchesOpen}
+      />
+      <StockAdjustmentDialog
+        medicineId={medicine.id}
+        medicineName={medicine.name}
+        unitLabel={medicine.unit_label}
+        open={adjustOpen}
+        onOpenChange={setAdjustOpen}
       />
       <MedicineFormDialog medicine={medicine} open={editOpen} onOpenChange={setEditOpen} />
       <AlertDialog open={confirmOpen} onOpenChange={setConfirmOpen}>

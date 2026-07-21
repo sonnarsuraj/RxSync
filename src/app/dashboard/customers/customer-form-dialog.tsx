@@ -21,7 +21,7 @@ import {
   type CustomerFormState,
 } from "@/lib/actions/customers";
 
-type Customer = { id: number; name: string; phone: string | null; address: string | null };
+type Customer = { id: number; name: string; phone: string | null; address: string | null; area: string | null };
 
 const initialState: CustomerFormState = {};
 
@@ -99,6 +99,15 @@ export function CustomerFormDialog({
               name="address"
               autoComplete="street-address"
               defaultValue={customer?.address ?? ""}
+            />
+          </div>
+          <div className="flex flex-col gap-2">
+            <Label htmlFor="area">{t("area")}</Label>
+            <Input
+              id="area"
+              name="area"
+              placeholder={t("areaPlaceholder")}
+              defaultValue={customer?.area ?? ""}
             />
           </div>
 

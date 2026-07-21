@@ -50,7 +50,12 @@ export function BatchesDialog({
 
   async function handleOpenChange(nextOpen: boolean) {
     (setControlledOpen ?? setInternalOpen)(nextOpen);
-    if (!nextOpen || batches) return;
+    if (!nextOpen) {
+      // Force a refetch next open — quantities may have changed since.
+      setBatches(null);
+      return;
+    }
+    if (batches) return;
     setLoading(true);
     const supabase = createClient();
     const { data } = await supabase

@@ -29,7 +29,7 @@ export default async function EditPurchasePage({
         .order("name"),
       supabase
         .from("purchases")
-        .select("id, supplier_id, invoice_number, purchase_date, amount_paid")
+        .select("id, supplier_id, invoice_number, purchase_date, amount_paid, is_gst_inclusive")
         .eq("id", purchaseId)
         .maybeSingle(),
       supabase
@@ -60,6 +60,7 @@ export default async function EditPurchasePage({
     invoiceNumber: purchase.invoice_number ?? "",
     purchaseDate: purchase.purchase_date,
     amountPaid: String(purchase.amount_paid),
+    isGstInclusive: purchase.is_gst_inclusive,
     items: (items ?? []).map((item) => ({
       key: String(item.id),
       medicineId: String(item.medicine_id),

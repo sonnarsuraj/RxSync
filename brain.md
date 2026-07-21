@@ -38,6 +38,19 @@ onboards store owners as tenants; shared Postgres schema, `store_id` + RLS isola
   with `sale_date` before 2026-07-16 was created by the pre-reverse-calc `create_sale`, which
   treated `unit_price` as EXCLUSIVE of GST (tax added on top). Nothing in `sales`/`sale_items`
   records which formula applied — infer it from `sale_date` before recomputing/auditing old rows.
+  **`create_sale_return` and Phase 5's reports now correctly branch on this** (fixed
+  2026-07-21, migration `20260721111347`) — an earlier version claimed to "sidestep" the
+  ambiguity but actually didn't, under-refunding returns on pre-16-July sales. Similarly
+  `create_purchase_return` branches on `purchases.is_gst_inclusive` (Phase 4) — a return
+  against an exclusive-GST purchase was under-crediting before this fix. **Lesson: when a
+  later phase adds a new pricing-mode flag/era split, audit every EARLIER phase's code
+  that recomputes money from the same source columns — a bug audit "fixed" this in
+  isolation for create_sale but didn't check whether Phase 3 (written after that fix, but
+  before Phase 4) needed the same treatment.** `create_sale_return` also now prorates the
+  sale's overall checkout-level `discount_amount` into the refund (reconstructed as
+  `discount_ratio = discount_amount / (total + discount_amount)`, valid for both eras
+  since discount_amount was always a single flat subtraction reaching the final total)
+  — previously a return against a sale with a flat discount over-refunded.
 - Only three GST slabs are valid for medical products (post 22-Sept-2025 rate card): 0% (nil/
   life-saving), 5% (standard medicines), 18% (supplements/equipment). `gstPercent` inputs are
   locked to a `<Select>` of exactly these three, not a free number — a free field previously
@@ -69,6 +82,15 @@ onboards store owners as tenants; shared Postgres schema, `store_id` + RLS isola
   verify actual live schema (e.g. a quick `.select(col)` probe) before assuming a migration
   is/isn't applied, and use `supabase migration repair --status applied <version>` to fix
   history drift rather than blindly re-running old migration files.
+- Live-test cleanup gotcha: `admin.from("stores").delete().eq("id", storeId)` can fail
+  **silently** (no thrown error, just an `.error` field you must check) with
+  `purchase_items_medicine_id_fkey` — Postgres doesn't guarantee `purchases`/`sales` (and
+  their cascade-deleted items) are removed before `medicines` when both cascade from the
+  same `stores` delete in one statement. Always delete `sales`/`purchases` (and
+  `stock_adjustments`/`sale_returns`/`purchase_returns`/both ledger tables) for the test
+  store explicitly *before* deleting the store itself, and check every cleanup step's
+  `.error` — this bit two live-test scripts in this session and left orphaned test stores
+  in production until caught by an unrelated report query.
 
 ## Current status (as of 2026-07-20)
 Phase 1 feature set complete and verified: auth, admin store provisioning, suppliers,
@@ -105,8 +127,68 @@ above), `purchases.amount_paid`, an Amount Paid field on the purchase form, and 
 Supplier detail page (`suppliers/[id]/page.tsx`) mirroring the Customer detail page.
 Verified with a live multi-edit test (create → edit → edit → payment → delete), which is
 what caught the reversal-summing bug documented above before it shipped broken.
-Remaining stockist phases (2–5: stock adjustments, credit notes, nested pack size + GST
-toggle + customer area, reports) not started yet.
+
+**Stockist Phase 2 (stock adjustments) shipped and verified 2026-07-20**: `stock_adjustments`
+table + `public.adjust_stock` RPC (add/remove stock for damaged/expired/lost/opening-stock/
+found/correction/other, with the same batch-locking oversell guard as sales), a "Adjust stock"
+action on each Inventory row (`stock-adjustment-dialog.tsx`), full i18n. Live-tested (add,
+remove, oversell guard) — all correct, no bugs found.
+
+**Stockist Phase 3 (credit notes) — DONE**, DB + UI, 2026-07-21. `sale_returns`/`sale_return_items`
++ `public.create_sale_return`, `purchase_returns`/`purchase_return_items` +
+`public.create_purchase_return`. Both reuse the existing `'adjustment'` ledger type instead of a
+new enum value (avoids `ALTER TYPE ... ADD VALUE` transactional-visibility risk); the original
+sale/purchase is never modified (return is its own document, matching real credit-note practice
+— also sidesteps the pre/post-16-July pricing-formula ambiguity on old sales). Refund/credit per
+line is proportional: `(returned qty / total dispensed incl. free) × paid value`. Live-tested
+end to end (sale → partial return → over-return guard; purchase → partial return → over-return
+guard, including returning against an already-fully-paid purchase correctly driving the
+supplier balance negative) — all numbers exactly correct. UI: `return-items-dialog.tsx` next to
+the Print button on the Sale Invoice page (reads `sale.sale_items` already fetched server-side,
+computes returnable = dispensed − already-returned); `purchase-return-dialog.tsx` reachable from
+Purchase row actions (fetches purchase_items client-side on open, mirrors the Stock Adjustment
+dialog's pattern). `tsc`/`eslint` clean (one pre-existing unrelated warning on the invoice page).
+Actions: `sale-returns.ts`, `purchase-returns.ts` (snake_case JSON keys to the RPCs, matching
+`create_sale`'s convention).
+
+**Stockist Phase 4 — DONE** (2026-07-21): `medicines.secondary_pack_size`/`secondary_unit_label`
+(nullable, display-only — Add Medicine dialog's "Outer pack size/unit" fields, e.g. "10 strip"
+on top of the existing "10 tablet"); `customers.area` (Customer form's optional Area/Locality
+field, feeds Phase 5's Route/Area report); `purchases.is_gst_inclusive` (default true) with a
+"Prices include GST" toggle on the purchase form — `create_purchase`/`update_purchase` branch
+the per-line math (exclusive: `taxable = qty×cost×(1-disc%)`, `gst = taxable×gst%`; inclusive:
+unchanged reverse-calc). Live-tested the new exclusive branch (qty 10 × ₹100, 18% GST → exactly
+taxable 1000 + CGST/SGST 90 each = total 1180) plus the two schema-only fields — all correct.
+
+**Stockist Phase 5 (reports) — DONE, 2026-07-21. All 5 stockist phases now complete.** Added 7
+new tabs to the existing `Tabs`-based `reports-client.tsx`/`reports/page.tsx` (no schema
+changes — pure queries over existing/Phase-1-4 tables, so no new migration): **Breakdown**
+(Product/Company/Area-wise sales + Stockist-wise purchases, one tab with a view-selector rather
+than 4 separate tabs — smarter than literally matching the request's phrasing);  **Gross
+Profit** (daily/monthly/yearly, revenue-excl-GST minus cost from `medicine_batches.purchase_price`
+— an approximation, noted in the UI, since true FEFO historical cost isn't tracked per sale);
+**Outstanding** (party/stockist, from `customers.credit_balance`/`suppliers.payable_balance`);
+**Ledger** (party/stockist, consolidated `customer_credit_transactions`/
+`supplier_payable_transactions`); **Payments** (both ledgers filtered to `type='payment'`);
+**Credit Notes** (`sale_returns`/`purchase_returns`); **Stock Issue** (`stock_adjustments`).
+Verified the trickiest new query (a `sales!inner(...)` filtered nested join for the
+breakdown/profit data) executes correctly against live data before considering this done.
+
+**Post-launch polish, 2026-07-21** (after a self-audit found 4 real bugs — see the era/discount
+gotcha above — and after being asked "what more logical changes"): fixed the 2 remaining
+low-severity audit findings — `StockAdjustmentDialog`/`PurchaseReturnDialog`/`BatchesDialog`
+now reset their cached fetch state on close so quantities can't go stale on reopen; both return
+RPCs now `for update`-lock the sale_item/purchase_item row before checking the already-returned
+sum, closing a concurrent-double-return race (migration `20260721114131`). Also added: printable
+credit-note pages (`/dashboard/credit-notes/sale/[id]`, `/dashboard/credit-notes/purchase/[id]`,
+linked from the Reports Credit Notes tab — same visual family as the sales invoice page, no
+schema change) and a "last stockist + Reorder" action on the Reports Low Stock tab (looks up
+each low-stock medicine's most-recent supplier from `purchase_items`/`purchases`, links to
+`/dashboard/purchases/new?medicineId=X&supplierId=Y`; the New Purchase page/form now accept
+those as optional prefills). Deferred (need their own scoping, not attempted this pass): GST
+invoice PDF export, prescription image upload, an automated test suite, Supabase type
+generation (still blocked on Docker), a Purchase Order workflow, and box/strip-based quantity
+entry (Phase 4's nested pack size is still display-only by design).
 
 **Open/deferred** (full list: SPECS.md §6): GST invoice PDF export, prescription image
 upload to Storage, offline PWA, subscription billing, multi-branch — none started.
@@ -131,7 +213,7 @@ Root
 │
 ├── supabase/
 │   ├── config.toml
-│   └── migrations/          18 files, chronological, never hand-edit live schema:
+│   └── migrations/          24 files, chronological, never hand-edit live schema:
 │       20260713125104_init_schema.sql
 │       20260713125109_security_helpers_and_rls.sql
 │       20260713125114_triggers_and_functions.sql
@@ -148,8 +230,13 @@ Root
 │       20260720165819_purchase_gst_reverse_calc.sql
 │       20260720175716_purchase_gst_percent_client_supplied.sql
 │       20260720180728_fix_create_sale_discount_guards.sql
-│       20260720192221_supplier_payable_ledger.sql       (stockist Phase 1)
+│       20260720192221_supplier_payable_ledger.sql        (stockist Phase 1)
 │       20260720194457_fix_supplier_payable_reversal.sql  (stockist Phase 1 bugfix)
+│       20260720195022_stock_adjustments.sql               (stockist Phase 2, UI done)
+│       20260720195635_credit_notes.sql                    (stockist Phase 3, done)
+│       20260721104348_pack_hierarchy_gst_toggle_customer_area.sql (stockist Phase 4, done)
+│       20260721111347_fix_returns_gst_formula_and_discount.sql (post-launch audit fix)
+│       20260721114131_fix_returns_concurrent_over_return.sql (post-launch polish fix)
 │
 └── src/
     ├── proxy.ts              Next 16's middleware.ts equivalent (renamed per framework convention)
@@ -167,14 +254,17 @@ Root
     │       ├── page.tsx, layout.tsx, announcement-banner.tsx, impersonation-banner.tsx
     │       ├── billing/         page.tsx, billing-client.tsx
     │       ├── inventory/       page.tsx, medicine-form-dialog.tsx, medicine-row-actions.tsx,
-    │       │                    batches-dialog.tsx, inventory-search.tsx
+    │       │                    batches-dialog.tsx, inventory-search.tsx, stock-adjustment-dialog.tsx
     │       ├── purchases/       page.tsx, new-purchase-form.tsx, purchase-row-actions.tsx,
-    │       │                    new/page.tsx, [id]/edit/page.tsx
+    │       │                    purchase-return-dialog.tsx, new/page.tsx, [id]/edit/page.tsx
     │       ├── customers/       page.tsx, customer-form-dialog.tsx, record-payment-dialog.tsx,
     │       │                    [id]/page.tsx
     │       ├── suppliers/       page.tsx, supplier-form-dialog.tsx, supplier-row-actions.tsx,
     │       │                    record-supplier-payment-dialog.tsx, [id]/page.tsx
-    │       ├── sales/           [id]/invoice/page.tsx, [id]/invoice/print-button.tsx
+    │       ├── sales/           [id]/invoice/page.tsx, [id]/invoice/print-button.tsx,
+    │       │                    [id]/invoice/return-items-dialog.tsx
+    │       ├── credit-notes/    sale/[id]/page.tsx, purchase/[id]/page.tsx (printable, reuse
+    │       │                    the sales invoice's PrintButton, linked from Reports)
     │       ├── reports/         page.tsx, reports-client.tsx
     │       └── settings/        page.tsx, profile-form.tsx, password-form.tsx,
     │                            preferences-form.tsx, store-form.tsx
@@ -190,8 +280,9 @@ Root
     │
     ├── lib/
     │   ├── actions/            Server Actions — admin(-stores), announcements, auth, billing,
-    │   │                      customers, locale, medicines, purchases, reports, settings,
-    │   │                      stores, suppliers, ui
+    │   │                      customers, locale, medicines, purchase-returns, purchases,
+    │   │                      reports, sale-returns, settings, stock-adjustments, stores,
+    │   │                      suppliers, ui
     │   ├── auth/                get-profile.ts
     │   ├── supabase/            client.ts, server.ts, admin.ts (service-role, admin-only)
     │   ├── utils.ts, validators.ts

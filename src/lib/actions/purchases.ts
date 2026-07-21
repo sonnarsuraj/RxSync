@@ -39,6 +39,7 @@ const purchaseSchema = z.object({
   items: z.array(purchaseItemSchema).min(1),
   // null/undefined = "paid in full" (the RPC defaults to the computed total).
   amountPaid: z.number().min(0).nullable().optional(),
+  isGstInclusive: z.boolean().default(true),
 });
 
 // Unlike purchaseItemSchema, this doesn't reject an expiry date already in
@@ -65,6 +66,7 @@ const updatePurchaseSchema = z.object({
   purchaseDate: z.string().min(1),
   items: z.array(updatePurchaseItemSchema).min(1),
   amountPaid: z.number().min(0).nullable().optional(),
+  isGstInclusive: z.boolean().default(true),
 });
 
 export type CreatePurchaseInput = z.infer<typeof purchaseSchema>;
@@ -79,7 +81,7 @@ export async function createPurchase(
 ): Promise<CreatePurchaseResult> {
   const parsed = purchaseSchema.safeParse(input);
   if (!parsed.success) return { error: firstZodErrorCode(parsed.error) };
-  const { supplierId, invoiceNumber, purchaseDate, items, amountPaid } = parsed.data;
+  const { supplierId, invoiceNumber, purchaseDate, items, amountPaid, isGstInclusive } = parsed.data;
 
   const supabase = await createClient();
   const {
@@ -97,6 +99,7 @@ export async function createPurchase(
     p_purchase_date: purchaseDate,
     p_items: items,
     p_amount_paid: amountPaid ?? null,
+    p_is_gst_inclusive: isGstInclusive,
   });
 
   if (error) {
@@ -114,7 +117,7 @@ export async function updatePurchase(
 ): Promise<UpdatePurchaseResult> {
   const parsed = updatePurchaseSchema.safeParse(input);
   if (!parsed.success) return { error: firstZodErrorCode(parsed.error) };
-  const { purchaseId, supplierId, invoiceNumber, purchaseDate, items, amountPaid } = parsed.data;
+  const { purchaseId, supplierId, invoiceNumber, purchaseDate, items, amountPaid, isGstInclusive } = parsed.data;
 
   const supabase = await createClient();
   const {
@@ -133,6 +136,7 @@ export async function updatePurchase(
     p_purchase_date: purchaseDate,
     p_items: items,
     p_amount_paid: amountPaid ?? null,
+    p_is_gst_inclusive: isGstInclusive,
   });
 
   if (error) {

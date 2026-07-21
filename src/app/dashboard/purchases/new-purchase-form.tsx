@@ -10,6 +10,7 @@ import { SupplierFormDialog } from "@/app/dashboard/suppliers/supplier-form-dial
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Switch } from "@/components/ui/switch";
 import {
   Select,
   SelectContent,
@@ -69,6 +70,7 @@ export type EditingPurchase = {
   purchaseDate: string;
   items: LineItem[];
   amountPaid: string;
+  isGstInclusive: boolean;
 };
 
 const getLocalToday = () => {
@@ -81,20 +83,32 @@ export function NewPurchaseForm({
   suppliers,
   medicines,
   editingPurchase,
+  initialSupplierId,
+  initialMedicineId,
 }: {
   suppliers: Supplier[];
   medicines: Medicine[];
   editingPurchase?: EditingPurchase;
+  initialSupplierId?: string;
+  initialMedicineId?: string;
 }) {
   const t = useTranslations("Purchases");
   const tCommon = useTranslations("Common");
   const router = useRouter();
-  const [supplierId, setSupplierId] = useState(editingPurchase?.supplierId ?? "");
+  const [supplierId, setSupplierId] = useState(editingPurchase?.supplierId ?? initialSupplierId ?? "");
   const [invoiceNumber, setInvoiceNumber] = useState(editingPurchase?.invoiceNumber ?? "");
   const [purchaseDate, setPurchaseDate] = useState(
     editingPurchase?.purchaseDate ?? getLocalToday(),
   );
-  const [items, setItems] = useState<LineItem[]>(editingPurchase?.items ?? [emptyItem()]);
+  const [items, setItems] = useState<LineItem[]>(() => {
+    if (editingPurchase) return editingPurchase.items;
+    if (initialMedicineId) {
+      const selected = medicines.find((m) => String(m.id) === initialMedicineId);
+      return [{ ...emptyItem(), medicineId: initialMedicineId, gstPercent: selected ? String(selected.gst_percent) : "" }];
+    }
+    return [emptyItem()];
+  });
+  const [isGstInclusive, setIsGstInclusive] = useState(editingPurchase?.isGstInclusive ?? true);
   const [amountPaid, setAmountPaid] = useState(editingPurchase?.amountPaid ?? "");
   // When editing, the persisted amount_paid should show as-is (not silently
   // reset to the live total) until the user actually changes it.
@@ -135,7 +149,8 @@ export function NewPurchaseForm({
     return medicineList.find((medicine) => String(medicine.id) === medicineId)?.unit_label;
   }
 
-  // Unit cost is treated as GST-inclusive, same reverse calc as Billing.
+  // Unit cost is GST-inclusive by default (reverse calc, same as Billing),
+  // or exclusive (GST added on top) when the toggle below is switched off.
   let subtotal = 0; // Taxable value
   let gstTotal = 0;
   let total = 0;
@@ -145,8 +160,15 @@ export function NewPurchaseForm({
     const discount = Number(item.discountPercent) || 0;
     const gstPercent = Number(item.gstPercent) || 0;
 
-    const lineInclusive = qty * cost * (1 - discount / 100);
-    const lineTaxable = lineInclusive / (1 + gstPercent / 100);
+    let lineInclusive: number;
+    let lineTaxable: number;
+    if (isGstInclusive) {
+      lineInclusive = qty * cost * (1 - discount / 100);
+      lineTaxable = lineInclusive / (1 + gstPercent / 100);
+    } else {
+      lineTaxable = qty * cost * (1 - discount / 100);
+      lineInclusive = lineTaxable * (1 + gstPercent / 100);
+    }
 
     total += lineInclusive;
     subtotal += lineTaxable;
@@ -218,6 +240,7 @@ export function NewPurchaseForm({
             purchaseDate,
             items: parsedItems,
             amountPaid: parsedAmountPaid,
+            isGstInclusive,
           })
         : await createPurchase({
             supplierId: Number(supplierId),
@@ -225,6 +248,7 @@ export function NewPurchaseForm({
             purchaseDate,
             items: parsedItems,
             amountPaid: parsedAmountPaid,
+            isGstInclusive,
           });
 
       if (result.error) {
@@ -308,6 +332,14 @@ export function NewPurchaseForm({
               required
             />
           </div>
+        </div>
+
+        <div className="flex items-center gap-3 rounded-lg border border-border bg-muted/40 px-3 py-2">
+          <Switch id="isGstInclusive" checked={isGstInclusive} onCheckedChange={setIsGstInclusive} />
+          <Label htmlFor="isGstInclusive" className="cursor-pointer text-sm font-medium">
+            {t("pricesIncludeGst")}
+          </Label>
+          <span className="text-xs text-muted-foreground">{t("pricesIncludeGstHint")}</span>
         </div>
 
         <div className="flex flex-col gap-3">

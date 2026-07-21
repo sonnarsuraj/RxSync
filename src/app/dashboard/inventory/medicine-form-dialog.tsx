@@ -43,6 +43,8 @@ type Medicine = {
   gst_percent: number;
   pack_size: number;
   unit_label: string;
+  secondary_pack_size: number | null;
+  secondary_unit_label: string | null;
   selling_price: number;
   barcode: string | null;
   reorder_level: number;
@@ -219,6 +221,30 @@ export function MedicineFormDialog({
                 min="0"
                 defaultValue={medicine?.reorder_level ?? 0}
                 required
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 gap-4">
+            <div className="flex flex-col gap-2">
+              <Label htmlFor="secondaryPackSize">{t("secondaryPackSize")}</Label>
+              <Input
+                id="secondaryPackSize"
+                name="secondaryPackSize"
+                type="number"
+                step="1"
+                min="0"
+                placeholder={t("secondaryPackSizePlaceholder")}
+                defaultValue={medicine?.secondary_pack_size ?? ""}
+              />
+            </div>
+            <div className="flex flex-col gap-2">
+              <Label htmlFor="secondaryUnitLabel">{t("secondaryUnitLabel")}</Label>
+              <Input
+                id="secondaryUnitLabel"
+                name="secondaryUnitLabel"
+                placeholder={t("secondaryUnitLabelPlaceholder")}
+                defaultValue={medicine?.secondary_unit_label ?? ""}
               />
             </div>
           </div>

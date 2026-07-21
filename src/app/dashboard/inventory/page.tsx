@@ -34,7 +34,7 @@ export default async function InventoryPage({
   let query = supabase
     .from("medicines")
     .select(
-      "id, name, generic_name, company, category, hsn_code, gst_percent, pack_size, unit_label, selling_price, barcode, reorder_level, prescription_required, medicine_batches(quantity_on_hand)",
+      "id, name, generic_name, company, category, hsn_code, gst_percent, pack_size, unit_label, secondary_pack_size, secondary_unit_label, selling_price, barcode, reorder_level, prescription_required, medicine_batches(quantity_on_hand)",
     )
     .eq("is_active", true)
     .order("name");
