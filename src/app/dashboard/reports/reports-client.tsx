@@ -159,6 +159,7 @@ export function ReportsClient({
 
   const breakdownRows =
     breakdownView === "product" ? productBreakdown : breakdownView === "company" ? companyBreakdown : breakdownView === "area" ? areaBreakdown : [];
+  const returnRows = creditNoteView === "sale" ? creditNotes.saleReturns : creditNotes.purchaseReturns;
 
   return (
     <div className="flex flex-col gap-6">
