@@ -329,41 +329,43 @@ export function GrossProfitClient({
                 </Button>
               </div>
 
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Invoice #</TableHead>
-                    <TableHead>Medicine Name</TableHead>
-                    <TableHead>Company</TableHead>
-                    <TableHead className="text-right">Qty</TableHead>
-                    <TableHead className="text-right">Revenue</TableHead>
-                    <TableHead className="text-right">Cost</TableHead>
-                    <TableHead className="text-right">Profit</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {selectedPeriodRow.items.map((item, idx) => (
-                    <TableRow key={idx}>
-                      <TableCell className="font-medium text-xs">{item.saleNumber}</TableCell>
-                      <TableCell className="font-medium text-xs">{item.medicineName}</TableCell>
-                      <TableCell className="text-xs text-muted-foreground">{item.company}</TableCell>
-                      <TableCell className="text-right text-xs">{item.quantity}</TableCell>
-                      <TableCell className="text-right text-xs font-medium">{formatCurrency(item.revenue)}</TableCell>
-                      <TableCell className="text-right text-xs text-muted-foreground">{formatCurrency(item.cost)}</TableCell>
-                      <TableCell className={cn("text-right text-xs font-bold", item.profit < 0 ? "text-destructive" : "text-emerald-600 dark:text-emerald-400")}>
-                        {formatCurrency(item.profit)}
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                  {selectedPeriodRow.items.length === 0 && (
+              <div className="overflow-x-auto rounded-lg border border-border">
+                <Table>
+                  <TableHeader>
                     <TableRow>
-                      <TableCell colSpan={7} className="text-center text-muted-foreground py-6 text-xs">
-                        No item records found for this period.
-                      </TableCell>
+                      <TableHead>Invoice #</TableHead>
+                      <TableHead>Medicine Name</TableHead>
+                      <TableHead>Company</TableHead>
+                      <TableHead className="text-right">Qty</TableHead>
+                      <TableHead className="text-right">Revenue</TableHead>
+                      <TableHead className="text-right">Cost</TableHead>
+                      <TableHead className="text-right">Profit</TableHead>
                     </TableRow>
-                  )}
-                </TableBody>
-              </Table>
+                  </TableHeader>
+                  <TableBody>
+                    {selectedPeriodRow.items.map((item, idx) => (
+                      <TableRow key={idx}>
+                        <TableCell className="font-medium text-xs whitespace-nowrap">{item.saleNumber}</TableCell>
+                        <TableCell className="font-medium text-xs whitespace-nowrap">{item.medicineName}</TableCell>
+                        <TableCell className="text-xs text-muted-foreground whitespace-nowrap">{item.company}</TableCell>
+                        <TableCell className="text-right text-xs">{item.quantity}</TableCell>
+                        <TableCell className="text-right text-xs font-medium whitespace-nowrap">{formatCurrency(item.revenue)}</TableCell>
+                        <TableCell className="text-right text-xs text-muted-foreground whitespace-nowrap">{formatCurrency(item.cost)}</TableCell>
+                        <TableCell className={cn("text-right text-xs font-bold whitespace-nowrap", item.profit < 0 ? "text-destructive" : "text-emerald-600 dark:text-emerald-400")}>
+                          {formatCurrency(item.profit)}
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                    {selectedPeriodRow.items.length === 0 && (
+                      <TableRow>
+                        <TableCell colSpan={7} className="text-center text-muted-foreground py-6 text-xs">
+                          No item records found for this period.
+                        </TableCell>
+                      </TableRow>
+                    )}
+                  </TableBody>
+                </Table>
+              </div>
             </div>
           )}
         </DialogContent>

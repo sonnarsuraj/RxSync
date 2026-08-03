@@ -12,6 +12,18 @@ Full original functional/nonfunctional requirements and AI-assisted build plan: 
 
 Newest first. Each entry: date, decision, why.
 
+### 2026-08-03 — Extended the importer with batch no./expiry/pack size fields; fixed a dialog overflow
+
+Suraj asked to add batch number and HSN fields (HSN was already mappable — confirmed, no action needed) and to think through what else the importer needs. Added three more mappable fields:
+
+- **`packSize`** — a real gap, not just a nice-to-have: `medicines.pack_size` was hardcoded to `1` for every single import regardless of what the file contained, even though the sample file's `deal` column (e.g. "10") is exactly this value (sale pack breakup, tablets/strip). Switched to the same defaultValue-fallback mechanism already used for `gstPercent`/`unitLabel` rather than a separate hardcoded path — one less special case.
+- **`batchNo`/`expiryDate`** — per-row overrides for the opening-stock batch introduced earlier the same day. Until now every batch from one import shared the exact same auto-generated batch number and the one shared expiry date; if a user's file *does* carry real per-row batch/expiry data (this sample doesn't, but the design brief was explicitly "generic, not hardcoded to one file"), there was no way to use it. Both fall back to the shared values when unmapped or blank/unparseable for a specific row — never a hard requirement, never a crash.
+- **Date parsing** (`normalizeDateValue`): handles ISO (`YYYY-MM-DD`, the shape native Excel date cells already arrive in via the file parser) and free-text `DD/MM/YYYY`/`DD-MM-YYYY`, read **day-first** — the correct default for the Indian market this app targets, since day/month order is inherently ambiguous without locale info whenever both parts are ≤12. Anything unparseable becomes "no value" (triggers the fallback) rather than a raw string reaching Postgres's `date` column and failing that row's stock creation unnecessarily.
+
+Verified: unit tests for the date parser (ISO, DD/MM/YYYY, invalid calendar dates like Feb 30, garbage text — all handled without throwing) and the column-matcher against both the real sample headers and a richer header set with explicit Batch No/Expiry Date/Pack Size columns; live-tested end to end against a throwaway store confirming a per-row batch/expiry value is used when present and the shared fallback is used when not, and that `packSize` lands correctly on the catalog row.
+
+Separately, while working on this, Suraj flagged the Gross Profit Breakdown dialog (built in an earlier external session) rendering with content overflowing off-screen. Root cause: its 7-column sales-items `<Table>` wasn't wrapped in its own `overflow-x-auto` container, so the table forced the *entire dialog* — including the header and description — into one shared horizontal scroll region. Wrapped just the table, matching the pattern already used everywhere else in this session for wide tables inside dialogs; swept every other dialog in the recently-added standalone report pages for the same missing-wrapper pattern and found none.
+
 ### 2026-08-03 — Added the Daily Collection report
 
 Asked for a new report showing "what customer today handled" with full details, plus visibility into what's been paid to suppliers — viewable on the page first, downloadable after, with a custom date filter. Two design calls made without going back to ask:

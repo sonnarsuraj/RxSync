@@ -51,6 +51,18 @@ onboards store owners as tenants; shared Postgres schema, `store_id` + RLS isola
   `discount_ratio = discount_amount / (total + discount_amount)`, valid for both eras
   since discount_amount was always a single flat subtraction reaching the final total)
   — previously a return against a sale with a flat discount over-refunded.
+- `medicine_batches.purchase_price` (the Gross Profit report's COGS basis) is written by
+  `create_purchase`/`update_purchase` as `unit_cost * (1 - discount_percent/100)` — net of
+  the line's Dis %, so a trade discount lands as extra margin when that stock sells, not as
+  cost the store never actually paid. **Fixed 2026-08-03** (migration
+  `20260803150000_batch_cost_reflects_purchase_discount.sql`, includes a backfill of
+  existing batches from their most recent `purchase_items` row): both RPCs previously stored
+  the raw pre-discount `unit_cost`, silently swallowing every purchase discount instead of
+  showing it as profit — caught by the store owner noticing a 10% purchase discount wasn't
+  reflected anywhere. Deliberately does **not** touch `scheme_percent` ("Sch %") the same
+  way — that field was never part of the invoice's own subtotal/total math either (this
+  system represents free-goods schemes via `free_quantity`, not a further price cut), so
+  netting it out here would invent a discount that was never money-equivalent.
 - Only three GST slabs are valid for medical products (post 22-Sept-2025 rate card): 0% (nil/
   life-saving), 5% (standard medicines), 18% (supplements/equipment). `gstPercent` inputs are
   locked to a `<Select>` of exactly these three, not a free number — a free field previously
@@ -265,6 +277,30 @@ own math ("over purchase rate" implied markup-vs-cost, the formula computes marg
 — fixed the copy, not the math); and opening-stock batches could silently get MRP=0 if
 `openingStock` is mapped without `sellingPrice` — now warned about in the import preview.
 
+**Extended same day** (Suraj asked for batch no. + more fields, "think what else is
+needed"): `packSize`, `batchNo`, `expiryDate` added as mappable fields.
+`packSize` is a real catalog field (`medicines.pack_size`) — was previously hardcoded to
+1 for every import regardless of mapping; now uses the same defaultValue-fallback
+mechanism as gstPercent/unitLabel (the sample file's `deal` column, e.g. "10" tablets/
+strip, maps here — excluded from the purchase-side `pur_deal`). `batchNo`/`expiryDate`
+are per-row overrides for the opening-stock batch: if mapped and present for a row, used
+directly; if blank/unmapped/unparseable, falls back to the shared auto-generated batch
+number / the shared "opening stock expiry" date. Date parsing (`normalizeDateValue` in
+medicine-import-fields.ts) accepts ISO and DD/MM/YYYY or DD-MM-YYYY (day-first, matching
+the Indian market) — anything else becomes "no value" (fallback), never a crash or a
+raw string sent to a Postgres `date` column. The shared expiry field's label/hint
+switches between "the" date and "the fallback" date depending on whether `expiryDate` is
+also mapped.
+
+**Also fixed same day**: the Gross Profit Breakdown dialog's (`gross-profit/client.tsx`)
+7-column sales-items table wasn't wrapped in its own `overflow-x-auto` container, so it
+blew out the whole dialog's width — including the header/description scrolling out of
+view together with the table. Wrapped it in `overflow-x-auto rounded-lg border` (the
+same pattern used everywhere else in this session for wide tables inside dialogs) —
+swept every other `<Dialog>` in the recently-added standalone report pages
+(`outstanding`, `ledger`, `daily-collection`) for the same missing-wrapper pattern and
+found none.
+
 **Gotcha (found via 3 rounds of user-reported runtime errors this session)**: an external
 refactor (commit `67dd5ce`, outside this session — split Reports into standalone pages:
 `/dashboard/gross-profit`, `/outstanding`, `/ledger`) shipped with real breaks that `tsc`
@@ -343,6 +379,9 @@ Root
 │       20260721114131_fix_returns_concurrent_over_return.sql (post-launch polish fix)
 │       20260803123000_medicine_name_unique_per_store.sql (closes an import/add-medicine
 │                                                            duplicate-name race)
+│       20260803150000_batch_cost_reflects_purchase_discount.sql — NOT YET APPLIED LIVE,
+│                                                            needs Suraj to `db push` (see
+│                                                            status note near end of file)
 │
 └── src/
     ├── proxy.ts              Next 16's middleware.ts equivalent (renamed per framework convention)
