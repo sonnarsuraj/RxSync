@@ -62,6 +62,7 @@ export function StockAdjustmentDialog({
   const [batchNo, setBatchNo] = useState("");
   const [expiryDate, setExpiryDate] = useState("");
   const [mrp, setMrp] = useState("");
+  const [purchasePrice, setPurchasePrice] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
 
@@ -74,6 +75,7 @@ export function StockAdjustmentDialog({
       setBatchNo("");
       setExpiryDate("");
       setMrp("");
+      setPurchasePrice("");
       setError(null);
       setDirection("add");
       setReason(ADD_REASONS[0]);
@@ -128,7 +130,7 @@ export function StockAdjustmentDialog({
         batchNo: isNewBatch ? batchNo.trim() : undefined,
         expiryDate: isNewBatch ? expiryDate : undefined,
         mrp: isNewBatch ? Number(mrp) || 0 : 0,
-        purchasePrice: 0,
+        purchasePrice: isNewBatch ? Number(purchasePrice) || 0 : 0,
       });
 
       if (result.error) {
@@ -146,6 +148,15 @@ export function StockAdjustmentDialog({
   }
 
   const reasonOptions = direction === "add" ? ADD_REASONS : REMOVE_REASONS;
+
+  const mrpNum = Number(mrp);
+  const purchasePriceNum = Number(purchasePrice);
+  const marginHint =
+    mrpNum > 0 && purchasePriceNum > 0
+      ? purchasePriceNum > mrpNum
+        ? { isNegative: true as const, percent: 0 }
+        : { isNegative: false as const, percent: Math.round(((mrpNum - purchasePriceNum) / mrpNum) * 1000) / 10 }
+      : null;
 
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
@@ -225,8 +236,8 @@ export function StockAdjustmentDialog({
                   onChange={(e) => setExpiryDate(e.target.value)}
                 />
               </div>
-              <div className="col-span-2 flex flex-col gap-2">
-                <Label htmlFor="newMrp">MRP</Label>
+              <div className="flex flex-col gap-2">
+                <Label htmlFor="newMrp">{t("mrp")}</Label>
                 <Input
                   id="newMrp"
                   type="number"
@@ -236,6 +247,22 @@ export function StockAdjustmentDialog({
                   onChange={(e) => setMrp(e.target.value)}
                 />
               </div>
+              <div className="flex flex-col gap-2">
+                <Label htmlFor="newPurchasePrice">{t("purchaseRate")}</Label>
+                <Input
+                  id="newPurchasePrice"
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  value={purchasePrice}
+                  onChange={(e) => setPurchasePrice(e.target.value)}
+                />
+              </div>
+              {marginHint ? (
+                <p className={`col-span-2 text-xs ${marginHint.isNegative ? "text-destructive" : "text-muted-foreground"}`}>
+                  {marginHint.isNegative ? t("purchaseRateAboveMrp") : t("marginHint", { percent: marginHint.percent })}
+                </p>
+              ) : null}
             </div>
           ) : null}
 

@@ -12,6 +12,7 @@ import {
   Truck,
   Users,
   BarChart3,
+  Settings,
   MoreHorizontal,
   LogOut,
   ChevronLeft,
@@ -146,6 +147,7 @@ export function DashboardNav({
                     : "text-foreground hover:bg-muted"
                 )}
               >
+                <Settings className="h-5 w-5" />
                 {tCommon("settings")}
               </Link>
               <button
@@ -226,7 +228,7 @@ export function DashboardNav({
                 : "text-muted-foreground hover:bg-sidebar-accent hover:text-foreground"
             )}
           >
-            <MoreHorizontal className="h-4 w-4 shrink-0" />
+            <Settings className="h-4 w-4 shrink-0" />
             {!isCollapsed && tCommon("settings")}
           </Link>
         </div>

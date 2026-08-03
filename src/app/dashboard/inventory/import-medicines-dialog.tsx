@@ -89,6 +89,7 @@ export function ImportMedicinesDialog({
   const [parseError, setParseError] = useState<string | null>(null);
   const [sheet, setSheet] = useState<ParsedSheet | null>(null);
   const [mappings, setMappings] = useState<MedicineFieldMappings>({});
+  const [openingStockExpiry, setOpeningStockExpiry] = useState("");
   const [mapError, setMapError] = useState<string | null>(null);
   const [existingNames, setExistingNames] = useState<Set<string> | null>(null);
   const [result, setResult] = useState<BulkImportResult | null>(null);
@@ -98,6 +99,7 @@ export function ImportMedicinesDialog({
     setStep("upload");
     setSheet(null);
     setMappings({});
+    setOpeningStockExpiry("");
     setMapError(null);
     setParseError(null);
     setResult(null);
@@ -177,12 +179,20 @@ export function ImportMedicinesDialog({
     setMappings((m) => ({ ...m, [fieldKey]: { mode: "fixed", value } }));
   }
 
+  function isFieldMapped(fieldKey: MedicineImportFieldKey): boolean {
+    const mapping = mappings[fieldKey];
+    if (mapping?.mode === "column") return !!mapping.header;
+    if (mapping?.mode === "fixed") return !!mapping.value.trim();
+    return false;
+  }
+
   function handleMapNext() {
-    const nameMapping = mappings.name;
-    const isNameMapped =
-      nameMapping?.mode === "column" ? !!nameMapping.header : nameMapping?.mode === "fixed" ? !!nameMapping.value.trim() : false;
-    if (!isNameMapped) {
+    if (!isFieldMapped("name")) {
       setMapError("errorImportNameNotMapped");
+      return;
+    }
+    if (isFieldMapped("openingStock") && !openingStockExpiry) {
+      setMapError("errorImportExpiryRequired");
       return;
     }
     setMapError(null);
@@ -302,6 +312,22 @@ export function ImportMedicinesDialog({
                 );
               })}
             </div>
+
+            {isFieldMapped("openingStock") ? (
+              <div className="flex flex-col gap-2 rounded-lg border border-border bg-muted/40 p-3">
+                <Label htmlFor="openingStockExpiry" className="text-sm font-medium">
+                  {t("importOpeningStockExpiry")}
+                </Label>
+                <p className="text-xs text-muted-foreground">{t("importOpeningStockExpiryHint")}</p>
+                <Input
+                  id="openingStockExpiry"
+                  type="date"
+                  value={openingStockExpiry}
+                  onChange={(e) => setOpeningStockExpiry(e.target.value)}
+                  className="w-full sm:w-56"
+                />
+              </div>
+            ) : null}
 
             {mapError ? (
               <p className="text-sm text-destructive" role="alert">

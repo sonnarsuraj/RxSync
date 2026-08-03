@@ -4,6 +4,7 @@ import { InventorySearch } from "./inventory-search";
 import { MedicineFormDialog } from "./medicine-form-dialog";
 import { MedicineRowActions } from "./medicine-row-actions";
 import { ImportMedicinesDialog } from "./import-medicines-dialog";
+import { ExportInventory } from "./export-inventory";
 import { MetricCard } from "@/components/metric-card";
 import { PageIntro } from "@/components/page-intro";
 import { Badge } from "@/components/ui/badge";
@@ -97,8 +98,11 @@ export default async function InventoryPage({
       <Card>
         <CardHeader className="flex flex-col gap-4 border-b pb-4 sm:flex-row sm:items-center sm:justify-between">
           <CardTitle className="text-base">{t("title")}</CardTitle>
-          <div className="sm:w-80">
-            <InventorySearch initialQuery={q ?? ""} />
+          <div className="flex flex-col sm:flex-row gap-3">
+            <div className="sm:w-80">
+              <InventorySearch initialQuery={q ?? ""} />
+            </div>
+            <ExportInventory medicines={medicines ?? []} />
           </div>
         </CardHeader>
         <CardContent className="px-0">

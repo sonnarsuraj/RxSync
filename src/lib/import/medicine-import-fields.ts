@@ -17,7 +17,9 @@ export type MedicineImportFieldKey =
   | "unitLabel"
   | "barcode"
   | "reorderLevel"
-  | "prescriptionRequired";
+  | "prescriptionRequired"
+  | "openingStock"
+  | "openingStockCost";
 
 export type MedicineImportFieldSpec = {
   key: MedicineImportFieldKey;
@@ -106,6 +108,22 @@ export const MEDICINE_IMPORT_FIELDS: MedicineImportFieldSpec[] = [
     kind: "boolean",
     aliases: ["prescription required", "rx required", "schedule h", "rx"],
     defaultValue: "false",
+  },
+  {
+    key: "openingStock",
+    mustMap: false,
+    kind: "number",
+    aliases: ["stock", "quantity", "qty", "opening stock", "current stock", "closing stock"],
+    excludeKeywords: ["pur", "free", "deal"],
+  },
+  {
+    key: "openingStockCost",
+    mustMap: false,
+    kind: "number",
+    // Unlike sellingPrice, this IS the purchase-side value on purpose — an
+    // opening-stock batch's cost is what it cost to buy, not what it sells for
+    // — so "pur_cost"/"purchase cost" headers are a correct match here, not excluded.
+    aliases: ["cost", "purchase cost", "purchase price", "avg cost", "average cost"],
   },
 ];
 
