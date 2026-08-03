@@ -18,14 +18,17 @@ export type MedicineImportFieldKey =
   | "barcode"
   | "reorderLevel"
   | "prescriptionRequired"
+  | "packSize"
   | "openingStock"
-  | "openingStockCost";
+  | "openingStockCost"
+  | "batchNo"
+  | "expiryDate";
 
 export type MedicineImportFieldSpec = {
   key: MedicineImportFieldKey;
   /** If true, a row can't be imported until this is mapped (only `name`). */
   mustMap: boolean;
-  kind: "text" | "number" | "gst" | "boolean";
+  kind: "text" | "number" | "gst" | "boolean" | "date";
   /** Alias phrases to match against uploaded headers, most-preferred first. */
   aliases: string[];
   /** Headers containing any of these are never matched to this field, even on a substring hit. */
@@ -125,6 +128,28 @@ export const MEDICINE_IMPORT_FIELDS: MedicineImportFieldSpec[] = [
     // — so "pur_cost"/"purchase cost" headers are a correct match here, not excluded.
     aliases: ["cost", "purchase cost", "purchase price", "avg cost", "average cost"],
   },
+  {
+    key: "packSize",
+    mustMap: false,
+    kind: "number",
+    // "deal" is the common distributor-export term for a sale pack breakup
+    // (e.g. "10" = 10 tablets/strip) — excluded from purchase-side "pur_deal".
+    aliases: ["pack size", "packing", "pack", "deal", "units per pack"],
+    excludeKeywords: ["pur"],
+    defaultValue: "1",
+  },
+  {
+    key: "batchNo",
+    mustMap: false,
+    kind: "text",
+    aliases: ["batch no", "batch number", "batch", "lot no", "lot number", "lot"],
+  },
+  {
+    key: "expiryDate",
+    mustMap: false,
+    kind: "date",
+    aliases: ["expiry date", "expiry", "exp date", "exp", "expiration date"],
+  },
 ];
 
 /** Lowercase, strip punctuation/underscores to spaces, collapse whitespace. */
@@ -218,6 +243,39 @@ export type FieldMapping =
 
 export type MedicineFieldMappings = Partial<Record<MedicineImportFieldKey, FieldMapping>>;
 
+function isValidDateParts(y: number, m: number, d: number): boolean {
+  if (m < 1 || m > 12 || d < 1 || d > 31) return false;
+  const dt = new Date(Date.UTC(y, m - 1, d));
+  return dt.getUTCFullYear() === y && dt.getUTCMonth() === m - 1 && dt.getUTCDate() === d;
+}
+
+/**
+ * Normalizes a per-row expiry-date cell to ISO `YYYY-MM-DD`, or `null` if it
+ * can't be confidently parsed — callers should fall back to the shared import
+ * expiry date rather than guess. Native Excel date cells already arrive
+ * pre-converted to ISO by the file parser; this covers free-text entries like
+ * "31/12/2027" or "31-12-2027" — read as **day-first** (matching the Indian
+ * market this app targets), since day/month order is inherently ambiguous
+ * whenever both parts are ≤12 and there's no locale info to disambiguate.
+ */
+export function normalizeDateValue(raw: string): string | null {
+  const isoMatch = raw.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (isoMatch) {
+    const [, y, m, d] = isoMatch;
+    return isValidDateParts(Number(y), Number(m), Number(d)) ? raw : null;
+  }
+  const dmyMatch = raw.match(/^(\d{1,2})[/-](\d{1,2})[/-](\d{4})$/);
+  if (dmyMatch) {
+    const [, dStr, mStr, yStr] = dmyMatch;
+    const d = Number(dStr);
+    const m = Number(mStr);
+    const y = Number(yStr);
+    if (!isValidDateParts(y, m, d)) return null;
+    return `${y}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+  }
+  return null;
+}
+
 function coerceCellValue(raw: unknown, kind: MedicineImportFieldSpec["kind"]): unknown {
   if (raw === null || raw === undefined) return undefined;
   const str = String(raw).trim();
@@ -237,6 +295,11 @@ function coerceCellValue(raw: unknown, kind: MedicineImportFieldSpec["kind"]): u
     }
     case "boolean":
       return ["y", "yes", "true", "1", "required"].includes(str.toLowerCase());
+    case "date":
+      // Unparseable text becomes "no value" (undefined), not a passed-through
+      // bad string — the caller falls back to the shared expiry date instead
+      // of sending garbage to a date column and losing the whole row's stock.
+      return normalizeDateValue(str) ?? undefined;
     default:
       return str;
   }
@@ -245,16 +308,18 @@ function coerceCellValue(raw: unknown, kind: MedicineImportFieldSpec["kind"]): u
 /**
  * Applies a mapping config to one raw spreadsheet row, producing the
  * camelCase candidate object `medicineSchema` expects. Unmapped fields with a
- * `defaultValue` (schema-required fields like gstPercent/unitLabel) fall back
- * to it; unmapped optional fields are simply omitted. `packSize` isn't a
- * mapping target (pack-size nesting is catalog-description-only, out of
- * import scope) — it's always defaulted to 1, same as the DB column default.
+ * `defaultValue` (schema-required fields like gstPercent/unitLabel/packSize)
+ * fall back to it; unmapped optional fields are simply omitted. `batchNo`/
+ * `expiryDate` are per-row overrides for the opening-stock batch created at
+ * import time — no `defaultValue` here since their fallback (the shared
+ * expiry date / an auto-generated batch number) is only known at import time,
+ * not at field-definition time — resolved in `bulkImportMedicines`.
  */
 export function buildRowInput(
   rawRow: Record<string, unknown>,
   mappings: MedicineFieldMappings,
 ): Record<string, unknown> {
-  const input: Record<string, unknown> = { packSize: 1 };
+  const input: Record<string, unknown> = {};
 
   for (const field of MEDICINE_IMPORT_FIELDS) {
     const mapping = mappings[field.key];

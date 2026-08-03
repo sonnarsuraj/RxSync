@@ -257,7 +257,13 @@ recorded cost, silently corrupting the Gross Profit report exactly like the
 bulk-import-without-a-cost-column case above. Added a Purchase Rate input next to MRP
 (same optional-defaults-to-0 pattern MRP already had) plus a live, non-blocking margin %
 hint (and a warning if purchase rate > MRP) — wired straight into the RPC param that
-already existed and was just never populated client-side.
+already existed and was just never populated client-side. **Self-audit same day**: found
+`adjustStockSchema`'s `mrp`/`purchasePrice` had the same missing-upper-bound gap as
+`medicineSchema` did (fixed now, `.max(99999999.99)`) — the Purchase Rate field newly
+exposed `purchasePrice` to arbitrary input; the margin-% hint's wording contradicted its
+own math ("over purchase rate" implied markup-vs-cost, the formula computes margin-vs-MRP
+— fixed the copy, not the math); and opening-stock batches could silently get MRP=0 if
+`openingStock` is mapped without `sellingPrice` — now warned about in the import preview.
 
 **Gotcha (found via 3 rounds of user-reported runtime errors this session)**: an external
 refactor (commit `67dd5ce`, outside this session — split Reports into standalone pages:
@@ -268,6 +274,25 @@ checked at all — three missing `Nav.*` labels for the new routes. **Always rep
 actual `npm run build` locally (not just `tsc --noEmit`) after any large external change,
 and grep every touched file's `t("key")` calls against the message JSONs** — this class of
 bug (compile-clean but broken at runtime/build) slipped through a plain typecheck twice.
+
+**Daily Collection report — DONE, 2026-08-03**: new top-level page (`/dashboard/daily-
+collection`, nav icon `Banknote`, between Reports and Gross Profit), not a tab bolted onto
+`reports-client.tsx` — follows the same split-page precedent as Gross Profit/Outstanding/
+Ledger. Defaults to **today** (`validDays = 1`, not 7 like every other report), same custom
+from/to date-filter pattern as the others. Two tabs: **Customer Collections** (merges two
+sources into one time-sorted table — `sales` in range, so a credit-mode sale shows as owed
+not collected, plus `customer_credit_transactions` filtered `type='payment'` for udhaar
+repayments actually collected; `payment` amounts are stored negative against
+`credit_balance`, so displayed via `Math.abs()`) and **Supplier Payments**
+(`supplier_payable_transactions` filtered `type='payment'`, same sign handling). Summary
+cards separate "Total Collected" (cash+UPI+card+credit-repayments — actual money in) from
+"Credit/Udhaar Given" (credit-mode sales — money owed, not yet in hand) so the two aren't
+conflated, plus a Net Cash Flow card (collected − paid to suppliers). Both tabs render on
+the page first with an Export CSV button per tab, matching the explicit ask to review before
+downloading rather than a blind export. No new migration — pure reads over existing
+`sales`/`customer_credit_transactions`/`supplier_payable_transactions`. `npm run build`
+reproduced clean (route shows in the build's route list) — not just `tsc`, per the lesson
+above about i18n keys not being type-checked.
 
 **Open/deferred** (full list: SPECS.md §6): GST invoice PDF export, prescription image
 upload to Storage, offline PWA, subscription billing, multi-branch — none started.
@@ -347,7 +372,15 @@ Root
     │       │                    [id]/invoice/return-items-dialog.tsx
     │       ├── credit-notes/    sale/[id]/page.tsx, purchase/[id]/page.tsx (printable, reuse
     │       │                    the sales invoice's PrintButton, linked from Reports)
-    │       ├── reports/         page.tsx, reports-client.tsx
+    │       ├── reports/         page.tsx, reports-client.tsx (Daily sales, All Invoices,
+    │       │                    Company Wise, Breakdown, Credit Notes, Stock Issue, Low
+    │       │                    Stock, Expiring — the tabs NOT split into their own route)
+    │       ├── gross-profit/    page.tsx, client.tsx (split from reports/ by an external
+    │       │                    refactor, commit 67dd5ce)
+    │       ├── outstanding/     page.tsx, client.tsx (split from reports/, same refactor)
+    │       ├── ledger/          page.tsx, client.tsx (split from reports/, same refactor —
+    │       │                    also holds the generic "Payments Only" party/stockist view)
+    │       ├── daily-collection/ page.tsx, client.tsx — DONE 2026-08-03, see status note
     │       └── settings/        page.tsx, profile-form.tsx, password-form.tsx,
     │                            preferences-form.tsx, store-form.tsx
     │

@@ -12,6 +12,25 @@ Full original functional/nonfunctional requirements and AI-assisted build plan: 
 
 Newest first. Each entry: date, decision, why.
 
+### 2026-08-03 — Added the Daily Collection report
+
+Asked for a new report showing "what customer today handled" with full details, plus visibility into what's been paid to suppliers — viewable on the page first, downloadable after, with a custom date filter. Two design calls made without going back to ask:
+
+1. **New top-level page, not another tab in `reports-client.tsx`.** An earlier external refactor this same day already split Gross Profit/Outstanding/Ledger out of the Reports tabs into their own routes; `reports-client.tsx` was already carrying 8 tabs. Followed that precedent rather than adding a 9th tab to an already-crowded page. New route `/dashboard/daily-collection`, added to the sidebar nav between Reports and Gross Profit.
+2. **"What customer today handled" means two different money events, not one.** A sale on `payment_mode='credit'` is money *owed*, not money *collected* — conflating it with cash/UPI/card sales into one "collected" figure would overstate real cash-in-hand. So the Customer Collections tab merges `sales` (in range) with `customer_credit_transactions` filtered to `type='payment'` (actual udhaar repayments) into one time-sorted activity feed, but the summary cards keep "Total Collected" (cash+UPI+card+repayments) and "Credit/Udhaar Given" (credit sales, still owed) as separate numbers rather than netting them into one misleading total.
+
+Defaults to **today** (`validDays=1`) rather than the 7-day default every other report uses, since "daily" was the explicit framing — same custom from/to filter pattern as Gross Profit/Reports for when a longer look-back is needed. Supplier Payments tab reads `supplier_payable_transactions` filtered to `type='payment'`. Both ledger tables store payment amounts as a negative delta against the running balance (confirmed by reading `recordCustomerPayment`/`recordSupplierPayment` in `actions/customers.ts`/`suppliers.ts`) — displayed via `Math.abs()`, matching the existing Ledger page's convention. No schema change — pure reads over existing tables. Reproduced `npm run build` (not just `tsc --noEmit`) per the lesson from the same-day external-refactor break, since i18n keys aren't type-checked — confirmed the route builds and the three `Nav.dailyCollection` translations (en/hi/mr) all resolve.
+
+### 2026-08-03 — Self-audit of the opening-stock work found 3 more real gaps
+
+Asked to check for mistakes in the just-shipped opening-stock import + Purchase Rate field. Found and fixed:
+
+1. **`adjustStockSchema`'s `mrp`/`purchasePrice` had no upper bound** — the exact same overflow class already fixed in `medicineSchema` earlier the same day, just missed here since the Purchase Rate field (which exposes `purchasePrice` to arbitrary user input for the first time) was added *after* that fix. Added `.max(99999999.99)` to both, matching `medicine_batches`' `numeric(10,2)` columns. Lower severity than the bulk-import case (a single `adjustStock()` call, not a batch — an overflow here fails one save, not a thousand-row import) but worth closing for consistency.
+2. **The margin-% hint's wording contradicted its own math.** The calculation is `(mrp − cost) / mrp × 100` (margin, as a % of MRP) but the label said "over purchase rate" (en) / "खरीद दर से...अधिक" (hi) — phrasing that describes a *markup* (% above cost), a different and larger number. Fixed the copy in all three locales to "Margin: {percent}% of MRP" without touching the (correct) math.
+3. **Opening-stock batches could silently get MRP = 0.** If a user maps `openingStock` without also mapping `sellingPrice`/MRP, `bulkImportMedicines` already defaults the batch's `mrp` to the medicine's `sellingPrice`, which defaults to 0 when unmapped — no code bug, but a real silent-data-quality trap with no warning anywhere. Added a preview-step warning (`importStockNoMrpWarning`) shown whenever stock rows exist without a mapped selling price.
+
+Verified: confirmed the new `medicineSchema` field caps from the earlier adversarial pass haven't retroactively broken editing any of the store's 327 existing medicines (queried live — zero violations of any new length/range bound). `tsc`/`eslint` clean.
+
 ### 2026-08-03 — Opening-stock import + fixed a real-world compile/i18n break from an external refactor
 
 Suraj shared his actual `stock.xls` (the file the importer was designed around) and reported that its `stock` values weren't landing on the imported medicines. Correct per the earlier catalog-only decision, but seeing the real file made the practical cost obvious: 600+ rows, no per-row expiry date to import against, entering stock one-by-one through the UI isn't realistic for a migration this size. Asked how he wanted it handled; chose **one shared expiry date applied to every imported opening-stock batch**, corrected later per-item as stock is physically checked/reordered.

@@ -143,11 +143,19 @@ export type BulkImportResult = {
   skippedInvalid: { rowNumber: number; reason: string }[];
 };
 
-type StockInfo = { quantity: number; cost: number };
+type StockInfo = { quantity: number; cost: number; batchNo: string; expiryDate: string };
 
-/** Only a positive quantity is importable stock — 0/blank/negative (a data-quality
- * artifact common in legacy exports) means "no opening batch for this row." */
-function extractStockInfo(input: Record<string, unknown>): StockInfo | null {
+/**
+ * Only a positive quantity is importable stock — 0/blank/negative (a data-quality
+ * artifact common in legacy exports) means "no opening batch for this row."
+ * `batchNo`/`expiryDate` are optional per-row overrides (mapped from the file);
+ * blank/unmapped falls back to the shared values for this import run.
+ */
+function extractStockInfo(
+  input: Record<string, unknown>,
+  fallbackBatchNo: string,
+  fallbackExpiryDate: string,
+): StockInfo | null {
   const rawQty = input.openingStock;
   if (rawQty === undefined || rawQty === null || rawQty === "") return null;
   const qty = Number(rawQty);
@@ -155,21 +163,32 @@ function extractStockInfo(input: Record<string, unknown>): StockInfo | null {
 
   const rawCost = input.openingStockCost;
   const cost = rawCost === undefined || rawCost === null || rawCost === "" ? 0 : Number(rawCost);
-  return { quantity: Math.round(qty), cost: Number.isFinite(cost) && cost >= 0 ? cost : 0 };
+
+  return {
+    quantity: Math.round(qty),
+    cost: Number.isFinite(cost) && cost >= 0 ? cost : 0,
+    batchNo: typeof input.batchNo === "string" ? input.batchNo : fallbackBatchNo,
+    expiryDate: typeof input.expiryDate === "string" ? input.expiryDate : fallbackExpiryDate,
+  };
 }
 
 /**
  * Re-validates and re-checks duplicates server-side — the client already did
  * both for the preview screen, but that's UX only, never trusted for the write.
- * `openingStockExpiry` (a single date applied to every imported opening-stock
- * batch) is optional — omitted, stock import is skipped entirely regardless of
- * what individual rows contain, since a batch can't be created without one.
+ * `openingStockExpiry` (the fallback date for any row without its own mapped
+ * expiry) is optional — omitted, stock import is skipped entirely regardless
+ * of what individual rows contain, since a batch can't be created without one.
  */
 export async function bulkImportMedicines(
   rows: BulkImportRow[],
   openingStockExpiry?: string,
 ): Promise<BulkImportResult> {
   const supabase = await createClient();
+
+  // One shared batch number per import run (used whenever a row doesn't map
+  // its own) — every opening-stock batch this call creates without a mapped
+  // batch number is still identifiable/filterable together later.
+  const fallbackBatchNo = `IMPORT-${new Date().toISOString().slice(0, 10).replace(/-/g, "")}`;
 
   const skippedInvalid: { rowNumber: number; reason: string }[] = [];
   const skippedDuplicates: { rowNumber: number; name: string }[] = [];
@@ -186,7 +205,7 @@ export async function bulkImportMedicines(
     candidates.push({
       rowNumber: row.rowNumber,
       data: parsed.data,
-      stock: openingStockExpiry ? extractStockInfo(row.input) : null,
+      stock: openingStockExpiry ? extractStockInfo(row.input, fallbackBatchNo, openingStockExpiry) : null,
     });
   }
 
@@ -243,12 +262,8 @@ export async function bulkImportMedicines(
     storeId = profile?.store_id ?? null;
   }
 
-  // One shared batch number per import run — every opening-stock batch this
-  // call creates is identifiable/filterable together later.
-  const batchNo = `IMPORT-${new Date().toISOString().slice(0, 10).replace(/-/g, "")}`;
-
   async function createOpeningStockBatch(medicineId: number, mrp: number, stock: StockInfo) {
-    if (!storeId || !openingStockExpiry) return false;
+    if (!storeId) return false;
     const { error: stockError } = await supabase.rpc("adjust_stock", {
       p_store_id: storeId,
       p_medicine_id: medicineId,
@@ -256,8 +271,8 @@ export async function bulkImportMedicines(
       p_reason: "opening_stock",
       p_batch_id: null,
       p_note: "Bulk import",
-      p_batch_no: batchNo,
-      p_expiry_date: openingStockExpiry,
+      p_batch_no: stock.batchNo,
+      p_expiry_date: stock.expiryDate,
       p_mrp: mrp,
       p_purchase_price: stock.cost,
     });

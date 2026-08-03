@@ -7,11 +7,32 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import { formatCurrency } from "@/lib/utils";
-import { cn } from "@/lib/utils";
+import { Badge } from "@/components/ui/badge";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
+import { formatCurrency, cn } from "@/lib/utils";
 import { MetricCard } from "@/components/metric-card";
 import { useRouter, useSearchParams } from "next/navigation";
 import { toast } from "sonner";
+import { Download, Eye } from "lucide-react";
+
+type ProfitDetailItem = {
+  saleNumber: string;
+  saleDate: string;
+  medicineName: string;
+  company: string;
+  quantity: number;
+  revenue: number;
+  cost: number;
+  profit: number;
+};
+
+type PeriodProfitRow = {
+  period: string;
+  revenue: number;
+  cost: number;
+  profit: number;
+  items: ProfitDetailItem[];
+};
 
 export function GrossProfitClient({
   days,
@@ -28,9 +49,9 @@ export function GrossProfitClient({
   areaBreakdown: { name: string; quantity: number; revenue: number }[];
   grossProfit: {
     total: number;
-    daily: { period: string; profit: number }[];
-    monthly: { period: string; profit: number }[];
-    yearly: { period: string; profit: number }[];
+    daily: PeriodProfitRow[];
+    monthly: PeriodProfitRow[];
+    yearly: PeriodProfitRow[];
   };
   fromParam?: string;
   toParam?: string;
@@ -41,6 +62,7 @@ export function GrossProfitClient({
 
   const [profitView, setProfitView] = useState<"daily" | "monthly" | "yearly">("daily");
   const [breakdownView, setBreakdownView] = useState<"product" | "company" | "area">("product");
+  const [selectedPeriodRow, setSelectedPeriodRow] = useState<PeriodProfitRow | null>(null);
 
   const [fromDate, setFromDate] = useState(fromParam ?? "");
   const [toDate, setToDate] = useState(toParam ?? "");
@@ -124,7 +146,12 @@ export function GrossProfitClient({
 
       <Card>
         <CardHeader className="flex flex-row items-center justify-between">
-          <CardTitle className="text-base">Gross Profit</CardTitle>
+          <div>
+            <CardTitle className="text-base font-semibold">Gross Profit Breakdown</CardTitle>
+            <p className="text-xs text-muted-foreground mt-0.5">
+              Click on any row or profit amount to see the exact sales and product breakdown.
+            </p>
+          </div>
           <Select value={profitView} onValueChange={(v) => v && setProfitView(v as typeof profitView)}>
             <SelectTrigger className="w-[140px]"><SelectValue /></SelectTrigger>
             <SelectContent>
@@ -140,18 +167,49 @@ export function GrossProfitClient({
               <TableHeader>
                 <TableRow>
                   <TableHead>Period</TableHead>
-                  <TableHead className="text-right">Profit</TableHead>
+                  <TableHead className="text-right">Sales Revenue</TableHead>
+                  <TableHead className="text-right">Cost (COGS)</TableHead>
+                  <TableHead className="text-right">Gross Profit</TableHead>
+                  <TableHead className="text-right">Margin %</TableHead>
+                  <TableHead className="text-right">Action</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {profitRows.map((row) => (
-                  <TableRow key={row.period}>
-                    <TableCell className="font-medium">{row.period}</TableCell>
-                    <TableCell className={cn("text-right font-semibold", row.profit < 0 ? "text-destructive" : "")}>
-                      {formatCurrency(row.profit)}
-                    </TableCell>
-                  </TableRow>
-                ))}
+                {profitRows.map((row) => {
+                  const margin = row.revenue > 0 ? (row.profit / row.revenue) * 100 : 0;
+                  return (
+                    <TableRow
+                      key={row.period}
+                      className="cursor-pointer hover:bg-muted/50 transition-colors"
+                      onClick={() => setSelectedPeriodRow(row)}
+                    >
+                      <TableCell className="font-semibold">{row.period}</TableCell>
+                      <TableCell className="text-right font-medium">{formatCurrency(row.revenue)}</TableCell>
+                      <TableCell className="text-right text-muted-foreground">{formatCurrency(row.cost)}</TableCell>
+                      <TableCell className={cn("text-right font-bold text-base", row.profit < 0 ? "text-destructive" : "text-emerald-600 dark:text-emerald-400")}>
+                        {formatCurrency(row.profit)}
+                      </TableCell>
+                      <TableCell className="text-right">
+                        <Badge variant={margin >= 15 ? "secondary" : margin > 0 ? "outline" : "destructive"}>
+                          {margin.toFixed(1)}%
+                        </Badge>
+                      </TableCell>
+                      <TableCell className="text-right">
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          className="h-8 text-xs gap-1"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setSelectedPeriodRow(row);
+                          }}
+                        >
+                          <Eye className="w-3.5 h-3.5" /> View Breakdown
+                        </Button>
+                      </TableCell>
+                    </TableRow>
+                  );
+                })}
               </TableBody>
             </Table>
           ) : (
@@ -159,11 +217,6 @@ export function GrossProfitClient({
           )}
         </CardContent>
       </Card>
-      <p className="text-xs text-muted-foreground px-1">
-        Estimated using each batch&apos;s current purchase price (GST stripped out to match
-        revenue) as cost basis — not a true FEFO historical cost, but a close approximation
-        at pilot scale.
-      </p>
 
       <Card>
         <CardHeader className="flex flex-row items-center justify-between flex-wrap gap-3">
@@ -173,7 +226,7 @@ export function GrossProfitClient({
             <SelectContent>
               <SelectItem value="product">Product-wise</SelectItem>
               <SelectItem value="company">Company-wise</SelectItem>
-              <SelectItem value="area">Area-wise</SelectItem>
+              <SelectItem value="area">Area-wise (Route)</SelectItem>
             </SelectContent>
           </Select>
         </CardHeader>
@@ -182,9 +235,9 @@ export function GrossProfitClient({
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>{breakdownView === "product" ? "Product" : breakdownView === "company" ? "Company" : "Area"}</TableHead>
-                  <TableHead className="text-right">Quantity</TableHead>
-                  <TableHead className="text-right">Revenue</TableHead>
+                  <TableHead>Name</TableHead>
+                  <TableHead className="text-right">Quantity Sold</TableHead>
+                  <TableHead className="text-right">Sales Revenue</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -202,6 +255,119 @@ export function GrossProfitClient({
           )}
         </CardContent>
       </Card>
+
+      <Dialog open={Boolean(selectedPeriodRow)} onOpenChange={(open) => !open && setSelectedPeriodRow(null)}>
+        <DialogContent className="max-w-4xl max-h-[85vh] overflow-y-auto">
+          {selectedPeriodRow && (
+            <div className="flex flex-col gap-6">
+              <DialogHeader>
+                <DialogTitle className="text-lg font-bold">
+                  Gross Profit Breakdown — {selectedPeriodRow.period}
+                </DialogTitle>
+                <DialogDescription>
+                  Detailed sales and product records contributing to the profit of this period.
+                </DialogDescription>
+              </DialogHeader>
+
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                <div className="p-3 bg-muted/40 rounded-lg border text-center">
+                  <span className="text-xs text-muted-foreground block">Revenue</span>
+                  <span className="text-base font-bold">{formatCurrency(selectedPeriodRow.revenue)}</span>
+                </div>
+                <div className="p-3 bg-muted/40 rounded-lg border text-center">
+                  <span className="text-xs text-muted-foreground block">Cost of Goods</span>
+                  <span className="text-base font-bold text-muted-foreground">{formatCurrency(selectedPeriodRow.cost)}</span>
+                </div>
+                <div className="p-3 bg-emerald-500/10 rounded-lg border border-emerald-500/20 text-center">
+                  <span className="text-xs text-emerald-700 dark:text-emerald-300 block">Gross Profit</span>
+                  <span className="text-base font-bold text-emerald-600 dark:text-emerald-400">
+                    {formatCurrency(selectedPeriodRow.profit)}
+                  </span>
+                </div>
+                <div className="p-3 bg-muted/40 rounded-lg border text-center">
+                  <span className="text-xs text-muted-foreground block">Profit Margin</span>
+                  <span className="text-base font-bold">
+                    {selectedPeriodRow.revenue > 0
+                      ? `${((selectedPeriodRow.profit / selectedPeriodRow.revenue) * 100).toFixed(1)}%`
+                      : "0.0%"}
+                  </span>
+                </div>
+              </div>
+
+              <div className="flex items-center justify-between">
+                <h4 className="text-sm font-semibold">Sales Items ({selectedPeriodRow.items.length})</h4>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="h-8 gap-2 text-xs"
+                  onClick={() => {
+                    const csvLines = [
+                      ["Invoice", "Date", "Medicine", "Brand/Company", "Quantity", "Revenue", "Cost", "Profit"],
+                      ...selectedPeriodRow.items.map((i) => [
+                        i.saleNumber,
+                        new Date(i.saleDate).toLocaleString(),
+                        i.medicineName,
+                        i.company,
+                        i.quantity,
+                        i.revenue.toFixed(2),
+                        i.cost.toFixed(2),
+                        i.profit.toFixed(2),
+                      ]),
+                    ].map((row) => row.map((cell) => `"${String(cell).replace(/"/g, '""')}"`).join(","));
+
+                    const blob = new Blob([csvLines.join("\n")], { type: "text/csv;charset=utf-8;" });
+                    const url = URL.createObjectURL(blob);
+                    const link = document.createElement("a");
+                    link.href = url;
+                    link.download = `profit_breakdown_${selectedPeriodRow.period}.csv`;
+                    document.body.appendChild(link);
+                    link.click();
+                    document.body.removeChild(link);
+                  }}
+                >
+                  <Download className="w-3.5 h-3.5" /> Export Breakdown CSV
+                </Button>
+              </div>
+
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Invoice #</TableHead>
+                    <TableHead>Medicine Name</TableHead>
+                    <TableHead>Company</TableHead>
+                    <TableHead className="text-right">Qty</TableHead>
+                    <TableHead className="text-right">Revenue</TableHead>
+                    <TableHead className="text-right">Cost</TableHead>
+                    <TableHead className="text-right">Profit</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {selectedPeriodRow.items.map((item, idx) => (
+                    <TableRow key={idx}>
+                      <TableCell className="font-medium text-xs">{item.saleNumber}</TableCell>
+                      <TableCell className="font-medium text-xs">{item.medicineName}</TableCell>
+                      <TableCell className="text-xs text-muted-foreground">{item.company}</TableCell>
+                      <TableCell className="text-right text-xs">{item.quantity}</TableCell>
+                      <TableCell className="text-right text-xs font-medium">{formatCurrency(item.revenue)}</TableCell>
+                      <TableCell className="text-right text-xs text-muted-foreground">{formatCurrency(item.cost)}</TableCell>
+                      <TableCell className={cn("text-right text-xs font-bold", item.profit < 0 ? "text-destructive" : "text-emerald-600 dark:text-emerald-400")}>
+                        {formatCurrency(item.profit)}
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                  {selectedPeriodRow.items.length === 0 && (
+                    <TableRow>
+                      <TableCell colSpan={7} className="text-center text-muted-foreground py-6 text-xs">
+                        No item records found for this period.
+                      </TableCell>
+                    </TableRow>
+                  )}
+                </TableBody>
+              </Table>
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

@@ -335,9 +335,11 @@ export function ImportMedicinesDialog({
             {isFieldMapped("openingStock") ? (
               <div className="flex flex-col gap-2 rounded-lg border border-border bg-muted/40 p-3">
                 <Label htmlFor="openingStockExpiry" className="text-sm font-medium">
-                  {t("importOpeningStockExpiry")}
+                  {isFieldMapped("expiryDate") ? t("importOpeningStockExpiryFallback") : t("importOpeningStockExpiry")}
                 </Label>
-                <p className="text-xs text-muted-foreground">{t("importOpeningStockExpiryHint")}</p>
+                <p className="text-xs text-muted-foreground">
+                  {isFieldMapped("expiryDate") ? t("importOpeningStockExpiryFallbackHint") : t("importOpeningStockExpiryHint")}
+                </p>
                 <Input
                   id="openingStockExpiry"
                   type="date"

@@ -34,7 +34,7 @@ export default async function GrossProfitPage(props: {
   const { data: saleItemsBreakdown } = await supabase
     .from("sale_items")
     .select(
-      "quantity, unit_price, discount_percent, gst_percent, sales!inner(sale_date, status, customers(area)), medicines(name, company), medicine_batches(purchase_price)",
+      "quantity, unit_price, discount_percent, gst_percent, sales!inner(sale_number, sale_date, status, customers(area)), medicines(name, company), medicine_batches(purchase_price)",
     )
     .eq("sales.status", "completed")
     .gte("sales.sale_date", startDate.toISOString())
@@ -45,7 +45,7 @@ export default async function GrossProfitPage(props: {
         unit_price: number;
         discount_percent: number;
         gst_percent: number;
-        sales: { sale_date: string; status: string; customers: { area: string | null } | null };
+        sales: { sale_number: string | null; sale_date: string; status: string; customers: { area: string | null } | null };
         medicines: { name: string; company: string | null } | null;
         medicine_batches: { purchase_price: number } | null;
       }[]
@@ -54,9 +54,29 @@ export default async function GrossProfitPage(props: {
   const byProduct = new Map<string, { qty: number; revenue: number }>();
   const byCompany = new Map<string, { qty: number; revenue: number }>();
   const byArea = new Map<string, { qty: number; revenue: number }>();
-  const profitByDay = new Map<string, number>();
-  const profitByMonth = new Map<string, number>();
-  const profitByYear = new Map<string, number>();
+
+  type ProfitDetailItem = {
+    saleNumber: string;
+    saleDate: string;
+    medicineName: string;
+    company: string;
+    quantity: number;
+    revenue: number;
+    cost: number;
+    profit: number;
+  };
+
+  type PeriodProfitData = {
+    period: string;
+    revenue: number;
+    cost: number;
+    profit: number;
+    items: ProfitDetailItem[];
+  };
+
+  const profitByDay = new Map<string, PeriodProfitData>();
+  const profitByMonth = new Map<string, PeriodProfitData>();
+  const profitByYear = new Map<string, PeriodProfitData>();
   let totalRevenue = 0;
   let totalCost = 0;
 
@@ -81,6 +101,19 @@ export default async function GrossProfitPage(props: {
     const productName = item.medicines?.name ?? "Unknown";
     const companyName = item.medicines?.company ?? "Unspecified";
     const areaName = item.sales.customers?.area ?? "Unspecified";
+    const saleNumber = item.sales.sale_number ?? "N/A";
+    const saleDateStr = item.sales.sale_date;
+
+    const detailItem: ProfitDetailItem = {
+      saleNumber,
+      saleDate: saleDateStr,
+      medicineName: productName,
+      company: companyName,
+      quantity: item.quantity,
+      revenue: lineInclusive,
+      cost: costTaxable,
+      profit: profit,
+    };
 
     const p = byProduct.get(productName) ?? { qty: 0, revenue: 0 };
     p.qty += item.quantity;
@@ -97,13 +130,26 @@ export default async function GrossProfitPage(props: {
     a.revenue += lineInclusive;
     byArea.set(areaName, a);
 
-    const saleDate = new Date(item.sales.sale_date);
+    const saleDate = new Date(saleDateStr);
     const dayKey = saleDate.toISOString().slice(0, 10);
     const monthKey = saleDate.toISOString().slice(0, 7);
     const yearKey = saleDate.toISOString().slice(0, 4);
-    profitByDay.set(dayKey, (profitByDay.get(dayKey) ?? 0) + profit);
-    profitByMonth.set(monthKey, (profitByMonth.get(monthKey) ?? 0) + profit);
-    profitByYear.set(yearKey, (profitByYear.get(yearKey) ?? 0) + profit);
+
+    const updateMap = (map: Map<string, PeriodProfitData>, key: string) => {
+      let entry = map.get(key);
+      if (!entry) {
+        entry = { period: key, revenue: 0, cost: 0, profit: 0, items: [] };
+        map.set(key, entry);
+      }
+      entry.revenue += lineInclusive;
+      entry.cost += costTaxable;
+      entry.profit += profit;
+      entry.items.push(detailItem);
+    };
+
+    updateMap(profitByDay, dayKey);
+    updateMap(profitByMonth, monthKey);
+    updateMap(profitByYear, yearKey);
 
     totalRevenue += lineTaxable;
     totalCost += costTaxable;
@@ -118,10 +164,8 @@ export default async function GrossProfitPage(props: {
   const companyBreakdown = toSortedRows(byCompany);
   const areaBreakdown = toSortedRows(byArea);
 
-  const toSortedProfit = (map: Map<string, number>) =>
-    Array.from(map.entries())
-      .map(([period, profit]) => ({ period, profit }))
-      .sort((a, b) => (a.period < b.period ? -1 : 1));
+  const toSortedProfit = (map: Map<string, PeriodProfitData>) =>
+    Array.from(map.values()).sort((a, b) => (a.period < b.period ? 1 : -1));
 
   const grossProfit = {
     total: totalRevenue - totalCost,
