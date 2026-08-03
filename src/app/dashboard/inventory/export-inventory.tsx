@@ -66,12 +66,14 @@ export function ExportInventory({
 
   return (
     <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <Button variant="outline" className="gap-2">
-          <Download className="w-4 h-4" />
-          Export Stock List
-        </Button>
-      </DropdownMenuTrigger>
+      <DropdownMenuTrigger
+        render={
+          <Button variant="outline" className="gap-2">
+            <Download className="w-4 h-4" />
+            Export Stock List
+          </Button>
+        }
+      />
       <DropdownMenuContent align="end">
         <DropdownMenuItem onClick={() => handleExport("in-stock")}>
           Export In-Stock List

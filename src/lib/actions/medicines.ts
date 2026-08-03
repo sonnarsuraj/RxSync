@@ -137,20 +137,45 @@ export type BulkImportRow = {
 
 export type BulkImportResult = {
   imported: number;
+  stockAdded: number;
+  stockFailed: { rowNumber: number; name: string }[];
   skippedDuplicates: { rowNumber: number; name: string }[];
   skippedInvalid: { rowNumber: number; reason: string }[];
 };
 
+type StockInfo = { quantity: number; cost: number };
+
+/** Only a positive quantity is importable stock — 0/blank/negative (a data-quality
+ * artifact common in legacy exports) means "no opening batch for this row." */
+function extractStockInfo(input: Record<string, unknown>): StockInfo | null {
+  const rawQty = input.openingStock;
+  if (rawQty === undefined || rawQty === null || rawQty === "") return null;
+  const qty = Number(rawQty);
+  if (!Number.isFinite(qty) || qty <= 0) return null;
+
+  const rawCost = input.openingStockCost;
+  const cost = rawCost === undefined || rawCost === null || rawCost === "" ? 0 : Number(rawCost);
+  return { quantity: Math.round(qty), cost: Number.isFinite(cost) && cost >= 0 ? cost : 0 };
+}
+
 /**
  * Re-validates and re-checks duplicates server-side — the client already did
  * both for the preview screen, but that's UX only, never trusted for the write.
+ * `openingStockExpiry` (a single date applied to every imported opening-stock
+ * batch) is optional — omitted, stock import is skipped entirely regardless of
+ * what individual rows contain, since a batch can't be created without one.
  */
-export async function bulkImportMedicines(rows: BulkImportRow[]): Promise<BulkImportResult> {
+export async function bulkImportMedicines(
+  rows: BulkImportRow[],
+  openingStockExpiry?: string,
+): Promise<BulkImportResult> {
   const supabase = await createClient();
 
   const skippedInvalid: { rowNumber: number; reason: string }[] = [];
   const skippedDuplicates: { rowNumber: number; name: string }[] = [];
-  const candidates: { rowNumber: number; data: MedicineInput }[] = [];
+  const stockFailed: { rowNumber: number; name: string }[] = [];
+  let stockAdded = 0;
+  const candidates: { rowNumber: number; data: MedicineInput; stock: StockInfo | null }[] = [];
 
   for (const row of rows) {
     const parsed = medicineSchema.safeParse(row.input);
@@ -158,11 +183,15 @@ export async function bulkImportMedicines(rows: BulkImportRow[]): Promise<BulkIm
       skippedInvalid.push({ rowNumber: row.rowNumber, reason: firstZodErrorCode(parsed.error) });
       continue;
     }
-    candidates.push({ rowNumber: row.rowNumber, data: parsed.data });
+    candidates.push({
+      rowNumber: row.rowNumber,
+      data: parsed.data,
+      stock: openingStockExpiry ? extractStockInfo(row.input) : null,
+    });
   }
 
   if (candidates.length === 0) {
-    return { imported: 0, skippedDuplicates, skippedInvalid };
+    return { imported: 0, stockAdded, stockFailed, skippedDuplicates, skippedInvalid };
   }
 
   const { data: existing } = await supabase
@@ -199,17 +228,64 @@ export async function bulkImportMedicines(rows: BulkImportRow[]): Promise<BulkIm
   }
 
   if (toInsert.length === 0) {
-    return { imported: 0, skippedDuplicates, skippedInvalid };
+    return { imported: 0, stockAdded, stockFailed, skippedDuplicates, skippedInvalid };
+  }
+
+  const needsStoreId = toInsert.some((c) => c.stock !== null);
+  let storeId: number | null = null;
+  if (needsStoreId) {
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+    const { data: profile } = user
+      ? await supabase.from("profiles").select("store_id").eq("id", user.id).single()
+      : { data: null };
+    storeId = profile?.store_id ?? null;
+  }
+
+  // One shared batch number per import run — every opening-stock batch this
+  // call creates is identifiable/filterable together later.
+  const batchNo = `IMPORT-${new Date().toISOString().slice(0, 10).replace(/-/g, "")}`;
+
+  async function createOpeningStockBatch(medicineId: number, mrp: number, stock: StockInfo) {
+    if (!storeId || !openingStockExpiry) return false;
+    const { error: stockError } = await supabase.rpc("adjust_stock", {
+      p_store_id: storeId,
+      p_medicine_id: medicineId,
+      p_quantity_delta: stock.quantity,
+      p_reason: "opening_stock",
+      p_batch_id: null,
+      p_note: "Bulk import",
+      p_batch_no: batchNo,
+      p_expiry_date: openingStockExpiry,
+      p_mrp: mrp,
+      p_purchase_price: stock.cost,
+    });
+    return !stockError;
   }
 
   const { data: inserted, error } = await supabase
     .from("medicines")
     .insert(toInsert.map(({ data: d }) => toMedicineRow(d)))
-    .select("id");
+    .select("id, name");
 
   if (!error) {
+    // Correlate inserted rows back to candidates by exact name — safe now that
+    // name is unique per store, and far safer than trusting INSERT...RETURNING
+    // to preserve VALUES order for something this consequential.
+    const idByName = new Map((inserted ?? []).map((row) => [row.name, row.id as number]));
+    for (const candidate of toInsert) {
+      if (!candidate.stock) continue;
+      const medicineId = idByName.get(candidate.data.name);
+      if (!medicineId) continue;
+      const ok = await createOpeningStockBatch(medicineId, candidate.data.sellingPrice, candidate.stock);
+      if (ok) stockAdded += 1;
+      else stockFailed.push({ rowNumber: candidate.rowNumber, name: candidate.data.name });
+    }
+
     revalidatePath("/dashboard/inventory");
-    return { imported: inserted?.length ?? toInsert.length, skippedDuplicates, skippedInvalid };
+    revalidatePath("/dashboard/reports");
+    return { imported: inserted?.length ?? toInsert.length, stockAdded, stockFailed, skippedDuplicates, skippedInvalid };
   }
 
   // The pre-checks above close the known collision cases (existing/in-batch
@@ -221,18 +297,30 @@ export async function bulkImportMedicines(rows: BulkImportRow[]): Promise<BulkIm
   // actual offending row(s) get reported.
   let importedCount = 0;
   for (const candidate of toInsert) {
-    const { error: rowError } = await supabase.from("medicines").insert(toMedicineRow(candidate.data));
-    if (!rowError) {
-      importedCount += 1;
+    const { data: insertedRow, error: rowError } = await supabase
+      .from("medicines")
+      .insert(toMedicineRow(candidate.data))
+      .select("id")
+      .single();
+    if (rowError || !insertedRow) {
+      if (uniqueViolationField(rowError)) {
+        skippedDuplicates.push({ rowNumber: candidate.rowNumber, name: candidate.data.name });
+      } else {
+        skippedInvalid.push({ rowNumber: candidate.rowNumber, reason: "importFailed" });
+      }
       continue;
     }
-    if (uniqueViolationField(rowError)) {
-      skippedDuplicates.push({ rowNumber: candidate.rowNumber, name: candidate.data.name });
-    } else {
-      skippedInvalid.push({ rowNumber: candidate.rowNumber, reason: "importFailed" });
+    importedCount += 1;
+    if (candidate.stock) {
+      const ok = await createOpeningStockBatch(insertedRow.id, candidate.data.sellingPrice, candidate.stock);
+      if (ok) stockAdded += 1;
+      else stockFailed.push({ rowNumber: candidate.rowNumber, name: candidate.data.name });
     }
   }
 
-  if (importedCount > 0) revalidatePath("/dashboard/inventory");
-  return { imported: importedCount, skippedDuplicates, skippedInvalid };
+  if (importedCount > 0) {
+    revalidatePath("/dashboard/inventory");
+    revalidatePath("/dashboard/reports");
+  }
+  return { imported: importedCount, stockAdded, stockFailed, skippedDuplicates, skippedInvalid };
 }

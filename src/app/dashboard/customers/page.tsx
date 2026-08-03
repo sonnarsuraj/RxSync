@@ -1,7 +1,9 @@
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
-import { Users } from "lucide-react";
+import { Users, Banknote } from "lucide-react";
 import { CustomerFormDialog } from "./customer-form-dialog";
+import { CustomerSearch } from "./customer-search";
+import { RecordPaymentDialog } from "./record-payment-dialog";
 import { MetricCard } from "@/components/metric-card";
 import { PageIntro } from "@/components/page-intro";
 import { Badge } from "@/components/ui/badge";
@@ -18,13 +20,24 @@ import {
 import { createClient } from "@/lib/supabase/server";
 import { formatCurrency, formatOptionalText } from "@/lib/utils";
 
-export default async function CustomersPage() {
+export default async function CustomersPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ q?: string }>;
+}) {
+  const { q } = await searchParams;
   const t = await getTranslations("Customers");
   const supabase = await createClient();
-  const { data: customers } = await supabase
+  let query = supabase
     .from("customers")
     .select("id, name, phone, credit_balance")
     .order("name");
+
+  if (q) {
+    query = query.ilike("name", `%${q}%`);
+  }
+
+  const { data: customers } = await query;
 
   const totalCustomers = customers?.length ?? 0;
   const totalOutstanding =
@@ -62,8 +75,11 @@ export default async function CustomersPage() {
       </div>
 
       <Card>
-        <CardHeader className="flex flex-row items-center justify-between border-b pb-4">
+        <CardHeader className="flex flex-col gap-4 border-b pb-4 sm:flex-row sm:items-center sm:justify-between">
           <CardTitle className="text-base">{t("title")}</CardTitle>
+          <div className="sm:w-80">
+            <CustomerSearch initialQuery={q ?? ""} />
+          </div>
         </CardHeader>
         <CardContent className="px-0">
           {customers && customers.length > 0 ? (
@@ -73,6 +89,7 @@ export default async function CustomersPage() {
                   <TableHead>{t("name")}</TableHead>
                   <TableHead>{t("phone")}</TableHead>
                   <TableHead>{t("creditBalance")}</TableHead>
+                  <TableHead className="w-[150px]"></TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -94,6 +111,17 @@ export default async function CustomersPage() {
                         <span className="text-muted-foreground">{formatCurrency(0)}</span>
                       )}
                     </TableCell>
+                    <TableCell className="text-right">
+                      <RecordPaymentDialog
+                        customerId={customer.id}
+                        trigger={
+                          <Button variant="outline" size="sm" className="h-8 gap-2">
+                            <Banknote className="h-3.5 w-3.5" />
+                            {t("recordPayment")}
+                          </Button>
+                        }
+                      />
+                    </TableCell>
                   </TableRow>
                 ))}
               </TableBody>
@@ -103,7 +131,9 @@ export default async function CustomersPage() {
               <div className="flex h-20 w-20 items-center justify-center rounded-full bg-muted">
                 <Users className="h-10 w-10 text-muted-foreground" />
               </div>
-              <p className="max-w-sm text-sm text-muted-foreground">{t("noCustomersYet")}</p>
+              <p className="max-w-sm text-sm text-muted-foreground">
+                {q ? "No customers match your search." : t("noCustomersYet")}
+              </p>
             </div>
           )}
         </CardContent>

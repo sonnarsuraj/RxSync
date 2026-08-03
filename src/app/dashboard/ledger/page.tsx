@@ -7,15 +7,29 @@ export default async function LedgerPage(props: {
   searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
 }) {
   const searchParams = await props.searchParams;
-  const days = searchParams.days ? parseInt(searchParams.days as string, 10) : 7;
-  const validDays = isNaN(days) || days <= 0 ? 7 : days;
+  const fromParam = typeof searchParams.from === "string" ? searchParams.from : undefined;
+  const toParam = typeof searchParams.to === "string" ? searchParams.to : undefined;
+
+  let startDate: Date;
+  let endDate: Date;
+  let validDays = 7;
+
+  if (fromParam && toParam) {
+    startDate = new Date(`${fromParam}T00:00:00.000Z`);
+    endDate = new Date(`${toParam}T23:59:59.999Z`);
+    const diffMs = endDate.getTime() - startDate.getTime();
+    validDays = Math.max(1, Math.ceil(diffMs / (1000 * 60 * 60 * 24)));
+  } else {
+    const days = searchParams.days ? parseInt(searchParams.days as string, 10) : 7;
+    validDays = isNaN(days) || days <= 0 ? 7 : days;
+    endDate = new Date();
+    startDate = new Date();
+    startDate.setDate(startDate.getDate() - (validDays - 1));
+    startDate.setHours(0, 0, 0, 0);
+  }
 
   const t = await getTranslations("Reports");
   const supabase = await createClient();
-
-  const startDate = new Date();
-  startDate.setDate(startDate.getDate() - (validDays - 1));
-  startDate.setHours(0, 0, 0, 0);
 
   const [
     { data: customerLedger },
@@ -25,6 +39,7 @@ export default async function LedgerPage(props: {
       .from("customer_credit_transactions")
       .select("id, type, amount, note, created_at, customers(name)")
       .gte("created_at", startDate.toISOString())
+      .lte("created_at", endDate.toISOString())
       .order("created_at", { ascending: false })
       .returns<
         { id: number; type: string; amount: number; note: string | null; created_at: string; customers: { name: string } | null }[]
@@ -33,6 +48,7 @@ export default async function LedgerPage(props: {
       .from("supplier_payable_transactions")
       .select("id, type, amount, note, created_at, suppliers(name)")
       .gte("created_at", startDate.toISOString())
+      .lte("created_at", endDate.toISOString())
       .order("created_at", { ascending: false })
       .returns<
         { id: number; type: string; amount: number; note: string | null; created_at: string; suppliers: { name: string } | null }[]
@@ -69,6 +85,8 @@ export default async function LedgerPage(props: {
         stockistLedger={stockistLedger}
         partyPayments={partyPayments}
         stockistPayments={stockistPayments}
+        fromParam={fromParam}
+        toParam={toParam}
       />
     </div>
   );

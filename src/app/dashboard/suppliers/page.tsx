@@ -3,6 +3,8 @@ import { getTranslations } from "next-intl/server";
 import { Truck } from "lucide-react";
 import { SupplierFormDialog } from "./supplier-form-dialog";
 import { SupplierRowActions } from "./supplier-row-actions";
+import { RecordSupplierPaymentDialog } from "./record-supplier-payment-dialog";
+import { Banknote } from "lucide-react";
 import { PageIntro } from "@/components/page-intro";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -74,8 +76,19 @@ export default async function SuppliersPage() {
                       {formatCurrency(supplier.payable_balance)}
                     </TableCell>
                     {canEdit ? (
-                      <TableCell className="sticky right-0 bg-card">
-                        <SupplierRowActions supplier={supplier} />
+                      <TableCell className="sticky right-0 bg-card text-right">
+                        <div className="flex justify-end gap-2 items-center">
+                          <RecordSupplierPaymentDialog
+                            supplierId={supplier.id}
+                            trigger={
+                              <Button variant="outline" size="sm" className="h-8 gap-2">
+                                <Banknote className="h-3.5 w-3.5" />
+                                {t("recordPayment")}
+                              </Button>
+                            }
+                          />
+                          <SupplierRowActions supplier={supplier} />
+                        </div>
                       </TableCell>
                     ) : null}
                   </TableRow>

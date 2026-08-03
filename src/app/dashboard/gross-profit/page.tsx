@@ -7,15 +7,29 @@ export default async function GrossProfitPage(props: {
   searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
 }) {
   const searchParams = await props.searchParams;
-  const days = searchParams.days ? parseInt(searchParams.days as string, 10) : 7;
-  const validDays = isNaN(days) || days <= 0 ? 7 : days;
+  const fromParam = typeof searchParams.from === "string" ? searchParams.from : undefined;
+  const toParam = typeof searchParams.to === "string" ? searchParams.to : undefined;
+
+  let startDate: Date;
+  let endDate: Date;
+  let validDays = 7;
+
+  if (fromParam && toParam) {
+    startDate = new Date(`${fromParam}T00:00:00.000Z`);
+    endDate = new Date(`${toParam}T23:59:59.999Z`);
+    const diffMs = endDate.getTime() - startDate.getTime();
+    validDays = Math.max(1, Math.ceil(diffMs / (1000 * 60 * 60 * 24)));
+  } else {
+    const days = searchParams.days ? parseInt(searchParams.days as string, 10) : 7;
+    validDays = isNaN(days) || days <= 0 ? 7 : days;
+    endDate = new Date();
+    startDate = new Date();
+    startDate.setDate(startDate.getDate() - (validDays - 1));
+    startDate.setHours(0, 0, 0, 0);
+  }
 
   const t = await getTranslations("Reports");
   const supabase = await createClient();
-
-  const startDate = new Date();
-  startDate.setDate(startDate.getDate() - (validDays - 1));
-  startDate.setHours(0, 0, 0, 0);
 
   const { data: saleItemsBreakdown } = await supabase
     .from("sale_items")
@@ -24,6 +38,7 @@ export default async function GrossProfitPage(props: {
     )
     .eq("sales.status", "completed")
     .gte("sales.sale_date", startDate.toISOString())
+    .lte("sales.sale_date", endDate.toISOString())
     .returns<
       {
         quantity: number;
@@ -125,6 +140,8 @@ export default async function GrossProfitPage(props: {
         companyBreakdown={companyBreakdown}
         areaBreakdown={areaBreakdown}
         grossProfit={grossProfit}
+        fromParam={fromParam}
+        toParam={toParam}
       />
     </div>
   );

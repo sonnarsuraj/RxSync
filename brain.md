@@ -207,8 +207,22 @@ Add Medicine on the Inventory page opens `import-medicines-dialog.tsx` (4 steps:
 map → preview → result). Generic column auto-mapping (`src/lib/import/medicine-import-fields.ts`
 — plain scored-heuristic matcher, not AI, see SPECS.md for the scoring rules), manual
 override for every field, "same value for every row" fixed mode (reuses the locked
-GST 0/5/18 `<Select>` from `medicine-form-dialog.tsx`, now exported as `GST_SLABS`). Catalog
-only (no stock/batch import — needs a real expiry date, out of scope). Duplicate names
+GST 0/5/18 `<Select>` from `medicine-form-dialog.tsx`, now exported as `GST_SLABS`).
+**Opening stock import added same day** (Suraj asked after seeing his real stock.xls have
+stock values silently dropped): `stock`/`cost` are now mappable fields too
+(`openingStock`/`openingStockCost` in `MEDICINE_IMPORT_FIELDS`); if `openingStock` gets
+mapped, the Map step requires ONE shared expiry date (applied to every imported opening
+batch — a real per-row expiry column would need actual per-row dates, which this class of
+legacy export never has). Rows with 0/blank/negative stock (a common data-quality artifact
+in old exports — the sample file had several) still import the medicine, just with no
+batch. Batches are created via the existing `adjust_stock` RPC (reason `opening_stock`,
+same one `StockAdjustmentDialog` uses) — not a raw insert — so it gets the RPC's existing
+authorization/locking for free; correlates newly-inserted medicine IDs back to rows **by
+exact name** (safe now that name is unique per store) rather than trusting
+`INSERT...RETURNING` row order, since a mismatch here would silently give the wrong
+medicine the wrong stock. `bulkImportMedicines` now returns `stockAdded`/`stockFailed` too
+— a medicine that imports but whose stock RPC call fails still counts as imported, just
+flagged separately (partial success, not a rollback). Duplicate names
 (case/whitespace-insensitive) are skipped and reported, never overwritten. File parsing
 (`src/lib/import/spreadsheet-parser.ts`) is `exceljs`/`papaparse`, entirely client-side, no
 new migration. `medicineSchema` moved from `medicines.ts` to `validators.ts` (exported,
@@ -234,6 +248,26 @@ same Postgres code — `createMedicine`/`updateMedicine` were silently mislabeli
 collisions as "duplicate barcode" until this was added. `bulkImportMedicines` falls back
 to one-row-at-a-time insert if the batch insert fails for any reason (a real race now
 being one), so one collision can't fail an entire multi-thousand-row import.
+
+**`StockAdjustmentDialog` purchase-rate gap fixed, 2026-08-03** (Suraj noticed while
+looking at the Adjust Stock popup): the new-batch fields (batchNo/expiryDate/MRP) never
+included Purchase Rate — `adjustStock()`'s `purchasePrice` param was hardcoded to `0` on
+every call. Any opening-stock batch entered through this dialog therefore had zero
+recorded cost, silently corrupting the Gross Profit report exactly like the
+bulk-import-without-a-cost-column case above. Added a Purchase Rate input next to MRP
+(same optional-defaults-to-0 pattern MRP already had) plus a live, non-blocking margin %
+hint (and a warning if purchase rate > MRP) — wired straight into the RPC param that
+already existed and was just never populated client-side.
+
+**Gotcha (found via 3 rounds of user-reported runtime errors this session)**: an external
+refactor (commit `67dd5ce`, outside this session — split Reports into standalone pages:
+`/dashboard/gross-profit`, `/outstanding`, `/ledger`) shipped with real breaks that `tsc`
+alone didn't fully surface at the time: a bad `MetricCard` import path, a deleted-but-
+still-referenced `returnRows` variable, and — separately, since i18n keys aren't type-
+checked at all — three missing `Nav.*` labels for the new routes. **Always reproduce the
+actual `npm run build` locally (not just `tsc --noEmit`) after any large external change,
+and grep every touched file's `t("key")` calls against the message JSONs** — this class of
+bug (compile-clean but broken at runtime/build) slipped through a plain typecheck twice.
 
 **Open/deferred** (full list: SPECS.md §6): GST invoice PDF export, prescription image
 upload to Storage, offline PWA, subscription billing, multi-branch — none started.

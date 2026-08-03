@@ -68,6 +68,15 @@ type RowClassification =
   | { rowNumber: number; status: "duplicate"; name: string; input: Record<string, unknown> }
   | { rowNumber: number; status: "invalid"; reason: string; input: Record<string, unknown> };
 
+/** Only a positive, finite quantity counts as importable stock — 0/blank/negative (a
+ * data-quality artifact common in legacy exports) means "no opening batch for this row". */
+function getStockQuantity(input: Record<string, unknown>): number | null {
+  const raw = input.openingStock;
+  if (raw === undefined || raw === null || raw === "") return null;
+  const num = Number(raw);
+  return Number.isFinite(num) && num > 0 ? num : null;
+}
+
 export function ImportMedicinesDialog({
   trigger,
   open: controlledOpen,
@@ -236,10 +245,20 @@ export function ImportMedicinesDialog({
   const duplicateRows = classifiedRows.filter((r): r is Extract<RowClassification, { status: "duplicate" }> => r.status === "duplicate");
   const invalidRows = classifiedRows.filter((r): r is Extract<RowClassification, { status: "invalid" }> => r.status === "invalid");
 
+  const importingStock = isFieldMapped("openingStock");
+  const readyRowsWithStock = importingStock ? readyRows.filter((r) => getStockQuantity(r.input) !== null) : [];
+  const readyRowsNegativeStock = importingStock
+    ? readyRows.filter((r) => {
+        const raw = r.input.openingStock;
+        const num = raw === undefined || raw === null || raw === "" ? null : Number(raw);
+        return num !== null && Number.isFinite(num) && num < 0;
+      })
+    : [];
+
   function handleImport() {
     startTransition(async () => {
       const rows: BulkImportRow[] = readyRows.map((r) => ({ rowNumber: r.rowNumber, input: r.input }));
-      const res = await bulkImportMedicines(rows);
+      const res = await bulkImportMedicines(rows, importingStock ? openingStockExpiry : undefined);
       setResult(res);
       setStep("result");
       if (res.imported > 0) {
@@ -377,6 +396,21 @@ export function ImportMedicinesDialog({
               <SummaryCard label={t("importSummaryInvalid", { count: invalidRows.length })} tone="destructive" />
             </div>
 
+            {importingStock ? (
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                <SummaryCard label={t("importSummaryWithStock", { count: readyRowsWithStock.length })} tone="default" />
+                {readyRowsNegativeStock.length > 0 ? (
+                  <SummaryCard label={t("importSummaryNegativeStock", { count: readyRowsNegativeStock.length })} tone="warning" />
+                ) : null}
+              </div>
+            ) : null}
+
+            {importingStock && !isFieldMapped("sellingPrice") && readyRowsWithStock.length > 0 ? (
+              <p className="text-xs text-warning" role="alert">
+                {t("importStockNoMrpWarning")}
+              </p>
+            ) : null}
+
             {duplicateRows.length + invalidRows.length > 0 ? (
               <div className="max-h-56 overflow-y-auto rounded-lg border border-border">
                 <Table>
@@ -413,6 +447,12 @@ export function ImportMedicinesDialog({
             <p className="text-sm">
               {result.imported > 0 ? t("importResultImported", { count: result.imported }) : t("importResultNone")}
             </p>
+            {result.stockAdded > 0 ? (
+              <p className="text-sm text-muted-foreground">{t("importResultStockAdded", { count: result.stockAdded })}</p>
+            ) : null}
+            {result.stockFailed.length > 0 ? (
+              <p className="text-xs text-destructive">{t("importResultStockFailed", { count: result.stockFailed.length })}</p>
+            ) : null}
             {result.skippedDuplicates.length > 0 ? (
               <p className="text-xs text-muted-foreground">
                 {t("importSummaryDuplicate", { count: result.skippedDuplicates.length })}

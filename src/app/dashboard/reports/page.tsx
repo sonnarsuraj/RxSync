@@ -7,16 +7,34 @@ export default async function ReportsPage(props: {
   searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
 }) {
   const searchParams = await props.searchParams;
-  const days = searchParams.days ? parseInt(searchParams.days as string, 10) : 7;
-  const validDays = isNaN(days) || days <= 0 ? 7 : days;
+  const fromParam = typeof searchParams.from === "string" ? searchParams.from : undefined;
+  const toParam = typeof searchParams.to === "string" ? searchParams.to : undefined;
+
+  let startDate: Date;
+  let endDate: Date;
+  let validDays = 7;
+
+  if (fromParam && toParam) {
+    startDate = new Date(`${fromParam}T00:00:00.000Z`);
+    endDate = new Date(`${toParam}T23:59:59.999Z`);
+    const diffMs = endDate.getTime() - startDate.getTime();
+    validDays = Math.max(1, Math.ceil(diffMs / (1000 * 60 * 60 * 24)));
+  } else {
+    const days = searchParams.days ? parseInt(searchParams.days as string, 10) : 7;
+    validDays = isNaN(days) || days <= 0 ? 7 : days;
+    endDate = new Date();
+    startDate = new Date();
+    startDate.setDate(startDate.getDate() - (validDays - 1));
+    startDate.setHours(0, 0, 0, 0);
+  }
+
+  const startDateISO = startDate.toISOString();
+  const endDateISO = endDate.toISOString();
+  const startDateStr = startDateISO.slice(0, 10);
+  const endDateStr = endDateISO.slice(0, 10);
 
   const t = await getTranslations("Reports");
   const supabase = await createClient();
-
-  const startDate = new Date();
-  startDate.setDate(startDate.getDate() - (validDays - 1));
-  startDate.setHours(0, 0, 0, 0);
-  const startDateStr = startDate.toISOString().slice(0, 10);
 
   const [
     { data: lowStock },
@@ -41,7 +59,8 @@ export default async function ReportsPage(props: {
       .from("sales")
       .select("id, sale_number, sale_date, total, payment_mode, customers(name)")
       .eq("status", "completed")
-      .gte("sale_date", startDate.toISOString())
+      .gte("sale_date", startDateISO)
+      .lte("sale_date", endDateISO)
       .order("sale_date", { ascending: false }),
     // Product/Company/Area breakdown + Gross Profit basis, one query.
     supabase
@@ -50,7 +69,8 @@ export default async function ReportsPage(props: {
         "quantity, unit_price, discount_percent, gst_percent, sales!inner(sale_date, status, customers(area)), medicines(name, company), medicine_batches(purchase_price)",
       )
       .eq("sales.status", "completed")
-      .gte("sales.sale_date", startDate.toISOString())
+      .gte("sales.sale_date", startDateISO)
+      .lte("sales.sale_date", endDateISO)
       .returns<
         {
           quantity: number;
@@ -66,12 +86,14 @@ export default async function ReportsPage(props: {
       .from("purchases")
       .select("total, purchase_date, suppliers(name)")
       .gte("purchase_date", startDateStr)
+      .lte("purchase_date", endDateStr)
       .returns<{ total: number; purchase_date: string; suppliers: { name: string } | null }[]>(),
 
     supabase
       .from("sale_returns")
       .select("id, return_number, return_date, total_refund, reason, sales(sale_number)")
-      .gte("return_date", startDate.toISOString())
+      .gte("return_date", startDateISO)
+      .lte("return_date", endDateISO)
       .order("return_date", { ascending: false })
       .returns<
         { id: number; return_number: string; return_date: string; total_refund: number; reason: string | null; sales: { sale_number: string } | null }[]
@@ -79,7 +101,8 @@ export default async function ReportsPage(props: {
     supabase
       .from("purchase_returns")
       .select("id, return_number, return_date, total_credit, reason, purchases(invoice_number)")
-      .gte("return_date", startDate.toISOString())
+      .gte("return_date", startDateISO)
+      .lte("return_date", endDateISO)
       .order("return_date", { ascending: false })
       .returns<
         { id: number; return_number: string; return_date: string; total_credit: number; reason: string | null; purchases: { invoice_number: string | null } | null }[]
@@ -87,7 +110,8 @@ export default async function ReportsPage(props: {
     supabase
       .from("stock_adjustments")
       .select("id, quantity_delta, reason, note, created_at, medicines(name)")
-      .gte("created_at", startDate.toISOString())
+      .gte("created_at", startDateISO)
+      .lte("created_at", endDateISO)
       .order("created_at", { ascending: false })
       .returns<
         { id: number; quantity_delta: number; reason: string; note: string | null; created_at: string; medicines: { name: string } | null }[]
@@ -126,11 +150,32 @@ export default async function ReportsPage(props: {
     lastSupplierName: lastSupplierByMedicine.get(row.medicine_id)?.supplierName ?? null,
   }));
 
-  const salesByDay = new Map<string, number>();
+  type DailyMetric = {
+    date: string;
+    label: string;
+    total: number;
+    orderCount: number;
+    cashTotal: number;
+    upiTotal: number;
+    cardTotal: number;
+    creditTotal: number;
+  };
+
+  const salesByDayMap = new Map<string, DailyMetric>();
   for (let index = 0; index < validDays; index += 1) {
     const date = new Date(startDate);
     date.setDate(date.getDate() + index);
-    salesByDay.set(date.toDateString(), 0);
+    const dateStr = date.toDateString();
+    salesByDayMap.set(dateStr, {
+      date: dateStr,
+      label: date.toLocaleDateString("en-US", { month: "short", day: "numeric" }),
+      total: 0,
+      orderCount: 0,
+      cashTotal: 0,
+      upiTotal: 0,
+      cardTotal: 0,
+      creditTotal: 0,
+    });
   }
 
   let totalSales = 0;
@@ -139,16 +184,33 @@ export default async function ReportsPage(props: {
   for (const sale of recentSales ?? []) {
     const key = new Date(sale.sale_date).toDateString();
     const amount = Number(sale.total);
-    salesByDay.set(key, (salesByDay.get(key) ?? 0) + amount);
     totalSales += amount;
     totalOrders += 1;
+
+    let metric = salesByDayMap.get(key);
+    if (!metric) {
+      metric = {
+        date: key,
+        label: new Date(sale.sale_date).toLocaleDateString("en-US", { month: "short", day: "numeric" }),
+        total: 0,
+        orderCount: 0,
+        cashTotal: 0,
+        upiTotal: 0,
+        cardTotal: 0,
+        creditTotal: 0,
+      };
+      salesByDayMap.set(key, metric);
+    }
+
+    metric.total += amount;
+    metric.orderCount += 1;
+    if (sale.payment_mode === "cash") metric.cashTotal += amount;
+    else if (sale.payment_mode === "upi") metric.upiTotal += amount;
+    else if (sale.payment_mode === "card") metric.cardTotal += amount;
+    else if (sale.payment_mode === "credit") metric.creditTotal += amount;
   }
 
-  const salesData = Array.from(salesByDay.entries()).map(([date, total]) => ({
-    date,
-    label: new Date(date).toLocaleDateString("en-US", { month: "short", day: "numeric" }),
-    total,
-  }));
+  const salesData = Array.from(salesByDayMap.values());
 
   const invoices = (recentSales ?? []).map((sale) => ({
     id: sale.id,
@@ -176,6 +238,8 @@ export default async function ReportsPage(props: {
   // those rows would understate revenue/profit, so branch on sale_date.
   const PRICING_FORMULA_CUTOVER = new Date("2026-07-16T00:00:00Z");
 
+  const companyDetailMap = new Map<string, { totalQty: number; totalRev: number; products: Map<string, { qty: number; rev: number }> }>();
+
   for (const item of saleItemsBreakdown ?? []) {
     const isOldEra = new Date(item.sales.sale_date) < PRICING_FORMULA_CUTOVER;
     let lineInclusive: number;
@@ -187,12 +251,6 @@ export default async function ReportsPage(props: {
       lineInclusive = item.quantity * item.unit_price * (1 - item.discount_percent / 100);
       lineTaxable = lineInclusive / (1 + item.gst_percent / 100);
     }
-    // medicine_batches.purchase_price is the raw unit cost entered on the purchase
-    // form, which is GST-inclusive by default (purchases.is_gst_inclusive defaults
-    // true) — comparing it directly against lineTaxable (GST-exclusive revenue)
-    // overstated cost by the GST%, understating profit (was going negative on
-    // thin-margin pharmacy sales even when genuinely profitable). Strip GST from
-    // cost the same way it's stripped from revenue, using the line's own gst_percent.
     const cost = item.quantity * (item.medicine_batches?.purchase_price ?? 0);
     const costTaxable = cost / (1 + item.gst_percent / 100);
     const profit = lineTaxable - costTaxable;
@@ -216,6 +274,22 @@ export default async function ReportsPage(props: {
     a.revenue += lineInclusive;
     byArea.set(areaName, a);
 
+    let cEntry = companyDetailMap.get(companyName);
+    if (!cEntry) {
+      cEntry = { totalQty: 0, totalRev: 0, products: new Map() };
+      companyDetailMap.set(companyName, cEntry);
+    }
+    cEntry.totalQty += item.quantity;
+    cEntry.totalRev += lineInclusive;
+
+    let pEntry = cEntry.products.get(productName);
+    if (!pEntry) {
+      pEntry = { qty: 0, rev: 0 };
+      cEntry.products.set(productName, pEntry);
+    }
+    pEntry.qty += item.quantity;
+    pEntry.rev += lineInclusive;
+
     const saleDate = new Date(item.sales.sale_date);
     const dayKey = saleDate.toISOString().slice(0, 10);
     const monthKey = saleDate.toISOString().slice(0, 7);
@@ -237,6 +311,17 @@ export default async function ReportsPage(props: {
   const companyBreakdown = toSortedRows(byCompany);
   const areaBreakdown = toSortedRows(byArea);
 
+  const companyDetails = Array.from(companyDetailMap.entries())
+    .map(([company, data]) => ({
+      company,
+      totalQuantity: data.totalQty,
+      totalRevenue: data.totalRev,
+      products: Array.from(data.products.entries())
+        .map(([name, p]) => ({ name, quantity: p.qty, revenue: p.rev }))
+        .sort((a, b) => b.revenue - a.revenue),
+    }))
+    .sort((a, b) => b.totalRevenue - a.totalRevenue);
+
   // Stockist-wise purchase totals.
   const bySupplier = new Map<string, { count: number; total: number }>();
   for (const purchase of purchasesInRange ?? []) {
@@ -249,8 +334,6 @@ export default async function ReportsPage(props: {
   const stockistBreakdown = Array.from(bySupplier.entries())
     .map(([name, v]) => ({ name, count: v.count, total: v.total }))
     .sort((a, b) => b.total - a.total);
-
-
 
   const creditNotes = {
     saleReturns: (saleReturns ?? []).map((r) => ({
@@ -298,6 +381,9 @@ export default async function ReportsPage(props: {
         stockistBreakdown={stockistBreakdown}
         creditNotes={creditNotes}
         stockIssues={stockIssues}
+        companyDetails={companyDetails}
+        fromParam={fromParam}
+        toParam={toParam}
       />
     </div>
   );

@@ -3,8 +3,9 @@
 import { useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { Download, TrendingUp, AlertTriangle, Clock, FileText, Printer, LayoutGrid, IndianRupee, Wallet, BookOpen, Wallet2, RotateCcw, PackageMinus } from "lucide-react";
+import { Download, TrendingUp, AlertTriangle, Clock, FileText, Printer, LayoutGrid, IndianRupee, Wallet, BookOpen, Wallet2, RotateCcw, PackageMinus, Building2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   Table,
@@ -24,7 +25,16 @@ import { toast } from "sonner";
 import Link from "next/link";
 import { formatCurrency, formatDate, formatDateTime, cn } from "@/lib/utils";
 
-type SalesData = { date: string; label: string; total: number }[];
+type SalesData = {
+  date: string;
+  label: string;
+  total: number;
+  orderCount?: number;
+  cashTotal?: number;
+  upiTotal?: number;
+  cardTotal?: number;
+  creditTotal?: number;
+}[];
 type LowStockData = {
   medicine_id: number;
   name: string;
@@ -41,6 +51,12 @@ type ProfitRow = { period: string; profit: number };
 type LedgerRow = { id: number; partyName: string; type: string; amount: number; note: string | null; createdAt: string };
 type ReturnRow = { id: number; returnNumber: string; returnDate: string; amount: number; reason: string | null; reference: string };
 type StockIssueRow = { id: number; medicineName: string; quantityDelta: number; reason: string; note: string | null; createdAt: string };
+type CompanyDetailRow = {
+  company: string;
+  totalQuantity: number;
+  totalRevenue: number;
+  products: { name: string; quantity: number; revenue: number }[];
+};
 
 function downloadRows(filename: string, headers: string[], rows: (string | number)[][]) {
   const lines = [headers, ...rows].map((row) =>
@@ -71,6 +87,9 @@ export function ReportsClient({
   stockistBreakdown,
   creditNotes,
   stockIssues,
+  companyDetails = [],
+  fromParam,
+  toParam,
 }: {
   days: number;
   salesData: SalesData;
@@ -92,6 +111,9 @@ export function ReportsClient({
   stockistBreakdown: StockistRow[];
   creditNotes: { saleReturns: ReturnRow[]; purchaseReturns: ReturnRow[] };
   stockIssues: StockIssueRow[];
+  companyDetails?: CompanyDetailRow[];
+  fromParam?: string;
+  toParam?: string;
 }) {
   const t = useTranslations("Reports");
   const router = useRouter();
@@ -100,11 +122,33 @@ export function ReportsClient({
   const [isExportingDetailed, setIsExportingDetailed] = useState(false);
   const [breakdownView, setBreakdownView] = useState<"product" | "company" | "area" | "stockist">("product");
   const [creditNoteView, setCreditNoteView] = useState<"sale" | "purchase">("sale");
+  const [selectedCompany, setSelectedCompany] = useState<string>("all");
+  const [companySearch, setCompanySearch] = useState<string>("");
 
-  const handleDaysChange = (val: string | null) => {
+  const [fromDate, setFromDate] = useState(fromParam ?? "");
+  const [toDate, setToDate] = useState(toParam ?? "");
+  const [showCustomDates, setShowCustomDates] = useState(Boolean(fromParam && toParam));
+
+  const handleRangeChange = (val: string | null) => {
     if (!val) return;
-    const params = new URLSearchParams(searchParams.toString());
-    params.set("days", val);
+    if (val === "custom") {
+      setShowCustomDates(true);
+    } else {
+      setShowCustomDates(false);
+      const params = new URLSearchParams();
+      params.set("days", val);
+      router.push(`?${params.toString()}`);
+    }
+  };
+
+  const applyCustomDates = () => {
+    if (!fromDate || !toDate) {
+      toast.error("Please pick both start and end dates");
+      return;
+    }
+    const params = new URLSearchParams();
+    params.set("from", fromDate);
+    params.set("to", toDate);
     router.push(`?${params.toString()}`);
   };
 
@@ -165,10 +209,13 @@ export function ReportsClient({
     <div className="flex flex-col gap-6">
       <div className="flex items-center justify-between flex-wrap gap-4">
         <h2 className="text-xl font-semibold tracking-tight">{t("title")}</h2>
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-3 flex-wrap">
           <span className="text-sm text-muted-foreground font-medium">Date Range:</span>
-          <Select value={days.toString()} onValueChange={handleDaysChange}>
-            <SelectTrigger className="w-[140px] bg-background">
+          <Select
+            value={fromParam && toParam ? "custom" : days.toString()}
+            onValueChange={handleRangeChange}
+          >
+            <SelectTrigger className="w-[160px] bg-background">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -176,22 +223,45 @@ export function ReportsClient({
               <SelectItem value="15">Last 15 Days</SelectItem>
               <SelectItem value="30">Last 30 Days</SelectItem>
               <SelectItem value="90">Last 90 Days</SelectItem>
+              <SelectItem value="custom">Custom Date Range</SelectItem>
             </SelectContent>
           </Select>
+
+          {(showCustomDates || (fromParam && toParam)) && (
+            <div className="flex items-center gap-2">
+              <Input
+                type="date"
+                value={fromDate}
+                onChange={(e) => setFromDate(e.target.value)}
+                className="w-[140px] h-9 text-xs bg-background"
+              />
+              <span className="text-xs text-muted-foreground">to</span>
+              <Input
+                type="date"
+                value={toDate}
+                onChange={(e) => setToDate(e.target.value)}
+                className="w-[140px] h-9 text-xs bg-background"
+              />
+              <Button size="sm" className="h-9 text-xs" onClick={applyCustomDates}>
+                Apply
+              </Button>
+            </div>
+          )}
         </div>
       </div>
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <MetricCard label="Total Sales" value={formatCurrency(totalSales)} hint={`Last ${days} days`} />
-        <MetricCard label="Total Orders" value={totalOrders.toString()} hint={`Last ${days} days`} />
+        <MetricCard label="Total Sales" value={formatCurrency(totalSales)} hint={fromParam && toParam ? `${fromParam} to ${toParam}` : `Last ${days} days`} />
+        <MetricCard label="Total Orders" value={totalOrders.toString()} hint={fromParam && toParam ? `${fromParam} to ${toParam}` : `Last ${days} days`} />
         <MetricCard label="Low Stock Items" value={lowStock.length.toString()} hint="Needs reorder" tone={lowStock.length > 0 ? "warning" : "default"} />
         <MetricCard label="Expiring Batches" value={expiring.length.toString()} hint="Within 90 days" tone={expiring.length > 0 ? "warning" : "default"} />
       </div>
 
       <Tabs defaultValue="sales">
-        <TabsList className="w-full justify-start overflow-x-auto sm:w-fit">
+        <TabsList className="w-full justify-start overflow-x-auto sm:w-fit flex-wrap">
           <TabsTrigger value="sales" className="flex items-center gap-2"><TrendingUp className="w-4 h-4" /> {t("dailySales")}</TabsTrigger>
           <TabsTrigger value="invoices" className="flex items-center gap-2"><FileText className="w-4 h-4" /> All Invoices</TabsTrigger>
+          <TabsTrigger value="companyWise" className="flex items-center gap-2"><Building2 className="w-4 h-4" /> Company Wise</TabsTrigger>
           <TabsTrigger value="breakdown" className="flex items-center gap-2"><LayoutGrid className="w-4 h-4" /> Breakdown</TabsTrigger>
           <TabsTrigger value="creditNotes" className="flex items-center gap-2"><RotateCcw className="w-4 h-4" /> Credit Notes</TabsTrigger>
           <TabsTrigger value="stockIssue" className="flex items-center gap-2"><PackageMinus className="w-4 h-4" /> Stock Issue</TabsTrigger>
@@ -218,14 +288,46 @@ export function ReportsClient({
           </Card>
 
           <Card>
-            <CardHeader>
-              <CardTitle className="text-base">Daily Sales Breakdown</CardTitle>
+            <CardHeader className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+              <div>
+                <CardTitle className="text-base font-semibold">Daily Sales Breakdown</CardTitle>
+                <p className="text-xs text-muted-foreground mt-0.5">
+                  Detailed day-by-day summary of orders, payment modes, and total revenue.
+                </p>
+              </div>
+              <Button
+                variant="outline"
+                size="sm"
+                className="h-8 gap-2"
+                onClick={() =>
+                  downloadRows(
+                    `rxsync_daily_sales_detailed_${new Date().toISOString().slice(0, 10)}.csv`,
+                    ["Date", "Orders", "Avg Order Value", "Cash", "UPI/Card", "Udhaar/Credit", "Total Revenue"],
+                    salesData.map((r) => [
+                      formatDate(r.date),
+                      r.orderCount ?? 0,
+                      r.orderCount && r.orderCount > 0 ? (r.total / r.orderCount).toFixed(2) : "0.00",
+                      (r.cashTotal ?? 0).toFixed(2),
+                      ((r.upiTotal ?? 0) + (r.cardTotal ?? 0)).toFixed(2),
+                      (r.creditTotal ?? 0).toFixed(2),
+                      r.total.toFixed(2),
+                    ])
+                  )
+                }
+              >
+                <Download className="w-3.5 h-3.5" /> Export Breakdown
+              </Button>
             </CardHeader>
             <CardContent className="px-0">
               <Table>
                 <TableHeader>
                   <TableRow>
                     <TableHead>{t("date")}</TableHead>
+                    <TableHead className="text-right">Orders</TableHead>
+                    <TableHead className="text-right">Avg Order Value</TableHead>
+                    <TableHead className="text-right">Cash Sales</TableHead>
+                    <TableHead className="text-right">UPI / Card</TableHead>
+                    <TableHead className="text-right">Udhaar / Credit</TableHead>
                     <TableHead className="text-right">{t("total")}</TableHead>
                   </TableRow>
                 </TableHeader>
@@ -233,16 +335,187 @@ export function ReportsClient({
                   {salesData.map((row) => (
                     <TableRow key={row.date}>
                       <TableCell className="font-medium">{formatDate(row.date)}</TableCell>
+                      <TableCell className="text-right font-medium">{row.orderCount ?? 0}</TableCell>
+                      <TableCell className="text-right">
+                        {row.orderCount && row.orderCount > 0
+                          ? formatCurrency(row.total / row.orderCount)
+                          : formatCurrency(0)}
+                      </TableCell>
+                      <TableCell className="text-right">{formatCurrency(row.cashTotal ?? 0)}</TableCell>
+                      <TableCell className="text-right">
+                        {formatCurrency((row.upiTotal ?? 0) + (row.cardTotal ?? 0))}
+                      </TableCell>
+                      <TableCell className="text-right text-warning font-medium">
+                        {formatCurrency(row.creditTotal ?? 0)}
+                      </TableCell>
                       <TableCell className="text-right font-semibold">{formatCurrency(row.total)}</TableCell>
                     </TableRow>
                   ))}
                   {salesData.length === 0 && (
                     <TableRow>
-                      <TableCell colSpan={2} className="text-center text-muted-foreground py-6">No sales data for this period</TableCell>
+                      <TableCell colSpan={7} className="text-center text-muted-foreground py-6">
+                        No sales data for this period
+                      </TableCell>
                     </TableRow>
                   )}
                 </TableBody>
               </Table>
+            </CardContent>
+          </Card>
+        </TabsContent>
+        {/* Company / Brand Wise Report */}
+        <TabsContent value="companyWise" className="mt-4 flex flex-col gap-4">
+          <Card>
+            <CardHeader className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between border-b pb-4">
+              <div>
+                <CardTitle className="text-base font-semibold">Company / Brand Wise Report</CardTitle>
+                <p className="text-xs text-muted-foreground mt-1">
+                  Analyze sales performance and product metrics specifically by brand or manufacturing company.
+                </p>
+              </div>
+              <div className="flex items-center gap-3 flex-wrap">
+                <Select value={selectedCompany} onValueChange={(val) => setSelectedCompany(val || "all")}>
+                  <SelectTrigger className="w-[220px] bg-background">
+                    <SelectValue placeholder="Select Brand / Company" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">All Brands & Companies</SelectItem>
+                    {companyDetails.map((c) => (
+                      <SelectItem key={c.company} value={c.company}>
+                        {c.company}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="h-9 gap-2"
+                  onClick={() => {
+                    if (selectedCompany === "all") {
+                      downloadRows(
+                        `rxsync_company_wise_${new Date().toISOString().slice(0, 10)}.csv`,
+                        ["Company", "Total Quantity Sold", "Total Revenue"],
+                        companyDetails.map((c) => [c.company, c.totalQuantity, c.totalRevenue.toFixed(2)])
+                      );
+                    } else {
+                      const comp = companyDetails.find((c) => c.company === selectedCompany);
+                      if (comp) {
+                        downloadRows(
+                          `rxsync_brand_${comp.company.replace(/\s+/g, "_")}_report.csv`,
+                          ["Product Name", "Quantity Sold", "Revenue"],
+                          comp.products.map((p) => [p.name, p.quantity, p.revenue.toFixed(2)])
+                        );
+                      }
+                    }
+                  }}
+                >
+                  <Download className="w-3.5 h-3.5" /> Export Report
+                </Button>
+              </div>
+            </CardHeader>
+            <CardContent className="pt-4">
+              {selectedCompany === "all" ? (
+                <div className="flex flex-col gap-4">
+                  <Input
+                    type="search"
+                    placeholder="Filter companies..."
+                    value={companySearch}
+                    onChange={(e) => setCompanySearch(e.target.value)}
+                    className="max-w-sm"
+                  />
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead>Company / Brand Name</TableHead>
+                        <TableHead className="text-right">Total Quantity Sold</TableHead>
+                        <TableHead className="text-right">Total Sales Revenue</TableHead>
+                        <TableHead className="text-right">Action</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {companyDetails
+                        .filter((c) => c.company.toLowerCase().includes(companySearch.toLowerCase()))
+                        .map((c) => (
+                          <TableRow key={c.company}>
+                            <TableCell className="font-medium">{c.company}</TableCell>
+                            <TableCell className="text-right font-medium">{c.totalQuantity}</TableCell>
+                            <TableCell className="text-right font-semibold">{formatCurrency(c.totalRevenue)}</TableCell>
+                            <TableCell className="text-right">
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                onClick={() => setSelectedCompany(c.company)}
+                              >
+                                View Details
+                              </Button>
+                            </TableCell>
+                          </TableRow>
+                        ))}
+                      {companyDetails.length === 0 && (
+                        <TableRow>
+                          <TableCell colSpan={4} className="text-center text-muted-foreground py-6">
+                            No company sales data for this period
+                          </TableCell>
+                        </TableRow>
+                      )}
+                    </TableBody>
+                  </Table>
+                </div>
+              ) : (
+                (() => {
+                  const activeComp = companyDetails.find((c) => c.company === selectedCompany);
+                  if (!activeComp) return null;
+                  return (
+                    <div className="flex flex-col gap-6">
+                      <div className="flex items-center justify-between bg-muted/40 p-4 rounded-lg border flex-wrap gap-4">
+                        <div>
+                          <h3 className="font-semibold text-lg">{activeComp.company}</h3>
+                          <p className="text-xs text-muted-foreground">
+                            Performance breakdown for products under this brand
+                          </p>
+                        </div>
+                        <div className="flex items-center gap-6">
+                          <div>
+                            <span className="text-xs text-muted-foreground block">Total Revenue</span>
+                            <span className="text-base font-bold text-primary">
+                              {formatCurrency(activeComp.totalRevenue)}
+                            </span>
+                          </div>
+                          <div>
+                            <span className="text-xs text-muted-foreground block">Items Sold</span>
+                            <span className="text-base font-bold">{activeComp.totalQuantity}</span>
+                          </div>
+                          <Button variant="outline" size="sm" onClick={() => setSelectedCompany("all")}>
+                            Show All Brands
+                          </Button>
+                        </div>
+                      </div>
+
+                      <Table>
+                        <TableHeader>
+                          <TableRow>
+                            <TableHead>Product Name</TableHead>
+                            <TableHead className="text-right">Quantity Sold</TableHead>
+                            <TableHead className="text-right">Total Revenue</TableHead>
+                          </TableRow>
+                        </TableHeader>
+                        <TableBody>
+                          {activeComp.products.map((p) => (
+                            <TableRow key={p.name}>
+                              <TableCell className="font-medium">{p.name}</TableCell>
+                              <TableCell className="text-right">{p.quantity}</TableCell>
+                              <TableCell className="text-right font-semibold">
+                                {formatCurrency(p.revenue)}
+                              </TableCell>
+                            </TableRow>
+                          ))}
+                        </TableBody>
+                      </Table>
+                    </div>
+                  );
+                })()
+              )}
             </CardContent>
           </Card>
         </TabsContent>

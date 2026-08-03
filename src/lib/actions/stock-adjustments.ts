@@ -24,8 +24,11 @@ const adjustStockSchema = z
     note: z.string().trim().optional(),
     batchNo: z.string().trim().optional(),
     expiryDate: z.string().optional(),
-    mrp: z.number().min(0).default(0),
-    purchasePrice: z.number().min(0).default(0),
+    // Bounds match medicine_batches' numeric(10,2) columns — an unbounded value
+    // (e.g. a stray Infinity/huge number) would otherwise fail as an opaque
+    // "numeric field overflow" from the RPC instead of a clear validation error.
+    mrp: z.number().min(0).max(99999999.99).default(0),
+    purchasePrice: z.number().min(0).max(99999999.99).default(0),
   })
   .refine((v) => v.batchId !== null || (v.batchNo && v.expiryDate), {
     message: "newBatchDetailsRequired",

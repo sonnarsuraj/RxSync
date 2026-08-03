@@ -5,10 +5,13 @@ import { useTranslations } from "next-intl";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
 import { formatCurrency } from "@/lib/utils";
 import { cn } from "@/lib/utils";
 import { MetricCard } from "@/components/metric-card";
 import { useRouter, useSearchParams } from "next/navigation";
+import { toast } from "sonner";
 
 export function GrossProfitClient({
   days,
@@ -16,6 +19,8 @@ export function GrossProfitClient({
   companyBreakdown,
   areaBreakdown,
   grossProfit,
+  fromParam,
+  toParam,
 }: {
   days: number;
   productBreakdown: { name: string; quantity: number; revenue: number }[];
@@ -27,6 +32,8 @@ export function GrossProfitClient({
     monthly: { period: string; profit: number }[];
     yearly: { period: string; profit: number }[];
   };
+  fromParam?: string;
+  toParam?: string;
 }) {
   const t = useTranslations("Reports");
   const router = useRouter();
@@ -35,14 +42,34 @@ export function GrossProfitClient({
   const [profitView, setProfitView] = useState<"daily" | "monthly" | "yearly">("daily");
   const [breakdownView, setBreakdownView] = useState<"product" | "company" | "area">("product");
 
+  const [fromDate, setFromDate] = useState(fromParam ?? "");
+  const [toDate, setToDate] = useState(toParam ?? "");
+  const [showCustomDates, setShowCustomDates] = useState(Boolean(fromParam && toParam));
+
   const profitRows = profitView === "daily" ? grossProfit.daily : profitView === "monthly" ? grossProfit.monthly : grossProfit.yearly;
   const breakdownRows =
     breakdownView === "product" ? productBreakdown : breakdownView === "company" ? companyBreakdown : areaBreakdown;
 
-  const handleDaysChange = (val: string | null) => {
+  const handleRangeChange = (val: string | null) => {
     if (!val) return;
-    const params = new URLSearchParams(searchParams.toString());
-    params.set("days", val);
+    if (val === "custom") {
+      setShowCustomDates(true);
+    } else {
+      setShowCustomDates(false);
+      const params = new URLSearchParams();
+      params.set("days", val);
+      router.push(`?${params.toString()}`);
+    }
+  };
+
+  const applyCustomDates = () => {
+    if (!fromDate || !toDate) {
+      toast.error("Please pick both start and end dates");
+      return;
+    }
+    const params = new URLSearchParams();
+    params.set("from", fromDate);
+    params.set("to", toDate);
     router.push(`?${params.toString()}`);
   };
 
@@ -50,22 +77,46 @@ export function GrossProfitClient({
     <div className="flex flex-col gap-6">
       <div className="flex items-center justify-between flex-wrap gap-4">
         <h2 className="text-xl font-semibold tracking-tight">{t("tabGrossProfit")}</h2>
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-3 flex-wrap">
           <span className="text-sm text-muted-foreground font-medium">Date Range:</span>
-          <Select value={days.toString()} onValueChange={handleDaysChange}>
-            <SelectTrigger className="w-[140px] bg-background">
+          <Select
+            value={fromParam && toParam ? "custom" : days.toString()}
+            onValueChange={handleRangeChange}
+          >
+            <SelectTrigger className="w-[160px] bg-background">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="7">Last 7 Days</SelectItem>
               <SelectItem value="15">Last 15 Days</SelectItem>
               <SelectItem value="30">Last 30 Days</SelectItem>
-              <SelectItem value="90">Last 3 Months</SelectItem>
-              <SelectItem value="180">Last 6 Months</SelectItem>
+              <SelectItem value="90">Last 90 Days</SelectItem>
               <SelectItem value="365">Last Year</SelectItem>
               <SelectItem value="3650">All Time</SelectItem>
+              <SelectItem value="custom">Custom Date Range</SelectItem>
             </SelectContent>
           </Select>
+
+          {(showCustomDates || (fromParam && toParam)) && (
+            <div className="flex items-center gap-2">
+              <Input
+                type="date"
+                value={fromDate}
+                onChange={(e) => setFromDate(e.target.value)}
+                className="w-[140px] h-9 text-xs bg-background"
+              />
+              <span className="text-xs text-muted-foreground">to</span>
+              <Input
+                type="date"
+                value={toDate}
+                onChange={(e) => setToDate(e.target.value)}
+                className="w-[140px] h-9 text-xs bg-background"
+              />
+              <Button size="sm" className="h-9 text-xs" onClick={applyCustomDates}>
+                Apply
+              </Button>
+            </div>
+          )}
         </div>
       </div>
 
