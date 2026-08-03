@@ -41,6 +41,9 @@
     "suppliers": "आपूर्तिकर्ता",
     "purchases": "खरीद",
     "reports": "रिपोर्ट",
+    "grossProfit": "सकल लाभ",
+    "outstanding": "बकाया",
+    "ledger": "लेजर",
     "adminStores": "स्टोर्स",
     "customerDetail": "ग्राहक",
     "browseWorkAreas": "Browse work areas",
@@ -460,6 +463,7 @@
     "changeDue": "Change due"
   },
   "Reports": {
+    "tabGrossProfit": "सकल लाभ",
     "title": "रिपोर्ट",
     "subtitle": "एक नज़र में बिक्री, स्टॉक और एक्सपायरी",
     "dailySales": "दैनिक बिक्री",

@@ -43,6 +43,9 @@
     "suppliers": "Suppliers",
     "purchases": "Purchases",
     "reports": "Reports",
+    "grossProfit": "Gross Profit",
+    "outstanding": "Outstanding",
+    "ledger": "Ledger",
     "adminStores": "Stores",
     "customerDetail": "Customer",
     "browseWorkAreas": "Browse work areas",
@@ -463,6 +466,7 @@
     "cameraRequiresHttps": "Camera scanning needs a secure (https) connection. It won't work over a plain http address, such as this computer's network IP opened from your phone. Search by name instead, or use the site's https address."
   },
   "Reports": {
+    "tabGrossProfit": "Gross Profit",
     "title": "Reports",
     "subtitle": "Sales, stock, and expiry at a glance",
     "eyebrow": "Decision board",

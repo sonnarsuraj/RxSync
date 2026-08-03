@@ -41,6 +41,9 @@
     "suppliers": "पुरवठादार",
     "purchases": "खरेदी",
     "reports": "अहवाल",
+    "grossProfit": "एकूण नफा",
+    "outstanding": "थकबाकी",
+    "ledger": "खातेवही",
     "adminStores": "स्टोअर्स",
     "customerDetail": "ग्राहक",
     "browseWorkAreas": "Browse work areas",
@@ -460,6 +463,7 @@
     "changeDue": "Change due"
   },
   "Reports": {
+    "tabGrossProfit": "एकूण नफा",
     "title": "अहवाल",
     "subtitle": "एका दृष्टीक्षेपात विक्री, स्टॉक आणि एक्सपायरी",
     "dailySales": "दैनिक विक्री",
