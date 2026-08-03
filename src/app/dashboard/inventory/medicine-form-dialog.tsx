@@ -31,7 +31,7 @@ import {
 // The only GST slabs that apply to medical products under the current
 // (post 22-Sept-2025) GST rate card — a free-number field let real typos
 // like 10%/12% (the old, now-abolished slab) into the catalog.
-const GST_SLABS = ["0", "5", "18"] as const;
+export const GST_SLABS = ["0", "5", "18"] as const;
 
 type Medicine = {
   id: number;
@@ -56,6 +56,7 @@ const initialState: MedicineFormState = {};
 const errorKeys: Record<string, string> = {
   invalidInput: "errorInvalidInput",
   duplicateBarcode: "errorDuplicateBarcode",
+  duplicateName: "errorDuplicateName",
   saveFailed: "errorSaveFailed",
 };
 

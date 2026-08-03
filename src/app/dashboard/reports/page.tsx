@@ -24,10 +24,6 @@ export default async function ReportsPage(props: {
     { data: recentSales },
     { data: saleItemsBreakdown },
     { data: purchasesInRange },
-    { data: outstandingCustomers },
-    { data: outstandingSuppliers },
-    { data: customerLedger },
-    { data: supplierLedger },
     { data: saleReturns },
     { data: purchaseReturns },
     { data: stockAdjustments },
@@ -71,32 +67,7 @@ export default async function ReportsPage(props: {
       .select("total, purchase_date, suppliers(name)")
       .gte("purchase_date", startDateStr)
       .returns<{ total: number; purchase_date: string; suppliers: { name: string } | null }[]>(),
-    supabase
-      .from("customers")
-      .select("id, name, credit_balance")
-      .gt("credit_balance", 0)
-      .order("credit_balance", { ascending: false }),
-    supabase
-      .from("suppliers")
-      .select("id, name, payable_balance")
-      .gt("payable_balance", 0)
-      .order("payable_balance", { ascending: false }),
-    supabase
-      .from("customer_credit_transactions")
-      .select("id, type, amount, note, created_at, customers(name)")
-      .gte("created_at", startDate.toISOString())
-      .order("created_at", { ascending: false })
-      .returns<
-        { id: number; type: string; amount: number; note: string | null; created_at: string; customers: { name: string } | null }[]
-      >(),
-    supabase
-      .from("supplier_payable_transactions")
-      .select("id, type, amount, note, created_at, suppliers(name)")
-      .gte("created_at", startDate.toISOString())
-      .order("created_at", { ascending: false })
-      .returns<
-        { id: number; type: string; amount: number; note: string | null; created_at: string; suppliers: { name: string } | null }[]
-      >(),
+
     supabase
       .from("sale_returns")
       .select("id, return_number, return_date, total_refund, reason, sales(sale_number)")
@@ -216,8 +187,15 @@ export default async function ReportsPage(props: {
       lineInclusive = item.quantity * item.unit_price * (1 - item.discount_percent / 100);
       lineTaxable = lineInclusive / (1 + item.gst_percent / 100);
     }
+    // medicine_batches.purchase_price is the raw unit cost entered on the purchase
+    // form, which is GST-inclusive by default (purchases.is_gst_inclusive defaults
+    // true) — comparing it directly against lineTaxable (GST-exclusive revenue)
+    // overstated cost by the GST%, understating profit (was going negative on
+    // thin-margin pharmacy sales even when genuinely profitable). Strip GST from
+    // cost the same way it's stripped from revenue, using the line's own gst_percent.
     const cost = item.quantity * (item.medicine_batches?.purchase_price ?? 0);
-    const profit = lineTaxable - cost;
+    const costTaxable = cost / (1 + item.gst_percent / 100);
+    const profit = lineTaxable - costTaxable;
 
     const productName = item.medicines?.name ?? "Unknown";
     const companyName = item.medicines?.company ?? "Unspecified";
@@ -247,7 +225,7 @@ export default async function ReportsPage(props: {
     profitByYear.set(yearKey, (profitByYear.get(yearKey) ?? 0) + profit);
 
     totalRevenue += lineTaxable;
-    totalCost += cost;
+    totalCost += costTaxable;
   }
 
   const toSortedRows = (map: Map<string, { qty: number; revenue: number }>) =>
@@ -258,18 +236,6 @@ export default async function ReportsPage(props: {
   const productBreakdown = toSortedRows(byProduct);
   const companyBreakdown = toSortedRows(byCompany);
   const areaBreakdown = toSortedRows(byArea);
-
-  const toSortedProfit = (map: Map<string, number>) =>
-    Array.from(map.entries())
-      .map(([period, profit]) => ({ period, profit }))
-      .sort((a, b) => (a.period < b.period ? -1 : 1));
-
-  const grossProfit = {
-    total: totalRevenue - totalCost,
-    daily: toSortedProfit(profitByDay),
-    monthly: toSortedProfit(profitByMonth),
-    yearly: toSortedProfit(profitByYear),
-  };
 
   // Stockist-wise purchase totals.
   const bySupplier = new Map<string, { count: number; total: number }>();
@@ -284,25 +250,7 @@ export default async function ReportsPage(props: {
     .map(([name, v]) => ({ name, count: v.count, total: v.total }))
     .sort((a, b) => b.total - a.total);
 
-  const partyLedger = (customerLedger ?? []).map((row) => ({
-    id: row.id,
-    partyName: row.customers?.name ?? "Unknown",
-    type: row.type,
-    amount: row.amount,
-    note: row.note,
-    createdAt: row.created_at,
-  }));
-  const stockistLedger = (supplierLedger ?? []).map((row) => ({
-    id: row.id,
-    partyName: row.suppliers?.name ?? "Unknown",
-    type: row.type,
-    amount: row.amount,
-    note: row.note,
-    createdAt: row.created_at,
-  }));
 
-  const partyPayments = partyLedger.filter((row) => row.type === "payment");
-  const stockistPayments = stockistLedger.filter((row) => row.type === "payment");
 
   const creditNotes = {
     saleReturns: (saleReturns ?? []).map((r) => ({
@@ -348,13 +296,6 @@ export default async function ReportsPage(props: {
         companyBreakdown={companyBreakdown}
         areaBreakdown={areaBreakdown}
         stockistBreakdown={stockistBreakdown}
-        grossProfit={grossProfit}
-        outstandingCustomers={outstandingCustomers ?? []}
-        outstandingSuppliers={outstandingSuppliers ?? []}
-        partyLedger={partyLedger}
-        stockistLedger={stockistLedger}
-        partyPayments={partyPayments}
-        stockistPayments={stockistPayments}
         creditNotes={creditNotes}
         stockIssues={stockIssues}
       />

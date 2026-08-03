@@ -3,6 +3,7 @@ import { Package, Plus } from "lucide-react";
 import { InventorySearch } from "./inventory-search";
 import { MedicineFormDialog } from "./medicine-form-dialog";
 import { MedicineRowActions } from "./medicine-row-actions";
+import { ImportMedicinesDialog } from "./import-medicines-dialog";
 import { MetricCard } from "@/components/metric-card";
 import { PageIntro } from "@/components/page-intro";
 import { Badge } from "@/components/ui/badge";
@@ -61,7 +62,14 @@ export default async function InventoryPage({
       <PageIntro
         title={t("title")}
         description={t("subtitle")}
-        action={canEdit ? <MedicineFormDialog trigger={<Button>{t("addMedicine")}</Button>} /> : null}
+        action={
+          canEdit ? (
+            <>
+              <ImportMedicinesDialog trigger={<Button variant="outline">{t("importMedicines")}</Button>} />
+              <MedicineFormDialog trigger={<Button>{t("addMedicine")}</Button>} />
+            </>
+          ) : null
+        }
       />
 
       {!q ? (

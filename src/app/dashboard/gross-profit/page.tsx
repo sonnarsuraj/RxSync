@@ -1,0 +1,131 @@
+import { getTranslations } from "next-intl/server";
+import { PageIntro } from "@/components/page-intro";
+import { createClient } from "@/lib/supabase/server";
+import { GrossProfitClient } from "./client";
+
+export default async function GrossProfitPage(props: {
+  searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
+}) {
+  const searchParams = await props.searchParams;
+  const days = searchParams.days ? parseInt(searchParams.days as string, 10) : 7;
+  const validDays = isNaN(days) || days <= 0 ? 7 : days;
+
+  const t = await getTranslations("Reports");
+  const supabase = await createClient();
+
+  const startDate = new Date();
+  startDate.setDate(startDate.getDate() - (validDays - 1));
+  startDate.setHours(0, 0, 0, 0);
+
+  const { data: saleItemsBreakdown } = await supabase
+    .from("sale_items")
+    .select(
+      "quantity, unit_price, discount_percent, gst_percent, sales!inner(sale_date, status, customers(area)), medicines(name, company), medicine_batches(purchase_price)",
+    )
+    .eq("sales.status", "completed")
+    .gte("sales.sale_date", startDate.toISOString())
+    .returns<
+      {
+        quantity: number;
+        unit_price: number;
+        discount_percent: number;
+        gst_percent: number;
+        sales: { sale_date: string; status: string; customers: { area: string | null } | null };
+        medicines: { name: string; company: string | null } | null;
+        medicine_batches: { purchase_price: number } | null;
+      }[]
+    >();
+
+  const byProduct = new Map<string, { qty: number; revenue: number }>();
+  const byCompany = new Map<string, { qty: number; revenue: number }>();
+  const byArea = new Map<string, { qty: number; revenue: number }>();
+  const profitByDay = new Map<string, number>();
+  const profitByMonth = new Map<string, number>();
+  const profitByYear = new Map<string, number>();
+  let totalRevenue = 0;
+  let totalCost = 0;
+
+  const PRICING_FORMULA_CUTOVER = new Date("2026-07-16T00:00:00Z");
+
+  for (const item of saleItemsBreakdown ?? []) {
+    const isOldEra = new Date(item.sales.sale_date) < PRICING_FORMULA_CUTOVER;
+    let lineInclusive: number;
+    let lineTaxable: number;
+    if (isOldEra) {
+      lineTaxable = item.quantity * item.unit_price * (1 - item.discount_percent / 100);
+      lineInclusive = lineTaxable * (1 + item.gst_percent / 100);
+    } else {
+      lineInclusive = item.quantity * item.unit_price * (1 - item.discount_percent / 100);
+      lineTaxable = lineInclusive / (1 + item.gst_percent / 100);
+    }
+
+    const cost = item.quantity * (item.medicine_batches?.purchase_price ?? 0);
+    const costTaxable = cost / (1 + item.gst_percent / 100);
+    const profit = lineTaxable - costTaxable;
+
+    const productName = item.medicines?.name ?? "Unknown";
+    const companyName = item.medicines?.company ?? "Unspecified";
+    const areaName = item.sales.customers?.area ?? "Unspecified";
+
+    const p = byProduct.get(productName) ?? { qty: 0, revenue: 0 };
+    p.qty += item.quantity;
+    p.revenue += lineInclusive;
+    byProduct.set(productName, p);
+
+    const c = byCompany.get(companyName) ?? { qty: 0, revenue: 0 };
+    c.qty += item.quantity;
+    c.revenue += lineInclusive;
+    byCompany.set(companyName, c);
+
+    const a = byArea.get(areaName) ?? { qty: 0, revenue: 0 };
+    a.qty += item.quantity;
+    a.revenue += lineInclusive;
+    byArea.set(areaName, a);
+
+    const saleDate = new Date(item.sales.sale_date);
+    const dayKey = saleDate.toISOString().slice(0, 10);
+    const monthKey = saleDate.toISOString().slice(0, 7);
+    const yearKey = saleDate.toISOString().slice(0, 4);
+    profitByDay.set(dayKey, (profitByDay.get(dayKey) ?? 0) + profit);
+    profitByMonth.set(monthKey, (profitByMonth.get(monthKey) ?? 0) + profit);
+    profitByYear.set(yearKey, (profitByYear.get(yearKey) ?? 0) + profit);
+
+    totalRevenue += lineTaxable;
+    totalCost += costTaxable;
+  }
+
+  const toSortedRows = (map: Map<string, { qty: number; revenue: number }>) =>
+    Array.from(map.entries())
+      .map(([name, v]) => ({ name, quantity: v.qty, revenue: v.revenue }))
+      .sort((a, b) => b.revenue - a.revenue);
+
+  const productBreakdown = toSortedRows(byProduct);
+  const companyBreakdown = toSortedRows(byCompany);
+  const areaBreakdown = toSortedRows(byArea);
+
+  const toSortedProfit = (map: Map<string, number>) =>
+    Array.from(map.entries())
+      .map(([period, profit]) => ({ period, profit }))
+      .sort((a, b) => (a.period < b.period ? -1 : 1));
+
+  const grossProfit = {
+    total: totalRevenue - totalCost,
+    daily: toSortedProfit(profitByDay),
+    monthly: toSortedProfit(profitByMonth),
+    yearly: toSortedProfit(profitByYear),
+  };
+
+  return (
+    <div className="mx-auto flex w-full max-w-[1500px] flex-col gap-6">
+      <PageIntro title={t("tabGrossProfit")} description="Detailed gross profit analysis based on sales and COGS" />
+
+      <GrossProfitClient
+        days={validDays}
+        productBreakdown={productBreakdown}
+        companyBreakdown={companyBreakdown}
+        areaBreakdown={areaBreakdown}
+        grossProfit={grossProfit}
+      />
+    </div>
+  );
+}

@@ -26,7 +26,7 @@ export default async function PurchasesPage() {
   const supabase = await createClient();
   const { data: purchases } = await supabase
     .from("purchases")
-    .select("id, purchase_date, invoice_number, total, suppliers(name)")
+    .select("id, purchase_date, invoice_number, total, supplier_id, suppliers(name)")
     .order("purchase_date", { ascending: false })
     .returns<
       {
@@ -34,6 +34,7 @@ export default async function PurchasesPage() {
         purchase_date: string;
         invoice_number: string | null;
         total: number;
+        supplier_id: string | null;
         suppliers: { name: string } | null;
       }[]
     >();
@@ -101,7 +102,18 @@ export default async function PurchasesPage() {
                 {purchases.map((purchase) => (
                   <TableRow key={purchase.id}>
                     <TableCell>{formatDate(purchase.purchase_date)}</TableCell>
-                    <TableCell>{formatOptionalText(purchase.suppliers?.name)}</TableCell>
+                    <TableCell>
+                      {purchase.supplier_id && purchase.suppliers?.name ? (
+                        <Link
+                          href={`/dashboard/suppliers/${purchase.supplier_id}`}
+                          className="text-primary hover:underline"
+                        >
+                          {purchase.suppliers.name}
+                        </Link>
+                      ) : (
+                        formatOptionalText(purchase.suppliers?.name)
+                      )}
+                    </TableCell>
                     <TableCell>{formatOptionalText(purchase.invoice_number)}</TableCell>
                     <TableCell>{formatCurrency(purchase.total)}</TableCell>
                     {canEdit ? (

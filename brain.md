@@ -69,6 +69,9 @@ onboards store owners as tenants; shared Postgres schema, `store_id` + RLS isola
   the balance on the second edit. This only surfaces after 2+ edits or an edit-then-delete, so
   a single-pass test won't catch it — always test edit-edit-delete sequences for ledger-backed
   RPCs, not just create-once.
+- A `"use server"` file may only export async functions — a Zod schema (or any other
+  runtime value) exported from `actions/*.ts` breaks the build. Shared validation schemas
+  live in `lib/validators.ts` and get imported into the action file, not defined there.
 - `DropdownMenuItem` → always `onClick`, never `onSelect` (Base UI: silent no-op).
 - `Select.Value` needs an explicit `(value) => label` formatter — no auto-resolve.
 - Composition uses `render={<X/>}` prop, not `asChild`.
@@ -166,7 +169,16 @@ changes — pure queries over existing/Phase-1-4 tables, so no new migration): *
 (Product/Company/Area-wise sales + Stockist-wise purchases, one tab with a view-selector rather
 than 4 separate tabs — smarter than literally matching the request's phrasing);  **Gross
 Profit** (daily/monthly/yearly, revenue-excl-GST minus cost from `medicine_batches.purchase_price`
-— an approximation, noted in the UI, since true FEFO historical cost isn't tracked per sale);
+— an approximation, noted in the UI, since true FEFO historical cost isn't tracked per sale.
+**Bug fixed 2026-08-03**: `purchase_price` is the raw unit cost entered on the purchase form,
+GST-inclusive by default (`purchases.is_gst_inclusive` defaults true), but was being compared
+directly against GST-exclusive revenue — overstating cost by the GST% and pushing profit
+negative on real, profitable sales. Now divides cost by `1 + gst_percent/100` before comparing,
+mirroring the revenue-side reverse-GST calc. Known residual limitation: this assumes the
+batch's cost is inclusive; a batch last restocked via an explicit GST-*exclusive* purchase would
+have its already-net cost divided again, understating cost slightly — not tracked per-batch, so
+not correctable without an extra purchase_items/purchases join, judged not worth it while that
+toggle is rarely used.);
 **Outstanding** (party/stockist, from `customers.credit_balance`/`suppliers.payable_balance`);
 **Ledger** (party/stockist, consolidated `customer_credit_transactions`/
 `supplier_payable_transactions`); **Payments** (both ledgers filtered to `type='payment'`);
@@ -189,6 +201,39 @@ those as optional prefills). Deferred (need their own scoping, not attempted thi
 invoice PDF export, prescription image upload, an automated test suite, Supabase type
 generation (still blocked on Docker), a Purchase Order workflow, and box/strip-based quantity
 entry (Phase 4's nested pack size is still display-only by design).
+
+**Smart Excel/CSV medicine import — DONE, 2026-08-03**: "Import from Excel" button next to
+Add Medicine on the Inventory page opens `import-medicines-dialog.tsx` (4 steps: upload →
+map → preview → result). Generic column auto-mapping (`src/lib/import/medicine-import-fields.ts`
+— plain scored-heuristic matcher, not AI, see SPECS.md for the scoring rules), manual
+override for every field, "same value for every row" fixed mode (reuses the locked
+GST 0/5/18 `<Select>` from `medicine-form-dialog.tsx`, now exported as `GST_SLABS`). Catalog
+only (no stock/batch import — needs a real expiry date, out of scope). Duplicate names
+(case/whitespace-insensitive) are skipped and reported, never overwritten. File parsing
+(`src/lib/import/spreadsheet-parser.ts`) is `exceljs`/`papaparse`, entirely client-side, no
+new migration. `medicineSchema` moved from `medicines.ts` to `validators.ts` (exported,
+shared by the single-add form and the importer) — a `"use server"` file can only export
+async functions, so a Zod schema value can't live there. New action: `bulkImportMedicines`
+(re-validates + re-checks duplicates server-side, never trusts the client preview; nulls a
+colliding barcode instead of rejecting the row or failing the whole batch insert).
+**Adversarial pass (same day)**: `medicineSchema`'s numeric fields (`sellingPrice`,
+`reorderLevel`, `packSize`/`secondaryPackSize`) now have explicit upper bounds matching
+their DB column ranges — confirmed live that an unbounded `Infinity`/overflow value in ONE
+row throws a not-null or `numeric field overflow` error that kills the **entire batch
+insert**, same failure class as the barcode-collision bug. String fields got sane
+`.max()` length caps too (Excel allows ~32k chars/cell; Postgres `text` has none). Also:
+multi-sheet `.xlsx` now skips a blank leading sheet instead of always reading
+`worksheets[0]`; a 20MB raw-file-size cap and a 5,000-char per-cell truncation guard the
+parser before schema validation ever runs. Full details/rationale: SPECS.md. **Fixed same day (Suraj confirmed)**: added a case/whitespace-insensitive unique index
+on `(store_id, name)` scoped to active rows (`medicines_store_name_key`, migration
+`20260803123000`) closing that TOCTOU race — deliberately looser than the app-level
+duplicate check (doesn't strip punctuation), see SPECS.md for why. Both `23505` (unique-
+violation) now needs disambiguating by constraint name in the error message
+(`uniqueViolationField()` in `medicines.ts`) since barcode and name collisions raise the
+same Postgres code — `createMedicine`/`updateMedicine` were silently mislabeling name
+collisions as "duplicate barcode" until this was added. `bulkImportMedicines` falls back
+to one-row-at-a-time insert if the batch insert fails for any reason (a real race now
+being one), so one collision can't fail an entire multi-thousand-row import.
 
 **Open/deferred** (full list: SPECS.md §6): GST invoice PDF export, prescription image
 upload to Storage, offline PWA, subscription billing, multi-branch — none started.
@@ -237,6 +282,8 @@ Root
 │       20260721104348_pack_hierarchy_gst_toggle_customer_area.sql (stockist Phase 4, done)
 │       20260721111347_fix_returns_gst_formula_and_discount.sql (post-launch audit fix)
 │       20260721114131_fix_returns_concurrent_over_return.sql (post-launch polish fix)
+│       20260803123000_medicine_name_unique_per_store.sql (closes an import/add-medicine
+│                                                            duplicate-name race)
 │
 └── src/
     ├── proxy.ts              Next 16's middleware.ts equivalent (renamed per framework convention)
@@ -254,7 +301,8 @@ Root
     │       ├── page.tsx, layout.tsx, announcement-banner.tsx, impersonation-banner.tsx
     │       ├── billing/         page.tsx, billing-client.tsx
     │       ├── inventory/       page.tsx, medicine-form-dialog.tsx, medicine-row-actions.tsx,
-    │       │                    batches-dialog.tsx, inventory-search.tsx, stock-adjustment-dialog.tsx
+    │       │                    batches-dialog.tsx, inventory-search.tsx, stock-adjustment-dialog.tsx,
+    │       │                    import-medicines-dialog.tsx
     │       ├── purchases/       page.tsx, new-purchase-form.tsx, purchase-row-actions.tsx,
     │       │                    purchase-return-dialog.tsx, new/page.tsx, [id]/edit/page.tsx
     │       ├── customers/       page.tsx, customer-form-dialog.tsx, record-payment-dialog.tsx,
@@ -280,12 +328,17 @@ Root
     │
     ├── lib/
     │   ├── actions/            Server Actions — admin(-stores), announcements, auth, billing,
-    │   │                      customers, locale, medicines, purchase-returns, purchases,
-    │   │                      reports, sale-returns, settings, stock-adjustments, stores,
-    │   │                      suppliers, ui
+    │   │                      customers, locale, medicines (incl. bulkImportMedicines),
+    │   │                      purchase-returns, purchases, reports, sale-returns, settings,
+    │   │                      stock-adjustments, stores, suppliers, ui
     │   ├── auth/                get-profile.ts
+    │   ├── import/               medicine-import-fields.ts (column-matching heuristic, row
+    │   │                        shaping — pure/sync, safe for client+server), spreadsheet-parser.ts
+    │   │                        (exceljs/papaparse file→rows, browser-only)
     │   ├── supabase/            client.ts, server.ts, admin.ts (service-role, admin-only)
-    │   ├── utils.ts, validators.ts
+    │   ├── utils.ts, validators.ts (incl. shared medicineSchema — a "use server" file can
+    │   │                        only export async functions, so schema values live here, not
+    │   │                        in actions/medicines.ts)
     │
     ├── hooks/                   use-auto-close.ts
     └── i18n/                    config.ts, request.ts

@@ -69,13 +69,6 @@ export function ReportsClient({
   companyBreakdown,
   areaBreakdown,
   stockistBreakdown,
-  grossProfit,
-  outstandingCustomers,
-  outstandingSuppliers,
-  partyLedger,
-  stockistLedger,
-  partyPayments,
-  stockistPayments,
   creditNotes,
   stockIssues,
 }: {
@@ -85,7 +78,7 @@ export function ReportsClient({
   totalOrders: number;
   lowStock: LowStockData;
   expiring: ExpiringData;
-  invoices?: {
+  invoices: {
     id: number;
     sale_number: string;
     sale_date: string;
@@ -97,13 +90,6 @@ export function ReportsClient({
   companyBreakdown: BreakdownRow[];
   areaBreakdown: BreakdownRow[];
   stockistBreakdown: StockistRow[];
-  grossProfit: { total: number; daily: ProfitRow[]; monthly: ProfitRow[]; yearly: ProfitRow[] };
-  outstandingCustomers: { id: number; name: string; credit_balance: number }[];
-  outstandingSuppliers: { id: number; name: string; payable_balance: number }[];
-  partyLedger: LedgerRow[];
-  stockistLedger: LedgerRow[];
-  partyPayments: LedgerRow[];
-  stockistPayments: LedgerRow[];
   creditNotes: { saleReturns: ReturnRow[]; purchaseReturns: ReturnRow[] };
   stockIssues: StockIssueRow[];
 }) {
@@ -113,10 +99,6 @@ export function ReportsClient({
 
   const [isExportingDetailed, setIsExportingDetailed] = useState(false);
   const [breakdownView, setBreakdownView] = useState<"product" | "company" | "area" | "stockist">("product");
-  const [profitView, setProfitView] = useState<"daily" | "monthly" | "yearly">("daily");
-  const [outstandingView, setOutstandingView] = useState<"party" | "stockist">("party");
-  const [ledgerView, setLedgerView] = useState<"party" | "stockist">("party");
-  const [paymentsView, setPaymentsView] = useState<"party" | "stockist">("party");
   const [creditNoteView, setCreditNoteView] = useState<"sale" | "purchase">("sale");
 
   const handleDaysChange = (val: string | null) => {
@@ -157,7 +139,7 @@ export function ReportsClient({
     } else if (type === "lowStock") {
       csvContent += "Medicine,Stock,Reorder Level,Last Stockist\n";
       lowStock.forEach((row) => {
-        csvContent += `"${row.name}","${row.total_quantity_on_hand} ${row.unit_label}","${row.reorder_level}","${row.lastSupplierName ?? ""}"\n`;
+        csvContent += `"${row.name}","${row.total_quantity_on_hand} ${row.unit_label ?? ""}","${row.reorder_level}","${row.lastSupplierName ?? ""}"\n`;
       });
     } else if (type === "expiring") {
       csvContent += "Medicine,Batch No,Expiry Date,Quantity,Days to Expiry\n";
@@ -177,13 +159,6 @@ export function ReportsClient({
 
   const breakdownRows =
     breakdownView === "product" ? productBreakdown : breakdownView === "company" ? companyBreakdown : breakdownView === "area" ? areaBreakdown : [];
-  const profitRows = profitView === "daily" ? grossProfit.daily : profitView === "monthly" ? grossProfit.monthly : grossProfit.yearly;
-  const outstandingRows = outstandingView === "party" ? outstandingCustomers : outstandingSuppliers;
-  const ledgerRows = ledgerView === "party" ? partyLedger : stockistLedger;
-  const paymentRows = paymentsView === "party" ? partyPayments : stockistPayments;
-  const returnRows = creditNoteView === "sale" ? creditNotes.saleReturns : creditNotes.purchaseReturns;
-  const totalOutstandingParty = outstandingCustomers.reduce((s, c) => s + c.credit_balance, 0);
-  const totalOutstandingStockist = outstandingSuppliers.reduce((s, sup) => s + sup.payable_balance, 0);
 
   return (
     <div className="flex flex-col gap-6">
@@ -217,10 +192,6 @@ export function ReportsClient({
           <TabsTrigger value="sales" className="flex items-center gap-2"><TrendingUp className="w-4 h-4" /> {t("dailySales")}</TabsTrigger>
           <TabsTrigger value="invoices" className="flex items-center gap-2"><FileText className="w-4 h-4" /> All Invoices</TabsTrigger>
           <TabsTrigger value="breakdown" className="flex items-center gap-2"><LayoutGrid className="w-4 h-4" /> Breakdown</TabsTrigger>
-          <TabsTrigger value="profit" className="flex items-center gap-2"><IndianRupee className="w-4 h-4" /> Gross Profit</TabsTrigger>
-          <TabsTrigger value="outstanding" className="flex items-center gap-2"><Wallet className="w-4 h-4" /> Outstanding</TabsTrigger>
-          <TabsTrigger value="ledger" className="flex items-center gap-2"><BookOpen className="w-4 h-4" /> Ledger</TabsTrigger>
-          <TabsTrigger value="payments" className="flex items-center gap-2"><Wallet2 className="w-4 h-4" /> Payments</TabsTrigger>
           <TabsTrigger value="creditNotes" className="flex items-center gap-2"><RotateCcw className="w-4 h-4" /> Credit Notes</TabsTrigger>
           <TabsTrigger value="stockIssue" className="flex items-center gap-2"><PackageMinus className="w-4 h-4" /> Stock Issue</TabsTrigger>
           <TabsTrigger value="lowStock" className="flex items-center gap-2"><AlertTriangle className="w-4 h-4" /> {t("lowStock")}</TabsTrigger>
@@ -410,192 +381,7 @@ export function ReportsClient({
           </Card>
         </TabsContent>
 
-        {/* Gross Profit */}
-        <TabsContent value="profit" className="mt-4 flex flex-col gap-4">
-          <MetricCard label="Gross Profit (period)" value={formatCurrency(grossProfit.total)} hint="Revenue (excl. GST) minus estimated cost of goods sold" />
-          <Card>
-            <CardHeader className="flex flex-row items-center justify-between">
-              <CardTitle className="text-base">Gross Profit</CardTitle>
-              <Select value={profitView} onValueChange={(v) => v && setProfitView(v as typeof profitView)}>
-                <SelectTrigger className="w-[140px]"><SelectValue /></SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="daily">Daily</SelectItem>
-                  <SelectItem value="monthly">Monthly</SelectItem>
-                  <SelectItem value="yearly">Yearly</SelectItem>
-                </SelectContent>
-              </Select>
-            </CardHeader>
-            <CardContent className="px-0">
-              {profitRows.length > 0 ? (
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>Period</TableHead>
-                      <TableHead className="text-right">Profit</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {profitRows.map((row) => (
-                      <TableRow key={row.period}>
-                        <TableCell className="font-medium">{row.period}</TableCell>
-                        <TableCell className={cn("text-right font-semibold", row.profit < 0 ? "text-destructive" : "")}>
-                          {formatCurrency(row.profit)}
-                        </TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              ) : (
-                <div className="px-6 pb-6 text-sm text-muted-foreground">No sales data for this period.</div>
-              )}
-            </CardContent>
-          </Card>
-          <p className="text-xs text-muted-foreground px-1">
-            Estimated using each batch&apos;s current purchase price as cost basis — not a true FEFO
-            historical cost, but a close approximation at pilot scale.
-          </p>
-        </TabsContent>
 
-        {/* Outstanding: Party-wise (Udhaar) / Stockist-wise (payable) */}
-        <TabsContent value="outstanding" className="mt-4 flex flex-col gap-4">
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <MetricCard label="Outstanding from customers" value={formatCurrency(totalOutstandingParty)} tone="warning" hint={`${outstandingCustomers.length} customers`} />
-            <MetricCard label="Outstanding to stockists" value={formatCurrency(totalOutstandingStockist)} tone="warning" hint={`${outstandingSuppliers.length} suppliers`} />
-          </div>
-          <Card>
-            <CardHeader className="flex flex-row items-center justify-between">
-              <CardTitle className="text-base">Outstanding Report</CardTitle>
-              <Select value={outstandingView} onValueChange={(v) => v && setOutstandingView(v as typeof outstandingView)}>
-                <SelectTrigger className="w-[160px]"><SelectValue /></SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="party">Party-wise</SelectItem>
-                  <SelectItem value="stockist">Stockist-wise</SelectItem>
-                </SelectContent>
-              </Select>
-            </CardHeader>
-            <CardContent className="px-0">
-              {outstandingRows.length > 0 ? (
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>Name</TableHead>
-                      <TableHead className="text-right">Outstanding</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {outstandingView === "party"
-                      ? outstandingCustomers.map((c) => (
-                          <TableRow key={c.id}>
-                            <TableCell className="font-medium">
-                              <Link href={`/dashboard/customers/${c.id}`} className="hover:underline">{c.name}</Link>
-                            </TableCell>
-                            <TableCell className="text-right font-semibold text-warning">{formatCurrency(c.credit_balance)}</TableCell>
-                          </TableRow>
-                        ))
-                      : outstandingSuppliers.map((s) => (
-                          <TableRow key={s.id}>
-                            <TableCell className="font-medium">
-                              <Link href={`/dashboard/suppliers/${s.id}`} className="hover:underline">{s.name}</Link>
-                            </TableCell>
-                            <TableCell className="text-right font-semibold text-warning">{formatCurrency(s.payable_balance)}</TableCell>
-                          </TableRow>
-                        ))}
-                  </TableBody>
-                </Table>
-              ) : (
-                <div className="px-6 pb-6 text-sm text-muted-foreground">Nothing outstanding.</div>
-              )}
-            </CardContent>
-          </Card>
-        </TabsContent>
-
-        {/* Ledger: Party-wise / Stockist-wise, consolidated across all accounts */}
-        <TabsContent value="ledger" className="mt-4">
-          <Card>
-            <CardHeader className="flex flex-row items-center justify-between">
-              <CardTitle className="text-base">Ledger Report</CardTitle>
-              <Select value={ledgerView} onValueChange={(v) => v && setLedgerView(v as typeof ledgerView)}>
-                <SelectTrigger className="w-[160px]"><SelectValue /></SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="party">Party-wise</SelectItem>
-                  <SelectItem value="stockist">Stockist-wise</SelectItem>
-                </SelectContent>
-              </Select>
-            </CardHeader>
-            <CardContent className="px-0">
-              {ledgerRows.length > 0 ? (
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>Date</TableHead>
-                      <TableHead>Name</TableHead>
-                      <TableHead>Type</TableHead>
-                      <TableHead>Note</TableHead>
-                      <TableHead className="text-right">Amount</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {ledgerRows.map((row) => (
-                      <TableRow key={row.id}>
-                        <TableCell className="whitespace-nowrap text-muted-foreground">{formatDateTime(row.createdAt)}</TableCell>
-                        <TableCell className="font-medium">{row.partyName}</TableCell>
-                        <TableCell className="capitalize">{row.type.replace("_", " ")}</TableCell>
-                        <TableCell className="max-w-[240px] truncate text-muted-foreground">{row.note || "—"}</TableCell>
-                        <TableCell className={cn("text-right font-semibold", row.amount > 0 ? "text-warning" : "text-success")}>
-                          {row.amount > 0 ? "+" : "−"}{formatCurrency(Math.abs(row.amount))}
-                        </TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              ) : (
-                <div className="px-6 pb-6 text-sm text-muted-foreground">No ledger activity for this period.</div>
-              )}
-            </CardContent>
-          </Card>
-        </TabsContent>
-
-        {/* Payments received (party) / paid (stockist) */}
-        <TabsContent value="payments" className="mt-4">
-          <Card>
-            <CardHeader className="flex flex-row items-center justify-between">
-              <CardTitle className="text-base">Payments</CardTitle>
-              <Select value={paymentsView} onValueChange={(v) => v && setPaymentsView(v as typeof paymentsView)}>
-                <SelectTrigger className="w-[200px]"><SelectValue /></SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="party">Party payments received</SelectItem>
-                  <SelectItem value="stockist">Stockist payments made</SelectItem>
-                </SelectContent>
-              </Select>
-            </CardHeader>
-            <CardContent className="px-0">
-              {paymentRows.length > 0 ? (
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>Date</TableHead>
-                      <TableHead>Name</TableHead>
-                      <TableHead>Note</TableHead>
-                      <TableHead className="text-right">Amount</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {paymentRows.map((row) => (
-                      <TableRow key={row.id}>
-                        <TableCell className="whitespace-nowrap text-muted-foreground">{formatDateTime(row.createdAt)}</TableCell>
-                        <TableCell className="font-medium">{row.partyName}</TableCell>
-                        <TableCell className="max-w-[240px] truncate text-muted-foreground">{row.note || "—"}</TableCell>
-                        <TableCell className="text-right font-semibold">{formatCurrency(Math.abs(row.amount))}</TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              ) : (
-                <div className="px-6 pb-6 text-sm text-muted-foreground">No payments recorded for this period.</div>
-              )}
-            </CardContent>
-          </Card>
-        </TabsContent>
 
         {/* Credit Notes: Sale returns / Purchase returns */}
         <TabsContent value="creditNotes" className="mt-4">

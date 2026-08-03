@@ -1,0 +1,558 @@
+"use client";
+
+import { useMemo, useState, useTransition } from "react";
+import { useTranslations } from "next-intl";
+import { toast } from "sonner";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Badge } from "@/components/ui/badge";
+import { Switch } from "@/components/ui/switch";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectSeparator,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import { GST_SLABS } from "./medicine-form-dialog";
+import { medicineSchema, firstZodErrorCode } from "@/lib/validators";
+import {
+  MEDICINE_IMPORT_FIELDS,
+  autoMapColumns,
+  buildRowInput,
+  normalizeText,
+  type MedicineFieldMappings,
+  type MedicineImportFieldKey,
+  type MedicineImportFieldSpec,
+} from "@/lib/import/medicine-import-fields";
+import { parseSpreadsheetFile, ImportParseError, type ParsedSheet } from "@/lib/import/spreadsheet-parser";
+import { bulkImportMedicines, type BulkImportRow, type BulkImportResult } from "@/lib/actions/medicines";
+import { createClient } from "@/lib/supabase/client";
+
+const UNMAPPED = "__unmapped__";
+const FIXED = "__fixed__";
+const PREVIEW_ROW_COUNT = 8;
+
+// firstZodErrorCode()/the server action return bare codes ("invalidInput",
+// "importFailed") that don't match this namespace's "errorImport*" keys —
+// map them, and pass already-qualified codes (e.g. errorImportMissingName) through.
+function reasonMessageKey(reason: string): string {
+  if (reason === "invalidInput") return "errorInvalidInput";
+  if (reason === "importFailed") return "errorImportRowFailed";
+  return reason;
+}
+
+type Step = "upload" | "map" | "preview" | "result";
+
+type RowClassification =
+  | { rowNumber: number; status: "ready"; name: string; input: Record<string, unknown> }
+  | { rowNumber: number; status: "duplicate"; name: string; input: Record<string, unknown> }
+  | { rowNumber: number; status: "invalid"; reason: string; input: Record<string, unknown> };
+
+export function ImportMedicinesDialog({
+  trigger,
+  open: controlledOpen,
+  onOpenChange: setControlledOpen,
+}: {
+  trigger?: React.ReactElement;
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
+}) {
+  const t = useTranslations("Inventory");
+  const tCommon = useTranslations("Common");
+  const [internalOpen, setInternalOpen] = useState(false);
+  const open = controlledOpen ?? internalOpen;
+  const setOpen = setControlledOpen ?? setInternalOpen;
+
+  const [step, setStep] = useState<Step>("upload");
+  const [fileInputKey, setFileInputKey] = useState(0);
+  const [isParsing, setIsParsing] = useState(false);
+  const [parseError, setParseError] = useState<string | null>(null);
+  const [sheet, setSheet] = useState<ParsedSheet | null>(null);
+  const [mappings, setMappings] = useState<MedicineFieldMappings>({});
+  const [mapError, setMapError] = useState<string | null>(null);
+  const [existingNames, setExistingNames] = useState<Set<string> | null>(null);
+  const [result, setResult] = useState<BulkImportResult | null>(null);
+  const [isPending, startTransition] = useTransition();
+
+  function resetToUpload() {
+    setStep("upload");
+    setSheet(null);
+    setMappings({});
+    setMapError(null);
+    setParseError(null);
+    setResult(null);
+    setFileInputKey((k) => k + 1);
+  }
+
+  function handleOpenChange(nextOpen: boolean) {
+    setOpen(nextOpen);
+    if (!nextOpen) {
+      resetToUpload();
+      // Refetch next open — the catalog may have changed since (e.g. this
+      // same import, or a manual add elsewhere).
+      setExistingNames(null);
+      return;
+    }
+    if (existingNames) return;
+    const supabase = createClient();
+    supabase
+      .from("medicines")
+      .select("name")
+      .eq("is_active", true)
+      .then(({ data, error }) => {
+        if (error) {
+          // Duplicate-catalog matches in the preview would silently under-report
+          // (not a data-integrity risk — bulkImportMedicines re-checks duplicates
+          // server-side regardless — but the preview counts would mislead), so
+          // surface it rather than quietly proceeding as if the catalog is empty.
+          toast.error(t("errorImportDuplicateCheckFailed"));
+          return;
+        }
+        setExistingNames(new Set((data ?? []).map((m) => normalizeText(m.name))));
+      });
+  }
+
+  async function handleFileChange(event: React.ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    setParseError(null);
+    setIsParsing(true);
+    try {
+      const parsed = await parseSpreadsheetFile(file);
+      const auto = autoMapColumns(parsed.headers);
+      const initialMappings: MedicineFieldMappings = {};
+      for (const key of Object.keys(auto) as MedicineImportFieldKey[]) {
+        const header = auto[key];
+        if (header) initialMappings[key] = { mode: "column", header };
+      }
+      setSheet(parsed);
+      setMappings(initialMappings);
+      setStep("map");
+    } catch (err) {
+      setParseError(err instanceof ImportParseError ? err.code : "unreadableFile");
+    } finally {
+      setIsParsing(false);
+    }
+  }
+
+  function sourceValueFor(fieldKey: MedicineImportFieldKey): string {
+    const mapping = mappings[fieldKey];
+    if (!mapping || mapping.mode === "unmapped") return UNMAPPED;
+    if (mapping.mode === "fixed") return FIXED;
+    return mapping.header;
+  }
+
+  function handleSourceChange(fieldKey: MedicineImportFieldKey, value: string) {
+    if (value === UNMAPPED) {
+      setMappings((m) => ({ ...m, [fieldKey]: { mode: "unmapped" } }));
+    } else if (value === FIXED) {
+      const field = MEDICINE_IMPORT_FIELDS.find((f) => f.key === fieldKey);
+      setMappings((m) => ({ ...m, [fieldKey]: { mode: "fixed", value: field?.defaultValue ?? "" } }));
+    } else {
+      setMappings((m) => ({ ...m, [fieldKey]: { mode: "column", header: value } }));
+    }
+  }
+
+  function handleFixedValueChange(fieldKey: MedicineImportFieldKey, value: string) {
+    setMappings((m) => ({ ...m, [fieldKey]: { mode: "fixed", value } }));
+  }
+
+  function handleMapNext() {
+    const nameMapping = mappings.name;
+    const isNameMapped =
+      nameMapping?.mode === "column" ? !!nameMapping.header : nameMapping?.mode === "fixed" ? !!nameMapping.value.trim() : false;
+    if (!isNameMapped) {
+      setMapError("errorImportNameNotMapped");
+      return;
+    }
+    setMapError(null);
+    setStep("preview");
+  }
+
+  const previewRows = useMemo(() => {
+    if (!sheet) return [];
+    return sheet.rows.slice(0, PREVIEW_ROW_COUNT).map((row) => buildRowInput(row, mappings));
+  }, [sheet, mappings]);
+
+  const mappedFields = useMemo(
+    () => MEDICINE_IMPORT_FIELDS.filter((f) => mappings[f.key] && mappings[f.key]!.mode !== "unmapped"),
+    [mappings],
+  );
+
+  const classifiedRows: RowClassification[] = useMemo(() => {
+    if (!sheet || step !== "preview") return [];
+    const seen = new Set<string>();
+    return sheet.rows.map((rawRow, index) => {
+      const rowNumber = index + 2; // row 1 is the header
+      const input = buildRowInput(rawRow, mappings);
+      const nameValue = typeof input.name === "string" ? input.name.trim() : "";
+      if (!nameValue) {
+        return { rowNumber, status: "invalid", reason: "errorImportMissingName", input };
+      }
+      const parsed = medicineSchema.safeParse(input);
+      if (!parsed.success) {
+        return { rowNumber, status: "invalid", reason: firstZodErrorCode(parsed.error), input };
+      }
+      const key = normalizeText(parsed.data.name);
+      if (existingNames?.has(key) || seen.has(key)) {
+        return { rowNumber, status: "duplicate", name: parsed.data.name, input };
+      }
+      seen.add(key);
+      return { rowNumber, status: "ready", name: parsed.data.name, input };
+    });
+  }, [sheet, mappings, existingNames, step]);
+
+  const readyRows = classifiedRows.filter((r): r is Extract<RowClassification, { status: "ready" }> => r.status === "ready");
+  const duplicateRows = classifiedRows.filter((r): r is Extract<RowClassification, { status: "duplicate" }> => r.status === "duplicate");
+  const invalidRows = classifiedRows.filter((r): r is Extract<RowClassification, { status: "invalid" }> => r.status === "invalid");
+
+  function handleImport() {
+    startTransition(async () => {
+      const rows: BulkImportRow[] = readyRows.map((r) => ({ rowNumber: r.rowNumber, input: r.input }));
+      const res = await bulkImportMedicines(rows);
+      setResult(res);
+      setStep("result");
+      if (res.imported > 0) {
+        toast.success(t("importResultImported", { count: res.imported }));
+      }
+    });
+  }
+
+  return (
+    <Dialog open={open} onOpenChange={handleOpenChange}>
+      {trigger ? <DialogTrigger render={trigger} /> : null}
+      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
+        <DialogHeader>
+          <DialogTitle>{t("importDialogTitle")}</DialogTitle>
+          <DialogDescription>
+            {step === "upload"
+              ? t("importUploadDescription")
+              : step === "map"
+                ? t("importMapDescription")
+                : step === "preview"
+                  ? t("importSummaryTitle")
+                  : null}
+          </DialogDescription>
+        </DialogHeader>
+
+        <div className="flex items-center gap-2 text-xs font-medium text-muted-foreground">
+          {(["upload", "map", "preview", "result"] as Step[]).map((s, index) => (
+            <div key={s} className="flex items-center gap-2">
+              {index > 0 ? <span className="text-border">/</span> : null}
+              <span className={s === step ? "text-foreground" : undefined}>{t(`importStep_${s}`)}</span>
+            </div>
+          ))}
+        </div>
+
+        {step === "upload" ? (
+          <div className="flex flex-col gap-3">
+            <Input
+              key={fileInputKey}
+              type="file"
+              accept=".xlsx,.xls,.csv"
+              onChange={handleFileChange}
+              disabled={isParsing}
+            />
+            <p className="text-xs text-muted-foreground">{t("importSupportedFormats")}</p>
+            {isParsing ? <p className="text-sm text-muted-foreground">{t("importParsing")}</p> : null}
+            {parseError ? (
+              <p className="text-sm text-destructive" role="alert">
+                {t(`errorImport${parseError.charAt(0).toUpperCase()}${parseError.slice(1)}`)}
+              </p>
+            ) : null}
+          </div>
+        ) : null}
+
+        {step === "map" && sheet ? (
+          <div className="flex flex-col gap-4">
+            <div className="flex flex-col divide-y divide-border rounded-lg border border-border">
+              {MEDICINE_IMPORT_FIELDS.map((field) => {
+                const mapping = mappings[field.key];
+                return (
+                  <MappingRow
+                    key={field.key}
+                    field={field}
+                    headers={sheet.headers}
+                    sourceValue={sourceValueFor(field.key)}
+                    fixedValue={mapping?.mode === "fixed" ? mapping.value : ""}
+                    onSourceChange={(v) => handleSourceChange(field.key, v)}
+                    onFixedValueChange={(v) => handleFixedValueChange(field.key, v)}
+                    t={t}
+                  />
+                );
+              })}
+            </div>
+
+            {mapError ? (
+              <p className="text-sm text-destructive" role="alert">
+                {t(mapError)}
+              </p>
+            ) : null}
+
+            {mappedFields.length > 0 ? (
+              <div className="flex flex-col gap-2">
+                <Label className="text-xs text-muted-foreground">
+                  {t("importPreviewRows", { count: previewRows.length })}
+                </Label>
+                <div className="overflow-x-auto rounded-lg border border-border">
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        {mappedFields.map((f) => (
+                          <TableHead key={f.key}>{t(f.key)}</TableHead>
+                        ))}
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {previewRows.map((row, index) => (
+                        <TableRow key={index}>
+                          {mappedFields.map((f) => (
+                            <TableCell key={f.key} className="whitespace-nowrap text-xs">
+                              {row[f.key] === undefined || row[f.key] === "" ? "—" : String(row[f.key])}
+                            </TableCell>
+                          ))}
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                </div>
+              </div>
+            ) : (
+              <p className="text-xs text-muted-foreground">{t("importNoPreview")}</p>
+            )}
+          </div>
+        ) : null}
+
+        {step === "preview" ? (
+          <div className="flex flex-col gap-4">
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+              <SummaryCard label={t("importSummaryReady", { count: readyRows.length })} tone="default" />
+              <SummaryCard label={t("importSummaryDuplicate", { count: duplicateRows.length })} tone="warning" />
+              <SummaryCard label={t("importSummaryInvalid", { count: invalidRows.length })} tone="destructive" />
+            </div>
+
+            {duplicateRows.length + invalidRows.length > 0 ? (
+              <div className="max-h-56 overflow-y-auto rounded-lg border border-border">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>{t("importRowNumber")}</TableHead>
+                      <TableHead>{t("name")}</TableHead>
+                      <TableHead>{t("importReasonLabel")}</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {[...duplicateRows, ...invalidRows]
+                      .sort((a, b) => a.rowNumber - b.rowNumber)
+                      .map((row) => (
+                        <TableRow key={row.rowNumber}>
+                          <TableCell className="text-xs">{row.rowNumber}</TableCell>
+                          <TableCell className="text-xs">
+                            {row.status === "duplicate" ? row.name : (row.input.name as string | undefined) ?? "—"}
+                          </TableCell>
+                          <TableCell className="text-xs">
+                            {row.status === "duplicate" ? t("importDuplicateReason") : t(reasonMessageKey(row.reason))}
+                          </TableCell>
+                        </TableRow>
+                      ))}
+                  </TableBody>
+                </Table>
+              </div>
+            ) : null}
+          </div>
+        ) : null}
+
+        {step === "result" && result ? (
+          <div className="flex flex-col gap-3">
+            <p className="text-sm">
+              {result.imported > 0 ? t("importResultImported", { count: result.imported }) : t("importResultNone")}
+            </p>
+            {result.skippedDuplicates.length > 0 ? (
+              <p className="text-xs text-muted-foreground">
+                {t("importSummaryDuplicate", { count: result.skippedDuplicates.length })}
+              </p>
+            ) : null}
+            {result.skippedInvalid.length > 0 ? (
+              <p className="text-xs text-muted-foreground">
+                {t("importSummaryInvalid", { count: result.skippedInvalid.length })}
+              </p>
+            ) : null}
+          </div>
+        ) : null}
+
+        <DialogFooter>
+          {step === "upload" ? (
+            <Button type="button" variant="outline" onClick={() => handleOpenChange(false)}>
+              {tCommon("cancel")}
+            </Button>
+          ) : null}
+
+          {step === "map" ? (
+            <>
+              <Button type="button" variant="outline" onClick={resetToUpload}>
+                {t("importBack")}
+              </Button>
+              <Button type="button" onClick={handleMapNext}>
+                {t("importNext")}
+              </Button>
+            </>
+          ) : null}
+
+          {step === "preview" ? (
+            <>
+              <Button type="button" variant="outline" onClick={() => setStep("map")}>
+                {t("importBack")}
+              </Button>
+              <Button type="button" onClick={handleImport} disabled={isPending || readyRows.length === 0}>
+                {isPending ? tCommon("loading") : t("importSubmit", { count: readyRows.length })}
+              </Button>
+            </>
+          ) : null}
+
+          {step === "result" ? (
+            <>
+              <Button type="button" variant="outline" onClick={resetToUpload}>
+                {t("importStartOver")}
+              </Button>
+              <Button type="button" onClick={() => handleOpenChange(false)}>
+                {t("importDone")}
+              </Button>
+            </>
+          ) : null}
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function SummaryCard({ label, tone }: { label: string; tone: "default" | "warning" | "destructive" }) {
+  const toneClass = tone === "warning" ? "text-warning" : tone === "destructive" ? "text-destructive" : "text-foreground";
+  return (
+    <div className="rounded-lg border border-border bg-card px-3 py-2">
+      <p className={`text-sm font-medium ${toneClass}`}>{label}</p>
+    </div>
+  );
+}
+
+function MappingRow({
+  field,
+  headers,
+  sourceValue,
+  fixedValue,
+  onSourceChange,
+  onFixedValueChange,
+  t,
+}: {
+  field: MedicineImportFieldSpec;
+  headers: string[];
+  sourceValue: string;
+  fixedValue: string;
+  onSourceChange: (value: string) => void;
+  onFixedValueChange: (value: string) => void;
+  t: ReturnType<typeof useTranslations>;
+}) {
+  return (
+    <div className="flex flex-col gap-2 p-3 sm:flex-row sm:items-center sm:gap-3">
+      <div className="flex items-center gap-1.5 sm:w-44 sm:shrink-0">
+        <span className="text-sm font-medium">{t(field.key)}</span>
+        {field.mustMap ? (
+          <Badge variant="secondary" className="text-[10px]">
+            {t("importRequiredField")}
+          </Badge>
+        ) : null}
+      </div>
+      <div className="flex flex-1 flex-col gap-2 sm:flex-row sm:items-center">
+        <Select value={sourceValue} onValueChange={(v) => onSourceChange(v ?? UNMAPPED)}>
+          <SelectTrigger className="w-full sm:w-56">
+            <SelectValue>
+              {(value: string | null) => {
+                if (!value || value === UNMAPPED) return t("importNotMapped");
+                if (value === FIXED) return t("importUseFixedValue");
+                return value;
+              }}
+            </SelectValue>
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value={UNMAPPED}>{t("importNotMapped")}</SelectItem>
+            {field.key !== "name" ? <SelectItem value={FIXED}>{t("importUseFixedValue")}</SelectItem> : null}
+            {headers.length > 0 ? <SelectSeparator /> : null}
+            {headers.map((header) => (
+              <SelectItem key={header} value={header}>
+                {header}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+
+        {sourceValue === FIXED ? <FixedValueControl field={field} value={fixedValue} onChange={onFixedValueChange} t={t} /> : null}
+      </div>
+    </div>
+  );
+}
+
+function FixedValueControl({
+  field,
+  value,
+  onChange,
+  t,
+}: {
+  field: MedicineImportFieldSpec;
+  value: string;
+  onChange: (value: string) => void;
+  t: ReturnType<typeof useTranslations>;
+}) {
+  if (field.kind === "gst") {
+    return (
+      <Select value={value || "0"} onValueChange={(v) => onChange(v ?? "0")}>
+        <SelectTrigger className="w-full sm:w-56">
+          <SelectValue>{(v: string | null) => (v ? t(`gstOption${v}`) : t("gstPercent"))}</SelectValue>
+        </SelectTrigger>
+        <SelectContent>
+          {GST_SLABS.map((slab) => (
+            <SelectItem key={slab} value={slab}>
+              {t(`gstOption${slab}`)}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    );
+  }
+
+  if (field.kind === "boolean") {
+    return (
+      <div className="flex items-center gap-2">
+        <Switch checked={value === "true"} onCheckedChange={(checked) => onChange(checked ? "true" : "false")} />
+      </div>
+    );
+  }
+
+  return (
+    <Input
+      type={field.kind === "number" ? "number" : "text"}
+      value={value}
+      onChange={(e) => onChange(e.target.value)}
+      placeholder={t("importFixedValuePlaceholder")}
+      className="w-full sm:w-40"
+    />
+  );
+}

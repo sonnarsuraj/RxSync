@@ -1,5 +1,37 @@
 import { z } from "zod";
 
+/**
+ * Shared with the single-add form (medicine-form-dialog.tsx) and the bulk
+ * Excel/CSV importer — both must accept exactly the same input shape so a
+ * row that would fail in the form also fails (with the same reason) on import.
+ *
+ * Numeric upper bounds match the DB columns' actual range (selling_price is
+ * `numeric(10,2)`, the integer fields are Postgres `integer`/int4) so a
+ * garbage cell (a stray "Infinity", a misaligned column, a formula gone wrong)
+ * fails validation cleanly here instead of throwing a numeric-overflow error
+ * on insert — which, for the bulk importer, would fail the *entire batch*,
+ * not just the one bad row. String fields get a generous but finite max
+ * length for the same reason (Excel allows ~32k chars in a single cell).
+ */
+export const medicineSchema = z.object({
+  name: z.string().trim().min(1).max(300),
+  genericName: z.string().trim().max(300).optional(),
+  company: z.string().trim().max(200).optional(),
+  category: z.string().trim().max(100).optional(),
+  hsnCode: z.string().trim().max(20).optional(),
+  gstPercent: z.coerce.number().min(0).max(100),
+  packSize: z.coerce.number().int().min(1).max(100000),
+  unitLabel: z.string().trim().min(1).max(50),
+  secondaryPackSize: z.coerce.number().int().min(1).max(100000).optional(),
+  secondaryUnitLabel: z.string().trim().max(50).optional(),
+  sellingPrice: z.coerce.number().finite().min(0).max(99999999.99),
+  barcode: z.string().trim().max(64).optional(),
+  reorderLevel: z.coerce.number().int().min(0).max(1000000),
+  prescriptionRequired: z.coerce.boolean(),
+});
+
+export type MedicineInput = z.infer<typeof medicineSchema>;
+
 const KNOWN_FIELD_ERROR_CODES = [
   "invalidPhone",
   "invalidGstin",
