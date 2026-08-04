@@ -24,14 +24,26 @@ import {
 import { Button } from "@/components/ui/button";
 import { deletePurchase } from "@/lib/actions/purchases";
 import { PurchaseReturnDialog } from "./purchase-return-dialog";
+import { EditPurchaseDetailsDialog } from "./edit-purchase-details-dialog";
 
-export function PurchaseRowActions({ purchaseId }: { purchaseId: number }) {
+export function PurchaseRowActions({
+  purchaseId,
+  supplierId,
+  invoiceNumber,
+  purchaseDate,
+}: {
+  purchaseId: number;
+  supplierId: number | null;
+  invoiceNumber: string | null;
+  purchaseDate: string;
+}) {
   const t = useTranslations("Purchases");
   const tCommon = useTranslations("Common");
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [returnOpen, setReturnOpen] = useState(false);
+  const [editDetailsOpen, setEditDetailsOpen] = useState(false);
 
   function handleDelete() {
     setConfirmOpen(false);
@@ -68,6 +80,9 @@ export function PurchaseRowActions({ purchaseId }: { purchaseId: number }) {
           <DropdownMenuItem onClick={() => router.push(`/dashboard/purchases/${purchaseId}/edit`)}>
             {tCommon("edit")}
           </DropdownMenuItem>
+          <DropdownMenuItem onClick={() => setEditDetailsOpen(true)}>
+            {t("editDetails")}
+          </DropdownMenuItem>
           <DropdownMenuItem onClick={() => setReturnOpen(true)}>
             {t("returnToStockist")}
           </DropdownMenuItem>
@@ -77,6 +92,14 @@ export function PurchaseRowActions({ purchaseId }: { purchaseId: number }) {
         </DropdownMenuContent>
       </DropdownMenu>
       <PurchaseReturnDialog purchaseId={purchaseId} open={returnOpen} onOpenChange={setReturnOpen} />
+      <EditPurchaseDetailsDialog
+        purchaseId={purchaseId}
+        supplierId={supplierId}
+        invoiceNumber={invoiceNumber}
+        purchaseDate={purchaseDate}
+        open={editDetailsOpen}
+        onOpenChange={setEditDetailsOpen}
+      />
       <AlertDialog open={confirmOpen} onOpenChange={setConfirmOpen}>
         <AlertDialogContent>
           <AlertDialogHeader>

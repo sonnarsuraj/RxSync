@@ -11,6 +11,7 @@ import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { formatCurrency, cn } from "@/lib/utils";
 import { MetricCard } from "@/components/metric-card";
+import { WhatsAppShareButton } from "@/components/whatsapp-share-button";
 import { useRouter, useSearchParams } from "next/navigation";
 import { toast } from "sonner";
 import { Download, Eye } from "lucide-react";
@@ -78,7 +79,9 @@ export function GrossProfitClient({
       setShowCustomDates(true);
     } else {
       setShowCustomDates(false);
-      const params = new URLSearchParams();
+      const params = new URLSearchParams(searchParams.toString());
+      params.delete("from");
+      params.delete("to");
       params.set("days", val);
       router.push(`?${params.toString()}`);
     }
@@ -89,7 +92,8 @@ export function GrossProfitClient({
       toast.error("Please pick both start and end dates");
       return;
     }
-    const params = new URLSearchParams();
+    const params = new URLSearchParams(searchParams.toString());
+    params.delete("days");
     params.set("from", fromDate);
     params.set("to", toDate);
     router.push(`?${params.toString()}`);
@@ -142,7 +146,19 @@ export function GrossProfitClient({
         </div>
       </div>
 
-      <MetricCard label="Gross Profit (period)" value={formatCurrency(grossProfit.total)} hint="Revenue (excl. GST) minus estimated cost of goods sold" />
+      <div className="flex items-start gap-3 flex-wrap">
+        <MetricCard label="Gross Profit (period)" value={formatCurrency(grossProfit.total)} hint="Revenue (excl. GST) minus estimated cost of goods sold" className="flex-1 min-w-[220px]" />
+        <WhatsAppShareButton
+          label="Share Summary"
+          message={[
+            "*RxSync — Gross Profit*",
+            fromParam && toParam ? `${fromParam} to ${toParam}` : `Last ${days} days`,
+            "",
+            `Gross Profit: ${formatCurrency(grossProfit.total)}`,
+            "(Revenue excl. GST minus estimated cost of goods sold)",
+          ].join("\n")}
+        />
+      </div>
 
       <Card>
         <CardHeader className="flex flex-row items-center justify-between">
@@ -292,6 +308,21 @@ export function GrossProfitClient({
                       : "0.0%"}
                   </span>
                 </div>
+              </div>
+
+              <div className="flex justify-end">
+                <WhatsAppShareButton
+                  label="Share this breakdown"
+                  message={[
+                    `*RxSync — Gross Profit Breakdown*`,
+                    selectedPeriodRow.period,
+                    "",
+                    `Revenue: ${formatCurrency(selectedPeriodRow.revenue)}`,
+                    `Cost of Goods: ${formatCurrency(selectedPeriodRow.cost)}`,
+                    `Gross Profit: ${formatCurrency(selectedPeriodRow.profit)}`,
+                    `Margin: ${selectedPeriodRow.revenue > 0 ? ((selectedPeriodRow.profit / selectedPeriodRow.revenue) * 100).toFixed(1) : "0.0"}%`,
+                  ].join("\n")}
+                />
               </div>
 
               <div className="flex items-center justify-between">

@@ -69,8 +69,16 @@ const updatePurchaseSchema = z.object({
   isGstInclusive: z.boolean().default(true),
 });
 
+const updatePurchaseMetadataSchema = z.object({
+  purchaseId: z.number().int(),
+  supplierId: z.number().int(),
+  invoiceNumber: z.string().trim().optional(),
+  purchaseDate: z.string().min(1),
+});
+
 export type CreatePurchaseInput = z.infer<typeof purchaseSchema>;
 export type UpdatePurchaseInput = z.infer<typeof updatePurchaseSchema>;
+export type UpdatePurchaseMetadataInput = z.infer<typeof updatePurchaseMetadataSchema>;
 
 export type CreatePurchaseResult = { error?: string; purchaseId?: number };
 export type UpdatePurchaseResult = { error?: string; medicineName?: string };
@@ -149,6 +157,51 @@ export async function updatePurchase(
   }
 
   revalidateStockAffectedPaths(supplierId);
+  return {};
+}
+
+// Fixes invoice_number/purchase_date/supplierId without touching items or
+// stock — safe to call even when this purchase's stock has already partly
+// sold, unlike updatePurchase (which always reverses stock first).
+export async function updatePurchaseMetadata(
+  input: UpdatePurchaseMetadataInput,
+): Promise<UpdatePurchaseResult> {
+  const parsed = updatePurchaseMetadataSchema.safeParse(input);
+  if (!parsed.success) return { error: firstZodErrorCode(parsed.error) };
+  const { purchaseId, supplierId, invoiceNumber, purchaseDate } = parsed.data;
+
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return { error: "notAuthenticated" };
+
+  const { data: profile } = await supabase.from("profiles").select("store_id").eq("id", user.id).single();
+  if (!profile?.store_id) return { error: "notAuthorized" };
+
+  // Fetch the current supplier before the RPC runs, so both the old and new
+  // supplier's detail pages (payable balance shown on each) get revalidated
+  // if this edit actually moves the purchase to a different supplier.
+  const { data: existingPurchase } = await supabase
+    .from("purchases")
+    .select("supplier_id")
+    .eq("id", purchaseId)
+    .single();
+
+  const { error } = await supabase.rpc("update_purchase_metadata", {
+    p_purchase_id: purchaseId,
+    p_store_id: profile.store_id,
+    p_supplier_id: supplierId,
+    p_invoice_number: invoiceNumber || null,
+    p_purchase_date: purchaseDate,
+  });
+
+  if (error) return { error: "saveFailed" };
+
+  revalidateStockAffectedPaths(supplierId);
+  if (existingPurchase?.supplier_id && Number(existingPurchase.supplier_id) !== supplierId) {
+    revalidateStockAffectedPaths(Number(existingPurchase.supplier_id));
+  }
   return {};
 }
 

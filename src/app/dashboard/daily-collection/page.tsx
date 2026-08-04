@@ -35,7 +35,7 @@ export default async function DailyCollectionPage(props: {
   const [{ data: sales }, { data: customerPayments }, { data: supplierPayments }] = await Promise.all([
     supabase
       .from("sales")
-      .select("id, sale_number, sale_date, total, payment_mode, customers(name)")
+      .select("id, sale_number, sale_date, total, payment_mode, customer_id, customers(name, phone)")
       .eq("status", "completed")
       .gte("sale_date", startDateISO)
       .lte("sale_date", endDateISO)
@@ -47,28 +47,29 @@ export default async function DailyCollectionPage(props: {
           sale_date: string;
           total: number;
           payment_mode: string;
-          customers: { name: string } | null;
+          customer_id: number | null;
+          customers: { name: string; phone: string | null } | null;
         }[]
       >(),
     supabase
       .from("customer_credit_transactions")
-      .select("id, amount, note, created_at, customers(name)")
+      .select("id, amount, note, created_at, customer_id, customers(name, phone)")
       .eq("type", "payment")
       .gte("created_at", startDateISO)
       .lte("created_at", endDateISO)
       .order("created_at", { ascending: false })
       .returns<
-        { id: number; amount: number; note: string | null; created_at: string; customers: { name: string } | null }[]
+        { id: number; amount: number; note: string | null; created_at: string; customer_id: number; customers: { name: string; phone: string | null } | null }[]
       >(),
     supabase
       .from("supplier_payable_transactions")
-      .select("id, amount, note, created_at, suppliers(name)")
+      .select("id, amount, note, created_at, supplier_id, suppliers(name, phone)")
       .eq("type", "payment")
       .gte("created_at", startDateISO)
       .lte("created_at", endDateISO)
       .order("created_at", { ascending: false })
       .returns<
-        { id: number; amount: number; note: string | null; created_at: string; suppliers: { name: string } | null }[]
+        { id: number; amount: number; note: string | null; created_at: string; supplier_id: number; suppliers: { name: string; phone: string | null } | null }[]
       >(),
   ]);
 
@@ -80,10 +81,13 @@ export default async function DailyCollectionPage(props: {
   const customerActivity: {
     id: string;
     time: string;
+    customerId: number | null;
     customerName: string;
+    customerPhone: string | null;
     kind: "sale" | "payment";
     mode: string | null;
     reference: string;
+    saleId: number | null;
     amount: number;
   }[] = [];
 
@@ -97,10 +101,13 @@ export default async function DailyCollectionPage(props: {
     customerActivity.push({
       id: `sale-${sale.id}`,
       time: sale.sale_date,
+      customerId: sale.customer_id,
       customerName: sale.customers?.name ?? "Walk-in",
+      customerPhone: sale.customers?.phone ?? null,
       kind: "sale",
       mode: sale.payment_mode,
       reference: sale.sale_number,
+      saleId: sale.id,
       amount,
     });
   }
@@ -114,10 +121,13 @@ export default async function DailyCollectionPage(props: {
     customerActivity.push({
       id: `credit-${payment.id}`,
       time: payment.created_at,
+      customerId: payment.customer_id,
       customerName: payment.customers?.name ?? "Unknown",
+      customerPhone: payment.customers?.phone ?? null,
       kind: "payment",
       mode: null,
       reference: payment.note ?? "Credit payment",
+      saleId: null,
       amount,
     });
   }
@@ -127,7 +137,9 @@ export default async function DailyCollectionPage(props: {
   const supplierPaymentRows = (supplierPayments ?? []).map((row) => ({
     id: row.id,
     time: row.created_at,
+    supplierId: row.supplier_id,
     supplierName: row.suppliers?.name ?? "Unknown",
+    supplierPhone: row.suppliers?.phone ?? null,
     note: row.note,
     amount: Math.abs(Number(row.amount)),
   }));

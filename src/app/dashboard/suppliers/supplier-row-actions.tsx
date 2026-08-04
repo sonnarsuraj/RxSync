@@ -44,6 +44,10 @@ export function SupplierRowActions({ supplier }: { supplier: Supplier }) {
     setConfirmOpen(false);
     startTransition(async () => {
       const result = await deleteSupplier(supplier.id);
+      if (result.error === "hasLedgerHistory") {
+        toast.error(t("errorSupplierHasLedgerHistory"));
+        return;
+      }
       if (result.error) toast.error(t("errorDeleteFailed"));
     });
   }

@@ -330,6 +330,80 @@ downloading rather than a blind export. No new migration — pure reads over exi
 reproduced clean (route shows in the build's route list) — not just `tsc`, per the lesson
 above about i18n keys not being type-checked.
 
+**Purchase-discount-to-COGS fix written but NOT YET LIVE, 2026-08-03**: migration
+`20260803150000_batch_cost_reflects_purchase_discount.sql` (see standing-conventions bullet
+above for what it does) has not been pushed to the live DB — per this project's standing
+rule, migrations go live via `npx supabase db push`, which auto-mode doesn't run itself.
+**Needs Suraj to run the push** before Gross Profit numbers reflect purchase discounts;
+until then, `create_purchase`/`update_purchase` still store the pre-discount cost and old
+batches still carry it too.
+
+**Reports drill-down audit + "quick wins" round, 2026-08-03**: full audit of every report
+page (Reports, Gross Profit, Outstanding, Ledger, Daily Collection, Dashboard) for static
+vs. clickable numbers before doing more work — found Gross Profit already has a real
+drill-down (click a period row or its "View Breakdown" button → modal with the itemized
+per-sale-line profit for that day/month/year, `selectedPeriodRow`/`ProfitDetailItem` in
+`gross-profit/client.tsx`), but almost everything else was a plain static value. User chose
+"quick wins first" (reusing existing patterns, no new components) over the bigger drill-down
+build-out; implemented:
+- **Outstanding**: the amount cell (not just the party name) now links to the customer/
+  supplier profile too.
+- **Ledger**: had ZERO links anywhere before this — added `customer_id`/`supplier_id` to
+  both queries in `ledger/page.tsx`, added a `partyHref(view, id)` helper in `client.tsx`,
+  linked both name and amount cells in both the "All Transactions" and "Payments Only" tabs.
+- **Daily Collection**: same gap — added `customer_id`/`supplier_id` (and `sale.id` for a
+  bonus invoice link on sale rows) to `daily-collection/page.tsx`'s three queries; linked
+  customer/supplier name + amount in both tabs (walk-in sales with no `customer_id` render
+  as plain text, not a broken link).
+- **Reports page now has a URL-synced active tab** (`?tab=lowStock` etc., via a
+  `VALID_TABS` allowlist + `handleTabChange` in `reports-client.tsx`) — needed so other
+  pages can deep-link into a specific tab, not just the page. **Fixed a real bug found
+  while doing this**: `reports-client.tsx`/`gross-profit/client.tsx`/`daily-collection/
+  client.tsx`'s date-range `handleRangeChange`/`applyCustomDates` all built a *fresh* blank
+  `URLSearchParams()` instead of starting from the current ones — changing the date range
+  would have silently wiped the new `tab` param (and would already have been wiping
+  anything else in the URL). All three now start from `new URLSearchParams(searchParams.toString())`.
+- **Dashboard**: all 4 top stat cards now link out (Today's Sales → Daily Collection,
+  Low Stock → Reports `?tab=lowStock`, Expiring Soon → Reports `?tab=expiring`, Outstanding
+  Credit → Outstanding page); Recent Sales customer name links to their profile and the
+  amount links to the invoice (mirroring the existing print icon); the Low Stock list's
+  "Reorder Now" button gained a `medicineId` query param it was missing (data was already
+  fetched, just never passed through). Reports page's own Low Stock/Expiring `MetricCard`s
+  now jump to their own tab via the same `handleTabChange`, since the plumbing was already
+  there.
+- **Not done this round** (proposed as a follow-up, bigger scope): a drill-down modal for
+  Gross Profit's own top total card and its Product/Company/Area breakdown table (mirroring
+  the existing period-row modal); similar per-row breakdown modals for the Reports page's
+  Daily Sales and Breakdown tabs; a per-medicine detail destination (none exists today —
+  only `BatchesDialog`, Inventory-only, and reports track products by name/company string,
+  not `medicine_id`, so wiring it up needs a small data-shape change first).
+
+**WhatsApp share, 2026-08-03**: a `wa.me` click-to-chat share button now appears wherever a
+report/detail is naturally "sendable." Shared infra: `src/lib/whatsapp.ts`
+(`normalizeIndianPhone` — bare 10-digit numbers get `91` prefixed, else passed through digit-
+stripped; `buildWhatsAppShareUrl`) and `src/components/whatsapp-share-button.tsx` (a
+`Dialog` with an editable phone field pre-filled from `defaultPhone` if known, and an
+editable message textarea pre-filled from the `message` prop — lets the user override either
+before `window.open`-ing the `wa.me` link). This **replaces** the ad hoc inline wa.me-building
+that used to live only in `customers/[id]/page.tsx`'s balance-reminder button — that button
+now uses the shared component (identical message text preserved) instead of hand-rolling the
+URL, and the same capability was added to `suppliers/[id]/page.tsx`, which previously had
+**no** WhatsApp button at all (a real parity gap once noticed). Wired in: Daily Collection
+(period summary + per-row share on every customer-collection and supplier-payment row),
+Gross Profit (overall-period summary + a per-period share button inside the existing
+breakdown modal), Outstanding (per-row share for both customer and supplier balances, using
+their stored `phone`), Customer detail (existing balance reminder migrated + new per-bill
+share button next to each invoice's Print icon), Supplier detail (new payable-balance
+reminder, parity fix). **Not done** (flagged to Suraj, not silently skipped): sharing an
+actual **PDF** attachment isn't possible through this mechanism — WhatsApp's click-to-chat
+(`wa.me`) only supports pre-filling **text**, never a file; auto-attaching a document requires
+the paid WhatsApp Business Cloud API (Meta Business verification, a dedicated registered
+number, per-message cost) — a materially different, heavier integration, not a UI change. If
+a document-like send is still wanted, the achievable middle ground is a separate PDF
+generation feature (no PDF library in this project yet — `pdf export` is already a long-
+standing deferred item, see below) paired with a manual "download, then attach in WhatsApp
+yourself" flow, not a one-click send.
+
 **Open/deferred** (full list: SPECS.md §6): GST invoice PDF export, prescription image
 upload to Storage, offline PWA, subscription billing, multi-branch — none started.
 
@@ -426,7 +500,8 @@ Root
     ├── components/
     │   ├── app-header.tsx, dashboard-nav.tsx, header-title.tsx, language-switcher.tsx,
     │   │   metric-card.tsx, page-intro.tsx, sales-trend-chart.tsx, sign-out-button.tsx,
-    │   │   theme-provider.tsx, user-nav.tsx
+    │   │   theme-provider.tsx, user-nav.tsx, whatsapp-share-button.tsx (shared wa.me
+    │   │   share dialog — phone + editable message, used across reports/details)
     │   └── ui/                shadcn/Base UI primitives (rethemed): alert(-dialog), avatar,
     │                          badge, button, card, checkbox, dialog, dropdown-menu, input,
     │                          label, select, separator, sheet, skeleton, sonner, switch,
@@ -445,6 +520,8 @@ Root
     │   ├── utils.ts, validators.ts (incl. shared medicineSchema — a "use server" file can
     │   │                        only export async functions, so schema values live here, not
     │   │                        in actions/medicines.ts)
+    │   ├── whatsapp.ts           normalizeIndianPhone, buildWhatsAppShareUrl — shared by
+    │   │                        whatsapp-share-button.tsx, no server/client boundary issue
     │
     ├── hooks/                   use-auto-close.ts
     └── i18n/                    config.ts, request.ts

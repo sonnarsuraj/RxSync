@@ -37,26 +37,27 @@ export default async function LedgerPage(props: {
   ] = await Promise.all([
     supabase
       .from("customer_credit_transactions")
-      .select("id, type, amount, note, created_at, customers(name)")
+      .select("id, type, amount, note, created_at, customer_id, customers(name)")
       .gte("created_at", startDate.toISOString())
       .lte("created_at", endDate.toISOString())
       .order("created_at", { ascending: false })
       .returns<
-        { id: number; type: string; amount: number; note: string | null; created_at: string; customers: { name: string } | null }[]
+        { id: number; type: string; amount: number; note: string | null; created_at: string; customer_id: number; customers: { name: string } | null }[]
       >(),
     supabase
       .from("supplier_payable_transactions")
-      .select("id, type, amount, note, created_at, suppliers(name)")
+      .select("id, type, amount, note, created_at, supplier_id, suppliers(name)")
       .gte("created_at", startDate.toISOString())
       .lte("created_at", endDate.toISOString())
       .order("created_at", { ascending: false })
       .returns<
-        { id: number; type: string; amount: number; note: string | null; created_at: string; suppliers: { name: string } | null }[]
+        { id: number; type: string; amount: number; note: string | null; created_at: string; supplier_id: number; suppliers: { name: string } | null }[]
       >(),
   ]);
 
   const partyLedger = (customerLedger ?? []).map((row) => ({
     id: row.id,
+    partyId: row.customer_id,
     partyName: row.customers?.name ?? "Unknown",
     type: row.type,
     amount: row.amount,
@@ -65,6 +66,7 @@ export default async function LedgerPage(props: {
   }));
   const stockistLedger = (supplierLedger ?? []).map((row) => ({
     id: row.id,
+    partyId: row.supplier_id,
     partyName: row.suppliers?.name ?? "Unknown",
     type: row.type,
     amount: row.amount,

@@ -37,6 +37,7 @@ const errorKeys: Record<string, string> = {
   invalidPhone: "errorInvalidPhone",
   invalidGstin: "errorInvalidGstin",
   saveFailed: "errorSaveFailed",
+  duplicateSupplier: "errorDuplicateSupplier",
 };
 
 export function SupplierFormDialog({

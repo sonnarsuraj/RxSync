@@ -21,7 +21,14 @@ import {
   type CustomerFormState,
 } from "@/lib/actions/customers";
 
-type Customer = { id: number; name: string; phone: string | null; address: string | null; area: string | null };
+type Customer = {
+  id: number;
+  name: string;
+  phone: string | null;
+  address: string | null;
+  area: string | null;
+  credit_limit?: number | null;
+};
 
 const initialState: CustomerFormState = {};
 
@@ -29,6 +36,7 @@ const errorKeys: Record<string, string> = {
   invalidInput: "errorInvalidInput",
   invalidPhone: "errorInvalidPhone",
   saveFailed: "errorSaveFailed",
+  duplicateCustomer: "errorDuplicateCustomer",
 };
 
 export function CustomerFormDialog({
@@ -109,6 +117,20 @@ export function CustomerFormDialog({
               placeholder={t("areaPlaceholder")}
               defaultValue={customer?.area ?? ""}
             />
+          </div>
+          <div className="flex flex-col gap-2">
+            <Label htmlFor="creditLimit">{t("creditLimit")}</Label>
+            <Input
+              id="creditLimit"
+              name="creditLimit"
+              type="number"
+              min="0"
+              step="0.01"
+              inputMode="decimal"
+              placeholder={t("creditLimitPlaceholder")}
+              defaultValue={customer?.credit_limit ?? ""}
+            />
+            <p className="text-xs text-muted-foreground">{t("creditLimitHint")}</p>
           </div>
 
           {state.error ? (

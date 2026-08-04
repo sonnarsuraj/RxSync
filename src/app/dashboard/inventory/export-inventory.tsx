@@ -9,6 +9,16 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 
+// Doubles embedded quotes (a literal " inside a name would otherwise break
+// the CSV's column structure when opened in Excel/Sheets) and neutralizes
+// a leading =/+/-/@ (classic CSV-formula-injection into a spreadsheet) by
+// prefixing a tab character, which Excel/Sheets render as plain text.
+function csvCell(value: string): string {
+  const escaped = value.replace(/"/g, '""');
+  const safe = /^[=+\-@]/.test(escaped) ? `\t${escaped}` : escaped;
+  return `"${safe}"`;
+}
+
 export function ExportInventory({
   medicines,
 }: {
@@ -43,13 +53,13 @@ export function ExportInventory({
       const status = totalStock === 0 ? "Out of Stock" : totalStock <= med.reorder_level ? "Low Stock" : "In Stock";
       
       const row = [
-        `"${med.name}"`,
-        `"${med.generic_name || ""}"`,
-        `"${med.company || ""}"`,
+        csvCell(med.name),
+        csvCell(med.generic_name || ""),
+        csvCell(med.company || ""),
         totalStock,
-        `"${med.unit_label || ""}"`,
+        csvCell(med.unit_label || ""),
         med.selling_price,
-        `"${status}"`
+        csvCell(status)
       ];
       csvContent += row.join(",") + "\n";
     });

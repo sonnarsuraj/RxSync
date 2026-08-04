@@ -39,6 +39,20 @@ export async function createSupplier(
   if (!parsed.success) return { error: firstZodErrorCode(parsed.error), fields };
 
   const supabase = await createClient();
+
+  // Matching on name AND phone together — same reasoning as customers: a
+  // shared phone number plus an exact name match is only ever the same
+  // supplier entered twice, never a coincidence between two different ones.
+  if (parsed.data.phone) {
+    const { data: possibleDuplicate } = await supabase
+      .from("suppliers")
+      .select("id")
+      .eq("phone", parsed.data.phone)
+      .ilike("name", parsed.data.name)
+      .maybeSingle();
+    if (possibleDuplicate) return { error: "duplicateSupplier", fields };
+  }
+
   const { data, error } = await supabase
     .from("suppliers")
     .insert({
@@ -87,6 +101,20 @@ export async function updateSupplier(
 
 export async function deleteSupplier(supplierId: number) {
   const supabase = await createClient();
+
+  // supplier_payable_transactions cascades on supplier delete (purchases
+  // themselves are ON DELETE RESTRICT and already block this, but a supplier
+  // with only a manual ledger adjustment and no purchases yet has no such
+  // protection) — deleting would silently erase the whole payable history
+  // with nothing beyond a generic "delete this supplier?" confirmation.
+  const { count } = await supabase
+    .from("supplier_payable_transactions")
+    .select("id", { count: "exact", head: true })
+    .eq("supplier_id", supplierId);
+  if (count && count > 0) {
+    return { error: "hasLedgerHistory" };
+  }
+
   const { error } = await supabase.from("suppliers").delete().eq("id", supplierId);
   revalidatePath("/dashboard/suppliers");
   return { error: error ? "deleteFailed" : undefined };

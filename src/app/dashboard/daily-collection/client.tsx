@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Download, Users, Truck } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -11,23 +12,29 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
 import { MetricCard } from "@/components/metric-card";
+import { WhatsAppShareButton } from "@/components/whatsapp-share-button";
 import { formatCurrency, formatDateTime, cn } from "@/lib/utils";
 import { toast } from "sonner";
 
 type CustomerActivityRow = {
   id: string;
   time: string;
+  customerId: number | null;
   customerName: string;
+  customerPhone: string | null;
   kind: "sale" | "payment";
   mode: string | null;
   reference: string;
+  saleId: number | null;
   amount: number;
 };
 
 type SupplierPaymentRow = {
   id: number;
   time: string;
+  supplierId: number;
   supplierName: string;
+  supplierPhone: string | null;
   note: string | null;
   amount: number;
 };
@@ -84,7 +91,9 @@ export function DailyCollectionClient({
       setShowCustomDates(true);
     } else {
       setShowCustomDates(false);
-      const params = new URLSearchParams();
+      const params = new URLSearchParams(searchParams.toString());
+      params.delete("from");
+      params.delete("to");
       params.set("days", val);
       router.push(`?${params.toString()}`);
     }
@@ -95,7 +104,8 @@ export function DailyCollectionClient({
       toast.error("Please pick both start and end dates");
       return;
     }
-    const params = new URLSearchParams();
+    const params = new URLSearchParams(searchParams.toString());
+    params.delete("days");
     params.set("from", fromDate);
     params.set("to", toDate);
     router.push(`?${params.toString()}`);
@@ -103,10 +113,26 @@ export function DailyCollectionClient({
 
   const periodLabel = fromParam && toParam ? `${fromParam} to ${toParam}` : days === 1 ? "Today" : `Last ${days} days`;
 
+  const summaryMessage = [
+    "*RxSync — Daily Collection*",
+    periodLabel,
+    "",
+    `Total Collected: ${formatCurrency(summary.totalCollected)}`,
+    `  Cash: ${formatCurrency(summary.cashTotal)}`,
+    `  UPI/Card: ${formatCurrency(summary.upiTotal + summary.cardTotal)}`,
+    `  Credit Repayments: ${formatCurrency(summary.creditCollectedTotal)}`,
+    `Paid to Suppliers: ${formatCurrency(summary.supplierPaidTotal)}`,
+    `Net Cash Flow: ${formatCurrency(summary.netCashFlow)}`,
+    `Credit/Udhaar Given: ${formatCurrency(summary.creditSalesTotal)}`,
+  ].join("\n");
+
   return (
     <div className="flex flex-col gap-6">
       <div className="flex items-center justify-between flex-wrap gap-4">
-        <h2 className="text-xl font-semibold tracking-tight">Daily Collection</h2>
+        <div className="flex items-center gap-3">
+          <h2 className="text-xl font-semibold tracking-tight">Daily Collection</h2>
+          <WhatsAppShareButton message={summaryMessage} label="Share Summary" />
+        </div>
         <div className="flex items-center gap-3 flex-wrap">
           <span className="text-sm text-muted-foreground font-medium">Date Range:</span>
           <Select value={fromParam && toParam ? "custom" : days.toString()} onValueChange={handleRangeChange}>
@@ -214,13 +240,20 @@ export function DailyCollectionClient({
                       <TableHead>Type</TableHead>
                       <TableHead>Mode / Reference</TableHead>
                       <TableHead className="text-right">Amount</TableHead>
+                      <TableHead className="text-right">Share</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
                     {customerActivity.map((row) => (
                       <TableRow key={row.id}>
                         <TableCell className="whitespace-nowrap text-muted-foreground">{formatDateTime(row.time)}</TableCell>
-                        <TableCell className="font-medium">{row.customerName}</TableCell>
+                        <TableCell className="font-medium">
+                          {row.customerId ? (
+                            <Link href={`/dashboard/customers/${row.customerId}`} className="hover:underline">{row.customerName}</Link>
+                          ) : (
+                            row.customerName
+                          )}
+                        </TableCell>
                         <TableCell>
                           {row.kind === "sale" ? (
                             <Badge variant="outline" className={row.mode === "credit" ? "text-warning border-warning/30" : "text-success border-success/30"}>
@@ -230,14 +263,41 @@ export function DailyCollectionClient({
                             <Badge variant="secondary">Credit Payment</Badge>
                           )}
                         </TableCell>
-                        <TableCell className="capitalize text-muted-foreground">{row.kind === "sale" ? row.mode : row.reference}</TableCell>
+                        <TableCell className="capitalize text-muted-foreground">
+                          {row.kind === "sale" && row.saleId ? (
+                            <Link href={`/dashboard/sales/${row.saleId}/invoice`} target="_blank" className="hover:underline">
+                              {row.mode} · {row.reference}
+                            </Link>
+                          ) : row.kind === "sale" ? (
+                            row.mode
+                          ) : (
+                            row.reference
+                          )}
+                        </TableCell>
                         <TableCell
                           className={cn(
                             "text-right font-semibold",
                             row.kind === "sale" && row.mode === "credit" ? "text-warning" : "text-success",
                           )}
                         >
-                          {formatCurrency(row.amount)}
+                          {row.customerId ? (
+                            <Link href={`/dashboard/customers/${row.customerId}`} className="hover:underline">{formatCurrency(row.amount)}</Link>
+                          ) : (
+                            formatCurrency(row.amount)
+                          )}
+                        </TableCell>
+                        <TableCell className="text-right">
+                          <WhatsAppShareButton
+                            size="icon-sm"
+                            label=""
+                            defaultPhone={row.customerPhone}
+                            message={[
+                              `Hello ${row.customerName},`,
+                              row.kind === "sale"
+                                ? `Thank you for your purchase (Invoice ${row.reference}) of ${formatCurrency(row.amount)} on ${formatDateTime(row.time)}.`
+                                : `This confirms we received your payment of ${formatCurrency(row.amount)} on ${formatDateTime(row.time)}. Thank you!`,
+                            ].join("\n")}
+                          />
                         </TableCell>
                       </TableRow>
                     ))}
@@ -281,15 +341,28 @@ export function DailyCollectionClient({
                       <TableHead>Supplier</TableHead>
                       <TableHead>Note</TableHead>
                       <TableHead className="text-right">Amount</TableHead>
+                      <TableHead className="text-right">Share</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
                     {supplierPayments.map((row) => (
                       <TableRow key={row.id}>
                         <TableCell className="whitespace-nowrap text-muted-foreground">{formatDateTime(row.time)}</TableCell>
-                        <TableCell className="font-medium">{row.supplierName}</TableCell>
+                        <TableCell className="font-medium">
+                          <Link href={`/dashboard/suppliers/${row.supplierId}`} className="hover:underline">{row.supplierName}</Link>
+                        </TableCell>
                         <TableCell className="max-w-[240px] truncate text-muted-foreground">{row.note || "—"}</TableCell>
-                        <TableCell className="text-right font-semibold text-warning">{formatCurrency(row.amount)}</TableCell>
+                        <TableCell className="text-right font-semibold text-warning">
+                          <Link href={`/dashboard/suppliers/${row.supplierId}`} className="hover:underline">{formatCurrency(row.amount)}</Link>
+                        </TableCell>
+                        <TableCell className="text-right">
+                          <WhatsAppShareButton
+                            size="icon-sm"
+                            label=""
+                            defaultPhone={row.supplierPhone}
+                            message={`Hello ${row.supplierName},\nThis confirms we paid ${formatCurrency(row.amount)} on ${formatDateTime(row.time)}.${row.note ? ` Note: ${row.note}` : ""}`}
+                          />
+                        </TableCell>
                       </TableRow>
                     ))}
                   </TableBody>

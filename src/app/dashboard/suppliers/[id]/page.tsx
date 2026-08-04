@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { createClient } from "@/lib/supabase/server";
 import { cn, formatCurrency, formatDateTime, formatOptionalText } from "@/lib/utils";
+import { WhatsAppShareButton } from "@/components/whatsapp-share-button";
 
 const TYPE_KEY: Record<string, string> = {
   purchase_payable: "typePurchasePayable",
@@ -45,6 +46,7 @@ export default async function SupplierDetailPage({
   if (!supplier) notFound();
 
   const hasBalance = supplier.payable_balance > 0;
+  const payableMessage = `Hello ${supplier.name},\nOur current outstanding payable to you is ${formatCurrency(supplier.payable_balance)}. We'll settle this soon. Thank you!`;
 
   return (
     <div className="flex flex-col gap-3.5">
@@ -74,6 +76,14 @@ export default async function SupplierDetailPage({
             </p>
           </div>
           <div className="flex w-full gap-2 sm:w-auto flex-wrap">
+            {hasBalance && (
+              <WhatsAppShareButton
+                defaultPhone={supplier.phone}
+                message={payableMessage}
+                label="Reminder"
+                className="w-full flex-1 sm:flex-none"
+              />
+            )}
             <SupplierFormDialog
               supplier={supplier}
               trigger={
@@ -84,6 +94,7 @@ export default async function SupplierDetailPage({
             />
             <RecordSupplierPaymentDialog
               supplierId={supplier.id}
+              currentBalance={supplier.payable_balance}
               trigger={<Button className="flex-1 sm:flex-none">{t("recordPayment")}</Button>}
             />
           </div>

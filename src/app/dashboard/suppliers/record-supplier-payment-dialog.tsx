@@ -16,14 +16,17 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { recordSupplierPayment, type SupplierPaymentFormState } from "@/lib/actions/suppliers";
+import { formatCurrency } from "@/lib/utils";
 
 const initialState: SupplierPaymentFormState = {};
 
 export function RecordSupplierPaymentDialog({
   supplierId,
+  currentBalance,
   trigger,
 }: {
   supplierId: number;
+  currentBalance?: number;
   trigger: React.ReactElement;
 }) {
   const t = useTranslations("Suppliers");
@@ -43,6 +46,13 @@ export function RecordSupplierPaymentDialog({
             <DialogTitle>{t("recordPaymentTitle")}</DialogTitle>
             <DialogDescription>{t("recordPaymentDescription")}</DialogDescription>
           </DialogHeader>
+
+          {typeof currentBalance === "number" ? (
+            <div className="rounded-lg border border-border bg-muted/40 px-3 py-2 text-sm">
+              <span className="text-muted-foreground">{t("outstandingBalance")}: </span>
+              <span className="font-semibold">{formatCurrency(currentBalance)}</span>
+            </div>
+          ) : null}
 
           <div className="flex flex-col gap-2">
             <Label htmlFor="amount">{t("amount")}</Label>

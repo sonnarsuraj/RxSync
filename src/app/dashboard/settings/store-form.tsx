@@ -84,27 +84,27 @@ export function StoreForm({ store }: { store: Store }) {
             <Input id="address" name="address" defaultValue={store.address ?? ""} />
           </div>
           <div className="flex flex-col gap-2 pt-4 border-t border-border mt-2">
-            <h3 className="font-semibold text-lg">Invoice Branding</h3>
-            <p className="text-sm text-muted-foreground mb-2">Customize the appearance of your printed invoices.</p>
-            
+            <h3 className="font-semibold text-lg">{t("invoiceBrandingTitle")}</h3>
+            <p className="text-sm text-muted-foreground mb-2">{t("invoiceBrandingDescription")}</p>
+
             <div className="flex flex-col gap-2">
-              <Label htmlFor="invoiceTitle">Invoice Title</Label>
-              <Input id="invoiceTitle" name="invoiceTitle" placeholder="e.g. TAX INVOICE" defaultValue={store.invoice_title ?? "TAX INVOICE"} />
+              <Label htmlFor="invoiceTitle">{t("invoiceTitleLabel")}</Label>
+              <Input id="invoiceTitle" name="invoiceTitle" placeholder={t("invoiceTitlePlaceholder")} defaultValue={store.invoice_title ?? "TAX INVOICE"} />
             </div>
             <div className="flex flex-col gap-2">
-              <Label htmlFor="invoiceFooterText">Footer Text</Label>
-              <Input id="invoiceFooterText" name="invoiceFooterText" placeholder="e.g. Thank you for your business!" defaultValue={store.invoice_footer_text ?? "Thank you for your business!"} />
+              <Label htmlFor="invoiceFooterText">{t("invoiceFooterTextLabel")}</Label>
+              <Input id="invoiceFooterText" name="invoiceFooterText" placeholder={t("invoiceFooterTextPlaceholder")} defaultValue={store.invoice_footer_text ?? "Thank you for your business!"} />
             </div>
             <div className="flex flex-col gap-2">
-              <Label htmlFor="invoiceNotes">Invoice Notes / Terms</Label>
-              <Input id="invoiceNotes" name="invoiceNotes" placeholder="e.g. This is a computer generated invoice." defaultValue={store.invoice_notes ?? "This is a computer generated invoice and does not require a signature."} />
+              <Label htmlFor="invoiceNotes">{t("invoiceNotesLabel")}</Label>
+              <Input id="invoiceNotes" name="invoiceNotes" placeholder={t("invoiceNotesPlaceholder")} defaultValue={store.invoice_notes ?? "This is a computer generated invoice and does not require a signature."} />
             </div>
             <div className="flex flex-col gap-2">
-              <Label htmlFor="bankDetails">Bank Details</Label>
-              <Input id="bankDetails" name="bankDetails" placeholder="e.g. Acct Name, Acct No, IFSC" defaultValue={store.bank_details ?? ""} />
+              <Label htmlFor="bankDetails">{t("bankDetailsLabel")}</Label>
+              <Input id="bankDetails" name="bankDetails" placeholder={t("bankDetailsPlaceholder")} defaultValue={store.bank_details ?? ""} />
             </div>
             <div className="flex flex-col gap-2">
-              <Label htmlFor="signatureUrl">Digital Signature URL</Label>
+              <Label htmlFor="signatureUrl">{t("signatureUrlLabel")}</Label>
               <Input id="signatureUrl" name="signatureUrl" type="url" placeholder="https://example.com/signature.png" defaultValue={store.signature_url ?? ""} />
             </div>
           </div>

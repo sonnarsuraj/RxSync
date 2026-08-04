@@ -80,6 +80,7 @@ export default async function SuppliersPage() {
                         <div className="flex justify-end gap-2 items-center">
                           <RecordSupplierPaymentDialog
                             supplierId={supplier.id}
+                            currentBalance={supplier.payable_balance}
                             trigger={
                               <Button variant="outline" size="sm" className="h-8 gap-2">
                                 <Banknote className="h-3.5 w-3.5" />

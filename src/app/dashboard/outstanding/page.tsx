@@ -13,12 +13,12 @@ export default async function OutstandingPage() {
   ] = await Promise.all([
     supabase
       .from("customers")
-      .select("id, name, credit_balance")
+      .select("id, name, phone, credit_balance")
       .gt("credit_balance", 0)
       .order("credit_balance", { ascending: false }),
     supabase
       .from("suppliers")
-      .select("id, name, payable_balance")
+      .select("id, name, phone, payable_balance")
       .gt("payable_balance", 0)
       .order("payable_balance", { ascending: false }),
   ]);

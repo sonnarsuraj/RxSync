@@ -109,11 +109,29 @@ export default async function InvoicePage(props: { params: Promise<{ id: string 
     ? "Goods once sold will not be taken back or exchanged.\nBills not paid due date will attract 24% interest."
     : (store?.invoice_notes || "Goods once sold will not be taken back or exchanged.\nBills not paid due date will attract 24% interest.");
 
+  // Sales before 2026-07-16 were created by the pre-reverse-calc create_sale,
+  // which treated unit_price as EXCLUSIVE of GST — see brain.md. line_total
+  // (a generated column, quantity*unit_price) also ignores discount_percent
+  // entirely in both eras, so it can't be used directly for either the
+  // per-row Amount or this summary — both must be recomputed net of discount
+  // and branched by era, mirroring create_sale/create_sale_return exactly.
+  const PRICING_FORMULA_CUTOVER = new Date("2026-07-16T00:00:00Z");
+  const isOldEra = new Date(sale.sale_date) < PRICING_FORMULA_CUTOVER;
+
+  const lineNetInclusive = (item: SaleItem) => {
+    const gross = item.quantity * item.unit_price * (1 - item.discount_percent / 100);
+    return isOldEra ? gross * (1 + item.gst_percent / 100) : gross;
+  };
+  const lineTaxable = (item: SaleItem) => {
+    const gross = item.quantity * item.unit_price * (1 - item.discount_percent / 100);
+    return isOldEra ? gross : gross / (1 + item.gst_percent / 100);
+  };
+
   const gstSummaryMap = new Map<number, GSTSummaryRow>();
   items.forEach(item => {
     const rate = item.gst_percent || 0;
-    const taxInclusive = item.line_total;
-    const taxable = Number((taxInclusive / (1 + rate / 100)).toFixed(2));
+    const taxInclusive = lineNetInclusive(item);
+    const taxable = Number(lineTaxable(item).toFixed(2));
     const taxAmount = taxInclusive - taxable;
     const cgst = Number((taxAmount / 2).toFixed(2));
     const sgst = Number((taxAmount / 2).toFixed(2));
@@ -269,7 +287,7 @@ export default async function InvoicePage(props: { params: Promise<{ id: string 
                       <td className="border-r border-black py-1.5 px-1 text-right">{item.unit_price.toFixed(2)}</td>
                       <td className="border-r border-black py-1.5 px-1">{item.discount_percent > 0 ? item.discount_percent.toFixed(2) : ""}</td>
                       <td className="border-r border-black py-1.5 px-1">{item.gst_percent > 0 ? item.gst_percent.toFixed(2) : ""}</td>
-                      <td className="py-1.5 px-2 text-right font-bold text-gray-900">{item.line_total.toFixed(2)}</td>
+                      <td className="py-1.5 px-2 text-right font-bold text-gray-900">{lineNetInclusive(item).toFixed(2)}</td>
                     </tr>
                   );
                 })}

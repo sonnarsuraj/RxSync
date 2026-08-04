@@ -16,14 +16,17 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { recordPayment, type PaymentFormState } from "@/lib/actions/customers";
+import { formatCurrency } from "@/lib/utils";
 
 const initialState: PaymentFormState = {};
 
 export function RecordPaymentDialog({
   customerId,
+  currentBalance,
   trigger,
 }: {
   customerId: number;
+  currentBalance?: number;
   trigger: React.ReactElement;
 }) {
   const t = useTranslations("Customers");
@@ -43,6 +46,13 @@ export function RecordPaymentDialog({
             <DialogTitle>{t("recordPaymentTitle")}</DialogTitle>
             <DialogDescription>{t("recordPaymentDescription")}</DialogDescription>
           </DialogHeader>
+
+          {typeof currentBalance === "number" ? (
+            <div className="rounded-lg border border-border bg-muted/40 px-3 py-2 text-sm">
+              <span className="text-muted-foreground">{t("creditBalance")}: </span>
+              <span className="font-semibold">{formatCurrency(currentBalance)}</span>
+            </div>
+          ) : null}
 
           <div className="flex flex-col gap-2">
             <Label htmlFor="amount">{t("amount")}</Label>

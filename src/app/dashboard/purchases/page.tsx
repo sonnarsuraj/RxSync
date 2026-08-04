@@ -118,7 +118,12 @@ export default async function PurchasesPage() {
                     <TableCell>{formatCurrency(purchase.total)}</TableCell>
                     {canEdit ? (
                       <TableCell className="sticky right-0 bg-card">
-                        <PurchaseRowActions purchaseId={purchase.id} />
+                        <PurchaseRowActions
+                          purchaseId={purchase.id}
+                          supplierId={purchase.supplier_id ? Number(purchase.supplier_id) : null}
+                          invoiceNumber={purchase.invoice_number}
+                          purchaseDate={purchase.purchase_date}
+                        />
                       </TableCell>
                     ) : null}
                   </TableRow>

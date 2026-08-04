@@ -129,13 +129,27 @@ export function ReportsClient({
   const [toDate, setToDate] = useState(toParam ?? "");
   const [showCustomDates, setShowCustomDates] = useState(Boolean(fromParam && toParam));
 
+  const VALID_TABS = ["sales", "invoices", "companyWise", "breakdown", "creditNotes", "stockIssue", "lowStock", "expiring"];
+  const tabParam = searchParams.get("tab");
+  const activeTab = tabParam && VALID_TABS.includes(tabParam) ? tabParam : "sales";
+
+  const handleTabChange = (val: string | null) => {
+    if (!val) return;
+    const params = new URLSearchParams(searchParams.toString());
+    if (val === "sales") params.delete("tab");
+    else params.set("tab", val);
+    router.push(`?${params.toString()}`, { scroll: false });
+  };
+
   const handleRangeChange = (val: string | null) => {
     if (!val) return;
     if (val === "custom") {
       setShowCustomDates(true);
     } else {
       setShowCustomDates(false);
-      const params = new URLSearchParams();
+      const params = new URLSearchParams(searchParams.toString());
+      params.delete("from");
+      params.delete("to");
       params.set("days", val);
       router.push(`?${params.toString()}`);
     }
@@ -146,7 +160,8 @@ export function ReportsClient({
       toast.error("Please pick both start and end dates");
       return;
     }
-    const params = new URLSearchParams();
+    const params = new URLSearchParams(searchParams.toString());
+    params.delete("days");
     params.set("from", fromDate);
     params.set("to", toDate);
     router.push(`?${params.toString()}`);
@@ -253,11 +268,15 @@ export function ReportsClient({
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <MetricCard label="Total Sales" value={formatCurrency(totalSales)} hint={fromParam && toParam ? `${fromParam} to ${toParam}` : `Last ${days} days`} />
         <MetricCard label="Total Orders" value={totalOrders.toString()} hint={fromParam && toParam ? `${fromParam} to ${toParam}` : `Last ${days} days`} />
-        <MetricCard label="Low Stock Items" value={lowStock.length.toString()} hint="Needs reorder" tone={lowStock.length > 0 ? "warning" : "default"} />
-        <MetricCard label="Expiring Batches" value={expiring.length.toString()} hint="Within 90 days" tone={expiring.length > 0 ? "warning" : "default"} />
+        <button type="button" onClick={() => handleTabChange("lowStock")} className="text-left">
+          <MetricCard label="Low Stock Items" value={lowStock.length.toString()} hint="Needs reorder" tone={lowStock.length > 0 ? "warning" : "default"} className="hover:border-primary/40 transition-colors" />
+        </button>
+        <button type="button" onClick={() => handleTabChange("expiring")} className="text-left">
+          <MetricCard label="Expiring Batches" value={expiring.length.toString()} hint="Within 90 days" tone={expiring.length > 0 ? "warning" : "default"} className="hover:border-primary/40 transition-colors" />
+        </button>
       </div>
 
-      <Tabs defaultValue="sales">
+      <Tabs value={activeTab} onValueChange={handleTabChange}>
         <TabsList className="w-full justify-start overflow-x-auto sm:w-fit flex-wrap">
           <TabsTrigger value="sales" className="flex items-center gap-2"><TrendingUp className="w-4 h-4" /> {t("dailySales")}</TabsTrigger>
           <TabsTrigger value="invoices" className="flex items-center gap-2"><FileText className="w-4 h-4" /> All Invoices</TabsTrigger>

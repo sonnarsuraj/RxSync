@@ -10,6 +10,7 @@ const customerSchema = z.object({
   phone: phoneSchema,
   address: z.string().trim().optional(),
   area: z.string().trim().optional(),
+  creditLimit: z.coerce.number().min(0).max(99999999.99).optional(),
 });
 
 export type CustomerFormState = {
@@ -24,6 +25,7 @@ function parseCustomerForm(formData: FormData) {
     phone: formData.get("phone") || undefined,
     address: formData.get("address") || undefined,
     area: formData.get("area") || undefined,
+    creditLimit: formData.get("creditLimit") || undefined,
   });
 }
 
@@ -37,6 +39,22 @@ export async function createCustomer(
   if (!parsed.success) return { error: firstZodErrorCode(parsed.error), fields };
 
   const supabase = await createClient();
+
+  // Matching on name AND phone together (not name alone — common names like
+  // "Ramesh Kumar" can genuinely belong to different people) is a
+  // false-positive-free duplicate signal: two rows this ends up flat-out
+  // rejecting could only be the same person entered twice, since it needs an
+  // exact phone match too, never just a coincidental name.
+  if (parsed.data.phone) {
+    const { data: possibleDuplicate } = await supabase
+      .from("customers")
+      .select("id")
+      .eq("phone", parsed.data.phone)
+      .ilike("name", parsed.data.name)
+      .maybeSingle();
+    if (possibleDuplicate) return { error: "duplicateCustomer", fields };
+  }
+
   const { data, error } = await supabase
     .from("customers")
     .insert({
@@ -44,6 +62,7 @@ export async function createCustomer(
       phone: parsed.data.phone || null,
       address: parsed.data.address || null,
       area: parsed.data.area || null,
+      credit_limit: parsed.data.creditLimit ?? null,
     })
     .select("id, name, phone")
     .single();
@@ -71,6 +90,7 @@ export async function updateCustomer(
       phone: parsed.data.phone || null,
       address: parsed.data.address || null,
       area: parsed.data.area || null,
+      credit_limit: parsed.data.creditLimit ?? null,
     })
     .eq("id", customerId);
 

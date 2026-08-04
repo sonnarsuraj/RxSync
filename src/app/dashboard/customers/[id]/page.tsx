@@ -15,7 +15,8 @@ import {
 } from "@/components/ui/table";
 import { createClient } from "@/lib/supabase/server";
 import { cn, formatCurrency, formatDateTime, formatOptionalText } from "@/lib/utils";
-import { MessageCircle, Printer } from "lucide-react";
+import { WhatsAppShareButton } from "@/components/whatsapp-share-button";
+import { Printer } from "lucide-react";
 
 export default async function CustomerDetailPage({
   params,
@@ -30,7 +31,7 @@ export default async function CustomerDetailPage({
   const [{ data: customer }, { data: transactions }, { data: sales }] = await Promise.all([
     supabase
       .from("customers")
-      .select("id, name, phone, address, area, credit_balance")
+      .select("id, name, phone, address, area, credit_balance, credit_limit")
       .eq("id", customerId)
       .single(),
     supabase
@@ -58,16 +59,7 @@ export default async function CustomerDetailPage({
   if (!customer) notFound();
 
   const hasBalance = customer.credit_balance > 0;
-
-  let whatsappUrl = "";
-  if (hasBalance && customer.phone) {
-    const whatsappNumber = customer.phone.replace(/\D/g, "");
-    const finalNumber = whatsappNumber.length === 10 ? `91${whatsappNumber}` : whatsappNumber;
-    const whatsappMessage = encodeURIComponent(
-      `Hello ${customer.name},\nThis is a friendly reminder that your outstanding credit balance is ${formatCurrency(customer.credit_balance)}. Please arrange for payment at your earliest convenience. Thank you!`
-    );
-    whatsappUrl = `https://wa.me/${finalNumber}?text=${whatsappMessage}`;
-  }
+  const reminderMessage = `Hello ${customer.name},\nThis is a friendly reminder that your outstanding credit balance is ${formatCurrency(customer.credit_balance)}. Please arrange for payment at your earliest convenience. Thank you!`;
 
   return (
     <div className="flex flex-col gap-6">
@@ -95,20 +87,20 @@ export default async function CustomerDetailPage({
             >
               {formatCurrency(customer.credit_balance)}
             </p>
+            {customer.credit_limit ? (
+              <p className="text-xs text-muted-foreground">
+                {t("creditLimit")}: {formatCurrency(customer.credit_limit)}
+              </p>
+            ) : null}
           </div>
           <div className="flex w-full gap-3 sm:w-auto flex-wrap">
-            {hasBalance && customer.phone && (
-              <a
-                href={whatsappUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="flex-1 sm:flex-none"
-              >
-                <Button variant="outline" className="w-full text-[#25D366] hover:text-[#128C7E] hover:bg-[#25D366]/10 border-[#25D366]/30">
-                  <MessageCircle className="h-4 w-4 mr-2" />
-                  Reminder
-                </Button>
-              </a>
+            {hasBalance && (
+              <WhatsAppShareButton
+                defaultPhone={customer.phone}
+                message={reminderMessage}
+                label="Reminder"
+                className="w-full flex-1 sm:flex-none"
+              />
             )}
             <CustomerFormDialog
               customer={customer}
@@ -120,6 +112,7 @@ export default async function CustomerDetailPage({
             />
             <RecordPaymentDialog
               customerId={customer.id}
+              currentBalance={customer.credit_balance}
               trigger={<Button className="flex-1 sm:flex-none">{t("recordPayment")}</Button>}
             />
           </div>
@@ -141,7 +134,7 @@ export default async function CustomerDetailPage({
                     <TableHead>Items Purchased</TableHead>
                     <TableHead>Payment Mode</TableHead>
                     <TableHead className="text-right">Total Amount</TableHead>
-                    <TableHead className="w-[50px]"></TableHead>
+                    <TableHead className="w-[90px]"></TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -170,15 +163,23 @@ export default async function CustomerDetailPage({
                           {formatCurrency(sale.total)}
                         </TableCell>
                         <TableCell className="text-right">
-                          <a
-                            href={`/dashboard/sales/${sale.id}/invoice`}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="inline-flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-primary transition-colors"
-                            title="Print Invoice"
-                          >
-                            <Printer className="h-4 w-4" />
-                          </a>
+                          <div className="flex items-center justify-end gap-1">
+                            <WhatsAppShareButton
+                              size="icon-sm"
+                              label=""
+                              defaultPhone={customer.phone}
+                              message={`Hello ${customer.name},\nHere are your bill details:\nBill #${sale.sale_number}, ${formatDateTime(sale.sale_date)}\nItems: ${itemsList || "—"}\nTotal: ${formatCurrency(sale.total)} (${sale.payment_mode})\nThank you for shopping with us!`}
+                            />
+                            <a
+                              href={`/dashboard/sales/${sale.id}/invoice`}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-primary transition-colors"
+                              title="Print Invoice"
+                            >
+                              <Printer className="h-4 w-4" />
+                            </a>
+                          </div>
                         </TableCell>
                       </TableRow>
                     );

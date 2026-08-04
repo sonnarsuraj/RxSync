@@ -51,6 +51,7 @@ type CartItem = {
   unitLabel: string;
   batchId: number;
   availableQty: number;
+  expiryDate: string;
   quantity: number;
   freeQuantity: number;
   mrp: number;
@@ -77,6 +78,7 @@ export function BillingClient({
   const [searching, setSearching] = useState(false);
   const [hasSearched, setHasSearched] = useState(false);
   const [isFocused, setIsFocused] = useState(false);
+  const [highlightedIndex, setHighlightedIndex] = useState(0);
   const [cart, setCart] = useState<CartItem[]>(() => {
     if (typeof window !== "undefined") {
       try {
@@ -151,6 +153,7 @@ export function BillingClient({
         setResults(data ?? []);
       }
 
+      setHighlightedIndex(0);
       setSearching(false);
       setHasSearched(true);
     }, 250);
@@ -180,12 +183,15 @@ export function BillingClient({
   }, []);
 
   async function addMedicineToCart(medicine: SearchResult) {
+    const todayStr = new Date().toISOString().slice(0, 10);
     const { data: batch, error } = await supabase
       .from("medicine_batches")
       .select("id, expiry_date, quantity_on_hand, mrp")
       .eq("medicine_id", medicine.id)
       .gt("quantity_on_hand", 0)
+      .gte("expiry_date", todayStr)
       .order("expiry_date", { ascending: true })
+      .order("id", { ascending: true })
       .limit(1)
       .maybeSingle();
 
@@ -204,7 +210,7 @@ export function BillingClient({
       if (existing) {
         return prev.map((item) =>
           item.batchId === batch.id
-            ? { ...item, quantity: Math.min(item.quantity + 1, batch.quantity_on_hand) }
+            ? { ...item, quantity: Math.min(item.quantity + 1, batch.quantity_on_hand - item.freeQuantity) }
             : item,
         );
       }
@@ -216,6 +222,7 @@ export function BillingClient({
           unitLabel: medicine.unit_label,
           batchId: batch.id,
           availableQty: batch.quantity_on_hand,
+          expiryDate: batch.expiry_date,
           quantity: 1,
           freeQuantity: 0,
           mrp: batch.mrp || medicine.selling_price,
@@ -238,7 +245,7 @@ export function BillingClient({
         
         let newValue = value;
         if (field === 'quantity') {
-          newValue = Math.max(0, Math.min(value, item.availableQty));
+          newValue = Math.max(0, Math.min(value, item.availableQty - item.freeQuantity));
         } else if (field === 'freeQuantity') {
           newValue = Math.max(0, Math.min(value, item.availableQty - item.quantity));
         } else if (field === 'discountPercent') {
@@ -269,15 +276,25 @@ export function BillingClient({
   }
   
   let discount = 0;
-  if (discountAmount.trim().endsWith("%")) {
-    const percent = Number(discountAmount.replace("%", "").trim());
-    if (!isNaN(percent)) {
+  let discountInputError = false;
+  const trimmedDiscountInput = discountAmount.trim();
+  if (trimmedDiscountInput.endsWith("%")) {
+    const percentText = trimmedDiscountInput.slice(0, -1).trim();
+    const percent = Number(percentText);
+    if (percentText === "" || isNaN(percent) || percent < 0) {
+      discountInputError = trimmedDiscountInput !== "";
+    } else {
       discount = inclusiveTotal * (percent / 100);
     }
-  } else {
-    discount = Number(discountAmount) || 0;
+  } else if (trimmedDiscountInput !== "") {
+    const amount = Number(trimmedDiscountInput);
+    if (isNaN(amount) || amount < 0) {
+      discountInputError = true;
+    } else {
+      discount = amount;
+    }
   }
-  
+
   const maxDiscount = inclusiveTotal;
   const total = Math.max(0, inclusiveTotal - discount);
   const requiresPrescription = cart.some((item) => item.prescriptionRequired);
@@ -290,6 +307,14 @@ export function BillingClient({
 
   function handleCheckout() {
     if (cart.length === 0) return;
+    if (cart.some((item) => item.quantity <= 0)) {
+      toast.error(t("zeroQuantityError"));
+      return;
+    }
+    if (discountInputError) {
+      toast.error(t("invalidDiscountInput"));
+      return;
+    }
     if (requiresPrescription && !prescriptionNote.trim()) {
       toast.error(t("prescriptionRequiredError"));
       return;
@@ -327,9 +352,27 @@ export function BillingClient({
           insufficientStock: "insufficientStock",
           discountExceedsTotal: "discountExceedsTotal",
           customerRequiredForCredit: "customerRequiredForCredit",
+          expiredBatch: "expiredBatchError",
+          mrpExceeded: "mrpExceededError",
+          prescriptionRequiredServer: "prescriptionRequiredError",
+          creditLimitExceeded: "creditLimitExceededError",
+          invalidQuantity: "zeroQuantityError",
+          invalidDiscount: "invalidDiscountInput",
         };
         toast.error(t(errorKeys[result.error] ?? "saleFailed"));
         return;
+      }
+
+      // The server always re-derives price/GST from live catalog data rather
+      // than trusting the cart's cached copy — if a medicine's price changed
+      // between add-to-cart and checkout (carts persist across a session via
+      // sessionStorage), the actually-charged total can differ from what was
+      // shown here. Surface that rather than silently letting the printed
+      // invoice be the first place it's noticed.
+      if (typeof result.actualTotal === "number" && Math.abs(result.actualTotal - total) > 0.01) {
+        toast.warning(t("priceChangedWarning", { amount: formatCurrency(result.actualTotal) }), {
+          duration: 8000,
+        });
       }
 
       toast.success(t("saleCompleted"), {
@@ -361,12 +404,30 @@ export function BillingClient({
               onChange={(event) => handleQueryChange(event.target.value)}
               onFocus={() => setIsFocused(true)}
               onBlur={() => setTimeout(() => setIsFocused(false), 200)}
+              onKeyDown={(event) => {
+                if (results.length === 0) return;
+                if (event.key === "ArrowDown") {
+                  event.preventDefault();
+                  setHighlightedIndex((i) => Math.min(i + 1, results.length - 1));
+                } else if (event.key === "ArrowUp") {
+                  event.preventDefault();
+                  setHighlightedIndex((i) => Math.max(i - 1, 0));
+                } else if (event.key === "Enter" && !event.ctrlKey && !event.metaKey) {
+                  event.preventDefault();
+                  const medicine = results[highlightedIndex];
+                  if (medicine) addMedicineToCart(medicine);
+                }
+              }}
               aria-describedby="billing-search-help"
+              role="combobox"
+              aria-expanded={(searching || hasSearched) && isFocused}
+              aria-controls="billing-search-results"
+              aria-activedescendant={results[highlightedIndex] ? `billing-search-option-${results[highlightedIndex].id}` : undefined}
               className="h-11"
             />
             {(searching || hasSearched) && isFocused ? (
               <div className="absolute z-30 mt-2 w-full overflow-hidden rounded-lg border border-border bg-popover shadow-[0_16px_40px_-24px_rgba(51,41,28,0.35)]">
-                <div className="flex max-h-72 flex-col overflow-y-auto p-1">
+                <div id="billing-search-results" role="listbox" className="flex max-h-72 flex-col overflow-y-auto p-1">
                   {searching ? (
                     <p className="px-3 py-2 text-sm text-muted-foreground">
                       {tCommon("loading")}
@@ -376,12 +437,18 @@ export function BillingClient({
                       {t("noSearchResults")}
                     </p>
                   ) : null}
-                  {results.map((medicine) => (
+                  {results.map((medicine, index) => (
                     <button
                       key={medicine.id}
+                      id={`billing-search-option-${medicine.id}`}
+                      role="option"
+                      aria-selected={index === highlightedIndex}
                       type="button"
                       onClick={() => addMedicineToCart(medicine)}
-                      className="flex items-center justify-between gap-2 rounded-md px-3 py-2.5 text-left text-sm transition-colors hover:bg-accent"
+                      onMouseEnter={() => setHighlightedIndex(index)}
+                      className={`flex items-center justify-between gap-2 rounded-md px-3 py-2.5 text-left text-sm transition-colors ${
+                        index === highlightedIndex ? "bg-accent" : "hover:bg-accent"
+                      }`}
                     >
                       <span className="font-medium">{medicine.name}</span>
                       <span className="shrink-0 text-muted-foreground">
@@ -403,6 +470,7 @@ export function BillingClient({
             <TableHeader>
               <TableRow>
                 <TableHead>{t("medicine")}</TableHead>
+                <TableHead>{t("expiry")}</TableHead>
                 <TableHead>MRP</TableHead>
                 <TableHead>{t("quantity")}</TableHead>
                 <TableHead>Free Qty</TableHead>
@@ -413,7 +481,10 @@ export function BillingClient({
               </TableRow>
             </TableHeader>
             <TableBody>
-              {cart.map((item) => (
+              {cart.map((item) => {
+                const expiry = new Date(item.expiryDate);
+                const isExpiringSoon = expiry <= new Date(Date.now() + 30 * 24 * 60 * 60 * 1000);
+                return (
                 <TableRow key={item.batchId}>
                   <TableCell>
                     {item.medicineName}
@@ -422,6 +493,9 @@ export function BillingClient({
                         Rx
                       </span>
                     ) : null}
+                  </TableCell>
+                  <TableCell className={isExpiringSoon ? "text-warning font-medium" : "text-muted-foreground"}>
+                    {expiry.toLocaleDateString()}
                   </TableCell>
                   <TableCell>{formatCurrency(item.mrp)}</TableCell>
                   <TableCell>
@@ -432,6 +506,7 @@ export function BillingClient({
                       step="1"
                       inputMode="numeric"
                       value={item.quantity}
+                      aria-label={`${t("quantity")} — ${item.medicineName}`}
                       onChange={(event) =>
                         updateItem(item.batchId, 'quantity', Number(event.target.value))
                       }
@@ -446,6 +521,7 @@ export function BillingClient({
                       step="1"
                       inputMode="numeric"
                       value={item.freeQuantity}
+                      aria-label={`Free quantity — ${item.medicineName}`}
                       onChange={(event) =>
                         updateItem(item.batchId, 'freeQuantity', Number(event.target.value))
                       }
@@ -460,6 +536,7 @@ export function BillingClient({
                       step="1"
                       inputMode="numeric"
                       value={item.discountPercent}
+                      aria-label={`Discount percent — ${item.medicineName}`}
                       onChange={(event) =>
                         updateItem(item.batchId, 'discountPercent', Number(event.target.value))
                       }
@@ -479,7 +556,8 @@ export function BillingClient({
                     </Button>
                   </TableCell>
                 </TableRow>
-              ))}
+                );
+              })}
             </TableBody>
           </Table>
         ) : (
@@ -552,7 +630,9 @@ export function BillingClient({
               onChange={(event) => setDiscountAmount(event.target.value)}
               className="h-11"
             />
-            {discount > maxDiscount ? (
+            {discountInputError ? (
+              <p className="text-xs text-destructive">{t("invalidDiscountInput")}</p>
+            ) : discount > maxDiscount ? (
               <p className="text-xs text-destructive">{t("discountExceedsTotal")}</p>
             ) : null}
           </div>

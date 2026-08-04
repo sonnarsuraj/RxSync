@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -13,12 +14,17 @@ import { toast } from "sonner";
 
 type LedgerRow = {
   id: number;
+  partyId: number;
   partyName: string;
   type: string;
   amount: number;
   note: string | null;
   createdAt: string;
 };
+
+function partyHref(view: "party" | "stockist", partyId: number) {
+  return view === "party" ? `/dashboard/customers/${partyId}` : `/dashboard/suppliers/${partyId}`;
+}
 
 export function LedgerClient({
   days,
@@ -157,11 +163,15 @@ export function LedgerClient({
                     {ledgerRows.map((row) => (
                       <TableRow key={row.id}>
                         <TableCell className="whitespace-nowrap text-muted-foreground">{formatDateTime(row.createdAt)}</TableCell>
-                        <TableCell className="font-medium">{row.partyName}</TableCell>
+                        <TableCell className="font-medium">
+                          <Link href={partyHref(ledgerView, row.partyId)} className="hover:underline">{row.partyName}</Link>
+                        </TableCell>
                         <TableCell className="capitalize">{row.type.replace("_", " ")}</TableCell>
                         <TableCell className="max-w-[240px] truncate text-muted-foreground">{row.note || "—"}</TableCell>
                         <TableCell className={cn("text-right font-semibold", row.amount > 0 ? "text-warning" : "text-success")}>
-                          {row.amount > 0 ? "+" : "−"}{formatCurrency(Math.abs(row.amount))}
+                          <Link href={partyHref(ledgerView, row.partyId)} className="hover:underline">
+                            {row.amount > 0 ? "+" : "−"}{formatCurrency(Math.abs(row.amount))}
+                          </Link>
                         </TableCell>
                       </TableRow>
                     ))}
@@ -201,9 +211,13 @@ export function LedgerClient({
                     {paymentRows.map((row) => (
                       <TableRow key={row.id}>
                         <TableCell className="whitespace-nowrap text-muted-foreground">{formatDateTime(row.createdAt)}</TableCell>
-                        <TableCell className="font-medium">{row.partyName}</TableCell>
+                        <TableCell className="font-medium">
+                          <Link href={partyHref(paymentsView, row.partyId)} className="hover:underline">{row.partyName}</Link>
+                        </TableCell>
                         <TableCell className="max-w-[240px] truncate text-muted-foreground">{row.note || "—"}</TableCell>
-                        <TableCell className="text-right font-semibold">{formatCurrency(Math.abs(row.amount))}</TableCell>
+                        <TableCell className="text-right font-semibold">
+                          <Link href={partyHref(paymentsView, row.partyId)} className="hover:underline">{formatCurrency(Math.abs(row.amount))}</Link>
+                        </TableCell>
                       </TableRow>
                     ))}
                   </TableBody>

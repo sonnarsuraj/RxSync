@@ -2,6 +2,7 @@
 
 import { useTransition } from "react";
 import { format } from "date-fns";
+import { toast } from "sonner";
 import { Switch } from "@/components/ui/switch";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -60,7 +61,12 @@ export function AnnouncementListClient({ announcements }: { announcements: any[]
                 disabled={isPending}
                 onCheckedChange={() => {
                   startTransition(async () => {
-                    await toggleAnnouncement(a.id, a.is_active);
+                    try {
+                      await toggleAnnouncement(a.id, a.is_active);
+                    } catch (e) {
+                      console.error(e);
+                      toast.error("Could not update the announcement. Please try again.");
+                    }
                   });
                 }}
               />

@@ -3,6 +3,7 @@
 import { useState, useEffect } from "react";
 import { Building2, Search, Store, MapPin, Phone, FileText, Calendar, Activity, CreditCard, ShoppingCart, Pill, Users } from "lucide-react";
 import { useTranslations } from "next-intl";
+import { toast } from "sonner";
 import { StoreRowActions } from "./store-row-actions";
 import { AddStoreForm } from "./add-store-form";
 import { ImpersonateButton } from "./stores/impersonate-button";
@@ -33,6 +34,16 @@ import {
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Separator } from "@/components/ui/separator";
 import { formatDate } from "@/lib/utils";
 
@@ -58,6 +69,7 @@ export function StoreListClient({ initialStores }: { initialStores: AdminStore[]
   // Bulk selection
   const [selectedStoreIds, setSelectedStoreIds] = useState<Set<string>>(new Set());
   const [isBulkPending, setIsBulkPending] = useState(false);
+  const [confirmSuspendOpen, setConfirmSuspendOpen] = useState(false);
 
   const handleSelectAll = (checked: boolean) => {
     if (checked) {
@@ -82,12 +94,14 @@ export function StoreListClient({ initialStores }: { initialStores: AdminStore[]
       window.location.reload();
     } catch (e) {
       console.error(e);
+      toast.error("Could not update the plan for the selected stores. Please try again.");
     } finally {
       setIsBulkPending(false);
     }
   };
 
   const handleBulkStatus = async (isActive: boolean) => {
+    setConfirmSuspendOpen(false);
     setIsBulkPending(true);
     try {
       await bulkUpdateStatus(Array.from(selectedStoreIds), isActive);
@@ -95,6 +109,11 @@ export function StoreListClient({ initialStores }: { initialStores: AdminStore[]
       window.location.reload();
     } catch (e) {
       console.error(e);
+      toast.error(
+        isActive
+          ? "Could not activate the selected stores. Please try again."
+          : "Could not suspend the selected stores. Please try again.",
+      );
     } finally {
       setIsBulkPending(false);
     }
@@ -146,18 +165,18 @@ export function StoreListClient({ initialStores }: { initialStores: AdminStore[]
       </div>
 
       {selectedStoreIds.size > 0 && (
-        <div className="bg-primary/5 border-b border-border/50 p-3 flex items-center justify-between animate-in slide-in-from-top-2">
+        <div className="bg-primary/5 border-b border-border/50 p-3 flex flex-wrap items-center justify-between gap-2 animate-in slide-in-from-top-2">
           <div className="flex items-center gap-2">
             <Badge variant="secondary">{selectedStoreIds.size} selected</Badge>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <Button size="sm" variant="outline" disabled={isBulkPending} onClick={() => handleBulkPlan("free")}>
               Set Free Plan
             </Button>
             <Button size="sm" variant="outline" disabled={isBulkPending} onClick={() => handleBulkPlan("pro")}>
               Set Pro Plan
             </Button>
-            <Button size="sm" variant="outline" className="text-destructive border-destructive/30" disabled={isBulkPending} onClick={() => handleBulkStatus(false)}>
+            <Button size="sm" variant="outline" className="text-destructive border-destructive/30" disabled={isBulkPending} onClick={() => setConfirmSuspendOpen(true)}>
               Suspend
             </Button>
             <Button size="sm" variant="default" disabled={isBulkPending} onClick={() => handleBulkStatus(true)}>
@@ -166,6 +185,23 @@ export function StoreListClient({ initialStores }: { initialStores: AdminStore[]
           </div>
         </div>
       )}
+
+      <AlertDialog open={confirmSuspendOpen} onOpenChange={setConfirmSuspendOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Suspend {selectedStoreIds.size} store{selectedStoreIds.size === 1 ? "" : "s"}?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This locks out every staff member at the selected store{selectedStoreIds.size === 1 ? "" : "s"} until reactivated. They won&apos;t be able to sign in or use the app.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction variant="destructive" onClick={() => handleBulkStatus(false)}>
+              Suspend
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       <div className="px-0">
         {filteredStores.length > 0 ? (

@@ -350,7 +350,7 @@ export function NewPurchaseForm({
               className="grid grid-cols-1 items-end gap-3 rounded-lg border border-border bg-muted/40 p-3 sm:grid-cols-2 md:grid-cols-6"
             >
               <div className="flex flex-col gap-1 sm:col-span-2">
-                <Label className="text-xs">{t("medicine")}</Label>
+                <Label htmlFor={`${item.key}-medicine`} className="text-xs">{t("medicine")}</Label>
                 <Select
                   value={item.medicineId}
                   onValueChange={(value) => {
@@ -367,7 +367,7 @@ export function NewPurchaseForm({
                     });
                   }}
                 >
-                  <SelectTrigger>
+                  <SelectTrigger id={`${item.key}-medicine`}>
                     <SelectValue placeholder={t("selectMedicine")}>
                       {(value: string | null) =>
                         medicineList.find((medicine) => String(medicine.id) === value)?.name ??
@@ -391,8 +391,9 @@ export function NewPurchaseForm({
               </div>
 
               <div className="flex flex-col gap-1">
-                <Label className="text-xs">{t("batchNo")}</Label>
+                <Label htmlFor={`${item.key}-batchNo`} className="text-xs">{t("batchNo")}</Label>
                 <Input
+                  id={`${item.key}-batchNo`}
                   autoComplete="off"
                   value={item.batchNo}
                   onChange={(event) => updateItem(item.key, { batchNo: event.target.value })}
@@ -400,8 +401,9 @@ export function NewPurchaseForm({
               </div>
 
               <div className="flex flex-col gap-1">
-                <Label className="text-xs">{t("expiryDate")}</Label>
+                <Label htmlFor={`${item.key}-expiryDate`} className="text-xs">{t("expiryDate")}</Label>
                 <Input
+                  id={`${item.key}-expiryDate`}
                   type="date"
                   min={editingPurchase ? undefined : getLocalToday()}
                   value={item.expiryDate}
@@ -411,8 +413,9 @@ export function NewPurchaseForm({
               </div>
 
               <div className="flex flex-col gap-1">
-                <Label className="text-xs">MRP</Label>
+                <Label htmlFor={`${item.key}-mrp`} className="text-xs">MRP</Label>
                 <Input
+                  id={`${item.key}-mrp`}
                   type="number"
                   min="0"
                   step="0.01"
@@ -422,12 +425,12 @@ export function NewPurchaseForm({
               </div>
 
               <div className="flex flex-col gap-1">
-                <Label className="text-xs">GST %</Label>
+                <Label htmlFor={`${item.key}-gstPercent`} className="text-xs">GST %</Label>
                 <Select
                   value={item.gstPercent}
                   onValueChange={(value) => updateItem(item.key, { gstPercent: value ?? "" })}
                 >
-                  <SelectTrigger>
+                  <SelectTrigger id={`${item.key}-gstPercent`}>
                     <SelectValue placeholder="GST %">
                       {(value: string | null) => (value ? `${value}%` : "GST %")}
                     </SelectValue>
@@ -444,7 +447,7 @@ export function NewPurchaseForm({
 
               <div className="flex flex-col gap-1">
                 <div className="flex items-center justify-between gap-1">
-                  <Label className="text-xs">{t("quantity")}</Label>
+                  <Label htmlFor={`${item.key}-quantity`} className="text-xs">{t("quantity")}</Label>
                   {getMedicineUnitLabel(item.medicineId) ? (
                     <span className="truncate text-[10px] text-muted-foreground">
                       {getMedicineUnitLabel(item.medicineId)}
@@ -452,6 +455,7 @@ export function NewPurchaseForm({
                   ) : null}
                 </div>
                 <Input
+                  id={`${item.key}-quantity`}
                   type="number"
                   min="1"
                   step="1"
@@ -462,8 +466,9 @@ export function NewPurchaseForm({
               </div>
 
               <div className="flex flex-col gap-1">
-                <Label className="text-xs">Free Qty</Label>
+                <Label htmlFor={`${item.key}-freeQuantity`} className="text-xs">Free Qty</Label>
                 <Input
+                  id={`${item.key}-freeQuantity`}
                   type="number"
                   min="0"
                   step="1"
@@ -474,8 +479,9 @@ export function NewPurchaseForm({
               </div>
 
               <div className="flex flex-col gap-1">
-                <Label className="text-xs">Dis %</Label>
+                <Label htmlFor={`${item.key}-discountPercent`} className="text-xs">Dis %</Label>
                 <Input
+                  id={`${item.key}-discountPercent`}
                   type="number"
                   min="0"
                   max="100"
@@ -486,8 +492,9 @@ export function NewPurchaseForm({
               </div>
 
               <div className="flex flex-col gap-1">
-                <Label className="text-xs">Sch %</Label>
+                <Label htmlFor={`${item.key}-schemePercent`} className="text-xs">Sch %</Label>
                 <Input
+                  id={`${item.key}-schemePercent`}
                   type="number"
                   min="0"
                   max="100"
@@ -499,8 +506,9 @@ export function NewPurchaseForm({
 
               <div className="flex items-end gap-2">
                 <div className="flex flex-1 flex-col gap-1">
-                  <Label className="text-xs">{t("unitCost")}</Label>
+                  <Label htmlFor={`${item.key}-unitCost`} className="text-xs">{t("unitCost")}</Label>
                   <Input
+                    id={`${item.key}-unitCost`}
                     type="number"
                     min="0.01"
                     inputMode="decimal"
@@ -520,6 +528,19 @@ export function NewPurchaseForm({
                   <Trash2 className="h-4 w-4" />
                 </Button>
               </div>
+
+              {(() => {
+                const mrpNum = Number(item.mrp);
+                const unitCostNum = Number(item.unitCost);
+                if (!(mrpNum > 0 && unitCostNum > 0)) return null;
+                const isNegative = unitCostNum > mrpNum;
+                const percent = Math.round(((mrpNum - unitCostNum) / mrpNum) * 1000) / 10;
+                return (
+                  <p className={`sm:col-span-2 md:col-span-6 text-xs ${isNegative ? "text-destructive" : "text-muted-foreground"}`}>
+                    {isNegative ? t("purchaseRateAboveMrp") : t("marginHint", { percent })}
+                  </p>
+                );
+              })()}
 
               <div className="flex flex-col gap-1 sm:col-span-2 md:col-span-6 md:items-end">
                 <span className="text-xs text-muted-foreground">{t("lineTotal")}</span>

@@ -12,7 +12,7 @@ const checkoutSchema = z.object({
       z.object({
         medicineId: z.number().int(),
         batchId: z.number().int(),
-        quantity: z.number().int().min(0),
+        quantity: z.number().int().min(1),
         freeQuantity: z.number().int().min(0).default(0),
         mrp: z.number().min(0).default(0),
         discountPercent: z.number().min(0).max(100).default(0),
@@ -26,7 +26,7 @@ const checkoutSchema = z.object({
 });
 
 export type CheckoutInput = z.infer<typeof checkoutSchema>;
-export type CheckoutResult = { error?: string; saleId?: number };
+export type CheckoutResult = { error?: string; saleId?: number; actualTotal?: number };
 
 export async function checkout(input: CheckoutInput): Promise<CheckoutResult> {
   const parsed = checkoutSchema.safeParse(input);
@@ -52,14 +52,23 @@ export async function checkout(input: CheckoutInput): Promise<CheckoutResult> {
   });
 
   if (error) {
+    if (error.message.includes("has expired")) return { error: "expiredBatch" };
+    if (error.message.includes("exceeds MRP")) return { error: "mrpExceeded" };
+    if (error.message.includes("prescription note is required")) return { error: "prescriptionRequiredServer" };
+    if (error.message.includes("credit limit")) return { error: "creditLimitExceeded" };
+    if (error.message.includes("quantity must be positive")) return { error: "invalidQuantity" };
+    if (error.message.includes("discount percent must be between")) return { error: "invalidDiscount" };
     if (error.message.includes("stock")) return { error: "insufficientStock" };
     if (error.message.includes("discount cannot exceed")) return { error: "discountExceedsTotal" };
     if (error.message.includes("customer must be selected")) return { error: "customerRequiredForCredit" };
     return { error: "saleFailed" };
   }
 
+  const saleId = data as number;
+  const { data: saleRow } = await supabase.from("sales").select("total").eq("id", saleId).single();
+
   revalidatePath("/dashboard/inventory");
   revalidatePath("/dashboard/customers");
   revalidatePath("/dashboard/reports");
-  return { saleId: data as number };
+  return { saleId, actualTotal: saleRow?.total };
 }

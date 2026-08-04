@@ -73,7 +73,7 @@ export default async function DashboardPage() {
       .limit(5),
     supabase
       .from("sales")
-      .select("id, sale_number, sale_date, total, payment_mode, customers(name)")
+      .select("id, sale_number, sale_date, total, payment_mode, customer_id, customers(name)")
       .order("sale_date", { ascending: false })
       .limit(5)
       .returns<
@@ -83,6 +83,7 @@ export default async function DashboardPage() {
           sale_date: string;
           total: number;
           payment_mode: string;
+          customer_id: number | null;
           customers: { name: string } | null;
         }[]
       >(),
@@ -215,24 +216,35 @@ export default async function DashboardPage() {
       ) : null}
 
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <MetricCard label={t("todaySales")} value={formatCurrency(todayTotal)} hint={t("hintTodaySales")} />
-        <MetricCard
-          label={t("lowStock")}
-          value={lowStockCount ?? 0}
-          hint={t("hintLowStock")}
-          tone={(lowStockCount ?? 0) > 0 ? "warning" : "default"}
-        />
-        <MetricCard
-          label={t("expiringSoon")}
-          value={expiringCount ?? 0}
-          hint={t("hintExpiringSoon")}
-          tone={(expiringCount ?? 0) > 0 ? "warning" : "default"}
-        />
-        <MetricCard
-          label={t("outstandingCredit")}
-          value={formatCurrency(totalCredit)}
-          hint={t("hintOutstandingCredit")}
-        />
+        <Link href="/dashboard/daily-collection" className="block transition-colors">
+          <MetricCard label={t("todaySales")} value={formatCurrency(todayTotal)} hint={t("hintTodaySales")} className="hover:border-primary/40" />
+        </Link>
+        <Link href="/dashboard/reports?tab=lowStock" className="block transition-colors">
+          <MetricCard
+            label={t("lowStock")}
+            value={lowStockCount ?? 0}
+            hint={t("hintLowStock")}
+            tone={(lowStockCount ?? 0) > 0 ? "warning" : "default"}
+            className="hover:border-primary/40"
+          />
+        </Link>
+        <Link href="/dashboard/reports?tab=expiring" className="block transition-colors">
+          <MetricCard
+            label={t("expiringSoon")}
+            value={expiringCount ?? 0}
+            hint={t("hintExpiringSoon")}
+            tone={(expiringCount ?? 0) > 0 ? "warning" : "default"}
+            className="hover:border-primary/40"
+          />
+        </Link>
+        <Link href="/dashboard/outstanding" className="block transition-colors">
+          <MetricCard
+            label={t("outstandingCredit")}
+            value={formatCurrency(totalCredit)}
+            hint={t("hintOutstandingCredit")}
+            className="hover:border-primary/40"
+          />
+        </Link>
       </div>
 
       <div className="flex flex-wrap gap-3.5">
@@ -260,15 +272,25 @@ export default async function DashboardPage() {
                   className="flex items-center justify-between border-t border-dashed border-border py-2.5 text-sm first:border-t-0"
                 >
                   <div>
-                    <p className="font-semibold">{sale.customers?.name ?? t("walkIn")}</p>
+                    <p className="font-semibold">
+                      {sale.customer_id ? (
+                        <Link href={`/dashboard/customers/${sale.customer_id}`} className="hover:underline">
+                          {sale.customers?.name ?? t("walkIn")}
+                        </Link>
+                      ) : (
+                        sale.customers?.name ?? t("walkIn")
+                      )}
+                    </p>
                     <p className="text-[10.5px] text-muted-foreground">
                       {formatDateTime(sale.sale_date)}
                     </p>
                   </div>
                   <div className="flex items-center gap-3">
-                    <span className="font-bold">{formatCurrency(sale.total)}</span>
-                    <Link 
-                      href={`/dashboard/sales/${sale.id}/invoice`} 
+                    <Link href={`/dashboard/sales/${sale.id}/invoice`} target="_blank" className="font-bold hover:underline">
+                      {formatCurrency(sale.total)}
+                    </Link>
+                    <Link
+                      href={`/dashboard/sales/${sale.id}/invoice`}
                       target="_blank"
                       className="text-muted-foreground hover:text-primary transition-colors"
                       title="Print Invoice"
@@ -312,7 +334,7 @@ export default async function DashboardPage() {
                     variant="secondary"
                     size="sm"
                     className="shrink-0 text-primary"
-                    render={<Link href="/dashboard/purchases/new" />}
+                    render={<Link href={`/dashboard/purchases/new?medicineId=${item.medicine_id}`} />}
                     nativeButton={false}
                   >
                     {t("reorderNow")}
