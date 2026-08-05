@@ -61,6 +61,14 @@ export type AdminStore = {
   trial_ends_at: string | null;
 };
 
+function trialCountdownLabel(store: Pick<AdminStore, "subscription_status" | "trial_ends_at">): string | null {
+  if (store.subscription_status !== "trial" || !store.trial_ends_at) return null;
+  const msLeft = new Date(store.trial_ends_at).getTime() - Date.now();
+  if (msLeft <= 0) return "trial expired";
+  const daysLeft = Math.ceil(msLeft / (1000 * 60 * 60 * 24));
+  return `${daysLeft}d left`;
+}
+
 function getStatusDotClass(store: Pick<AdminStore, "subscription_status" | "is_active" | "trial_ends_at">): string {
   if (!store.is_active || store.subscription_status === "suspended" || store.subscription_status === "canceled") {
     return "bg-destructive";
