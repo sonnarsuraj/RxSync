@@ -76,22 +76,12 @@ export default async function DailyCollectionPage(props: {
         customers: { name: string; phone: string | null } | null;
       }[]
     >(),
-    customerPaymentsQuery,
-    supplierPaymentsQuery,
-  ]);
-      .returns<
-        { id: number; amount: number; note: string | null; created_at: string; customer_id: number; customers: { name: string; phone: string | null } | null }[]
-      >(),
-    supabase
-      .from("supplier_payable_transactions")
-      .select("id, amount, note, created_at, supplier_id, suppliers(name, phone)")
-      .eq("type", "payment")
-      .gte("created_at", startDateISO)
-      .lte("created_at", endDateISO)
-      .order("created_at", { ascending: false })
-      .returns<
-        { id: number; amount: number; note: string | null; created_at: string; supplier_id: number; suppliers: { name: string; phone: string | null } | null }[]
-      >(),
+    customerPaymentsQuery.returns<
+      { id: number; amount: number; note: string | null; created_at: string; customer_id: number; customers: { name: string; phone: string | null } | null }[]
+    >(),
+    supplierPaymentsQuery.returns<
+      { id: number; amount: number; note: string | null; created_at: string; supplier_id: number; suppliers: { name: string; phone: string | null } | null }[]
+    >(),
   ]);
 
   let cashTotal = 0;
