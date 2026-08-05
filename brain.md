@@ -63,6 +63,19 @@ onboards store owners as tenants; shared Postgres schema, `store_id` + RLS isola
   way — that field was never part of the invoice's own subtotal/total math either (this
   system represents free-goods schemes via `free_quantity`, not a further price cut), so
   netting it out here would invent a discount that was never money-equivalent.
+- **Sale-side free items** ("buy 3 get 1 free" at the billing counter): `billing-client.tsx`
+  has a per-line "Free" quantity input distinct from paid quantity; `create_sale` deducts
+  `quantity + free_quantity` from `medicine_batches.quantity_on_hand` (the free unit leaves
+  stock like any other) but computes revenue/GST from `quantity` only (free units are ₹0
+  revenue, ₹0 tax) — both stored as separate columns on `sale_items`, fully auditable per
+  line. **Gap found and fixed 2026-08-05**: the Gross Profit COGS calculation (duplicated in
+  both `gross-profit/page.tsx` and `reports/page.tsx`'s own profit tab) multiplied
+  `quantity * purchase_price` only, never fetching `free_quantity` — the free unit's real
+  cost (it came out of paid-for stock) was invisible to both reports, silently overstating
+  margin every time staff gave a free item. Fixed by selecting `free_quantity` in both
+  queries and changing cost to `(quantity + free_quantity) * purchase_price` in both places
+  — no migration/backfill needed since Gross Profit is computed live from `sale_items` on
+  every read, not stored.
 - Only three GST slabs are valid for medical products (post 22-Sept-2025 rate card): 0% (nil/
   life-saving), 5% (standard medicines), 18% (supplements/equipment). `gstPercent` inputs are
   locked to a `<Select>` of exactly these three, not a free number — a free field previously
@@ -641,7 +654,9 @@ Suraj reported that a store with `subscription_status = 'past_due'` displayed "T
 - Fix: `getAccountAccessBlock()` now checks explicit `subscription_status` cases (`past_due` → `"past-due"`, `canceled` → `"canceled"`, `suspended` → `"suspended"`) FIRST. `is_active = false` is enforced as a fallback for `active`/`trial` stores. Users logging into a `past_due` store now properly get redirected to `/account-suspended?reason=past-due` (showing the "Payment past due" screen).
 - Added `getStatusDotClass` helper in `src/app/admin/store-list-client.tsx` so the admin Stores table and detail sheet render an amber dot for `Past Due`, red for `Suspended`/`Canceled`/`Expired`, and green for `Active`/`Trial`.
 - **UserNav & SubscriptionCard display hardening** (`src/lib/subscription-status.ts`, `src/components/user-nav.tsx`, `src/app/dashboard/settings/subscription-card.tsx`): added `statusLabel` to `SubscriptionDisplay` so non-trial statuses display their exact formatted label ("Past Due", "Canceled", "Suspended") with matching color styling (`text-warning`/`text-destructive`), closing a gap where non-trial stores previously claimed to be "Active" in the header dropdown and settings card.
+- **Every logged-in user (any role) can see their store's status, not just owners** — Suraj asked for this explicitly. `settings/page.tsx` runs a second, unscoped `stores` query (`subscription_status, plan, trial_ends_at, created_at`) for any `profile.store_id`, deliberately separate from the existing `store` fetch used by `StoreForm` (which stays gated to `role === "owner"`, since that one exposes editable business/banking fields). Don't re-merge these two queries or re-add a role gate to the subscription one — a pharmacist/accountant/staff login must still see it.
 - **Platform-Admin Impersonation Read-Scoping Sweep — DONE (same day)**: Swept all 10 dashboard pages (`dashboard/page.tsx`, `customers/page.tsx`, `suppliers/page.tsx`, `inventory/page.tsx`, `purchases/page.tsx`, `gross-profit/page.tsx`, `daily-collection/page.tsx`, `outstanding/page.tsx`, `ledger/page.tsx`, `reports/page.tsx`) to add explicit `.eq("store_id", profile.store_id)` filters to every Supabase query. Previously, because `platform_admin` bypasses Supabase RLS, an admin impersonating a pharmacy store saw data from ALL stores combined on these pages. Now, every query is strictly scoped to `profile.store_id`, guaranteeing full isolation during impersonation support sessions.
+- **Billing Search Live Inventory Display — DONE (same day)**: Suraj requested displaying available inventory quantity directly in the Billing medicine search dropdown list so staff don't have to select out-of-stock items to discover their stock level. Updated `billing-client.tsx` to query `medicine_batches(quantity_on_hand, expiry_date)` along with medicine search results, filtered by `store_id`. The search dropdown list now displays exact available unexpired stock (e.g., `"120 tablets in stock"` in emerald green, or `"Out of stock"` in red) for each medicine upfront, saving time and preventing out-of-stock checkout attempts.
 
 **Still open before the public launch is actually promoted** (see SPECS.md for the full
 readiness assessment): payment gateway integration + real plan enforcement (currently

@@ -51,6 +51,7 @@ export default async function GrossProfitPage(props: {
       {
         sale_id: number;
         quantity: number;
+        free_quantity: number;
         unit_price: number;
         discount_percent: number;
         gst_percent: number;
@@ -104,7 +105,11 @@ export default async function GrossProfitPage(props: {
       lineTaxable = lineInclusive / (1 + item.gst_percent / 100);
     }
 
-    const cost = item.quantity * (item.medicine_batches?.purchase_price ?? 0);
+    // Cost is charged for every unit that left the shelf — quantity AND
+    // free_quantity — not just the paid quantity revenue is based on. A free
+    // unit still cost the store money to stock; leaving it out of COGS here
+    // would silently overstate margin every time staff give a free item.
+    const cost = (item.quantity + item.free_quantity) * (item.medicine_batches?.purchase_price ?? 0);
     const costTaxable = cost / (1 + item.gst_percent / 100);
     const profit = lineTaxable - costTaxable;
 

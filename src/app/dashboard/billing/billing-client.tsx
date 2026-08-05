@@ -43,6 +43,7 @@ type SearchResult = {
   gst_percent: number;
   prescription_required: boolean;
   barcode: string | null;
+  medicine_batches?: { quantity_on_hand: number; expiry_date: string }[] | null;
 };
 
 type CartItem = {
@@ -60,6 +61,13 @@ type CartItem = {
   gstPercent: number;
   prescriptionRequired: boolean;
 };
+
+function getAvailableStock(medicine: SearchResult): number {
+  const todayStr = new Date().toISOString().slice(0, 10);
+  return (medicine.medicine_batches ?? [])
+    .filter((b) => b.quantity_on_hand > 0 && b.expiry_date >= todayStr)
+    .reduce((sum, b) => sum + b.quantity_on_hand, 0);
+}
 
 export function BillingClient({
   storeId,
@@ -135,8 +143,12 @@ export function BillingClient({
       
       let queryBuilder = supabase
         .from("medicines")
-        .select("id, name, unit_label, selling_price, gst_percent, prescription_required, barcode")
+        .select("id, name, unit_label, selling_price, gst_percent, prescription_required, barcode, medicine_batches(quantity_on_hand, expiry_date)")
         .eq("is_active", true);
+
+      if (storeId) {
+        queryBuilder = queryBuilder.eq("store_id", storeId);
+      }
 
       if (searchTerm) {
         queryBuilder = queryBuilder.or(`name.ilike.%${searchTerm}%,barcode.ilike.%${searchTerm}%`).limit(8);
@@ -437,25 +449,56 @@ export function BillingClient({
                       {t("noSearchResults")}
                     </p>
                   ) : null}
-                  {results.map((medicine, index) => (
-                    <button
-                      key={medicine.id}
-                      id={`billing-search-option-${medicine.id}`}
-                      role="option"
-                      aria-selected={index === highlightedIndex}
-                      type="button"
-                      onClick={() => addMedicineToCart(medicine)}
-                      onMouseEnter={() => setHighlightedIndex(index)}
-                      className={`flex items-center justify-between gap-2 rounded-md px-3 py-2.5 text-left text-sm transition-colors ${
-                        index === highlightedIndex ? "bg-accent" : "hover:bg-accent"
-                      }`}
-                    >
-                      <span className="font-medium">{medicine.name}</span>
-                      <span className="shrink-0 text-muted-foreground">
-                        {formatCurrency(medicine.selling_price)}
-                      </span>
-                    </button>
-                  ))}
+
+                  {results.map((medicine, index) => {
+                    const availableStock = getAvailableStock(medicine);
+                    return (
+                      <button
+                        key={medicine.id}
+                        id={`billing-search-option-${medicine.id}`}
+                        role="option"
+                        aria-selected={index === highlightedIndex}
+                        type="button"
+                        onClick={() => addMedicineToCart(medicine)}
+                        onMouseEnter={() => setHighlightedIndex(index)}
+                        className={`flex items-center justify-between gap-3 rounded-md px-3 py-2.5 text-left text-sm transition-colors ${
+                          index === highlightedIndex ? "bg-accent" : "hover:bg-accent"
+                        } ${availableStock === 0 ? "opacity-75" : ""}`}
+                      >
+                        <div className="flex flex-col gap-0.5 min-w-0 flex-1">
+                          <div className="flex items-center gap-2">
+                            <span className="font-medium truncate">{medicine.name}</span>
+                            {medicine.prescription_required && (
+                              <span className="shrink-0 text-[10px] font-semibold px-1.5 py-0.2 rounded bg-warning/15 text-warning border border-warning/30">
+                                Rx
+                              </span>
+                            )}
+                          </div>
+                          <div className="flex items-center gap-2 text-xs">
+                            {availableStock > 0 ? (
+                              <span className="font-medium text-emerald-600 dark:text-emerald-400">
+                                {availableStock} {medicine.unit_label || "units"} in stock
+                              </span>
+                            ) : (
+                              <span className="font-medium text-destructive">
+                                Out of stock
+                              </span>
+                            )}
+                            {medicine.barcode && (
+                              <span className="text-muted-foreground font-mono text-[11px]">
+                                • {medicine.barcode}
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                        <div className="flex flex-col items-end shrink-0">
+                          <span className="font-semibold text-foreground">
+                            {formatCurrency(medicine.selling_price)}
+                          </span>
+                        </div>
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
             ) : null}

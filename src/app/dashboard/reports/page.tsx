@@ -42,7 +42,7 @@ export default async function ReportsPage(props: {
   let lowStockQuery = supabase.from("v_low_stock").select("medicine_id, name, unit_label, reorder_level, total_quantity_on_hand").order("total_quantity_on_hand");
   let expiringQuery = supabase.from("v_expiring_batches").select("batch_id, medicine_name, batch_no, expiry_date, quantity_on_hand, days_to_expiry").lte("days_to_expiry", 90).order("days_to_expiry");
   let recentSalesQuery = supabase.from("sales").select("id, sale_number, sale_date, total, payment_mode, customers(name)").eq("status", "completed").gte("sale_date", startDateISO).lte("sale_date", endDateISO).order("sale_date", { ascending: false });
-  let saleItemsBreakdownQuery = supabase.from("sale_items").select("quantity, unit_price, discount_percent, gst_percent, sales!inner(sale_date, status, customers(area)), medicines(name, company), medicine_batches(purchase_price)").eq("sales.status", "completed").gte("sales.sale_date", startDateISO).lte("sales.sale_date", endDateISO);
+  let saleItemsBreakdownQuery = supabase.from("sale_items").select("quantity, free_quantity, unit_price, discount_percent, gst_percent, sales!inner(sale_date, status, customers(area)), medicines(name, company), medicine_batches(purchase_price)").eq("sales.status", "completed").gte("sales.sale_date", startDateISO).lte("sales.sale_date", endDateISO);
   let purchasesInRangeQuery = supabase.from("purchases").select("total, purchase_date, suppliers(name)").gte("purchase_date", startDateStr).lte("purchase_date", endDateStr);
   let saleReturnsQuery = supabase.from("sale_returns").select("id, return_number, return_date, total_refund, reason, sales(id, sale_number)").gte("return_date", startDateISO).lte("return_date", endDateISO).order("return_date", { ascending: false });
   let purchaseReturnsQuery = supabase.from("purchase_returns").select("id, return_number, return_date, total_credit, reason, purchases(id, invoice_number)").gte("return_date", startDateISO).lte("return_date", endDateISO).order("return_date", { ascending: false });
@@ -75,6 +75,7 @@ export default async function ReportsPage(props: {
     saleItemsBreakdownQuery.returns<
       {
         quantity: number;
+        free_quantity: number;
         unit_price: number;
         discount_percent: number;
         gst_percent: number;
@@ -234,7 +235,9 @@ export default async function ReportsPage(props: {
       lineInclusive = item.quantity * item.unit_price * (1 - item.discount_percent / 100);
       lineTaxable = lineInclusive / (1 + item.gst_percent / 100);
     }
-    const cost = item.quantity * (item.medicine_batches?.purchase_price ?? 0);
+    // Cost covers every unit that left the shelf (paid + free) — a free unit
+    // still cost the store money, matching the same fix in gross-profit/page.tsx.
+    const cost = (item.quantity + item.free_quantity) * (item.medicine_batches?.purchase_price ?? 0);
     const costTaxable = cost / (1 + item.gst_percent / 100);
     const profit = lineTaxable - costTaxable;
 

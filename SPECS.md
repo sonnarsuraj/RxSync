@@ -12,6 +12,12 @@ Full original functional/nonfunctional requirements and AI-assisted build plan: 
 
 Newest first. Each entry: date, decision, why.
 
+### 2026-08-05 — Every logged-in user can see their own store's trial/subscription status
+
+Suraj asked that any logged-in user — not just the admin viewing the store from the platform side — be able to see their store's own trial/subscription status: days remaining, days since start. Two surfaces, both reading the same shared `getSubscriptionDisplay()` (`src/lib/subscription-status.ts`) so they can't disagree: a quick-glance block in the profile dropdown (`user-nav.tsx`) and a fuller detail card on the Settings page (`subscription-card.tsx`).
+
+Deliberately did **not** gate the Settings-page card behind `profile.role === "owner"` the way the existing `StoreForm` on that same page is gated — that page's store-editing form is owner-only because it exposes editable business/banking fields, but "what's my store's status" is a read-only fact every staff member (pharmacist, accountant, owner) is entitled to see. Added a second, separate `stores` query in `settings/page.tsx` scoped to any `profile.store_id` rather than merging it into the existing owner-gated fetch, specifically so a future edit to the owner-only form logic can't accidentally re-gate this too.
+
 ### 2026-08-05 — Critical: suspending a store from the admin panel didn't actually suspend it
 
 Suraj set "Avadhut Ayureveda"'s subscription status to Suspended in the admin store list and the store owner could still log in and use the app normally. Reported it in strong terms — rightly, since this is a real access-control failure on a product about to charge real customers, not a cosmetic bug.
