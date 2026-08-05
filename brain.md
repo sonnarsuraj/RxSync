@@ -292,6 +292,44 @@ raw string sent to a Postgres `date` column. The shared expiry field's label/hin
 switches between "the" date and "the fallback" date depending on whether `expiryDate` is
 also mapped.
 
+**MRP split from Selling Price in the importer, 2026-08-05** (found while checking a real
+stock-export file against the importer's supported fields): `sellingPrice` was doing double
+duty — mapped into both `medicines.selling_price` AND the opening-stock batch's
+`medicine_batches.mrp` (via `adjust_stock`'s `p_mrp`), even though those are already
+distinct schema concepts everywhere else in the app. Legacy exports commonly carry both as
+separate columns ("M.R.P." vs "Sales Price" with genuinely different values), so the old
+mapping could only ever capture one of them. Added `mrp` as its own field in
+`MEDICINE_IMPORT_FIELDS` (medicine-import-fields.ts) — per-row, same pattern as
+batchNo/expiryDate, falls back to `sellingPrice` when unmapped so single-price files behave
+exactly as before. Also fixed a real matching bug hit by the same file: `normalizeText`
+turns punctuation into spaces, so a header like "M.R.P." normalized to `"m r p"` (three
+words) and never matched the single-word alias `"mrp"` at all, silently leaving that column
+unmapped — added `"m.r.p"` as an explicit alias (normalizes to the same `"m r p"`) to close
+it. `importStockNoMrpWarning` in the Map step now only fires when *neither* `sellingPrice`
+nor `mrp` is mapped. **Self-review caught 2 mistakes in this same fix**: (1) removing
+`"mrp"` from `sellingPrice`'s aliases regressed the *common* single-price-column case — a
+file with only an "MRP" header (no separate sales-price column) would now leave the
+medicine's catalog `sellingPrice` at its 0 default instead of using the MRP value, exactly
+backwards from the old (correct) behavior — fixed with a mirrored fallback in
+`buildRowInput` (sellingPrice ← mrp when sellingPrice resolves to 0 and mrp doesn't). (2)
+Added a duplicate `"mrp"` i18n key to all three locale files — `Inventory.mrp` already
+existed (Stock Adjustment dialog's MRP field) with identical text; JSON silently keeps only
+the last duplicate key, so this was harmless right now but a live footgun for the next
+edit — removed the duplicates, importer reuses the existing key.
+
+**Downloadable sample import file, 2026-08-05** (Suraj asked for one so users know the
+accepted format upfront): new `src/lib/import/sample-file.ts`, `downloadSampleMedicineFile()`
+— builds a 17-column .xlsx client-side via the same `xlsx` package (lazy-loaded) the
+importer already uses to *parse* uploads, no new dependency, no server round trip. Every
+header is the primary alias for its `MEDICINE_IMPORT_FIELDS` entry, so the file isn't just
+documentation — re-uploading it as-is auto-maps every column at ≥98.5 confidence (verified
+by round-tripping it through the real parser + auto-mapper logic). 3 sample rows use
+realistic data with `sellingPrice` deliberately below `mrp` on every row, doubling as a live
+example of the MRP-vs-sellingPrice split above. "Download sample file" button added to the
+Upload step (`import-medicines-dialog.tsx`). Also fixed adjacent stale copy found in the
+same file: `importUploadDescription` still said "stock isn't imported" from before opening-
+stock import existed.
+
 **Also fixed same day**: the Gross Profit Breakdown dialog's (`gross-profit/client.tsx`)
 7-column sales-items table wasn't wrapped in its own `overflow-x-auto` container, so it
 blew out the whole dialog's width — including the header/description scrolling out of
@@ -404,8 +442,207 @@ generation feature (no PDF library in this project yet — `pdf export` is alrea
 standing deferred item, see below) paired with a manual "download, then attach in WhatsApp
 yourself" flow, not a one-click send.
 
+**Whole-app audit + hardening pass, 2026-08-03/04 — DONE, migrations LIVE.** Asked to review
+the entire app for logical/technical/mathematical issues, then "do these all one by one."
+Three parallel research passes (Billing/Sales, Purchases/Inventory, Customers/Suppliers/
+Settings/Admin) found ~50 real findings; picked off the concrete, well-scoped ones (the
+"make it smarter" ideas — reorder-by-velocity, expiry value-at-risk, staff performance,
+GST filing summary — are a separate future initiative, not attempted). Then ran a rigorous
+self-review pass (tsc, JSON validity, a full `t("key")`-vs-catalog cross-check script, line-
+by-line SQL trace) and found/fixed 12 more real issues in that work itself, including two
+security-relevant gaps (`create_sale`/purchase RPCs never verified `p_customer_id`/
+`p_supplier_id` belonged to `p_store_id` — since these are `SECURITY DEFINER`, this let any
+authenticated caller corrupt another store's balance) and a self-inflicted duplicate
+`alter table` that would have failed the migration outright. **Three migrations pushed live
+2026-08-04**: `20260803150000_batch_cost_reflects_purchase_discount.sql`,
+`20260803160000_harden_create_sale.sql`, `20260803170000_harden_purchase_rpcs.sql` — do
+not re-run these findings again, they're applied.
+
+Shipped, by area:
+- **`create_sale` hardening**: `customers.credit_limit` (nullable, null = no limit) +
+  enforcement; discount_percent bounded 0-100 server-side (was only bounded client-side
+  despite the RPC being directly GRANTed to `authenticated`); quantity=0 now rejected with a
+  clear message instead of a raw DB constraint error; expired-batch sale rejected server-
+  side; unit_price-exceeds-MRP rejected (MRP now always server-fetched from the batch, with
+  a fallback to catalog selling_price when the batch's own mrp is 0/unset — not the client's
+  copy); `prescription_required` now actually enforced server-side (was client-toast-only);
+  CGST/SGST rounded once instead of twice (was compounding paisa drift); `p_customer_id`
+  verified against `p_store_id`.
+- **Purchase RPCs hardening**: `purchase_price` on a batch hit by two lines (same invoice or
+  a repeat purchase) now blends via quantity-weighted average instead of the last line
+  silently overwriting the others; same CGST/SGST double-rounding fix; `p_supplier_id`
+  verified against `p_store_id` in all three purchase RPCs; new
+  `public.update_purchase_metadata` RPC + "Edit details" UI action
+  (`edit-purchase-details-dialog.tsx`) — fixes invoice#/date/supplier without touching items/
+  stock, since `update_purchase` always reverses stock first and fails once any of that
+  purchase's stock has sold.
+- **Billing UI**: expired batches excluded from cart search/FEFO selection, Expiry column
+  added to the cart with a soon-to-expire highlight; cart quantity clamp fixed to account for
+  reserved free-quantity (was allowing an impossible qty+freeQty combination past the
+  batch's actual stock); a cart-vs-checkout price-mismatch toast (server always re-derives
+  price from live catalog data, cart is `sessionStorage`-persisted so a mid-session price
+  change could previously go unnoticed); keyboard nav (arrow keys + Enter) on the medicine
+  search results; malformed/negative discount input now shows an error instead of silently
+  no-op'ing.
+- **Other fixes**: CSV export quote-escaping + formula-injection guard
+  (`export-inventory.tsx`); duplicate customer/supplier detection on name+phone match (safe,
+  no false-positive risk since it requires both to match); supplier delete now blocked (not
+  just discouraged) when payable ledger history exists; admin bulk "Suspend" gained a
+  confirmation dialog + real error toasts (was silent `console.error`); three real missing
+  i18n keys found and fixed (`Common.expand/collapse`, `Dashboard.viewAllSales`,
+  `Customers.searchPlaceholder` — the last one pre-dates this session); Settings' Invoice
+  Branding section (previously hardcoded English) now fully localized in all three
+  languages; margin/negative-margin warning added to the New Purchase form (previously only
+  on Stock Adjustment); `htmlFor`/`id` pairing added across the purchase line-item grid's
+  8+ fields (previously had none, unlike every other form in the app).
+- **Live bugs found *after* shipping, fixed same session**: the Gross Profit breakdown
+  modal used a bare `max-w-4xl` instead of the `sm:max-w-*` convention every other dialog in
+  the app uses — `tailwind-merge` doesn't treat unprefixed vs `sm:`-prefixed utilities as
+  conflicting, so the base `DialogContent`'s default `sm:max-w-sm` silently won at normal
+  desktop widths, squeezing a 7-column table into a 384px box. Checked all 16 dialogs in the
+  app — this was the only one with the mismatch. Also: pushing the migrations above was
+  itself the fix for a live customer-detail-page 404 (querying the not-yet-existent
+  `credit_limit` column returned a Postgrest `42703` error → `notFound()`) — a reminder that
+  shipping app code against a schema column before that migration is actually pushed breaks
+  production, not just "will work once pushed." Also: the sales invoice and both credit-note
+  print pages (`sales/[id]/invoice`, `credit-notes/sale/[id]`, `credit-notes/purchase/[id]`)
+  used a `flex justify-center` outer wrapper around their fixed-width A4 layout with no
+  `overflow-x-auto` — on a narrow/mobile viewport the wide table just clipped with no way to
+  scroll to the rest of it (and flex-centering an overflowing child can clip the *start* of
+  the content even once scroll is added, a separate gotcha) — fixed all three by dropping
+  `flex justify-center` for `overflow-x-auto` on the parent + `mx-auto` on the A4-container
+  child, which centers correctly when it fits and stays fully scrollable when it doesn't.
+
+**Invoice/purchase numbers made clickable everywhere, 2026-08-05** (Suraj: "wherever invoice
+no is mentioned on click to it invoice should open — check all pages"). Swept every render of
+`sale_number`/`invoice_number` across the app (grep, not guesswork) and linked the ones that
+were still plain text: Reports → Invoices tab, Reports → Returns tab (sale ref → the sale's
+invoice; purchase ref → the purchase's edit page — needed adding `sales(id, ...)`/
+`purchases(id, ...)` to those two `sale_returns`/`purchase_returns` queries in
+`reports/page.tsx`, they only selected the number before), the Gross Profit Breakdown modal's
+Sales Items table (needed adding `sale_id` to the `sale_items` select in `gross-profit/
+page.tsx` and threading it through `ProfitDetailItem`), customer detail page's sales history,
+supplier detail page's purchase history, the Purchases list page, and both credit-note print
+pages (both mentions each — the table field and the inline "does not modify the original
+invoice #..." sentence). Sale numbers link to `/dashboard/sales/[id]/invoice`; purchase
+invoice numbers (the supplier's own reference, not an RxSync document) link to `/dashboard/
+purchases/[id]/edit` — the closest thing to "open this record" since purchases have no
+standalone view page. Dashboard's Recent Sales widget and Daily Collection were already
+correctly linked before this pass — confirmed by reading, not assumed. `sales/[id]/invoice`
+itself still shows its own number as plain text on purpose (self-referential).
+
+**Deliberately not done this pass** (flagged, not silently skipped): the read side of the
+platform-admin impersonation gap (found during the audit — `/dashboard/customers`,
+`/suppliers`, and likely most other dashboard pages query with no explicit `store_id`
+filter, relying purely on RLS; the `*_platform_admin_all` bypass policies have no store
+condition, so an impersonating platform_admin sees every store's rows mixed together, not
+just the impersonated one) — a background agent was dispatched to add explicit filters
+across ~14 pages but was interrupted mid-run (process exited) and left no changes in the
+working tree. The RPC-level half of the same class of bug (customer/supplier ownership
+checks in the money RPCs) **is** fixed and live per above; the read-scoping sweep is a
+clearly-scoped follow-up, not attempted again under time pressure this session.
+
+**Self-serve signup + free trial — DONE, 2026-08-05.** User confirmed going for a broad
+public launch (not just a hand-onboarded pilot) and picked "free trial → single paid
+plan" as the pricing model, explicitly deferring the payment-gateway choice (Razorpay vs
+Stripe) for later. Built everything that doesn't depend on that choice:
+- **`/signup`** (public route, `src/lib/actions/signup.ts`) — mirrors `createStore`'s
+  create-user → create-store → create-profile pattern but public (no `platform_admin`
+  check), lets the owner set their own password (vs. admin flow's generated one-time
+  password), auto-signs them in after account creation (regular SSR client so the
+  session cookie lands), and has a hidden honeypot field as a zero-infra spam
+  deterrent. New stores get `subscription_status='trial'` and `trial_ends_at = now() +
+  14 days` (new nullable column, migration `20260805092554` — null means "not
+  trial-gated," so every existing/admin-created store is unaffected).
+- **Trial/suspension gate** in `dashboard/layout.tsx`: redirects to `/trial-ended` once
+  `trial_ends_at` passes while `subscription_status` is still `'trial'`, or to
+  `/account-suspended` if `is_active=false` — skipped entirely when a platform admin is
+  impersonating (support access must never be trial-gated by the customer's own
+  status). Both pages have a mailto "Contact us" CTA (placeholder until a gateway
+  exists) and a sign-out button.
+- **`proxy.ts`** now distinguishes two kinds of public route: `/login`+`/signup` (bounce
+  an already-authenticated visitor away — no reason to show them the login form) vs.
+  `/terms`+`/privacy`+`/refund-policy` (always reachable, including by logged-in users
+  re-reading the policy later — the old single `PUBLIC_PATHS` list would have wrongly
+  redirected a signed-in customer away from these).
+- **Terms/Privacy/Refund Policy pages** (`src/app/{terms,privacy,refund-policy}`) —
+  draft content grounded in what the app actually does (multi-tenant isolation via RLS,
+  Supabase/Vercel as processors, no prescription images stored yet, 14-day trial), but
+  explicitly flagged in-page as placeholders needing real legal review and the
+  bracketed company-details placeholders filled in before the public launch is promoted.
+- Live-tested: new store gets correct trial fields, the chosen password works
+  immediately (auto-login), a duplicate-email signup fails cleanly, and the gate logic
+  correctly handles all four states (active trial / expired trial / converted-to-paid
+  despite a stale trial_ends_at / suspended) plus admin-provisioned stores (null
+  trial_ends_at) never being gated.
+
+**Admin: extend any store's trial — DONE, same day.** Suraj asked to be able to extend
+a customer's trial by a period. `extendTrial(storeId, days)` in `lib/actions/admin.ts`
+(same "plain async function + `getCurrentProfile(true)` platform_admin check" pattern
+as the existing `bulkUpdatePlan`/`bulkUpdateStatus`, not the `useActionState`-form
+pattern `admin-stores.ts` uses — matches how this specific quick-action surface was
+already built). Extends from whichever is later: the current `trial_ends_at` (if still
+running) or today (if it already lapsed or was never set) — extending an expired trial
+grants `days` usable days from now, not `days` added onto a stale past date, which
+would silently leave it still expired. Deliberately does **not** touch `is_active`:
+extending a trial always sets `subscription_status='trial'`, but a store suspended for
+an unrelated reason (abuse, etc.) must not be silently un-suspended just because its
+trial was extended — verified this exact case live. New `ExtendTrialDialog`
+(`src/app/admin/extend-trial-dialog.tsx`, quick +7/+14/+30/+90-day presets + a custom
+number field) reachable both from the store list's row-actions dropdown and from the
+store detail Sheet, which now also shows a live trial countdown badge.
+**Bug found and fixed while wiring this up**: `edit-store-dialog.tsx`'s
+`subscription_status` `<select>` never had a `trial` (or `suspended`) `<option>` — for
+any store in either state, the browser silently falls back to whichever option is
+first in the list for a `defaultValue` that isn't present, so opening the edit dialog
+for a trial store and clicking Save without touching that field would have silently
+converted it to `active`. Fixed by listing all five real values that appear in this
+column.
+
+**CRITICAL access-control bug found and fixed, same day**: Suraj set a real store's
+`subscription_status` to `'suspended'` via the admin UI and the user could still log in
+and use the app. Root cause: the dashboard's access gate (`dashboard/layout.tsx`) only
+ever checked `stores.is_active` — `subscription_status` was **purely a display label**
+with zero enforcement. The edit-store dialog treats them as two independent form fields
+(a status dropdown + a separate active checkbox), so setting status to "Suspended"
+without also unchecking the separate toggle left `is_active=true`, and the store stayed
+fully reachable. Confirmed live against the actual affected store before touching any
+code (`is_active: true, subscription_status: "suspended"` — exactly as suspected).
+Fixed properly, not patched around the one symptom:
+- **`src/lib/auth/account-access.ts`** (new, shared) — `getAccountAccessBlock()` is now
+  the single source of truth for "does this status grant access," and it **fails
+  closed**: only `trial` (within its window) and `active` are on the allow-list;
+  `past_due`/`canceled`/`suspended`/anything unrecognized blocks. This is the important
+  inversion — the old code effectively failed *open* (anything not explicitly checked
+  was allowed), which is exactly how a real 'suspended' store stayed accessible.
+- `dashboard/layout.tsx` now calls this instead of hand-rolling the check inline.
+  `/account-suspended` now reads a `?reason=` param and shows status-specific copy
+  (suspended / past-due / canceled) instead of one generic message for all three.
+- **`edit-store-dialog.tsx`** had a second, compounding bug: two hidden inputs
+  (`storeId`, `is_active`) had both `value` AND `defaultValue` set — React explicitly
+  warns this is undefined behavior for form submission. Fixed to `value`-only
+  (controlled) for both. The status `<select>` is now controlled too, with an
+  `onChange` that pre-fills the active checkbox to match what the selected status
+  actually means (still manually overridable after) — the exact human mistake that
+  caused this bug (pick "Suspended" from the dropdown, forget the separate checkbox
+  exists) is now much harder to make by accident. Added an inline hint under the
+  dropdown stating in plain language whether the selected status grants or blocks
+  access, so this is never silently cosmetic again.
+- Live-verified against real data, not just synthetic cases: the actual affected store
+  now correctly blocks with its exact unmodified DB row (no backfill/migration needed —
+  only the missing enforcement code); every `subscription_status` value tested against
+  both `is_active` states including the fail-closed unknown-value case; then cross-
+  checked all four real stores in the live DB to confirm none of them regressed.
+
+**Still open before the public launch is actually promoted** (see SPECS.md for the full
+readiness assessment): payment gateway integration + real plan enforcement (currently
+"contact us" is the only path past trial expiry), Supabase upgraded off free tier for
+real backups, error monitoring (Sentry or equivalent), signup rate-limiting beyond the
+honeypot, and filling in the legal pages' placeholder company details.
+
 **Open/deferred** (full list: SPECS.md §6): GST invoice PDF export, prescription image
-upload to Storage, offline PWA, subscription billing, multi-branch — none started.
+upload to Storage, offline PWA, multi-branch, impersonation read-scoping sweep (~14
+dashboard pages need an explicit `store_id` filter — see above) — none started.
 
 ## Full Project Structure
 Tracked files only (`git ls-files`), excluding `node_modules/`, `public/`,
@@ -456,6 +693,7 @@ Root
 │       20260803150000_batch_cost_reflects_purchase_discount.sql — NOT YET APPLIED LIVE,
 │                                                            needs Suraj to `db push` (see
 │                                                            status note near end of file)
+│       20260805092554_self_serve_signup_trial.sql (adds stores.trial_ends_at — applied live)
 │
 └── src/
     ├── proxy.ts              Next 16's middleware.ts equivalent (renamed per framework convention)
@@ -463,6 +701,9 @@ Root
     ├── app/
     │   ├── page.tsx, layout.tsx, globals.css, favicon.ico
     │   ├── login/            page.tsx, login-form.tsx
+    │   ├── signup/            page.tsx, signup-form.tsx (public self-serve signup)
+    │   ├── trial-ended/       page.tsx · account-suspended/  page.tsx
+    │   ├── terms/, privacy/, refund-policy/   page.tsx each (draft legal content)
     │   ├── admin/            platform-admin area
     │   │   ├── page.tsx, layout.tsx, admin-sidebar.tsx, analytics-charts.tsx
     │   │   ├── add-store-form.tsx, edit-store-dialog.tsx, reset-password-dialog.tsx
@@ -511,7 +752,8 @@ Root
     │   ├── actions/            Server Actions — admin(-stores), announcements, auth, billing,
     │   │                      customers, locale, medicines (incl. bulkImportMedicines),
     │   │                      purchase-returns, purchases, reports, sale-returns, settings,
-    │   │                      stock-adjustments, stores, suppliers, ui
+    │   │                      signup (public self-serve, distinct from admin-stores'
+    │   │                      admin-only createStore), stock-adjustments, stores, suppliers, ui
     │   ├── auth/                get-profile.ts
     │   ├── import/               medicine-import-fields.ts (column-matching heuristic, row
     │   │                        shaping — pure/sync, safe for client+server), spreadsheet-parser.ts

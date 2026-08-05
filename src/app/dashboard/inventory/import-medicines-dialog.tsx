@@ -3,6 +3,8 @@
 import { useMemo, useState, useTransition } from "react";
 import { useTranslations } from "next-intl";
 import { toast } from "sonner";
+import { UploadCloud, FileSpreadsheet, Download } from "lucide-react";
+import { cn } from "@/lib/utils";
 import {
   Dialog,
   DialogContent,
@@ -45,6 +47,7 @@ import {
   type MedicineImportFieldSpec,
 } from "@/lib/import/medicine-import-fields";
 import { parseSpreadsheetFile, ImportParseError, type ParsedSheet } from "@/lib/import/spreadsheet-parser";
+import { downloadSampleMedicineFile } from "@/lib/import/sample-file";
 import { bulkImportMedicines, type BulkImportRow, type BulkImportResult } from "@/lib/actions/medicines";
 import { createClient } from "@/lib/supabase/client";
 
@@ -95,7 +98,10 @@ export function ImportMedicinesDialog({
   const [step, setStep] = useState<Step>("upload");
   const [fileInputKey, setFileInputKey] = useState(0);
   const [isParsing, setIsParsing] = useState(false);
+  const [isDownloadingSample, setIsDownloadingSample] = useState(false);
   const [parseError, setParseError] = useState<string | null>(null);
+  const [isDragging, setIsDragging] = useState(false);
+  const [selectedFileName, setSelectedFileName] = useState<string | null>(null);
   const [sheet, setSheet] = useState<ParsedSheet | null>(null);
   const [mappings, setMappings] = useState<MedicineFieldMappings>({});
   const [openingStockExpiry, setOpeningStockExpiry] = useState("");
@@ -111,6 +117,7 @@ export function ImportMedicinesDialog({
     setOpeningStockExpiry("");
     setMapError(null);
     setParseError(null);
+    setSelectedFileName(null);
     setResult(null);
     setFileInputKey((k) => k + 1);
   }
@@ -143,9 +150,8 @@ export function ImportMedicinesDialog({
       });
   }
 
-  async function handleFileChange(event: React.ChangeEvent<HTMLInputElement>) {
-    const file = event.target.files?.[0];
-    if (!file) return;
+  async function processFile(file: File) {
+    setSelectedFileName(file.name);
     setParseError(null);
     setIsParsing(true);
     try {
@@ -164,6 +170,32 @@ export function ImportMedicinesDialog({
     } finally {
       setIsParsing(false);
     }
+  }
+
+  function handleFileChange(event: React.ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    void processFile(file);
+  }
+
+  async function handleDownloadSample() {
+    setIsDownloadingSample(true);
+    try {
+      await downloadSampleMedicineFile();
+    } catch {
+      toast.error(t("errorImportSampleDownloadFailed"));
+    } finally {
+      setIsDownloadingSample(false);
+    }
+  }
+
+  function handleDrop(event: React.DragEvent<HTMLLabelElement>) {
+    event.preventDefault();
+    setIsDragging(false);
+    if (isParsing) return;
+    const file = event.dataTransfer.files?.[0];
+    if (!file) return;
+    void processFile(file);
   }
 
   function sourceValueFor(fieldKey: MedicineImportFieldKey): string {
@@ -295,20 +327,57 @@ export function ImportMedicinesDialog({
 
         {step === "upload" ? (
           <div className="flex flex-col gap-3">
-            <Input
-              key={fileInputKey}
-              type="file"
-              accept=".xlsx,.xls,.csv"
-              onChange={handleFileChange}
-              disabled={isParsing}
-            />
-            <p className="text-xs text-muted-foreground">{t("importSupportedFormats")}</p>
-            {isParsing ? <p className="text-sm text-muted-foreground">{t("importParsing")}</p> : null}
+            <label
+              className={cn(
+                "flex cursor-pointer flex-col items-center justify-center gap-3 rounded-xl border-2 border-dashed border-border bg-muted/30 px-6 py-10 text-center transition-colors hover:border-primary/50 hover:bg-muted/50",
+                isDragging && "border-primary bg-primary/5",
+                isParsing && "pointer-events-none opacity-60",
+              )}
+              onDragOver={(e) => {
+                e.preventDefault();
+                setIsDragging(true);
+              }}
+              onDragLeave={() => setIsDragging(false)}
+              onDrop={handleDrop}
+            >
+              <Input
+                key={fileInputKey}
+                type="file"
+                accept=".xlsx,.xls,.csv"
+                onChange={handleFileChange}
+                disabled={isParsing}
+                className="sr-only"
+              />
+              {selectedFileName ? (
+                <FileSpreadsheet className="h-9 w-9 text-primary" />
+              ) : (
+                <UploadCloud className="h-9 w-9 text-muted-foreground" />
+              )}
+              <div className="flex flex-col items-center gap-0.5">
+                <p className="text-sm font-medium text-foreground">
+                  {selectedFileName ?? t("importDropzoneText")}
+                </p>
+                <p className="text-xs text-muted-foreground">
+                  {isParsing ? t("importParsing") : t("importSupportedFormats")}
+                </p>
+              </div>
+            </label>
             {parseError ? (
               <p className="text-sm text-destructive" role="alert">
                 {t(`errorImport${parseError.charAt(0).toUpperCase()}${parseError.slice(1)}`)}
               </p>
             ) : null}
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="self-start"
+              disabled={isDownloadingSample}
+              onClick={handleDownloadSample}
+            >
+              <Download className="h-4 w-4" />
+              {isDownloadingSample ? tCommon("loading") : t("importDownloadSample")}
+            </Button>
           </div>
         ) : null}
 
@@ -407,7 +476,7 @@ export function ImportMedicinesDialog({
               </div>
             ) : null}
 
-            {importingStock && !isFieldMapped("sellingPrice") && readyRowsWithStock.length > 0 ? (
+            {importingStock && !isFieldMapped("sellingPrice") && !isFieldMapped("mrp") && readyRowsWithStock.length > 0 ? (
               <p className="text-xs text-warning" role="alert">
                 {t("importStockNoMrpWarning")}
               </p>

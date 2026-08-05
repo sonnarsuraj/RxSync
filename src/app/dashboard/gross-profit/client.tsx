@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -17,6 +18,7 @@ import { toast } from "sonner";
 import { Download, Eye } from "lucide-react";
 
 type ProfitDetailItem = {
+  saleId: number;
   saleNumber: string;
   saleDate: string;
   medicineName: string;
@@ -273,7 +275,7 @@ export function GrossProfitClient({
       </Card>
 
       <Dialog open={Boolean(selectedPeriodRow)} onOpenChange={(open) => !open && setSelectedPeriodRow(null)}>
-        <DialogContent className="max-w-4xl max-h-[85vh] overflow-y-auto">
+        <DialogContent className="sm:max-w-4xl max-h-[85vh] overflow-y-auto">
           {selectedPeriodRow && (
             <div className="flex flex-col gap-6">
               <DialogHeader>
@@ -376,7 +378,11 @@ export function GrossProfitClient({
                   <TableBody>
                     {selectedPeriodRow.items.map((item, idx) => (
                       <TableRow key={idx}>
-                        <TableCell className="font-medium text-xs whitespace-nowrap">{item.saleNumber}</TableCell>
+                        <TableCell className="font-medium text-xs whitespace-nowrap">
+                          <Link href={`/dashboard/sales/${item.saleId}/invoice`} target="_blank" className="hover:underline">
+                            {item.saleNumber}
+                          </Link>
+                        </TableCell>
                         <TableCell className="font-medium text-xs whitespace-nowrap">{item.medicineName}</TableCell>
                         <TableCell className="text-xs text-muted-foreground whitespace-nowrap">{item.company}</TableCell>
                         <TableCell className="text-right text-xs">{item.quantity}</TableCell>

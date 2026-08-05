@@ -99,7 +99,15 @@ export function MedicineFormDialog({
     <Dialog open={open} onOpenChange={setOpen}>
       {trigger ? <DialogTrigger render={trigger} /> : null}
       <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
-        <form key={open ? `open-${medicine?.id ?? "new"}` : "closed"} action={formAction} className="flex flex-col gap-4">
+        <form
+          // Keying on id alone lets a mid-mount `medicine` field-value change
+          // (e.g. a server revalidation while this stays open) leave stale
+          // defaultValue props on already-mounted uncontrolled Inputs, which
+          // Base UI warns about — key on a full snapshot instead.
+          key={open ? `open-${medicine ? JSON.stringify(medicine) : "new"}` : "closed"}
+          action={formAction}
+          className="flex flex-col gap-4"
+        >
           <DialogHeader>
             <DialogTitle>{medicine ? t("editTitle") : t("addTitle")}</DialogTitle>
             <DialogDescription>{t("formDescription")}</DialogDescription>

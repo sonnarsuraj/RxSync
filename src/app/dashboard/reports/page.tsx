@@ -91,21 +91,21 @@ export default async function ReportsPage(props: {
 
     supabase
       .from("sale_returns")
-      .select("id, return_number, return_date, total_refund, reason, sales(sale_number)")
+      .select("id, return_number, return_date, total_refund, reason, sales(id, sale_number)")
       .gte("return_date", startDateISO)
       .lte("return_date", endDateISO)
       .order("return_date", { ascending: false })
       .returns<
-        { id: number; return_number: string; return_date: string; total_refund: number; reason: string | null; sales: { sale_number: string } | null }[]
+        { id: number; return_number: string; return_date: string; total_refund: number; reason: string | null; sales: { id: number; sale_number: string } | null }[]
       >(),
     supabase
       .from("purchase_returns")
-      .select("id, return_number, return_date, total_credit, reason, purchases(invoice_number)")
+      .select("id, return_number, return_date, total_credit, reason, purchases(id, invoice_number)")
       .gte("return_date", startDateISO)
       .lte("return_date", endDateISO)
       .order("return_date", { ascending: false })
       .returns<
-        { id: number; return_number: string; return_date: string; total_credit: number; reason: string | null; purchases: { invoice_number: string | null } | null }[]
+        { id: number; return_number: string; return_date: string; total_credit: number; reason: string | null; purchases: { id: number; invoice_number: string | null } | null }[]
       >(),
     supabase
       .from("stock_adjustments")
@@ -343,6 +343,7 @@ export default async function ReportsPage(props: {
       amount: r.total_refund,
       reason: r.reason,
       reference: r.sales?.sale_number ?? "—",
+      targetId: r.sales?.id ?? null,
     })),
     purchaseReturns: (purchaseReturns ?? []).map((r) => ({
       id: r.id,
@@ -351,6 +352,7 @@ export default async function ReportsPage(props: {
       amount: r.total_credit,
       reason: r.reason,
       reference: r.purchases?.invoice_number ?? "—",
+      targetId: r.purchases?.id ?? null,
     })),
   };
 

@@ -143,18 +143,22 @@ export type BulkImportResult = {
   skippedInvalid: { rowNumber: number; reason: string }[];
 };
 
-type StockInfo = { quantity: number; cost: number; batchNo: string; expiryDate: string };
+type StockInfo = { quantity: number; cost: number; mrp: number; batchNo: string; expiryDate: string };
 
 /**
  * Only a positive quantity is importable stock — 0/blank/negative (a data-quality
  * artifact common in legacy exports) means "no opening batch for this row."
  * `batchNo`/`expiryDate` are optional per-row overrides (mapped from the file);
- * blank/unmapped falls back to the shared values for this import run.
+ * blank/unmapped falls back to the shared values for this import run. `mrp` is
+ * likewise a per-row override — unmapped/blank falls back to the medicine's own
+ * `sellingPrice` (the pre-existing behavior, from before `mrp` was a separate
+ * mappable field), not the shared import-run fallback.
  */
 function extractStockInfo(
   input: Record<string, unknown>,
   fallbackBatchNo: string,
   fallbackExpiryDate: string,
+  fallbackMrp: number,
 ): StockInfo | null {
   const rawQty = input.openingStock;
   if (rawQty === undefined || rawQty === null || rawQty === "") return null;
@@ -164,9 +168,13 @@ function extractStockInfo(
   const rawCost = input.openingStockCost;
   const cost = rawCost === undefined || rawCost === null || rawCost === "" ? 0 : Number(rawCost);
 
+  const rawMrp = input.mrp;
+  const mrp = rawMrp === undefined || rawMrp === null || rawMrp === "" ? NaN : Number(rawMrp);
+
   return {
     quantity: Math.round(qty),
     cost: Number.isFinite(cost) && cost >= 0 ? cost : 0,
+    mrp: Number.isFinite(mrp) && mrp > 0 ? mrp : fallbackMrp,
     batchNo: typeof input.batchNo === "string" ? input.batchNo : fallbackBatchNo,
     expiryDate: typeof input.expiryDate === "string" ? input.expiryDate : fallbackExpiryDate,
   };
@@ -205,7 +213,9 @@ export async function bulkImportMedicines(
     candidates.push({
       rowNumber: row.rowNumber,
       data: parsed.data,
-      stock: openingStockExpiry ? extractStockInfo(row.input, fallbackBatchNo, openingStockExpiry) : null,
+      stock: openingStockExpiry
+        ? extractStockInfo(row.input, fallbackBatchNo, openingStockExpiry, parsed.data.sellingPrice)
+        : null,
     });
   }
 
@@ -262,7 +272,7 @@ export async function bulkImportMedicines(
     storeId = profile?.store_id ?? null;
   }
 
-  async function createOpeningStockBatch(medicineId: number, mrp: number, stock: StockInfo) {
+  async function createOpeningStockBatch(medicineId: number, stock: StockInfo) {
     if (!storeId) return false;
     const { error: stockError } = await supabase.rpc("adjust_stock", {
       p_store_id: storeId,
@@ -273,7 +283,7 @@ export async function bulkImportMedicines(
       p_note: "Bulk import",
       p_batch_no: stock.batchNo,
       p_expiry_date: stock.expiryDate,
-      p_mrp: mrp,
+      p_mrp: stock.mrp,
       p_purchase_price: stock.cost,
     });
     return !stockError;
@@ -293,7 +303,7 @@ export async function bulkImportMedicines(
       if (!candidate.stock) continue;
       const medicineId = idByName.get(candidate.data.name);
       if (!medicineId) continue;
-      const ok = await createOpeningStockBatch(medicineId, candidate.data.sellingPrice, candidate.stock);
+      const ok = await createOpeningStockBatch(medicineId, candidate.stock);
       if (ok) stockAdded += 1;
       else stockFailed.push({ rowNumber: candidate.rowNumber, name: candidate.data.name });
     }
@@ -327,7 +337,7 @@ export async function bulkImportMedicines(
     }
     importedCount += 1;
     if (candidate.stock) {
-      const ok = await createOpeningStockBatch(insertedRow.id, candidate.data.sellingPrice, candidate.stock);
+      const ok = await createOpeningStockBatch(insertedRow.id, candidate.stock);
       if (ok) stockAdded += 1;
       else stockFailed.push({ rowNumber: candidate.rowNumber, name: candidate.data.name });
     }

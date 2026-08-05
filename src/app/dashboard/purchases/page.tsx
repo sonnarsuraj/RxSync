@@ -114,7 +114,11 @@ export default async function PurchasesPage() {
                         formatOptionalText(purchase.suppliers?.name)
                       )}
                     </TableCell>
-                    <TableCell>{formatOptionalText(purchase.invoice_number)}</TableCell>
+                    <TableCell>
+                      <Link href={`/dashboard/purchases/${purchase.id}/edit`} className="hover:underline">
+                        {formatOptionalText(purchase.invoice_number)}
+                      </Link>
+                    </TableCell>
                     <TableCell>{formatCurrency(purchase.total)}</TableCell>
                     {canEdit ? (
                       <TableCell className="sticky right-0 bg-card">

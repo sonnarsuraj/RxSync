@@ -34,13 +34,14 @@ export default async function GrossProfitPage(props: {
   const { data: saleItemsBreakdown } = await supabase
     .from("sale_items")
     .select(
-      "quantity, unit_price, discount_percent, gst_percent, sales!inner(sale_number, sale_date, status, customers(area)), medicines(name, company), medicine_batches(purchase_price)",
+      "sale_id, quantity, unit_price, discount_percent, gst_percent, sales!inner(sale_number, sale_date, status, customers(area)), medicines(name, company), medicine_batches(purchase_price)",
     )
     .eq("sales.status", "completed")
     .gte("sales.sale_date", startDate.toISOString())
     .lte("sales.sale_date", endDate.toISOString())
     .returns<
       {
+        sale_id: number;
         quantity: number;
         unit_price: number;
         discount_percent: number;
@@ -56,6 +57,7 @@ export default async function GrossProfitPage(props: {
   const byArea = new Map<string, { qty: number; revenue: number }>();
 
   type ProfitDetailItem = {
+    saleId: number;
     saleNumber: string;
     saleDate: string;
     medicineName: string;
@@ -105,6 +107,7 @@ export default async function GrossProfitPage(props: {
     const saleDateStr = item.sales.sale_date;
 
     const detailItem: ProfitDetailItem = {
+      saleId: item.sale_id,
       saleNumber,
       saleDate: saleDateStr,
       medicineName: productName,

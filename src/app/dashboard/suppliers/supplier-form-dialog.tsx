@@ -79,7 +79,15 @@ export function SupplierFormDialog({
     <Dialog open={open} onOpenChange={setOpen}>
       {trigger ? <DialogTrigger render={trigger} /> : null}
       <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
-        <form key={open ? `open-${supplier?.id ?? "new"}` : "closed"} action={formAction} className="flex flex-col gap-4">
+        <form
+          // Keying on id alone lets a mid-mount `supplier` field-value change
+          // (e.g. a server revalidation while this stays open) leave stale
+          // defaultValue props on already-mounted uncontrolled Inputs, which
+          // Base UI warns about — key on a full snapshot instead.
+          key={open ? `open-${supplier ? JSON.stringify(supplier) : "new"}` : "closed"}
+          action={formAction}
+          className="flex flex-col gap-4"
+        >
           <DialogHeader>
             <DialogTitle>{supplier ? t("editTitle") : t("addTitle")}</DialogTitle>
             <DialogDescription>{t("formDescription")}</DialogDescription>

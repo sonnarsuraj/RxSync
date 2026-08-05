@@ -49,7 +49,7 @@ type BreakdownRow = { name: string; quantity: number; revenue: number };
 type StockistRow = { name: string; count: number; total: number };
 type ProfitRow = { period: string; profit: number };
 type LedgerRow = { id: number; partyName: string; type: string; amount: number; note: string | null; createdAt: string };
-type ReturnRow = { id: number; returnNumber: string; returnDate: string; amount: number; reason: string | null; reference: string };
+type ReturnRow = { id: number; returnNumber: string; returnDate: string; amount: number; reason: string | null; reference: string; targetId: number | null };
 type StockIssueRow = { id: number; medicineName: string; quantityDelta: number; reason: string; note: string | null; createdAt: string };
 type CompanyDetailRow = {
   company: string;
@@ -562,7 +562,11 @@ export function ReportsClient({
                 <TableBody>
                   {(invoices ?? []).map((row) => (
                     <TableRow key={row.id}>
-                      <TableCell className="font-medium">{row.sale_number}</TableCell>
+                      <TableCell className="font-medium">
+                        <Link href={`/dashboard/sales/${row.id}/invoice`} target="_blank" className="hover:underline">
+                          {row.sale_number}
+                        </Link>
+                      </TableCell>
                       <TableCell>{formatDate(row.sale_date)}</TableCell>
                       <TableCell>{row.customer_name || "Walk-in"}</TableCell>
                       <TableCell className="capitalize">{row.payment_mode}</TableCell>
@@ -707,7 +711,19 @@ export function ReportsClient({
                       <TableRow key={row.id}>
                         <TableCell className="font-medium">{row.returnNumber}</TableCell>
                         <TableCell className="whitespace-nowrap text-muted-foreground">{formatDateTime(row.returnDate)}</TableCell>
-                        <TableCell>{row.reference}</TableCell>
+                        <TableCell>
+                          {row.targetId ? (
+                            <Link
+                              href={creditNoteView === "sale" ? `/dashboard/sales/${row.targetId}/invoice` : `/dashboard/purchases/${row.targetId}/edit`}
+                              target="_blank"
+                              className="hover:underline"
+                            >
+                              {row.reference}
+                            </Link>
+                          ) : (
+                            row.reference
+                          )}
+                        </TableCell>
                         <TableCell className="max-w-[200px] truncate text-muted-foreground">{row.reason || "—"}</TableCell>
                         <TableCell className="text-right font-semibold">{formatCurrency(row.amount)}</TableCell>
                         <TableCell className="text-right">

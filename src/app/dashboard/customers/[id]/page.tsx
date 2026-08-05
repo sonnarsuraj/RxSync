@@ -146,7 +146,9 @@ export default async function CustomerDetailPage({
                     return (
                       <TableRow key={sale.id}>
                         <TableCell className="font-medium whitespace-nowrap">
-                          #{sale.sale_number}
+                          <a href={`/dashboard/sales/${sale.id}/invoice`} target="_blank" rel="noopener noreferrer" className="hover:underline">
+                            #{sale.sale_number}
+                          </a>
                         </TableCell>
                         <TableCell className="whitespace-nowrap text-muted-foreground">
                           {formatDateTime(sale.sale_date)}

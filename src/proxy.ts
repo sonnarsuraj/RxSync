@@ -1,12 +1,15 @@
 import { createServerClient } from "@supabase/ssr";
 import { type NextRequest, NextResponse } from "next/server";
 
-const PUBLIC_PATHS = ["/login"];
+// Reachable without a session; an already-authenticated visitor gets bounced
+// away from these (no reason to show a logged-in user the login form).
+const AUTH_ONLY_PATHS = ["/login", "/signup"];
+// Reachable regardless of auth state — a logged-in customer re-reading the
+// policy later shouldn't get redirected away from it.
+const ALWAYS_PUBLIC_PATHS = ["/terms", "/privacy", "/refund-policy"];
 
-function isPublicPath(pathname: string) {
-  return PUBLIC_PATHS.some(
-    (path) => pathname === path || pathname.startsWith(`${path}/`),
-  );
+function matchesPath(pathname: string, paths: string[]) {
+  return paths.some((path) => pathname === path || pathname.startsWith(`${path}/`));
 }
 
 export async function proxy(request: NextRequest) {
@@ -35,14 +38,16 @@ export async function proxy(request: NextRequest) {
   const { data } = await supabase.auth.getClaims();
   const isAuthenticated = Boolean(data?.claims);
   const { pathname } = request.nextUrl;
+  const isAuthOnlyPath = matchesPath(pathname, AUTH_ONLY_PATHS);
+  const isAlwaysPublicPath = matchesPath(pathname, ALWAYS_PUBLIC_PATHS);
 
-  if (!isAuthenticated && !isPublicPath(pathname)) {
+  if (!isAuthenticated && !isAuthOnlyPath && !isAlwaysPublicPath) {
     const loginUrl = new URL("/login", request.url);
     loginUrl.searchParams.set("next", pathname);
     return NextResponse.redirect(loginUrl);
   }
 
-  if (isAuthenticated && isPublicPath(pathname)) {
+  if (isAuthenticated && isAuthOnlyPath) {
     return NextResponse.redirect(new URL("/", request.url));
   }
 

@@ -78,7 +78,17 @@ export function CustomerFormDialog({
     <Dialog open={open} onOpenChange={setOpen}>
       {trigger ? <DialogTrigger render={trigger} /> : null}
       <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
-        <form key={open ? `open-${customer?.id ?? "new"}` : "closed"} action={formAction} className="flex flex-col gap-4">
+        <form
+          // Keying on id alone isn't enough — if `customer`'s own field values
+          // change (e.g. a server revalidation) while this form stays mounted
+          // with the same id, the Inputs' defaultValue props change on an
+          // already-mounted uncontrolled field, which Base UI warns about.
+          // Keying on a full snapshot forces a clean remount whenever the data
+          // being edited changes, not just when the record's identity does.
+          key={open ? `open-${customer ? JSON.stringify(customer) : "new"}` : "closed"}
+          action={formAction}
+          className="flex flex-col gap-4"
+        >
           <DialogHeader>
             <DialogTitle>{customer ? t("editTitle") : t("addTitle")}</DialogTitle>
             <DialogDescription>{t("formDescription")}</DialogDescription>

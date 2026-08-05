@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 import { getCurrentProfile } from "@/lib/auth/get-profile";
+import { getAccountAccessBlock, accessBlockRedirectPath } from "@/lib/auth/account-access";
 import { createClient } from "@/lib/supabase/server";
 import { AppHeader } from "@/components/app-header";
 import { DashboardNav } from "@/components/dashboard-nav";
@@ -27,9 +28,19 @@ export default async function DashboardLayout({
   const supabase = await createClient();
   const { data: store } = await supabase
     .from("stores")
-    .select("name")
+    .select("name, is_active, subscription_status, trial_ends_at")
     .eq("id", profile.store_id)
     .single();
+
+  // An impersonating platform admin needs to be able to look at any store
+  // regardless of its own trial/subscription state (support access) — only
+  // gate a real owner/staff member signed into their own store.
+  if (store && !isImpersonating) {
+    const blockReason = getAccountAccessBlock(store);
+    if (blockReason) {
+      redirect(accessBlockRedirectPath(blockReason));
+    }
+  }
 
   const { data: announcementsData } = await supabase
     .from("platform_announcements")

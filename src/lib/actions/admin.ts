@@ -94,13 +94,60 @@ export async function bulkUpdateStatus(storeIds: string[], isActive: boolean) {
   const supabase = await createClient();
   const { error } = await supabase
     .from("stores")
-    .update({ 
-      is_active: isActive, 
-      subscription_status: isActive ? "active" : "suspended" 
+    .update({
+      is_active: isActive,
+      subscription_status: isActive ? "active" : "suspended"
     })
     .in("id", storeIds);
 
   if (error) {
     throw new Error(error.message);
   }
+}
+
+/**
+ * Extends by `days` from whichever is later: the store's current
+ * `trial_ends_at` (if it's still running) or today (if the trial already
+ * lapsed, or the store never had one) — extending an already-expired trial
+ * should grant `days` usable days starting now, not silently leave it
+ * expired by adding onto a stale past date. Doesn't touch `is_active`: a
+ * store suspended for an unrelated reason shouldn't be silently
+ * un-suspended just because its trial was extended.
+ */
+export async function extendTrial(storeId: string, days: number) {
+  const profile = await getCurrentProfile(true);
+  if (!profile || profile.role !== "platform_admin") {
+    throw new Error("Unauthorized");
+  }
+  if (!Number.isFinite(days) || days <= 0) {
+    throw new Error("Enter a positive number of days.");
+  }
+
+  const supabase = await createClient();
+  const { data: store, error: fetchError } = await supabase
+    .from("stores")
+    .select("trial_ends_at")
+    .eq("id", storeId)
+    .single();
+
+  if (fetchError || !store) {
+    throw new Error(fetchError?.message ?? "Store not found.");
+  }
+
+  const now = new Date();
+  const currentExpiry = store.trial_ends_at ? new Date(store.trial_ends_at) : null;
+  const base = currentExpiry && currentExpiry > now ? currentExpiry : now;
+  const newExpiry = new Date(base);
+  newExpiry.setDate(newExpiry.getDate() + days);
+
+  const { error } = await supabase
+    .from("stores")
+    .update({ trial_ends_at: newExpiry.toISOString(), subscription_status: "trial" })
+    .eq("id", storeId);
+
+  if (error) {
+    throw new Error(error.message);
+  }
+
+  return { newTrialEndsAt: newExpiry.toISOString() };
 }

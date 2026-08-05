@@ -1,4 +1,5 @@
 import { notFound } from "next/navigation";
+import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import { formatCurrency, formatDate } from "@/lib/utils";
 import { PrintButton } from "@/app/dashboard/sales/[id]/invoice/print-button";
@@ -21,7 +22,7 @@ export default async function PurchaseCreditNotePage(props: { params: Promise<{ 
       `
       id, return_number, return_date, total_credit, reason,
       purchases (
-        invoice_number, purchase_date,
+        id, invoice_number, purchase_date,
         suppliers (name, phone, address, gst_no)
       ),
       purchase_return_items (
@@ -36,6 +37,7 @@ export default async function PurchaseCreditNotePage(props: { params: Promise<{ 
   if (error || !creditNote) return notFound();
 
   const purchase = creditNote.purchases as unknown as {
+    id: number;
     invoice_number: string | null;
     purchase_date: string;
     suppliers: { name: string; phone: string | null; address: string | null; gst_no: string | null } | null;
@@ -44,8 +46,8 @@ export default async function PurchaseCreditNotePage(props: { params: Promise<{ 
   const supplier = purchase?.suppliers ?? null;
 
   return (
-    <div className="min-h-screen bg-neutral-100 py-12 print:py-0 print:bg-white flex justify-center font-sans text-neutral-900">
-      <div className="w-full max-w-[21cm] bg-white shadow-2xl ring-1 ring-neutral-200/60 print:shadow-none print:ring-0 relative flex flex-col overflow-hidden rounded-xl print:rounded-none">
+    <div className="min-h-screen bg-neutral-100 py-12 print:py-0 print:bg-white overflow-x-auto print:overflow-visible font-sans text-neutral-900">
+      <div className="w-full max-w-[21cm] mx-auto bg-white shadow-2xl ring-1 ring-neutral-200/60 print:shadow-none print:ring-0 relative flex flex-col overflow-hidden rounded-xl print:rounded-none">
         <div className="absolute top-6 right-6 print:hidden z-10">
           <PrintButton />
         </div>
@@ -87,7 +89,15 @@ export default async function PurchaseCreditNotePage(props: { params: Promise<{ 
                 </tr>
                 <tr>
                   <td className="py-2 text-neutral-500">Against Purchase Invoice</td>
-                  <td className="py-2 text-right font-medium text-neutral-900">{purchase?.invoice_number || "—"}</td>
+                  <td className="py-2 text-right font-medium text-neutral-900">
+                    {purchase ? (
+                      <Link href={`/dashboard/purchases/${purchase.id}/edit`} target="_blank" className="hover:underline">
+                        {purchase.invoice_number || "—"}
+                      </Link>
+                    ) : (
+                      "—"
+                    )}
+                  </td>
                 </tr>
                 {creditNote.reason && (
                   <tr>
@@ -138,7 +148,14 @@ export default async function PurchaseCreditNotePage(props: { params: Promise<{ 
 
           <p className="text-xs text-neutral-400 max-w-sm">
             This reduces the amount owed to the supplier above. It does not modify the original purchase invoice{" "}
-            {purchase?.invoice_number}, dated {purchase?.purchase_date ? formatDate(purchase.purchase_date) : ""}.
+            {purchase ? (
+              <Link href={`/dashboard/purchases/${purchase.id}/edit`} target="_blank" className="hover:underline">
+                {purchase.invoice_number || "—"}
+              </Link>
+            ) : (
+              "—"
+            )}
+            , dated {purchase?.purchase_date ? formatDate(purchase.purchase_date) : ""}.
           </p>
         </div>
 

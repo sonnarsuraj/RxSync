@@ -14,6 +14,7 @@ export type MedicineImportFieldKey =
   | "hsnCode"
   | "gstPercent"
   | "sellingPrice"
+  | "mrp"
   | "unitLabel"
   | "barcode"
   | "reorderLevel"
@@ -81,9 +82,26 @@ export const MEDICINE_IMPORT_FIELDS: MedicineImportFieldSpec[] = [
     kind: "number",
     // "rate"/"price" alone are ambiguous with purchase-side columns (pur_rate, cost) —
     // excludeKeywords stops those from matching even via substring-contains.
-    aliases: ["mrp", "selling price", "sale price", "sales rate", "retail price", "rate", "price"],
-    excludeKeywords: ["pur", "cost", "buy"],
+    aliases: ["selling price", "sale price", "sales rate", "retail price", "rate", "price"],
+    excludeKeywords: ["pur", "cost", "buy", "mrp"],
     defaultValue: "0",
+  },
+  {
+    key: "mrp",
+    mustMap: false,
+    kind: "number",
+    // The opening-stock batch's printed maximum retail price — distinct from
+    // sellingPrice (what the shop actually charges at the counter). Legacy
+    // exports commonly carry both as separate columns (e.g. "M.R.P." vs "Sales
+    // Price"); when unmapped, bulkImportMedicines falls back to sellingPrice so
+    // single-price files still work exactly as before this field existed —
+    // and buildRowInput below does the same fallback in the other direction
+    // (sellingPrice from mrp) for files with only an MRP column.
+    // "m.r.p" is listed alongside "mrp" because normalizeText turns punctuation
+    // into spaces — "M.R.P." would otherwise normalize to "m r p" (three words)
+    // and never match the single-word alias "mrp" at all.
+    aliases: ["mrp", "m.r.p", "max retail price", "printed price", "list price"],
+    excludeKeywords: ["pur", "cost", "buy"],
   },
   {
     key: "unitLabel",
@@ -336,6 +354,14 @@ export function buildRowInput(
       value = coerceCellValue(field.defaultValue, field.kind);
     }
     if (value !== undefined) input[field.key] = value;
+  }
+
+  // A file with only an MRP column and no separate selling-price column is the
+  // common case (most pharmacies sell at MRP) — without this, sellingPrice
+  // would fall back to its 0 default and the medicine's catalog price would be
+  // silently zeroed out just because the file only labeled the number "MRP".
+  if (input.sellingPrice === 0 && typeof input.mrp === "number" && input.mrp > 0) {
+    input.sellingPrice = input.mrp;
   }
 
   return input;

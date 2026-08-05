@@ -1,4 +1,5 @@
 import { getTranslations } from "next-intl/server";
+import Link from "next/link";
 import { LanguageSwitcher } from "@/components/language-switcher";
 import { LoginForm } from "./login-form";
 
@@ -26,8 +27,14 @@ export default async function LoginPage({
 
         <div className="flex flex-col gap-3 rounded-xl border border-border bg-card p-5 shadow-[0_2px_8px_rgba(51,41,28,0.05)]">
           <LoginForm next={next} />
-          <p className="text-center text-[11px] text-muted-foreground">{t("noSignupNote")}</p>
         </div>
+
+        <p className="text-center text-sm text-muted-foreground">
+          {t("noAccountYet")}{" "}
+          <Link href="/signup" className="font-medium text-foreground underline underline-offset-2">
+            {t("signUpLink")}
+          </Link>
+        </p>
       </div>
     </div>
   );

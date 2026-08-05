@@ -1,12 +1,13 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { Building2, Search, Store, MapPin, Phone, FileText, Calendar, Activity, CreditCard, ShoppingCart, Pill, Users } from "lucide-react";
+import { Building2, Search, Store, MapPin, Phone, FileText, Calendar, CalendarClock, Activity, CreditCard, ShoppingCart, Pill, Users } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { toast } from "sonner";
 import { StoreRowActions } from "./store-row-actions";
 import { AddStoreForm } from "./add-store-form";
 import { ImpersonateButton } from "./stores/impersonate-button";
+import { ExtendTrialDialog } from "./extend-trial-dialog";
 import { getStoreUsageMetrics, bulkUpdatePlan, bulkUpdateStatus } from "@/lib/actions/admin";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -57,7 +58,16 @@ export type AdminStore = {
   gstin: string | null;
   phone: string | null;
   address: string | null;
+  trial_ends_at: string | null;
 };
+
+function trialCountdownLabel(store: Pick<AdminStore, "subscription_status" | "trial_ends_at">): string | null {
+  if (store.subscription_status !== "trial" || !store.trial_ends_at) return null;
+  const msLeft = new Date(store.trial_ends_at).getTime() - Date.now();
+  if (msLeft <= 0) return "trial expired";
+  const daysLeft = Math.ceil(msLeft / (1000 * 60 * 60 * 24));
+  return `${daysLeft}d left`;
+}
 
 export function StoreListClient({ initialStores }: { initialStores: AdminStore[] }) {
   const t = useTranslations("Admin");
@@ -65,7 +75,8 @@ export function StoreListClient({ initialStores }: { initialStores: AdminStore[]
   const [planFilter, setPlanFilter] = useState("all");
   const [selectedStore, setSelectedStore] = useState<AdminStore | null>(null);
   const [metrics, setMetrics] = useState<{salesLast7Days: number, totalMedicines: number, totalCustomers: number} | null>(null);
-  
+  const [extendTrialOpen, setExtendTrialOpen] = useState(false);
+
   // Bulk selection
   const [selectedStoreIds, setSelectedStoreIds] = useState<Set<string>>(new Set());
   const [isBulkPending, setIsBulkPending] = useState(false);
@@ -260,6 +271,14 @@ export function StoreListClient({ initialStores }: { initialStores: AdminStore[]
                       <span className="capitalize text-muted-foreground">
                         {store.subscription_status.replace(/_/g, " ")}
                       </span>
+                      {trialCountdownLabel(store) ? (
+                        <Badge
+                          variant={trialCountdownLabel(store) === "trial expired" ? "destructive" : "warning"}
+                          className="text-[10px]"
+                        >
+                          {trialCountdownLabel(store)}
+                        </Badge>
+                      ) : null}
                     </div>
                   </TableCell>
                   <TableCell className="text-right text-muted-foreground">
@@ -345,6 +364,29 @@ export function StoreListClient({ initialStores }: { initialStores: AdminStore[]
                       </div>
                       <p className="text-sm font-medium text-foreground">{formatDate(selectedStore.created_at)}</p>
                     </div>
+                    {selectedStore.subscription_status === "trial" || selectedStore.trial_ends_at ? (
+                      <div className="flex items-center justify-between gap-2 col-span-2 pt-2 border-t border-border/50 mt-1">
+                        <div className="flex flex-col gap-1.5">
+                          <div className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground uppercase tracking-wider">
+                            <CalendarClock className="h-3.5 w-3.5" /> Trial
+                          </div>
+                          <p className="text-sm font-medium text-foreground">
+                            {selectedStore.trial_ends_at ? (
+                              trialCountdownLabel(selectedStore) === "trial expired" ? (
+                                <span className="text-destructive">Expired {formatDate(selectedStore.trial_ends_at)}</span>
+                              ) : (
+                                `Ends ${formatDate(selectedStore.trial_ends_at)} (${trialCountdownLabel(selectedStore)})`
+                              )
+                            ) : (
+                              <span className="text-muted-foreground italic">No trial set</span>
+                            )}
+                          </p>
+                        </div>
+                        <Button size="sm" variant="outline" onClick={() => setExtendTrialOpen(true)}>
+                          Extend
+                        </Button>
+                      </div>
+                    ) : null}
                   </div>
                 </div>
 
@@ -422,6 +464,14 @@ export function StoreListClient({ initialStores }: { initialStores: AdminStore[]
                    <StoreRowActions store={selectedStore} />
                 </div>
               </div>
+
+              <ExtendTrialDialog
+                storeId={selectedStore.id}
+                storeName={selectedStore.name}
+                currentTrialEndsAt={selectedStore.trial_ends_at}
+                open={extendTrialOpen}
+                onOpenChange={setExtendTrialOpen}
+              />
             </>
           )}
         </SheetContent>

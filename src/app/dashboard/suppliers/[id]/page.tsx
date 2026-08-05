@@ -1,4 +1,5 @@
 import { notFound } from "next/navigation";
+import Link from "next/link";
 import { getTranslations } from "next-intl/server";
 import { SupplierFormDialog } from "../supplier-form-dialog";
 import { RecordSupplierPaymentDialog } from "../record-supplier-payment-dialog";
@@ -149,7 +150,9 @@ export default async function SupplierDetailPage({
               >
                 <div className="min-w-0">
                   <p className="text-sm font-bold text-foreground">
-                    {formatOptionalText(purchase.invoice_number)}
+                    <Link href={`/dashboard/purchases/${purchase.id}/edit`} className="hover:underline">
+                      {formatOptionalText(purchase.invoice_number)}
+                    </Link>
                   </p>
                   <p className="truncate text-[10.5px] text-muted-foreground">
                     {formatDateTime(purchase.purchase_date)}

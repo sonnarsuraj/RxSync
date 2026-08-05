@@ -37,6 +37,20 @@ export type StoreData = {
   plan: string;
   subscription_status: string;
   is_active: boolean;
+  trial_ends_at?: string | null;
+};
+
+// Which statuses actually grant dashboard access — must match
+// getAccountAccessBlock() in lib/auth/account-access.ts exactly, since that's
+// the function that enforces this for real. Kept in sync manually (no shared
+// import — that file is server-only and this is a small, stable list) rather
+// than duplicating logic; if you add a status there, add it here too.
+const GRANTS_ACCESS: Record<string, boolean> = {
+  trial: true,
+  active: true,
+  past_due: false,
+  canceled: false,
+  suspended: false,
 };
 
 export function EditStoreDialog({
@@ -50,9 +64,23 @@ export function EditStoreDialog({
 }) {
   const t = useTranslations("Admin");
   const [state, formAction, pending] = useActionState(updateStore, initialState);
+  const [status, setStatus] = useState(store.subscription_status);
   const [isActive, setIsActive] = useState(store.is_active);
 
+  function handleStatusChange(nextStatus: string) {
+    setStatus(nextStatus);
+    // Pre-fill the active toggle to match what this status actually means —
+    // an admin picking "Suspended" almost never also wants to leave the
+    // store reachable, and the previous version of this form made exactly
+    // that mistake possible by treating the two as unrelated fields. Still
+    // manually overridable below for a genuine edge case.
+    if (nextStatus in GRANTS_ACCESS) {
+      setIsActive(GRANTS_ACCESS[nextStatus]);
+    }
+  }
+
   function handleClose() {
+    setStatus(store.subscription_status);
     setIsActive(store.is_active);
     onOpenChange(false);
   }
@@ -75,7 +103,7 @@ export function EditStoreDialog({
             <DialogDescription>{t("editStoreDescription")}</DialogDescription>
           </DialogHeader>
 
-          <input type="hidden" name="storeId" defaultValue={state.fields?.storeId ?? ""} value={store.id} />
+          <input type="hidden" name="storeId" value={store.id} />
 
           <div className="flex flex-col gap-2">
             <Label htmlFor="storeName">{t("storeName")}</Label>
@@ -142,13 +170,21 @@ export function EditStoreDialog({
               <select
                 id="subscription_status"
                 name="subscription_status"
-                defaultValue={store.subscription_status}
+                value={status}
+                onChange={(event) => handleStatusChange(event.target.value)}
                 className="flex h-9 w-full items-center justify-between rounded-md border border-input bg-transparent px-3 py-2 text-sm shadow-sm ring-offset-background placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
               >
+                <option value="trial">{t("statusTrial")}</option>
                 <option value="active">{t("statusActive")}</option>
                 <option value="past_due">{t("statusPastDue")}</option>
                 <option value="canceled">{t("statusCanceled")}</option>
+                <option value="suspended">{t("statusSuspended")}</option>
               </select>
+              <p className={`text-xs ${GRANTS_ACCESS[status] ? "text-muted-foreground" : "text-destructive"}`}>
+                {GRANTS_ACCESS[status]
+                  ? t("statusGrantsAccessHint")
+                  : t("statusBlocksAccessHint")}
+              </p>
             </div>
           </div>
 
@@ -159,7 +195,7 @@ export function EditStoreDialog({
                 {t("storeActiveStatusDescription")}
               </p>
             </div>
-            <input type="hidden" name="is_active" defaultValue={state.fields?.is_active ?? ""} value={isActive.toString()} />
+            <input type="hidden" name="is_active" value={isActive.toString()} />
             <input
               id="is_active_toggle"
               type="checkbox"

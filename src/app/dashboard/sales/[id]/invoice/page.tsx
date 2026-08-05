@@ -157,16 +157,22 @@ export default async function InvoicePage(props: { params: Promise<{ id: string 
           }
         }
       `}} />
-      <div className="min-h-screen bg-gray-100 py-12 print:py-0 print:bg-white flex justify-center font-sans text-neutral-900 selection:bg-blue-100">
-        
-        {/* A4 Container */}
-      <div className="w-full max-w-[21cm] bg-white border border-gray-300 print:border-none shadow-xl print:shadow-none relative flex flex-col text-[12px] leading-snug print:w-full print:max-w-none">
-        
-        {/* Print Action */}
-        <div className="absolute -top-14 right-0 print:hidden z-10 flex gap-2">
+      <div className="min-h-screen bg-gray-100 py-12 print:py-0 print:bg-white overflow-x-auto print:overflow-visible font-sans text-neutral-900 selection:bg-blue-100">
+
+        {/* Print Action — normal document flow, right-aligned above the invoice,
+            same max-width/centering as the A4 container below so it lines up.
+            (Previously absolutely positioned above the card via a negative
+            top offset that had to exactly match the page's top padding —
+            fragile, and it overlapped the invoice content whenever it didn't.) */}
+        <div className="w-full max-w-[21cm] mx-auto mb-3 flex justify-end gap-2 print:hidden">
           <ReturnItemsDialog saleId={sale.id} items={returnableItems} />
           <PrintButton />
         </div>
+
+        {/* A4 Container — mx-auto (not a flex justify-center parent) so the
+            fixed-width print layout stays scrollable to both edges on a
+            narrow screen instead of clipping the start of the content. */}
+      <div className="w-full max-w-[21cm] mx-auto bg-white border border-gray-300 print:border-none shadow-xl print:shadow-none relative flex flex-col text-[12px] leading-snug print:w-full print:max-w-none">
 
         {/* Invoice Border Wrapper */}
         <div className="border-[1.5px] border-black m-2 print:m-0 flex flex-col h-full">

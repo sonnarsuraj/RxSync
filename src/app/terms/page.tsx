@@ -1,0 +1,122 @@
+import Link from "next/link";
+
+export const metadata = { title: "Terms of Service — RxSync" };
+
+export default function TermsPage() {
+  return (
+    <div className="mx-auto flex min-h-screen max-w-[720px] flex-col gap-6 px-4 py-12 text-sm leading-relaxed text-foreground">
+      <Link href="/" className="text-sm font-medium text-muted-foreground hover:text-foreground">
+        ← RxSync
+      </Link>
+
+      <div className="flex flex-col gap-1">
+        <h1 className="font-heading text-2xl font-bold">Terms of Service</h1>
+        <p className="text-xs text-muted-foreground">Last updated: 5 August 2026</p>
+      </div>
+
+      <p className="rounded-lg border border-warning/40 bg-warning/10 p-3 text-xs text-warning">
+        Draft placeholder — replace [Company Legal Name] and [Registered Address] below with your
+        actual registered business details, and have this reviewed by a lawyer before relying on it.
+      </p>
+
+      <section className="flex flex-col gap-2">
+        <h2 className="font-heading text-base font-semibold">1. Who this agreement is with</h2>
+        <p>
+          These Terms of Service (&quot;Terms&quot;) govern access to and use of RxSync (&quot;Service&quot;),
+          operated by <strong>[Company Legal Name]</strong>, <strong>[Registered Address]</strong>
+          (&quot;we&quot;, &quot;us&quot;). By creating an account or using the Service, you (&quot;Customer&quot;,
+          &quot;you&quot;) agree to these Terms on behalf of yourself and the pharmacy or business you represent.
+        </p>
+      </section>
+
+      <section className="flex flex-col gap-2">
+        <h2 className="font-heading text-base font-semibold">2. The Service</h2>
+        <p>
+          RxSync is a subscription pharmacy management platform providing inventory, billing,
+          purchases, customer/supplier ledgers, and reporting tools for a single store per account
+          unless otherwise agreed in writing. We may add, change, or remove features over time.
+        </p>
+      </section>
+
+      <section className="flex flex-col gap-2">
+        <h2 className="font-heading text-base font-semibold">3. Free trial and subscription</h2>
+        <p>
+          New accounts receive a 14-day free trial. Continued access after the trial requires an
+          active paid subscription. We do not require payment details to start a trial. Pricing and
+          billing cadence will be presented before any charge is made.
+        </p>
+      </section>
+
+      <section className="flex flex-col gap-2">
+        <h2 className="font-heading text-base font-semibold">4. Your data</h2>
+        <p>
+          You retain ownership of the inventory, sales, customer, and business data you enter into
+          RxSync (&quot;Customer Data&quot;). We process it only to provide the Service to you, as described
+          in our <Link href="/privacy" className="underline underline-offset-2">Privacy Policy</Link>.
+          You are responsible for the accuracy of Customer Data you enter, including pricing, GST
+          rates, and stock figures — RxSync performs calculations based on what you provide but does
+          not independently verify them against your actual physical stock or applicable tax law.
+        </p>
+      </section>
+
+      <section className="flex flex-col gap-2">
+        <h2 className="font-heading text-base font-semibold">5. Account responsibilities</h2>
+        <p>
+          You are responsible for maintaining the confidentiality of your login credentials and for
+          all activity under your account, including staff accounts you create. Notify us promptly of
+          any unauthorized access.
+        </p>
+      </section>
+
+      <section className="flex flex-col gap-2">
+        <h2 className="font-heading text-base font-semibold">6. Acceptable use</h2>
+        <p>
+          You agree not to use the Service for any unlawful purpose, to attempt to access another
+          store&apos;s data, to reverse-engineer the Service, or to interfere with its normal operation.
+        </p>
+      </section>
+
+      <section className="flex flex-col gap-2">
+        <h2 className="font-heading text-base font-semibold">7. Suspension and termination</h2>
+        <p>
+          We may suspend or terminate access for non-payment, breach of these Terms, or suspected
+          fraudulent or unlawful use. You may cancel your subscription at any time; see our{" "}
+          <Link href="/refund-policy" className="underline underline-offset-2">Refund Policy</Link>{" "}
+          for what happens to charges already made. On termination, we retain Customer Data for a
+          reasonable period to allow export, after which it may be deleted.
+        </p>
+      </section>
+
+      <section className="flex flex-col gap-2">
+        <h2 className="font-heading text-base font-semibold">8. Availability and limitation of liability</h2>
+        <p>
+          The Service is provided on an &quot;as is&quot; basis without warranty of uninterrupted or error-free
+          operation. To the maximum extent permitted by law, we are not liable for indirect, incidental,
+          or consequential damages, including loss of profits or data, arising from use of the Service.
+          Nothing in these Terms limits liability that cannot be limited under applicable law.
+        </p>
+      </section>
+
+      <section className="flex flex-col gap-2">
+        <h2 className="font-heading text-base font-semibold">9. Changes to these Terms</h2>
+        <p>
+          We may update these Terms from time to time. Material changes will be communicated via the
+          Service or by email before taking effect.
+        </p>
+      </section>
+
+      <section className="flex flex-col gap-2">
+        <h2 className="font-heading text-base font-semibold">10. Governing law</h2>
+        <p>These Terms are governed by the laws of India, subject to the exclusive jurisdiction of the courts of [City], India.</p>
+      </section>
+
+      <section className="flex flex-col gap-2">
+        <h2 className="font-heading text-base font-semibold">11. Contact</h2>
+        <p>
+          Questions about these Terms:{" "}
+          <a href="mailto:accounts@ikf.co.in" className="underline underline-offset-2">accounts@ikf.co.in</a>
+        </p>
+      </section>
+    </div>
+  );
+}

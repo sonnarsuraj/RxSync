@@ -1,4 +1,5 @@
 import { notFound } from "next/navigation";
+import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import { formatCurrency, formatDate } from "@/lib/utils";
 import { PrintButton } from "@/app/dashboard/sales/[id]/invoice/print-button";
@@ -21,7 +22,7 @@ export default async function SaleCreditNotePage(props: { params: Promise<{ id: 
       `
       id, return_number, return_date, total_refund, reason,
       sales (
-        sale_number, sale_date,
+        id, sale_number, sale_date,
         customers (name, phone, address),
         stores (name, address, phone, gstin)
       ),
@@ -37,6 +38,7 @@ export default async function SaleCreditNotePage(props: { params: Promise<{ id: 
   if (error || !creditNote) return notFound();
 
   const sale = creditNote.sales as unknown as {
+    id: number;
     sale_number: string;
     sale_date: string;
     customers: { name: string; phone: string | null; address: string | null } | null;
@@ -47,8 +49,8 @@ export default async function SaleCreditNotePage(props: { params: Promise<{ id: 
   const customer = sale?.customers ?? null;
 
   return (
-    <div className="min-h-screen bg-neutral-100 py-12 print:py-0 print:bg-white flex justify-center font-sans text-neutral-900">
-      <div className="w-full max-w-[21cm] bg-white shadow-2xl ring-1 ring-neutral-200/60 print:shadow-none print:ring-0 relative flex flex-col overflow-hidden rounded-xl print:rounded-none">
+    <div className="min-h-screen bg-neutral-100 py-12 print:py-0 print:bg-white overflow-x-auto print:overflow-visible font-sans text-neutral-900">
+      <div className="w-full max-w-[21cm] mx-auto bg-white shadow-2xl ring-1 ring-neutral-200/60 print:shadow-none print:ring-0 relative flex flex-col overflow-hidden rounded-xl print:rounded-none">
         <div className="absolute top-6 right-6 print:hidden z-10">
           <PrintButton />
         </div>
@@ -106,7 +108,15 @@ export default async function SaleCreditNotePage(props: { params: Promise<{ id: 
                   </tr>
                   <tr>
                     <td className="py-2 text-neutral-500">Against Invoice</td>
-                    <td className="py-2 text-right font-medium text-neutral-900">#{sale?.sale_number ?? "—"}</td>
+                    <td className="py-2 text-right font-medium text-neutral-900">
+                      {sale ? (
+                        <Link href={`/dashboard/sales/${sale.id}/invoice`} target="_blank" className="hover:underline">
+                          #{sale.sale_number}
+                        </Link>
+                      ) : (
+                        "—"
+                      )}
+                    </td>
                   </tr>
                   {creditNote.reason && (
                     <tr>
@@ -158,7 +168,15 @@ export default async function SaleCreditNotePage(props: { params: Promise<{ id: 
 
           <p className="text-xs text-neutral-400 max-w-sm">
             This credit note reduces the amount owed by (or increases the credit balance of) the customer above. It does
-            not modify the original invoice #{sale?.sale_number}, issued {sale?.sale_date ? formatDate(sale.sale_date) : ""}.
+            not modify the original invoice{" "}
+            {sale ? (
+              <Link href={`/dashboard/sales/${sale.id}/invoice`} target="_blank" className="hover:underline">
+                #{sale.sale_number}
+              </Link>
+            ) : (
+              "#—"
+            )}
+            , issued {sale?.sale_date ? formatDate(sale.sale_date) : ""}.
           </p>
         </div>
 
