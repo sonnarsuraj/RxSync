@@ -16,7 +16,12 @@
     "settings": "सेटिंग्ज",
     "language": "भाषा",
     "collapse": "लहान करा",
-    "expand": "मोठे करा"
+    "expand": "मोठे करा",
+    "trialEndsToday": "ट्रायल आज संपत आहे",
+    "trialDaysLeft": "ट्रायलमध्ये {count} दिवस शिल्लक",
+    "trialDayOf": "14 पैकी दिवस {day}",
+    "trialEndsOn": "{date} रोजी संपेल",
+    "planActive": "{plan} प्लॅन · सक्रिय"
   },
   "Auth": {
     "loginTitle": "RxSync मध्ये साइन इन करा",
@@ -567,6 +572,15 @@
   "Settings": {
     "title": "सेटिंग्ज",
     "subtitle": "तुमची प्रोफाइल, सुरक्षा आणि प्राधान्ये व्यवस्थापित करा.",
+    "subscriptionTitle": "सबस्क्रिप्शन",
+    "subscriptionTrialDescription": "तुम्ही फ्री ट्रायलवर आहात.",
+    "subscriptionActiveDescription": "तुमच्या स्टोअरचा प्लॅन आणि बिलिंग स्थिती.",
+    "subscriptionEndsToday": "तुमचा ट्रायल आज संपत आहे",
+    "subscriptionDaysRemaining": "ट्रायलमध्ये {count} दिवस शिल्लक",
+    "subscriptionTrialProgress": "14 पैकी दिवस {day}",
+    "subscriptionEndsOn": "{date} रोजी संपेल",
+    "subscriptionContactButton": "अपग्रेडसाठी संपर्क करा",
+    "subscriptionMemberSince": "स्टोअर {days} दिवसांपासून सक्रिय आहे",
     "profileTitle": "प्रोफाइल",
     "profileDescription": "तुमचे नाव आणि संपर्क तपशील.",
     "fullName": "पूर्ण नाव",

@@ -26,10 +26,16 @@ export default async function SuppliersPage() {
   const canEdit = profile ? canEditInventory(profile.role) : false;
 
   const supabase = await createClient();
-  const { data: suppliers } = await supabase
+  let query = supabase
     .from("suppliers")
     .select("id, name, contact_person, phone, gst_no, address, payable_balance")
     .order("name");
+
+  if (profile?.store_id) {
+    query = query.eq("store_id", profile.store_id);
+  }
+
+  const { data: suppliers } = await query;
 
   return (
     <div className="mx-auto flex w-full max-w-[1500px] flex-col gap-6">

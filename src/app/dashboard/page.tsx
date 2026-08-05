@@ -30,6 +30,36 @@ export default async function DashboardPage() {
   const sevenDaysAgo = new Date(startOfToday);
   sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 6);
 
+  const storeId = profile?.store_id;
+
+  let lowStockQuery = supabase.from("v_low_stock").select("*", { count: "exact", head: true });
+  let expiringCountQuery = supabase.from("v_expiring_batches").select("*", { count: "exact", head: true }).lte("days_to_expiry", 30);
+  let todaySalesQuery = supabase.from("sales").select("total").eq("status", "completed").gte("sale_date", startOfToday.toISOString());
+  let creditCustomersQuery = supabase.from("customers").select("credit_balance").gt("credit_balance", 0);
+  let weekSalesQuery = supabase.from("sales").select("sale_date, total").eq("status", "completed").gte("sale_date", sevenDaysAgo.toISOString());
+  let lowStockItemsQuery = supabase.from("v_low_stock").select("medicine_id, name, unit_label, total_quantity_on_hand, reorder_level").order("total_quantity_on_hand").limit(5);
+  let expiringItemsQuery = supabase.from("v_expiring_batches").select("batch_id, medicine_name, days_to_expiry").lte("days_to_expiry", 30).order("days_to_expiry").limit(5);
+  let recentSalesQuery = supabase.from("sales").select("id, sale_number, sale_date, total, payment_mode, customer_id, customers(name)").order("sale_date", { ascending: false }).limit(5);
+  let medicineCountQuery = supabase.from("medicines").select("*", { count: "exact", head: true });
+  let supplierCountQuery = supabase.from("suppliers").select("*", { count: "exact", head: true });
+  let purchaseCountQuery = supabase.from("purchases").select("*", { count: "exact", head: true });
+  let totalSalesCountQuery = supabase.from("sales").select("*", { count: "exact", head: true });
+
+  if (storeId) {
+    lowStockQuery = lowStockQuery.eq("store_id", storeId);
+    expiringCountQuery = expiringCountQuery.eq("store_id", storeId);
+    todaySalesQuery = todaySalesQuery.eq("store_id", storeId);
+    creditCustomersQuery = creditCustomersQuery.eq("store_id", storeId);
+    weekSalesQuery = weekSalesQuery.eq("store_id", storeId);
+    lowStockItemsQuery = lowStockItemsQuery.eq("store_id", storeId);
+    expiringItemsQuery = expiringItemsQuery.eq("store_id", storeId);
+    recentSalesQuery = recentSalesQuery.eq("store_id", storeId);
+    medicineCountQuery = medicineCountQuery.eq("store_id", storeId);
+    supplierCountQuery = supplierCountQuery.eq("store_id", storeId);
+    purchaseCountQuery = purchaseCountQuery.eq("store_id", storeId);
+    totalSalesCountQuery = totalSalesCountQuery.eq("store_id", storeId);
+  }
+
   const [
     { count: lowStockCount },
     { count: expiringCount },
@@ -44,53 +74,28 @@ export default async function DashboardPage() {
     { count: purchaseCount },
     { count: totalSalesCount },
   ] = await Promise.all([
-    supabase.from("v_low_stock").select("*", { count: "exact", head: true }),
-    supabase
-      .from("v_expiring_batches")
-      .select("*", { count: "exact", head: true })
-      .lte("days_to_expiry", 30),
-    supabase
-      .from("sales")
-      .select("total")
-      .eq("status", "completed")
-      .gte("sale_date", startOfToday.toISOString()),
-    supabase.from("customers").select("credit_balance").gt("credit_balance", 0),
-    supabase
-      .from("sales")
-      .select("sale_date, total")
-      .eq("status", "completed")
-      .gte("sale_date", sevenDaysAgo.toISOString()),
-    supabase
-      .from("v_low_stock")
-      .select("medicine_id, name, unit_label, total_quantity_on_hand, reorder_level")
-      .order("total_quantity_on_hand")
-      .limit(5),
-    supabase
-      .from("v_expiring_batches")
-      .select("batch_id, medicine_name, days_to_expiry")
-      .lte("days_to_expiry", 30)
-      .order("days_to_expiry")
-      .limit(5),
-    supabase
-      .from("sales")
-      .select("id, sale_number, sale_date, total, payment_mode, customer_id, customers(name)")
-      .order("sale_date", { ascending: false })
-      .limit(5)
-      .returns<
-        {
-          id: number;
-          sale_number: string;
-          sale_date: string;
-          total: number;
-          payment_mode: string;
-          customer_id: number | null;
-          customers: { name: string } | null;
-        }[]
-      >(),
-    supabase.from("medicines").select("*", { count: "exact", head: true }),
-    supabase.from("suppliers").select("*", { count: "exact", head: true }),
-    supabase.from("purchases").select("*", { count: "exact", head: true }),
-    supabase.from("sales").select("*", { count: "exact", head: true }),
+    lowStockQuery,
+    expiringCountQuery,
+    todaySalesQuery,
+    creditCustomersQuery,
+    weekSalesQuery,
+    lowStockItemsQuery,
+    expiringItemsQuery,
+    recentSalesQuery.returns<
+      {
+        id: number;
+        sale_number: string;
+        sale_date: string;
+        total: number;
+        payment_mode: string;
+        customer_id: number | null;
+        customers: { name: string } | null;
+      }[]
+    >(),
+    medicineCountQuery,
+    supplierCountQuery,
+    purchaseCountQuery,
+    totalSalesCountQuery,
   ]);
 
   const todayTotal = (todaySales ?? []).reduce((sum, sale) => sum + Number(sale.total), 0);

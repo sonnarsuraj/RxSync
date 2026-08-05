@@ -21,7 +21,7 @@ export default async function TrialEndedPage() {
           <p className="text-sm text-muted-foreground">{t("trialEndedDescription")}</p>
         </div>
         <a
-          href="mailto:accounts@ikf.co.in?subject=RxSync%20-%20Continue%20after%20trial"
+          href="mailto:sonnarsuraj7@gmail.com?subject=RxSync%20-%20Continue%20after%20trial"
           className="w-full"
         >
           <Button className="w-full">{t("contactUsButton")}</Button>

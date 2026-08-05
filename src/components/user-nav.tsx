@@ -23,12 +23,15 @@ import {
 import { locales, localeLabels, type Locale } from "@/i18n/config";
 import { setLocale } from "@/lib/actions/locale";
 import { signOut } from "@/lib/actions/auth";
+import { type SubscriptionDisplay } from "@/lib/subscription-status";
+import { formatDate } from "@/lib/utils";
 
 interface UserNavProps {
   profile: {
     full_name: string;
     role: string;
   };
+  subscription?: SubscriptionDisplay | null;
 }
 
 function getInitials(name: string) {
@@ -37,7 +40,7 @@ function getInitials(name: string) {
   return (initials ?? "").toUpperCase();
 }
 
-export function UserNav({ profile }: UserNavProps) {
+export function UserNav({ profile, subscription }: UserNavProps) {
   const t = useTranslations("Common");
   const locale = useLocale();
   const router = useRouter();
@@ -86,6 +89,44 @@ export function UserNav({ profile }: UserNavProps) {
             </div>
           </DropdownMenuLabel>
         </DropdownMenuGroup>
+
+        {subscription ? (
+          <>
+            <DropdownMenuSeparator />
+            <div className="px-2 py-1.5">
+              {subscription.isTrial ? (
+                <>
+                  <p
+                    className={`text-xs font-semibold ${
+                      subscription.daysRemaining !== null && subscription.daysRemaining <= 3
+                        ? "text-destructive"
+                        : "text-warning"
+                    }`}
+                  >
+                    {subscription.daysRemaining === 0
+                      ? t("trialEndsToday")
+                      : t("trialDaysLeft", { count: subscription.daysRemaining ?? 0 })}
+                  </p>
+                  <p className="mt-0.5 text-[11px] text-muted-foreground">
+                    {t("trialDayOf", { day: subscription.daysElapsed + 1 })}
+                    {subscription.trialEndsAt ? ` · ${t("trialEndsOn", { date: formatDate(subscription.trialEndsAt) })}` : ""}
+                  </p>
+                </>
+              ) : (
+                <p className={`text-xs font-medium ${
+                  subscription.status === "past_due"
+                    ? "text-warning"
+                    : subscription.status === "suspended" || subscription.status === "canceled"
+                    ? "text-destructive"
+                    : "text-success"
+                }`}>
+                  {subscription.planLabel} plan · {subscription.statusLabel}
+                </p>
+              )}
+            </div>
+          </>
+        ) : null}
+
         <DropdownMenuSeparator />
         <DropdownMenuGroup>
           <DropdownMenuItem onClick={handleSettingsClick}>

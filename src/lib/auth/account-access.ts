@@ -18,21 +18,24 @@ export function getAccountAccessBlock(store: {
   subscription_status: string;
   trial_ends_at: string | null;
 }): AccessBlockReason | null {
-  if (!store.is_active) return "suspended";
-
   switch (store.subscription_status) {
-    case "trial":
-      if (store.trial_ends_at && new Date(store.trial_ends_at) < new Date()) return "trial-ended";
-      return null;
-    case "active":
-      return null;
     case "past_due":
       return "past-due";
     case "canceled":
       return "canceled";
     case "suspended":
       return "suspended";
+    case "trial":
+      if (store.trial_ends_at && new Date(store.trial_ends_at) < new Date()) {
+        return "trial-ended";
+      }
+      if (!store.is_active) return "suspended";
+      return null;
+    case "active":
+      if (!store.is_active) return "suspended";
+      return null;
     default:
+      if (!store.is_active) return "suspended";
       return "suspended";
   }
 }

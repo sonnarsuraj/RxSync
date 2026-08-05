@@ -1,6 +1,7 @@
 import { getTranslations } from "next-intl/server";
 import { PageIntro } from "@/components/page-intro";
 import { createClient } from "@/lib/supabase/server";
+import { getCurrentProfile } from "@/lib/auth/get-profile";
 import { LedgerClient } from "./client";
 
 export default async function LedgerPage(props: {
@@ -29,30 +30,38 @@ export default async function LedgerPage(props: {
   }
 
   const t = await getTranslations("Reports");
+  const profile = await getCurrentProfile();
   const supabase = await createClient();
+
+  let customerLedgerQuery = supabase
+    .from("customer_credit_transactions")
+    .select("id, type, amount, note, created_at, customer_id, customers(name)")
+    .gte("created_at", startDate.toISOString())
+    .lte("created_at", endDate.toISOString())
+    .order("created_at", { ascending: false });
+
+  let supplierLedgerQuery = supabase
+    .from("supplier_payable_transactions")
+    .select("id, type, amount, note, created_at, supplier_id, suppliers(name)")
+    .gte("created_at", startDate.toISOString())
+    .lte("created_at", endDate.toISOString())
+    .order("created_at", { ascending: false });
+
+  if (profile?.store_id) {
+    customerLedgerQuery = customerLedgerQuery.eq("store_id", profile.store_id);
+    supplierLedgerQuery = supplierLedgerQuery.eq("store_id", profile.store_id);
+  }
 
   const [
     { data: customerLedger },
     { data: supplierLedger },
   ] = await Promise.all([
-    supabase
-      .from("customer_credit_transactions")
-      .select("id, type, amount, note, created_at, customer_id, customers(name)")
-      .gte("created_at", startDate.toISOString())
-      .lte("created_at", endDate.toISOString())
-      .order("created_at", { ascending: false })
-      .returns<
-        { id: number; type: string; amount: number; note: string | null; created_at: string; customer_id: number; customers: { name: string } | null }[]
-      >(),
-    supabase
-      .from("supplier_payable_transactions")
-      .select("id, type, amount, note, created_at, supplier_id, suppliers(name)")
-      .gte("created_at", startDate.toISOString())
-      .lte("created_at", endDate.toISOString())
-      .order("created_at", { ascending: false })
-      .returns<
-        { id: number; type: string; amount: number; note: string | null; created_at: string; supplier_id: number; suppliers: { name: string } | null }[]
-      >(),
+    customerLedgerQuery.returns<
+      { id: number; type: string; amount: number; note: string | null; created_at: string; customer_id: number; customers: { name: string } | null }[]
+    >(),
+    supplierLedgerQuery.returns<
+      { id: number; type: string; amount: number; note: string | null; created_at: string; supplier_id: number; suppliers: { name: string } | null }[]
+    >(),
   ]);
 
   const partyLedger = (customerLedger ?? []).map((row) => ({

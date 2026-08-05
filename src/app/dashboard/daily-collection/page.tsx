@@ -1,5 +1,6 @@
 import { PageIntro } from "@/components/page-intro";
 import { createClient } from "@/lib/supabase/server";
+import { getCurrentProfile } from "@/lib/auth/get-profile";
 import { DailyCollectionClient } from "./client";
 
 export default async function DailyCollectionPage(props: {
@@ -30,34 +31,54 @@ export default async function DailyCollectionPage(props: {
   const startDateISO = startDate.toISOString();
   const endDateISO = endDate.toISOString();
 
+  const profile = await getCurrentProfile();
   const supabase = await createClient();
 
+  let salesQuery = supabase
+    .from("sales")
+    .select("id, sale_number, sale_date, total, payment_mode, customer_id, customers(name, phone)")
+    .eq("status", "completed")
+    .gte("sale_date", startDateISO)
+    .lte("sale_date", endDateISO)
+    .order("sale_date", { ascending: false });
+
+  let customerPaymentsQuery = supabase
+    .from("customer_credit_transactions")
+    .select("id, amount, note, created_at, customer_id, customers(name, phone)")
+    .eq("type", "payment")
+    .gte("created_at", startDateISO)
+    .lte("created_at", endDateISO)
+    .order("created_at", { ascending: false });
+
+  let supplierPaymentsQuery = supabase
+    .from("supplier_payable_transactions")
+    .select("id, amount, note, created_at, supplier_id, suppliers(name, phone)")
+    .eq("type", "payment")
+    .gte("created_at", startDateISO)
+    .lte("created_at", endDateISO)
+    .order("created_at", { ascending: false });
+
+  if (profile?.store_id) {
+    salesQuery = salesQuery.eq("store_id", profile.store_id);
+    customerPaymentsQuery = customerPaymentsQuery.eq("store_id", profile.store_id);
+    supplierPaymentsQuery = supplierPaymentsQuery.eq("store_id", profile.store_id);
+  }
+
   const [{ data: sales }, { data: customerPayments }, { data: supplierPayments }] = await Promise.all([
-    supabase
-      .from("sales")
-      .select("id, sale_number, sale_date, total, payment_mode, customer_id, customers(name, phone)")
-      .eq("status", "completed")
-      .gte("sale_date", startDateISO)
-      .lte("sale_date", endDateISO)
-      .order("sale_date", { ascending: false })
-      .returns<
-        {
-          id: number;
-          sale_number: string;
-          sale_date: string;
-          total: number;
-          payment_mode: string;
-          customer_id: number | null;
-          customers: { name: string; phone: string | null } | null;
-        }[]
-      >(),
-    supabase
-      .from("customer_credit_transactions")
-      .select("id, amount, note, created_at, customer_id, customers(name, phone)")
-      .eq("type", "payment")
-      .gte("created_at", startDateISO)
-      .lte("created_at", endDateISO)
-      .order("created_at", { ascending: false })
+    salesQuery.returns<
+      {
+        id: number;
+        sale_number: string;
+        sale_date: string;
+        total: number;
+        payment_mode: string;
+        customer_id: number | null;
+        customers: { name: string; phone: string | null } | null;
+      }[]
+    >(),
+    customerPaymentsQuery,
+    supplierPaymentsQuery,
+  ]);
       .returns<
         { id: number; amount: number; note: string | null; created_at: string; customer_id: number; customers: { name: string; phone: string | null } | null }[]
       >(),

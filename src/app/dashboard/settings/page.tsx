@@ -2,10 +2,12 @@ import { redirect } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import { createClient } from "@/lib/supabase/server";
 import { getCurrentProfile } from "@/lib/auth/get-profile";
+import { getSubscriptionDisplay } from "@/lib/subscription-status";
 import { ProfileForm } from "./profile-form";
 import { PasswordForm } from "./password-form";
 import { StoreForm } from "./store-form";
 import { PreferencesForm } from "./preferences-form";
+import { SubscriptionCard } from "./subscription-card";
 
 export default async function SettingsPage() {
   const t = await getTranslations("Settings");
@@ -39,11 +41,22 @@ export default async function SettingsPage() {
     store = data;
   }
 
+  let subscription: ReturnType<typeof getSubscriptionDisplay> | null = null;
+  if (profile.store_id) {
+    const { data } = await supabase
+      .from("stores")
+      .select("subscription_status, plan, trial_ends_at, created_at")
+      .eq("id", profile.store_id)
+      .single();
+    if (data) subscription = getSubscriptionDisplay(data);
+  }
+
   return (
     <div className="mx-auto flex w-full max-w-3xl flex-col gap-3.5">
       <h1 className="sr-only">{t("title")}</h1>
       <p className="text-sm text-muted-foreground">{t("subtitle")}</p>
 
+      {subscription ? <SubscriptionCard subscription={subscription} /> : null}
       <ProfileForm fullName={profile.full_name} phone={profile.phone} email={user?.email ?? ""} />
       <PasswordForm />
       {store ? <StoreForm store={store} /> : null}

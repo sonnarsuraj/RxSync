@@ -41,6 +41,10 @@ export default async function InventoryPage({
     .eq("is_active", true)
     .order("name");
 
+  if (profile?.store_id) {
+    query = query.eq("store_id", profile.store_id);
+  }
+
   if (q) {
     query = query.ilike("name", `%${q}%`);
   }

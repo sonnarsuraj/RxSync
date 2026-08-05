@@ -634,6 +634,15 @@ Fixed properly, not patched around the one symptom:
   both `is_active` states including the fail-closed unknown-value case; then cross-
   checked all four real stores in the live DB to confirm none of them regressed.
 
+**Fix status evaluation precedence & Past Due redirection (same day):**
+Suraj reported that a store with `subscription_status = 'past_due'` displayed "This account is suspended" on user login instead of the "Payment past due" screen.
+- Root cause 1: `getAccountAccessBlock()` evaluated `if (!store.is_active) return "suspended"` *before* checking `subscription_status`. When `is_active` was `false`, `subscription_status` was ignored and generic `"suspended"` was returned.
+- Root cause 2: `edit-store-dialog.tsx` automatically set `is_active = false` when status was set to `past_due` or `canceled`, compounding the issue.
+- Fix: `getAccountAccessBlock()` now checks explicit `subscription_status` cases (`past_due` → `"past-due"`, `canceled` → `"canceled"`, `suspended` → `"suspended"`) FIRST. `is_active = false` is enforced as a fallback for `active`/`trial` stores. Users logging into a `past_due` store now properly get redirected to `/account-suspended?reason=past-due` (showing the "Payment past due" screen).
+- Added `getStatusDotClass` helper in `src/app/admin/store-list-client.tsx` so the admin Stores table and detail sheet render an amber dot for `Past Due`, red for `Suspended`/`Canceled`/`Expired`, and green for `Active`/`Trial`.
+- **UserNav & SubscriptionCard display hardening** (`src/lib/subscription-status.ts`, `src/components/user-nav.tsx`, `src/app/dashboard/settings/subscription-card.tsx`): added `statusLabel` to `SubscriptionDisplay` so non-trial statuses display their exact formatted label ("Past Due", "Canceled", "Suspended") with matching color styling (`text-warning`/`text-destructive`), closing a gap where non-trial stores previously claimed to be "Active" in the header dropdown and settings card.
+- **Platform-Admin Impersonation Read-Scoping Sweep — DONE (same day)**: Swept all 10 dashboard pages (`dashboard/page.tsx`, `customers/page.tsx`, `suppliers/page.tsx`, `inventory/page.tsx`, `purchases/page.tsx`, `gross-profit/page.tsx`, `daily-collection/page.tsx`, `outstanding/page.tsx`, `ledger/page.tsx`, `reports/page.tsx`) to add explicit `.eq("store_id", profile.store_id)` filters to every Supabase query. Previously, because `platform_admin` bypasses Supabase RLS, an admin impersonating a pharmacy store saw data from ALL stores combined on these pages. Now, every query is strictly scoped to `profile.store_id`, guaranteeing full isolation during impersonation support sessions.
+
 **Still open before the public launch is actually promoted** (see SPECS.md for the full
 readiness assessment): payment gateway integration + real plan enforcement (currently
 "contact us" is the only path past trial expiry), Supabase upgraded off free tier for
@@ -641,8 +650,7 @@ real backups, error monitoring (Sentry or equivalent), signup rate-limiting beyo
 honeypot, and filling in the legal pages' placeholder company details.
 
 **Open/deferred** (full list: SPECS.md §6): GST invoice PDF export, prescription image
-upload to Storage, offline PWA, multi-branch, impersonation read-scoping sweep (~14
-dashboard pages need an explicit `store_id` filter — see above) — none started.
+upload to Storage, offline PWA, multi-branch — none started.
 
 ## Full Project Structure
 Tracked files only (`git ls-files`), excluding `node_modules/`, `public/`,

@@ -60,7 +60,7 @@ export default function RefundPolicyPage() {
         <h2 className="font-heading text-base font-semibold">5. Contact</h2>
         <p>
           Billing questions or refund requests:{" "}
-          <a href="mailto:accounts@ikf.co.in" className="underline underline-offset-2">accounts@ikf.co.in</a>
+          <a href="mailto:sonnarsuraj7@gmail.com" className="underline underline-offset-2">sonnarsuraj7@gmail.com</a>
         </p>
       </section>
     </div>

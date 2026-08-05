@@ -17,6 +17,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { getCurrentProfile } from "@/lib/auth/get-profile";
 import { createClient } from "@/lib/supabase/server";
 import { formatCurrency, formatOptionalText } from "@/lib/utils";
 
@@ -27,11 +28,16 @@ export default async function CustomersPage({
 }) {
   const { q } = await searchParams;
   const t = await getTranslations("Customers");
+  const profile = await getCurrentProfile();
   const supabase = await createClient();
   let query = supabase
     .from("customers")
     .select("id, name, phone, credit_balance")
     .order("name");
+
+  if (profile?.store_id) {
+    query = query.eq("store_id", profile.store_id);
+  }
 
   if (q) {
     query = query.ilike("name", `%${q}%`);

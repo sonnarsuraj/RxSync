@@ -16,7 +16,12 @@
     "settings": "Settings",
     "language": "Language",
     "collapse": "Collapse",
-    "expand": "Expand"
+    "expand": "Expand",
+    "trialEndsToday": "Trial ends today",
+    "trialDaysLeft": "{count, plural, one {# day left in trial} other {# days left in trial}}",
+    "trialDayOf": "Day {day} of 14",
+    "trialEndsOn": "ends {date}",
+    "planActive": "{plan} plan · Active"
   },
   "Auth": {
     "loginTitle": "Sign in to RxSync",
@@ -567,6 +572,15 @@
   "Settings": {
     "title": "Settings",
     "subtitle": "Manage your profile, security, and preferences.",
+    "subscriptionTitle": "Subscription",
+    "subscriptionTrialDescription": "You're on a free trial.",
+    "subscriptionActiveDescription": "Your store's plan and billing status.",
+    "subscriptionEndsToday": "Your trial ends today",
+    "subscriptionDaysRemaining": "{count, plural, one {# day left in your trial} other {# days left in your trial}}",
+    "subscriptionTrialProgress": "Day {day} of 14",
+    "subscriptionEndsOn": "ends {date}",
+    "subscriptionContactButton": "Contact us to upgrade",
+    "subscriptionMemberSince": "{days, plural, one {Store active for # day} other {Store active for # days}}",
     "profileTitle": "Profile",
     "profileDescription": "Your name and contact details.",
     "fullName": "Full name",

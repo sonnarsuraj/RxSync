@@ -61,12 +61,20 @@ export type AdminStore = {
   trial_ends_at: string | null;
 };
 
-function trialCountdownLabel(store: Pick<AdminStore, "subscription_status" | "trial_ends_at">): string | null {
-  if (store.subscription_status !== "trial" || !store.trial_ends_at) return null;
-  const msLeft = new Date(store.trial_ends_at).getTime() - Date.now();
-  if (msLeft <= 0) return "trial expired";
-  const daysLeft = Math.ceil(msLeft / (1000 * 60 * 60 * 24));
-  return `${daysLeft}d left`;
+function getStatusDotClass(store: Pick<AdminStore, "subscription_status" | "is_active" | "trial_ends_at">): string {
+  if (!store.is_active || store.subscription_status === "suspended" || store.subscription_status === "canceled") {
+    return "bg-destructive";
+  }
+  if (store.subscription_status === "past_due") {
+    return "bg-amber-500";
+  }
+  if (store.subscription_status === "trial") {
+    if (store.trial_ends_at && new Date(store.trial_ends_at) < new Date()) {
+      return "bg-destructive";
+    }
+    return "bg-success";
+  }
+  return "bg-success";
 }
 
 export function StoreListClient({ initialStores }: { initialStores: AdminStore[] }) {
@@ -264,9 +272,7 @@ export function StoreListClient({ initialStores }: { initialStores: AdminStore[]
                   <TableCell>
                     <div className="flex items-center gap-2">
                       <div
-                        className={`h-2.5 w-2.5 rounded-full ${
-                          store.is_active ? "bg-success" : "bg-destructive"
-                        }`}
+                        className={`h-2.5 w-2.5 rounded-full ${getStatusDotClass(store)}`}
                       />
                       <span className="capitalize text-muted-foreground">
                         {store.subscription_status.replace(/_/g, " ")}
@@ -348,10 +354,10 @@ export function StoreListClient({ initialStores }: { initialStores: AdminStore[]
                       </div>
                       <div className="flex items-center gap-2 mt-1">
                         <span className="relative flex h-2.5 w-2.5">
-                          {selectedStore.is_active && (
+                          {selectedStore.is_active && selectedStore.subscription_status === "active" && (
                             <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-success opacity-75"></span>
                           )}
-                          <span className={`relative inline-flex rounded-full h-2.5 w-2.5 ${selectedStore.is_active ? "bg-success" : "bg-destructive"}`}></span>
+                          <span className={`relative inline-flex rounded-full h-2.5 w-2.5 ${getStatusDotClass(selectedStore)}`}></span>
                         </span>
                         <span className="capitalize text-sm font-semibold text-foreground">
                           {selectedStore.subscription_status.replace(/_/g, " ")}

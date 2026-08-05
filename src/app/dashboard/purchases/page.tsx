@@ -24,20 +24,25 @@ export default async function PurchasesPage() {
   const canEdit = profile ? canEditInventory(profile.role) : false;
 
   const supabase = await createClient();
-  const { data: purchases } = await supabase
+  let query = supabase
     .from("purchases")
     .select("id, purchase_date, invoice_number, total, supplier_id, suppliers(name)")
-    .order("purchase_date", { ascending: false })
-    .returns<
-      {
-        id: number;
-        purchase_date: string;
-        invoice_number: string | null;
-        total: number;
-        supplier_id: string | null;
-        suppliers: { name: string } | null;
-      }[]
-    >();
+    .order("purchase_date", { ascending: false });
+
+  if (profile?.store_id) {
+    query = query.eq("store_id", profile.store_id);
+  }
+
+  const { data: purchases } = await query.returns<
+    {
+      id: number;
+      purchase_date: string;
+      invoice_number: string | null;
+      total: number;
+      supplier_id: string | null;
+      suppliers: { name: string } | null;
+    }[]
+  >();
 
   const totalPurchases = purchases?.length ?? 0;
   const totalSpend = purchases?.reduce((sum, purchase) => sum + purchase.total, 0) ?? 0;

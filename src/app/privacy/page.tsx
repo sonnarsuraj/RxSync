@@ -94,7 +94,7 @@ export default function PrivacyPage() {
         <h2 className="font-heading text-base font-semibold">9. Contact</h2>
         <p>
           Privacy questions or data requests:{" "}
-          <a href="mailto:accounts@ikf.co.in" className="underline underline-offset-2">accounts@ikf.co.in</a>
+          <a href="mailto:sonnarsuraj7@gmail.com" className="underline underline-offset-2">sonnarsuraj7@gmail.com</a>
         </p>
       </section>
     </div>

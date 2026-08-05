@@ -25,12 +25,21 @@ export default async function DashboardLayout({
     redirect("/admin");
   }
 
+  // Individual staff member profile deactivation check
+  if (!profile.is_active && !isImpersonating) {
+    redirect(accessBlockRedirectPath("suspended"));
+  }
+
   const supabase = await createClient();
   const { data: store } = await supabase
     .from("stores")
     .select("name, is_active, subscription_status, trial_ends_at")
     .eq("id", profile.store_id)
     .single();
+
+  if (!store && !isImpersonating) {
+    redirect(accessBlockRedirectPath("suspended"));
+  }
 
   // An impersonating platform admin needs to be able to look at any store
   // regardless of its own trial/subscription state (support access) — only

@@ -1,6 +1,7 @@
 import { getTranslations } from "next-intl/server";
 import { PageIntro } from "@/components/page-intro";
 import { createClient } from "@/lib/supabase/server";
+import { getCurrentProfile } from "@/lib/auth/get-profile";
 import { ReportsClient } from "./reports-client";
 
 export default async function ReportsPage(props: {
@@ -34,7 +35,29 @@ export default async function ReportsPage(props: {
   const endDateStr = endDateISO.slice(0, 10);
 
   const t = await getTranslations("Reports");
+  const profile = await getCurrentProfile();
   const supabase = await createClient();
+  const storeId = profile?.store_id;
+
+  let lowStockQuery = supabase.from("v_low_stock").select("medicine_id, name, unit_label, reorder_level, total_quantity_on_hand").order("total_quantity_on_hand");
+  let expiringQuery = supabase.from("v_expiring_batches").select("batch_id, medicine_name, batch_no, expiry_date, quantity_on_hand, days_to_expiry").lte("days_to_expiry", 90).order("days_to_expiry");
+  let recentSalesQuery = supabase.from("sales").select("id, sale_number, sale_date, total, payment_mode, customers(name)").eq("status", "completed").gte("sale_date", startDateISO).lte("sale_date", endDateISO).order("sale_date", { ascending: false });
+  let saleItemsBreakdownQuery = supabase.from("sale_items").select("quantity, unit_price, discount_percent, gst_percent, sales!inner(sale_date, status, customers(area)), medicines(name, company), medicine_batches(purchase_price)").eq("sales.status", "completed").gte("sales.sale_date", startDateISO).lte("sales.sale_date", endDateISO);
+  let purchasesInRangeQuery = supabase.from("purchases").select("total, purchase_date, suppliers(name)").gte("purchase_date", startDateStr).lte("purchase_date", endDateStr);
+  let saleReturnsQuery = supabase.from("sale_returns").select("id, return_number, return_date, total_refund, reason, sales(id, sale_number)").gte("return_date", startDateISO).lte("return_date", endDateISO).order("return_date", { ascending: false });
+  let purchaseReturnsQuery = supabase.from("purchase_returns").select("id, return_number, return_date, total_credit, reason, purchases(id, invoice_number)").gte("return_date", startDateISO).lte("return_date", endDateISO).order("return_date", { ascending: false });
+  let stockAdjustmentsQuery = supabase.from("stock_adjustments").select("id, quantity_delta, reason, note, created_at, medicines(name)").gte("created_at", startDateISO).lte("created_at", endDateISO).order("created_at", { ascending: false });
+
+  if (storeId) {
+    lowStockQuery = lowStockQuery.eq("store_id", storeId);
+    expiringQuery = expiringQuery.eq("store_id", storeId);
+    recentSalesQuery = recentSalesQuery.eq("store_id", storeId);
+    saleItemsBreakdownQuery = saleItemsBreakdownQuery.eq("sales.store_id", storeId);
+    purchasesInRangeQuery = purchasesInRangeQuery.eq("store_id", storeId);
+    saleReturnsQuery = saleReturnsQuery.eq("store_id", storeId);
+    purchaseReturnsQuery = purchaseReturnsQuery.eq("store_id", storeId);
+    stockAdjustmentsQuery = stockAdjustmentsQuery.eq("store_id", storeId);
+  }
 
   const [
     { data: lowStock },
@@ -46,76 +69,30 @@ export default async function ReportsPage(props: {
     { data: purchaseReturns },
     { data: stockAdjustments },
   ] = await Promise.all([
-    supabase
-      .from("v_low_stock")
-      .select("medicine_id, name, unit_label, reorder_level, total_quantity_on_hand")
-      .order("total_quantity_on_hand"),
-    supabase
-      .from("v_expiring_batches")
-      .select("batch_id, medicine_name, batch_no, expiry_date, quantity_on_hand, days_to_expiry")
-      .lte("days_to_expiry", 90)
-      .order("days_to_expiry"),
-    supabase
-      .from("sales")
-      .select("id, sale_number, sale_date, total, payment_mode, customers(name)")
-      .eq("status", "completed")
-      .gte("sale_date", startDateISO)
-      .lte("sale_date", endDateISO)
-      .order("sale_date", { ascending: false }),
-    // Product/Company/Area breakdown + Gross Profit basis, one query.
-    supabase
-      .from("sale_items")
-      .select(
-        "quantity, unit_price, discount_percent, gst_percent, sales!inner(sale_date, status, customers(area)), medicines(name, company), medicine_batches(purchase_price)",
-      )
-      .eq("sales.status", "completed")
-      .gte("sales.sale_date", startDateISO)
-      .lte("sales.sale_date", endDateISO)
-      .returns<
-        {
-          quantity: number;
-          unit_price: number;
-          discount_percent: number;
-          gst_percent: number;
-          sales: { sale_date: string; status: string; customers: { area: string | null } | null };
-          medicines: { name: string; company: string | null } | null;
-          medicine_batches: { purchase_price: number } | null;
-        }[]
-      >(),
-    supabase
-      .from("purchases")
-      .select("total, purchase_date, suppliers(name)")
-      .gte("purchase_date", startDateStr)
-      .lte("purchase_date", endDateStr)
-      .returns<{ total: number; purchase_date: string; suppliers: { name: string } | null }[]>(),
-
-    supabase
-      .from("sale_returns")
-      .select("id, return_number, return_date, total_refund, reason, sales(id, sale_number)")
-      .gte("return_date", startDateISO)
-      .lte("return_date", endDateISO)
-      .order("return_date", { ascending: false })
-      .returns<
-        { id: number; return_number: string; return_date: string; total_refund: number; reason: string | null; sales: { id: number; sale_number: string } | null }[]
-      >(),
-    supabase
-      .from("purchase_returns")
-      .select("id, return_number, return_date, total_credit, reason, purchases(id, invoice_number)")
-      .gte("return_date", startDateISO)
-      .lte("return_date", endDateISO)
-      .order("return_date", { ascending: false })
-      .returns<
-        { id: number; return_number: string; return_date: string; total_credit: number; reason: string | null; purchases: { id: number; invoice_number: string | null } | null }[]
-      >(),
-    supabase
-      .from("stock_adjustments")
-      .select("id, quantity_delta, reason, note, created_at, medicines(name)")
-      .gte("created_at", startDateISO)
-      .lte("created_at", endDateISO)
-      .order("created_at", { ascending: false })
-      .returns<
-        { id: number; quantity_delta: number; reason: string; note: string | null; created_at: string; medicines: { name: string } | null }[]
-      >(),
+    lowStockQuery,
+    expiringQuery,
+    recentSalesQuery,
+    saleItemsBreakdownQuery.returns<
+      {
+        quantity: number;
+        unit_price: number;
+        discount_percent: number;
+        gst_percent: number;
+        sales: { sale_date: string; status: string; customers: { area: string | null } | null };
+        medicines: { name: string; company: string | null } | null;
+        medicine_batches: { purchase_price: number } | null;
+      }[]
+    >(),
+    purchasesInRangeQuery.returns<{ total: number; purchase_date: string; suppliers: { name: string } | null }[]>(),
+    saleReturnsQuery.returns<
+      { id: number; return_number: string; return_date: string; total_refund: number; reason: string | null; sales: { id: number; sale_number: string } | null }[]
+    >(),
+    purchaseReturnsQuery.returns<
+      { id: number; return_number: string; return_date: string; total_credit: number; reason: string | null; purchases: { id: number; invoice_number: string | null } | null }[]
+    >(),
+    stockAdjustmentsQuery.returns<
+      { id: number; quantity_delta: number; reason: string; note: string | null; created_at: string; medicines: { name: string } | null }[]
+    >(),
   ]);
 
   // Last-purchased supplier per low-stock medicine, so the Low Stock tab can
@@ -123,10 +100,16 @@ export default async function ReportsPage(props: {
   const lowStockMedicineIds = (lowStock ?? []).map((row) => row.medicine_id);
   const lastSupplierByMedicine = new Map<number, { supplierId: number; supplierName: string }>();
   if (lowStockMedicineIds.length > 0) {
-    const { data: recentPurchaseItems } = await supabase
+    let recentPurchaseItemsQuery = supabase
       .from("purchase_items")
       .select("medicine_id, purchases!inner(purchase_date, supplier_id, suppliers(name))")
-      .in("medicine_id", lowStockMedicineIds)
+      .in("medicine_id", lowStockMedicineIds);
+
+    if (storeId) {
+      recentPurchaseItemsQuery = recentPurchaseItemsQuery.eq("purchases.store_id", storeId);
+    }
+
+    const { data: recentPurchaseItems } = await recentPurchaseItemsQuery
       .returns<
         { medicine_id: number; purchases: { purchase_date: string; supplier_id: number; suppliers: { name: string } | null } }[]
       >();

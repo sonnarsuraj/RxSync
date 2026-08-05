@@ -1,6 +1,7 @@
 import { getTranslations } from "next-intl/server";
 import { PageIntro } from "@/components/page-intro";
 import { createClient } from "@/lib/supabase/server";
+import { getCurrentProfile } from "@/lib/auth/get-profile";
 import { GrossProfitClient } from "./client";
 
 export default async function GrossProfitPage(props: {
@@ -29,16 +30,23 @@ export default async function GrossProfitPage(props: {
   }
 
   const t = await getTranslations("Reports");
+  const profile = await getCurrentProfile();
   const supabase = await createClient();
 
-  const { data: saleItemsBreakdown } = await supabase
+  let query = supabase
     .from("sale_items")
     .select(
       "sale_id, quantity, unit_price, discount_percent, gst_percent, sales!inner(sale_number, sale_date, status, customers(area)), medicines(name, company), medicine_batches(purchase_price)",
     )
     .eq("sales.status", "completed")
     .gte("sales.sale_date", startDate.toISOString())
-    .lte("sales.sale_date", endDate.toISOString())
+    .lte("sales.sale_date", endDate.toISOString());
+
+  if (profile?.store_id) {
+    query = query.eq("sales.store_id", profile.store_id);
+  }
+
+  const { data: saleItemsBreakdown } = await query
     .returns<
       {
         sale_id: number;

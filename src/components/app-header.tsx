@@ -1,6 +1,8 @@
 import { UserNav } from "@/components/user-nav";
 import { HeaderTitle } from "@/components/header-title";
 import { getCurrentProfile } from "@/lib/auth/get-profile";
+import { createClient } from "@/lib/supabase/server";
+import { getSubscriptionDisplay, type SubscriptionDisplay } from "@/lib/subscription-status";
 
 export async function AppHeader({ subtitle }: { subtitle?: string } = {}) {
   const profile = await getCurrentProfile();
@@ -10,13 +12,24 @@ export async function AppHeader({ subtitle }: { subtitle?: string } = {}) {
     month: "short",
   });
 
+  let subscription: SubscriptionDisplay | null = null;
+  if (profile?.store_id) {
+    const supabase = await createClient();
+    const { data: store } = await supabase
+      .from("stores")
+      .select("subscription_status, plan, trial_ends_at, created_at")
+      .eq("id", profile.store_id)
+      .single();
+    if (store) subscription = getSubscriptionDisplay(store);
+  }
+
   return (
     <header className="flex h-14 shrink-0 items-center gap-3 border-b border-border bg-background px-4 sm:px-5 sticky top-0 z-30">
       <h1 className="truncate font-heading text-lg font-bold sm:text-[19px]">
         {subtitle ?? <HeaderTitle />}
       </h1>
       <span className="ml-auto hidden shrink-0 text-xs text-muted-foreground sm:inline">{today}</span>
-      {profile && <UserNav profile={profile} />}
+      {profile && <UserNav profile={profile} subscription={subscription} />}
     </header>
   );
 }
