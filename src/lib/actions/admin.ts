@@ -35,32 +35,32 @@ export async function getStoreUsageMetrics(storeId: string) {
   if (!profile || profile.role !== "platform_admin") {
     throw new Error("Unauthorized");
   }
-  
-  const supabase = await createClient();
-  
+
+  const { createAdminClient } = await import("@/lib/supabase/admin");
+  const admin = createAdminClient();
+
   // 1. Sales in last 7 days
   const sevenDaysAgo = new Date();
   sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 7);
-  
-  const { count: salesCount } = await supabase
+
+  const { count: salesCount } = await admin
     .from("sales")
     .select("id", { count: "exact", head: true })
     .eq("store_id", storeId)
     .gte("sale_date", sevenDaysAgo.toISOString());
-    
+
   // 2. Total medicines
-  const { count: medicinesCount } = await supabase
+  const { count: medicinesCount } = await admin
     .from("medicines")
     .select("id", { count: "exact", head: true })
     .eq("store_id", storeId);
-    
-  // 3. Last login of owner (we can just check last_sign_in_at if available, or just mock it since profiles doesn't track logins currently without auth table)
-  // For now, let's fetch total customers
-  const { count: customersCount } = await supabase
+
+  // 3. Total customers
+  const { count: customersCount } = await admin
     .from("customers")
     .select("id", { count: "exact", head: true })
     .eq("store_id", storeId);
-    
+
   return {
     salesLast7Days: salesCount || 0,
     totalMedicines: medicinesCount || 0,

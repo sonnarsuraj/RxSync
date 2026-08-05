@@ -36,7 +36,7 @@ export default async function GrossProfitPage(props: {
   let query = supabase
     .from("sale_items")
     .select(
-      "sale_id, quantity, unit_price, discount_percent, gst_percent, sales!inner(sale_number, sale_date, status, customers(area)), medicines(name, company), medicine_batches(purchase_price)",
+      "sale_id, quantity, free_quantity, unit_price, discount_percent, gst_percent, sales!inner(sale_number, sale_date, status, customers(area)), medicines(name, company), medicine_batches(purchase_price)",
     )
     .eq("sales.status", "completed")
     .gte("sales.sale_date", startDate.toISOString())

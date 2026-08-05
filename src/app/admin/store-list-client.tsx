@@ -148,7 +148,12 @@ export function StoreListClient({ initialStores }: { initialStores: AdminStore[]
 
   useEffect(() => {
     if (selectedStore) {
-      getStoreUsageMetrics(selectedStore.id).then(setMetrics).catch(console.error);
+      getStoreUsageMetrics(selectedStore.id)
+        .then(setMetrics)
+        .catch((err) => {
+          console.error("Failed to load store metrics:", err);
+          setMetrics({ salesLast7Days: 0, totalMedicines: 0, totalCustomers: 0 });
+        });
     }
   }, [selectedStore]);
 
