@@ -86,36 +86,38 @@ export function BatchesDialog({
             <Skeleton className="h-8 w-full" />
           </div>
         ) : batches && batches.length > 0 ? (
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>{t("batchNo")}</TableHead>
-                <TableHead>{t("expiryDate")}</TableHead>
-                <TableHead>{t("quantity")}</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {batches.map((batch) => {
-                const expiry = new Date(batch.expiry_date);
-                const isExpired = expiry < today;
-                const isExpiringSoon = !isExpired && expiry <= in30Days;
-                return (
-                  <TableRow key={batch.id}>
-                    <TableCell>{batch.batch_no}</TableCell>
-                    <TableCell>
-                      {expiry.toLocaleDateString()}{" "}
-                      {isExpired ? (
-                        <Badge variant="destructive">{t("expired")}</Badge>
-                      ) : isExpiringSoon ? (
-                        <Badge variant="secondary">{t("expiringSoon")}</Badge>
-                      ) : null}
-                    </TableCell>
-                    <TableCell>{batch.quantity_on_hand}</TableCell>
-                  </TableRow>
-                );
-              })}
-            </TableBody>
-          </Table>
+          <div className="overflow-x-auto rounded-lg border border-border">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>{t("batchNo")}</TableHead>
+                  <TableHead>{t("expiryDate")}</TableHead>
+                  <TableHead>{t("quantity")}</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {batches.map((batch) => {
+                  const expiry = new Date(batch.expiry_date);
+                  const isExpired = expiry < today;
+                  const isExpiringSoon = !isExpired && expiry <= in30Days;
+                  return (
+                    <TableRow key={batch.id}>
+                      <TableCell>{batch.batch_no}</TableCell>
+                      <TableCell>
+                        {expiry.toLocaleDateString()}{" "}
+                        {isExpired ? (
+                          <Badge variant="destructive">{t("expired")}</Badge>
+                        ) : isExpiringSoon ? (
+                          <Badge variant="secondary">{t("expiringSoon")}</Badge>
+                        ) : null}
+                      </TableCell>
+                      <TableCell>{batch.quantity_on_hand}</TableCell>
+                    </TableRow>
+                  );
+                })}
+              </TableBody>
+            </Table>
+          </div>
         ) : (
           <p className="text-sm text-muted-foreground">{t("noBatchesYet")}</p>
         )}

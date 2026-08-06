@@ -334,7 +334,7 @@ export function NewPurchaseForm({
           </div>
         </div>
 
-        <div className="flex items-center gap-3 rounded-lg border border-border bg-muted/40 px-3 py-2">
+        <div className="flex flex-wrap items-center gap-2 sm:gap-3 rounded-lg border border-border bg-muted/40 px-3 py-2.5">
           <Switch id="isGstInclusive" checked={isGstInclusive} onCheckedChange={setIsGstInclusive} />
           <Label htmlFor="isGstInclusive" className="cursor-pointer text-sm font-medium">
             {t("pricesIncludeGst")}

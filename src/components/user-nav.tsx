@@ -142,15 +142,19 @@ export function UserNav({ profile, subscription }: UserNavProps) {
             <span>{t("settings")}</span>
           </DropdownMenuItem>
 
-          <DropdownMenuItem onClick={() => setFeedbackOpen(true)}>
-            <MessageSquarePlus className="mr-2 h-4 w-4" />
-            <span>{t("sendFeedback")}</span>
-          </DropdownMenuItem>
+          {profile.store_id ? (
+            <>
+              <DropdownMenuItem onClick={() => setFeedbackOpen(true)}>
+                <MessageSquarePlus className="mr-2 h-4 w-4" />
+                <span>{t("sendFeedback")}</span>
+              </DropdownMenuItem>
 
-          <DropdownMenuItem onClick={handleMyFeedbackClick}>
-            <ListChecks className="mr-2 h-4 w-4" />
-            <span>{t("myFeedback")}</span>
-          </DropdownMenuItem>
+              <DropdownMenuItem onClick={handleMyFeedbackClick}>
+                <ListChecks className="mr-2 h-4 w-4" />
+                <span>{t("myFeedback")}</span>
+              </DropdownMenuItem>
+            </>
+          ) : null}
 
           <DropdownMenuSub>
             <DropdownMenuSubTrigger>
