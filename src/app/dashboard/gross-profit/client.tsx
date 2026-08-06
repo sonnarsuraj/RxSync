@@ -24,6 +24,7 @@ type ProfitDetailItem = {
   medicineName: string;
   company: string;
   quantity: number;
+  freeQuantity: number;
   revenue: number;
   cost: number;
   profit: number;
@@ -335,13 +336,14 @@ export function GrossProfitClient({
                   className="h-8 gap-2 text-xs"
                   onClick={() => {
                     const csvLines = [
-                      ["Invoice", "Date", "Medicine", "Brand/Company", "Quantity", "Revenue", "Cost", "Profit"],
+                      ["Invoice", "Date", "Medicine", "Brand/Company", "Quantity", "Free Quantity", "Revenue", "Cost", "Profit"],
                       ...selectedPeriodRow.items.map((i) => [
                         i.saleNumber,
                         new Date(i.saleDate).toLocaleString(),
                         i.medicineName,
                         i.company,
                         i.quantity,
+                        i.freeQuantity,
                         i.revenue.toFixed(2),
                         i.cost.toFixed(2),
                         i.profit.toFixed(2),
@@ -385,7 +387,12 @@ export function GrossProfitClient({
                         </TableCell>
                         <TableCell className="font-medium text-xs whitespace-nowrap">{item.medicineName}</TableCell>
                         <TableCell className="text-xs text-muted-foreground whitespace-nowrap">{item.company}</TableCell>
-                        <TableCell className="text-right text-xs">{item.quantity}</TableCell>
+                        <TableCell className="text-right text-xs">
+                          {item.quantity}
+                          {item.freeQuantity > 0 ? (
+                            <span className="ml-1 text-warning">+{item.freeQuantity} free</span>
+                          ) : null}
+                        </TableCell>
                         <TableCell className="text-right text-xs font-medium whitespace-nowrap">{formatCurrency(item.revenue)}</TableCell>
                         <TableCell className="text-right text-xs text-muted-foreground whitespace-nowrap">{formatCurrency(item.cost)}</TableCell>
                         <TableCell className={cn("text-right text-xs font-bold whitespace-nowrap", item.profit < 0 ? "text-destructive" : "text-emerald-600 dark:text-emerald-400")}>

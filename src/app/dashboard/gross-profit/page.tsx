@@ -72,6 +72,7 @@ export default async function GrossProfitPage(props: {
     medicineName: string;
     company: string;
     quantity: number;
+    freeQuantity: number;
     revenue: number;
     cost: number;
     profit: number;
@@ -126,6 +127,7 @@ export default async function GrossProfitPage(props: {
       medicineName: productName,
       company: companyName,
       quantity: item.quantity,
+      freeQuantity: item.free_quantity,
       revenue: lineInclusive,
       cost: costTaxable,
       profit: profit,

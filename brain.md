@@ -81,7 +81,16 @@ onboards store owners as tenants; shared Postgres schema, `store_id` + RLS isola
   margin every time staff gave a free item. Fixed by selecting `free_quantity` in both
   queries and changing cost to `(quantity + free_quantity) * purchase_price` in both places
   — no migration/backfill needed since Gross Profit is computed live from `sale_items` on
-  every read, not stored.
+  every read, not stored. **Confirmed live 2026-08-06** (Suraj reported a specific invoice,
+  INV-20260725-0001, showing a scary negative Gross Profit in production): verified directly
+  against prod DB — every line was a real "5 paid + 1 free" sale of Himalaya products at only
+  ~11% markup; giving away 1 unit in 6 (≈16.7%) costs more than an 11% markup earns on the
+  other 5, so the line-level loss is mathematically correct, not a bug — this fix is exactly
+  what makes it visible now (pre-fix, the same invoice would've shown a healthy fake profit).
+  Added a `+N free` indicator next to Qty in the Gross Profit Breakdown modal
+  (`gross-profit/client.tsx`) and to its CSV export, threading `freeQuantity` through
+  `ProfitDetailItem`, so a negative line is self-explanatory instead of looking like a bug —
+  this exact confusion is why it's there.
 - Only three GST slabs are valid for medical products (post 22-Sept-2025 rate card): 0% (nil/
   life-saving), 5% (standard medicines), 18% (supplements/equipment). `gstPercent` inputs are
   locked to a `<Select>` of exactly these three, not a free number — a free field previously
@@ -100,6 +109,21 @@ onboards store owners as tenants; shared Postgres schema, `store_id` + RLS isola
   the balance on the second edit. This only surfaces after 2+ edits or an edit-then-delete, so
   a single-pass test won't catch it — always test edit-edit-delete sequences for ledger-backed
   RPCs, not just create-once.
+- **Customer detail page ledger now shows a running balance — DONE 2026-08-06**: Suraj,
+  looking at a real customer's page in production, asked for a unified "what was billed,
+  what was received, what's owed after that" statement instead of two disconnected tables
+  (a Bills list and a separate Udhaar-history list with only a signed amount, no running
+  total). `src/app/dashboard/customers/[id]/page.tsx` now: (1) builds a `saleItemsMap`
+  once from the already-fetched `sales` query and reuses it for both the Bills table AND
+  to attach actual item names to each `sale_credit` ledger row (previously the ledger only
+  showed a generic note) — no extra DB query; (2) computes a running balance by sorting
+  `customer_credit_transactions` ascending to accumulate correctly, then looks up each
+  row's post-transaction balance for display in the existing newest-first order; (3) the
+  ledger table gained separate Billed/Received/Balance columns instead of one signed
+  Amount column. Live-verified the math against real data (not just logic review):
+  Kishor Mokashi (customer id 21) — summing every transaction chronologically landed on
+  exactly `-39760`, matching `customers.credit_balance` to the rupee. Pure read-side UI
+  change, no migration needed.
 - A `"use server"` file may only export async functions — a Zod schema (or any other
   runtime value) exported from `actions/*.ts` breaks the build. Shared validation schemas
   live in `lib/validators.ts` and get imported into the action file, not defined there.

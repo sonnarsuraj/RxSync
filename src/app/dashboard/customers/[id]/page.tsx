@@ -18,6 +18,15 @@ import { cn, formatCurrency, formatDateTime, formatOptionalText } from "@/lib/ut
 import { WhatsAppShareButton } from "@/components/whatsapp-share-button";
 import { Printer } from "lucide-react";
 
+type SaleWithItems = {
+  id: number;
+  sale_number: string;
+  sale_date: string;
+  total: number;
+  payment_mode: string;
+  sale_items: { quantity: number; medicines: { name: string } | null }[] | null;
+};
+
 export default async function CustomerDetailPage({
   params,
 }: {
@@ -57,6 +66,30 @@ export default async function CustomerDetailPage({
   ]);
 
   if (!customer) notFound();
+
+  // Reused by both the Bills table and the ledger below, so a credit sale's
+  // items only need to be joined/formatted once, not re-fetched per row.
+  const saleItemsMap = new Map<number, string>();
+  ((sales ?? []) as SaleWithItems[]).forEach((sale) => {
+    const itemsList = sale.sale_items
+      ?.map((item) => `${item.medicines?.name} (x${item.quantity})`)
+      .join(", ");
+    saleItemsMap.set(sale.id, itemsList || "—");
+  });
+
+  // Running balance: process oldest-first to accumulate correctly, then look
+  // up each row's post-transaction balance when rendering the (newest-first)
+  // list below — so "what was owed after this happened" reads directly off
+  // each row instead of making the owner do the math themselves.
+  const balanceAfterMap = new Map<number, number>();
+  const ascendingTransactions = [...(transactions ?? [])].sort(
+    (a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime(),
+  );
+  let runningBalance = 0;
+  for (const tx of ascendingTransactions) {
+    runningBalance += tx.amount;
+    balanceAfterMap.set(tx.id, runningBalance);
+  }
 
   const hasBalance = customer.credit_balance > 0;
   const reminderMessage = `Hello ${customer.name},\nThis is a friendly reminder that your outstanding credit balance is ${formatCurrency(customer.credit_balance)}. Please arrange for payment at your earliest convenience. Thank you!`;
@@ -138,10 +171,8 @@ export default async function CustomerDetailPage({
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {sales.map((sale: any) => {
-                    const itemsList = sale.sale_items
-                      ?.map((item: any) => `${item.medicines?.name} (x${item.quantity})`)
-                      .join(", ");
+                  {(sales as SaleWithItems[]).map((sale) => {
+                    const itemsList = saleItemsMap.get(sale.id);
 
                     return (
                       <TableRow key={sale.id}>
@@ -208,21 +239,27 @@ export default async function CustomerDetailPage({
                 <TableHeader className="bg-muted/30">
                   <TableRow>
                     <TableHead>Date & Time</TableHead>
-                    <TableHead>Type</TableHead>
-                    <TableHead>Note / Details</TableHead>
-                    <TableHead className="text-right">Amount</TableHead>
+                    <TableHead>Details</TableHead>
+                    <TableHead className="text-right">{t("billedLabel")}</TableHead>
+                    <TableHead className="text-right">{t("receivedLabel")}</TableHead>
+                    <TableHead className="text-right">{t("balanceAfterLabel")}</TableHead>
                     <TableHead className="w-[50px]"></TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {transactions.map((transaction) => {
                     const isCredit = transaction.amount > 0;
+                    const balanceAfter = balanceAfterMap.get(transaction.id) ?? 0;
+                    const items = transaction.type === "sale_credit" && transaction.sale_id
+                      ? saleItemsMap.get(transaction.sale_id)
+                      : null;
+
                     return (
                       <TableRow key={transaction.id}>
                         <TableCell className="whitespace-nowrap text-muted-foreground">
                           {formatDateTime(transaction.created_at)}
                         </TableCell>
-                        <TableCell>
+                        <TableCell className="max-w-[280px]">
                           <span
                             className={cn(
                               "inline-flex items-center rounded-md px-2 py-1 text-xs font-medium",
@@ -235,18 +272,23 @@ export default async function CustomerDetailPage({
                               ? t("typeSaleCredit")
                               : t("typePayment")}
                           </span>
+                          <p className="mt-1 truncate text-muted-foreground">
+                            {items ?? formatOptionalText(transaction.note, t("noNote"))}
+                          </p>
                         </TableCell>
-                        <TableCell className="max-w-[300px] truncate text-muted-foreground">
-                          {formatOptionalText(transaction.note, t("noNote"))}
+                        <TableCell className="text-right font-medium text-warning">
+                          {isCredit ? formatCurrency(transaction.amount) : "—"}
+                        </TableCell>
+                        <TableCell className="text-right font-medium text-success">
+                          {isCredit ? "—" : formatCurrency(Math.abs(transaction.amount))}
                         </TableCell>
                         <TableCell
                           className={cn(
                             "text-right font-bold",
-                            isCredit ? "text-warning" : "text-success"
+                            balanceAfter > 0 ? "text-warning" : "text-success"
                           )}
                         >
-                          {isCredit ? "+" : "−"}
-                          {formatCurrency(Math.abs(transaction.amount))}
+                          {formatCurrency(balanceAfter)}
                         </TableCell>
                         <TableCell className="text-right">
                           {transaction.type === "sale_credit" && transaction.sale_id && (

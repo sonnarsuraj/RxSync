@@ -165,7 +165,7 @@ export default async function InvoicePage(props: { params: Promise<{ id: string 
             top offset that had to exactly match the page's top padding —
             fragile, and it overlapped the invoice content whenever it didn't.) */}
         {/* Top Control Bar (Mobile-friendly) */}
-        <div className="w-[21cm] min-w-[21cm] mx-auto mb-3 flex items-center justify-between gap-2 print:hidden">
+        <div style={{ width: "794px", minWidth: "794px" }} className="mx-auto mb-3 flex items-center justify-between gap-2 print:hidden print:w-full print:min-w-0">
           <div className="sm:hidden text-xs text-amber-800 font-medium bg-amber-50 border border-amber-200 px-2.5 py-1 rounded">
             💡 Scroll sideways for full A4 invoice
           </div>
@@ -175,8 +175,8 @@ export default async function InvoicePage(props: { params: Promise<{ id: string 
           </div>
         </div>
 
-        {/* A4 Container — fixed 21cm width so A4 layout ratios remain intact on mobile */}
-        <div className="w-[21cm] min-w-[21cm] mx-auto bg-white border border-gray-300 print:border-none shadow-xl print:shadow-none relative flex flex-col text-[12px] leading-snug print:w-full print:max-w-none print:min-w-0">
+        {/* A4 Container — fixed 794px A4 width so document layout ratios remain intact on mobile */}
+        <div style={{ width: "794px", minWidth: "794px" }} className="mx-auto bg-white border border-gray-300 print:border-none shadow-xl print:shadow-none relative flex flex-col text-[12px] leading-snug print:w-full print:max-w-none print:min-w-0">
 
         {/* Invoice Border Wrapper */}
         <div className="border-[1.5px] border-black m-2 print:m-0 flex flex-col h-full">
@@ -216,21 +216,21 @@ export default async function InvoicePage(props: { params: Promise<{ id: string 
 
               {/* Invoice Meta */}
               <div className="flex border-t-[1.5px] border-black bg-gray-50 print:bg-transparent">
-                <div className="w-[45%] border-r-[1.5px] border-black flex items-center justify-center p-2">
+                <div className="w-[140px] shrink-0 border-r-[1.5px] border-black flex items-center justify-center p-2">
                   <h2 className="text-sm font-bold tracking-widest uppercase text-gray-800 text-center leading-tight">
                     {invoiceTitle}
                   </h2>
                 </div>
-                <div className="w-[55%] p-2 bg-white flex flex-col gap-1 text-xs">
-                  <div className="flex justify-between items-center">
+                <div className="flex-1 p-2 bg-white flex flex-col gap-1 text-xs whitespace-nowrap">
+                  <div className="flex justify-between items-center gap-2">
                     <span className="font-semibold text-gray-600">Invoice No:</span>
                     <span className="font-bold text-gray-900">{sale.sale_number}</span>
                   </div>
-                  <div className="flex justify-between items-center">
+                  <div className="flex justify-between items-center gap-2">
                     <span className="font-semibold text-gray-600">Date:</span>
                     <span className="font-medium">{formatDate(sale.sale_date)}</span>
                   </div>
-                  <div className="flex justify-between items-center">
+                  <div className="flex justify-between items-center gap-2">
                     <span className="font-semibold text-gray-600">Sales Man:</span>
                     <span className="uppercase font-medium">ADMIN</span>
                   </div>
@@ -249,23 +249,23 @@ export default async function InvoicePage(props: { params: Promise<{ id: string 
               </span>
             </div>
 
-            <table className="w-full text-center border-collapse h-full">
+            <table className="w-full text-center border-collapse h-full table-fixed min-w-[776px]">
               <thead className="bg-gray-100 print:bg-transparent font-semibold border-b-[1.5px] border-black text-[11px] text-gray-800 h-[30px]">
                 <tr>
-                  <th className="border-r border-black py-2 px-1 w-8">Sn.</th>
-                  <th className="border-r border-black py-2 px-1 w-12">MFG</th>
-                  <th className="border-r border-black py-2 px-1 w-14">HSN</th>
-                  <th className="border-r border-black py-2 px-2 text-left">PRODUCT NAME</th>
-                  <th className="border-r border-black py-2 px-1 w-10">Pack</th>
-                  <th className="border-r border-black py-2 px-1 w-10">Qty</th>
-                  <th className="border-r border-black py-2 px-1 w-10">Sch.</th>
-                  <th className="border-r border-black py-2 px-1 w-16">Batch</th>
-                  <th className="border-r border-black py-2 px-1 w-12">Exp.</th>
-                  <th className="border-r border-black py-2 px-1 w-14">MRP</th>
-                  <th className="border-r border-black py-2 px-1 w-14">RATE</th>
-                  <th className="border-r border-black py-2 px-1 w-12">Dis%</th>
-                  <th className="border-r border-black py-2 px-1 w-12">GST%</th>
-                  <th className="py-2 px-2 w-20 text-right">Amount</th>
+                  <th className="border-r border-black py-2 px-1 w-[32px]">Sn.</th>
+                  <th className="border-r border-black py-2 px-1 w-[45px]">MFG</th>
+                  <th className="border-r border-black py-2 px-1 w-[50px]">HSN</th>
+                  <th className="border-r border-black py-2 px-2 text-left w-[185px]">PRODUCT NAME</th>
+                  <th className="border-r border-black py-2 px-1 w-[40px]">Pack</th>
+                  <th className="border-r border-black py-2 px-1 w-[38px]">Qty</th>
+                  <th className="border-r border-black py-2 px-1 w-[38px]">Sch.</th>
+                  <th className="border-r border-black py-2 px-1 w-[65px]">Batch</th>
+                  <th className="border-r border-black py-2 px-1 w-[48px]">Exp.</th>
+                  <th className="border-r border-black py-2 px-1 w-[58px]">MRP</th>
+                  <th className="border-r border-black py-2 px-1 w-[58px]">RATE</th>
+                  <th className="border-r border-black py-2 px-1 w-[42px]">Dis%</th>
+                  <th className="border-r border-black py-2 px-1 w-[42px]">GST%</th>
+                  <th className="py-2 px-2 w-[75px] text-right">Amount</th>
                 </tr>
               </thead>
               <tbody className="align-top h-full">
@@ -327,7 +327,7 @@ export default async function InvoicePage(props: { params: Promise<{ id: string 
             
             {/* GST Summary Table */}
             <div className="w-[65%] border-r-[1.5px] border-black flex flex-col justify-end">
-              <table className="w-full text-center border-collapse text-[11px]">
+              <table className="w-full text-center border-collapse text-[11px] whitespace-nowrap">
                 <thead className="border-t border-black font-semibold bg-gray-50 print:bg-transparent text-gray-700">
                   <tr>
                     <th className="border-r border-black p-1.5 text-left w-24">CLASS</th>
@@ -373,7 +373,7 @@ export default async function InvoicePage(props: { params: Promise<{ id: string 
 
             {/* Grand Totals */}
             <div className="w-[35%] bg-white">
-              <table className="w-full border-collapse h-full text-xs">
+              <table className="w-full border-collapse h-full text-xs whitespace-nowrap">
                 <tbody>
                   <tr>
                     <td className="p-1.5 pl-3 font-semibold text-gray-700">SUB TOTAL</td>
