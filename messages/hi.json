@@ -515,6 +515,15 @@
     "receivedLabel": "प्राप्त हुआ",
     "balanceAfterLabel": "शेष राशि",
     "noTransactionsYet": "अभी तक कोई क्रेडिट गतिविधि नहीं है।",
+    "billHistoryTitle": "विस्तृत खरीद इतिहास (बिल)",
+    "dateTimeLabel": "तारीख और समय",
+    "detailsLabel": "विवरण",
+    "totalAmountLabel": "कुल राशि",
+    "typeAdjustment": "समायोजन",
+    "noBillsYet": "अभी तक कोई बिल या भुगतान नहीं है।",
+    "dueBalanceNote": "ग्राहक से वसूल करने की राशि।",
+    "advanceBalanceNote": "ग्राहक ने {amount} अग्रिम भुगतान किया है — कोई बकाया नहीं।",
+    "settledBalanceNote": "पूरी तरह चुकता — कोई बकाया नहीं।",
     "errorInvalidInput": "कृपया फ़ॉर्म फ़ील्ड जांचें और फिर से प्रयास करें।",
     "errorInvalidPhone": "एक मान्य 10-अंकों का फ़ोन नंबर दर्ज करें।",
     "errorSaveFailed": "सेव नहीं हो सका। कृपया फिर से प्रयास करें।",
@@ -524,7 +533,7 @@
     "metricCustomersHint": "Every repeat customer profile available at the counter.",
     "metricCreditHint": "Outstanding credit that needs follow-up.",
     "metricCreditCustomersHint": "Customers currently carrying a running balance.",
-    "noNote": "No note"
+    "noNote": "कोई नोट नहीं"
   },
   "Billing": {
     "title": "बिलिंग",

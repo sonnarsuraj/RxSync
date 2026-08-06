@@ -27,6 +27,45 @@ type SaleWithItems = {
   sale_items: { quantity: number; medicines: { name: string } | null }[] | null;
 };
 
+type CreditTransaction = {
+  id: number;
+  type: string;
+  amount: number;
+  note: string | null;
+  created_at: string;
+  sale_id: number | null;
+};
+
+/**
+ * One unified, chronological row type combining bills (from `sales`) and
+ * standalone ledger events (`customer_credit_transactions` of type "payment"/
+ * "adjustment" — "sale_credit" rows are folded into their own bill row below
+ * instead of appearing separately, since that's just the credited portion of
+ * a bill already shown). `balanceAfter` is computed once, oldest-first, so
+ * every row can show "what was owed right after this happened" directly.
+ */
+type MergedRow =
+  | {
+      kind: "bill";
+      key: string;
+      timestamp: string;
+      saleId: number;
+      billNo: string;
+      items: string;
+      paymentMode: string;
+      billTotal: number;
+      creditedAmount: number;
+      balanceAfter: number;
+    }
+  | {
+      kind: "payment" | "adjustment";
+      key: string;
+      timestamp: string;
+      note: string;
+      amount: number;
+      balanceAfter: number;
+    };
+
 export default async function CustomerDetailPage({
   params,
 }: {
@@ -51,10 +90,10 @@ export default async function CustomerDetailPage({
     supabase
       .from("sales")
       .select(`
-        id, 
-        sale_number, 
-        sale_date, 
-        total, 
+        id,
+        sale_number,
+        sale_date,
+        total,
         payment_mode,
         sale_items (
           quantity,
@@ -67,32 +106,73 @@ export default async function CustomerDetailPage({
 
   if (!customer) notFound();
 
-  // Reused by both the Bills table and the ledger below, so a credit sale's
-  // items only need to be joined/formatted once, not re-fetched per row.
+  const saleList = (sales ?? []) as unknown as SaleWithItems[];
+  const transactionList = (transactions ?? []) as CreditTransaction[];
+
   const saleItemsMap = new Map<number, string>();
-  ((sales ?? []) as unknown as SaleWithItems[]).forEach((sale) => {
+  saleList.forEach((sale) => {
     const itemsList = sale.sale_items
       ?.map((item) => `${item.medicines?.name} (x${item.quantity})`)
       .join(", ");
     saleItemsMap.set(sale.id, itemsList || "—");
   });
 
-  // Running balance: process oldest-first to accumulate correctly, then look
-  // up each row's post-transaction balance when rendering the (newest-first)
-  // list below — so "what was owed after this happened" reads directly off
-  // each row instead of making the owner do the math themselves.
-  const balanceAfterMap = new Map<number, number>();
-  const ascendingTransactions = [...(transactions ?? [])].sort(
-    (a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime(),
-  );
-  let runningBalance = 0;
-  for (const tx of ascendingTransactions) {
-    runningBalance += tx.amount;
-    balanceAfterMap.set(tx.id, runningBalance);
+  // Every amount that ever moves the Udhaar balance is a customer_credit_transactions
+  // row — that's the single source of truth the balance trigger itself uses. A
+  // bill's own "credited" portion is looked up from its linked sale_credit row
+  // rather than re-derived from total/amount_paid, so the running balance shown
+  // here can never drift from the real customers.credit_balance.
+  const creditTxBySaleId = new Map<number, CreditTransaction>();
+  for (const tx of transactionList) {
+    if (tx.type === "sale_credit" && tx.sale_id) {
+      creditTxBySaleId.set(tx.sale_id, tx);
+    }
   }
 
-  const hasBalance = customer.credit_balance > 0;
-  const reminderMessage = `Hello ${customer.name},\nThis is a friendly reminder that your outstanding credit balance is ${formatCurrency(customer.credit_balance)}. Please arrange for payment at your earliest convenience. Thank you!`;
+  const unmergedRows: MergedRow[] = [];
+
+  for (const sale of saleList) {
+    const creditTx = creditTxBySaleId.get(sale.id);
+    unmergedRows.push({
+      kind: "bill",
+      key: `bill-${sale.id}`,
+      timestamp: sale.sale_date,
+      saleId: sale.id,
+      billNo: sale.sale_number,
+      items: saleItemsMap.get(sale.id) || "—",
+      paymentMode: sale.payment_mode,
+      billTotal: sale.total,
+      creditedAmount: creditTx?.amount ?? 0,
+      balanceAfter: 0,
+    });
+  }
+
+  for (const tx of transactionList) {
+    if (tx.type === "sale_credit") continue; // folded into its bill row above
+    unmergedRows.push({
+      kind: tx.type === "adjustment" ? "adjustment" : "payment",
+      key: `tx-${tx.id}`,
+      timestamp: tx.created_at,
+      note: tx.note || "",
+      amount: tx.amount,
+      balanceAfter: 0,
+    });
+  }
+
+  // Oldest-first to accumulate the running balance correctly, then reversed
+  // for display (newest first) — a bill with no linked sale_credit row (paid
+  // fully in cash/UPI/card) doesn't move the balance at all.
+  unmergedRows.sort((a, b) => new Date(a.timestamp).getTime() - new Date(b.timestamp).getTime());
+  let runningBalance = 0;
+  const mergedRows: MergedRow[] = unmergedRows.map((row) => {
+    runningBalance += row.kind === "bill" ? row.creditedAmount : row.amount;
+    return { ...row, balanceAfter: runningBalance };
+  });
+  mergedRows.reverse();
+
+  const balance = customer.credit_balance;
+  const hasBalance = balance > 0;
+  const reminderMessage = `Hello ${customer.name},\nThis is a friendly reminder that your outstanding credit balance is ${formatCurrency(balance)}. Please arrange for payment at your earliest convenience. Thank you!`;
 
   return (
     <div className="flex flex-col gap-6">
@@ -118,7 +198,14 @@ export default async function CustomerDetailPage({
                 hasBalance ? "text-warning" : "text-success",
               )}
             >
-              {formatCurrency(customer.credit_balance)}
+              {formatCurrency(balance)}
+            </p>
+            <p className="text-xs text-muted-foreground">
+              {balance > 0
+                ? t("dueBalanceNote")
+                : balance < 0
+                  ? t("advanceBalanceNote", { amount: formatCurrency(Math.abs(balance)) })
+                  : t("settledBalanceNote")}
             </p>
             {customer.credit_limit ? (
               <p className="text-xs text-muted-foreground">
@@ -154,155 +241,118 @@ export default async function CustomerDetailPage({
 
       <Card>
         <CardHeader>
-          <CardTitle>Detailed Purchase History (Bills)</CardTitle>
+          <CardTitle>{t("billHistoryTitle")}</CardTitle>
         </CardHeader>
         <CardContent>
-          {sales && sales.length > 0 ? (
+          {mergedRows.length > 0 ? (
             <div className="overflow-x-auto rounded-lg border border-border">
               <Table>
                 <TableHeader className="bg-muted/30">
                   <TableRow>
-                    <TableHead>Bill No.</TableHead>
-                    <TableHead>Date</TableHead>
-                    <TableHead>Items Purchased</TableHead>
-                    <TableHead>Payment Mode</TableHead>
-                    <TableHead className="text-right">Total Amount</TableHead>
+                    <TableHead>{t("dateTimeLabel")}</TableHead>
+                    <TableHead>{t("detailsLabel")}</TableHead>
+                    <TableHead className="text-right">{t("totalAmountLabel")}</TableHead>
+                    <TableHead className="text-right">{t("billedLabel")}</TableHead>
+                    <TableHead className="text-right">{t("receivedLabel")}</TableHead>
+                    <TableHead className="text-right">{t("balanceAfterLabel")}</TableHead>
                     <TableHead className="w-[90px]"></TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {(sales as unknown as SaleWithItems[]).map((sale) => {
-                    const itemsList = saleItemsMap.get(sale.id);
-
-                    return (
-                      <TableRow key={sale.id}>
-                        <TableCell className="font-medium whitespace-nowrap">
-                          <a href={`/dashboard/sales/${sale.id}/invoice`} target="_blank" rel="noopener noreferrer" className="hover:underline">
-                            #{sale.sale_number}
-                          </a>
-                        </TableCell>
-                        <TableCell className="whitespace-nowrap text-muted-foreground">
-                          {formatDateTime(sale.sale_date)}
-                        </TableCell>
-                        <TableCell className="max-w-[300px] truncate">
-                          {itemsList || "—"}
-                        </TableCell>
-                        <TableCell>
-                          <span className="inline-flex items-center rounded-md bg-secondary px-2 py-1 text-xs font-medium text-secondary-foreground">
-                            {sale.payment_mode}
-                          </span>
-                        </TableCell>
-                        <TableCell className="text-right font-bold">
-                          {formatCurrency(sale.total)}
-                        </TableCell>
-                        <TableCell className="text-right">
-                          <div className="flex items-center justify-end gap-1">
-                            <WhatsAppShareButton
-                              size="icon-sm"
-                              label=""
-                              defaultPhone={customer.phone}
-                              message={`Hello ${customer.name},\nHere are your bill details:\nBill #${sale.sale_number}, ${formatDateTime(sale.sale_date)}\nItems: ${itemsList || "—"}\nTotal: ${formatCurrency(sale.total)} (${sale.payment_mode})\nThank you for shopping with us!`}
-                            />
+                  {mergedRows.map((row) => {
+                    if (row.kind === "bill") {
+                      return (
+                        <TableRow key={row.key}>
+                          <TableCell className="whitespace-nowrap text-muted-foreground">
+                            {formatDateTime(row.timestamp)}
+                          </TableCell>
+                          <TableCell className="max-w-[320px]">
                             <a
-                              href={`/dashboard/sales/${sale.id}/invoice`}
+                              href={`/dashboard/sales/${row.saleId}/invoice`}
                               target="_blank"
                               rel="noopener noreferrer"
-                              className="inline-flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-primary transition-colors"
-                              title="Print Invoice"
+                              className="font-medium hover:underline"
                             >
-                              <Printer className="h-4 w-4" />
+                              #{row.billNo}
                             </a>
-                          </div>
-                        </TableCell>
-                      </TableRow>
-                    );
-                  })}
-                </TableBody>
-              </Table>
-            </div>
-          ) : (
-            <div className="flex h-32 items-center justify-center rounded-lg border border-dashed border-border">
-              <p className="text-sm text-muted-foreground">No bills created yet.</p>
-            </div>
-          )}
-        </CardContent>
-      </Card>
+                            <span className="ml-2 inline-flex items-center rounded-md bg-secondary px-2 py-0.5 text-[10px] font-medium capitalize text-secondary-foreground">
+                              {row.paymentMode}
+                            </span>
+                            <p className="mt-1 truncate text-xs text-muted-foreground">{row.items}</p>
+                          </TableCell>
+                          <TableCell className="text-right font-bold whitespace-nowrap">
+                            {formatCurrency(row.billTotal)}
+                          </TableCell>
+                          <TableCell className="text-right font-medium text-warning whitespace-nowrap">
+                            {row.creditedAmount > 0 ? formatCurrency(row.creditedAmount) : "—"}
+                          </TableCell>
+                          <TableCell className="text-right text-muted-foreground">—</TableCell>
+                          <TableCell
+                            className={cn(
+                              "text-right font-bold whitespace-nowrap",
+                              row.balanceAfter > 0 ? "text-warning" : "text-success",
+                            )}
+                          >
+                            {formatCurrency(row.balanceAfter)}
+                          </TableCell>
+                          <TableCell className="text-right">
+                            <div className="flex items-center justify-end gap-1">
+                              <WhatsAppShareButton
+                                size="icon-sm"
+                                label=""
+                                defaultPhone={customer.phone}
+                                message={`Hello ${customer.name},\nHere are your bill details:\nBill #${row.billNo}, ${formatDateTime(row.timestamp)}\nItems: ${row.items}\nTotal: ${formatCurrency(row.billTotal)} (${row.paymentMode})\nThank you for shopping with us!`}
+                              />
+                              <a
+                                href={`/dashboard/sales/${row.saleId}/invoice`}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="inline-flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-primary transition-colors"
+                                title="Print Invoice"
+                              >
+                                <Printer className="h-4 w-4" />
+                              </a>
+                            </div>
+                          </TableCell>
+                        </TableRow>
+                      );
+                    }
 
-      <Card>
-        <CardHeader>
-          <CardTitle>{t("ledgerTitle")}</CardTitle>
-        </CardHeader>
-        <CardContent>
-          {transactions && transactions.length > 0 ? (
-            <div className="overflow-x-auto rounded-lg border border-border">
-              <Table>
-                <TableHeader className="bg-muted/30">
-                  <TableRow>
-                    <TableHead>Date & Time</TableHead>
-                    <TableHead>Details</TableHead>
-                    <TableHead className="text-right">{t("billedLabel")}</TableHead>
-                    <TableHead className="text-right">{t("receivedLabel")}</TableHead>
-                    <TableHead className="text-right">{t("balanceAfterLabel")}</TableHead>
-                    <TableHead className="w-[50px]"></TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {transactions.map((transaction) => {
-                    const isCredit = transaction.amount > 0;
-                    const balanceAfter = balanceAfterMap.get(transaction.id) ?? 0;
-                    const items = transaction.type === "sale_credit" && transaction.sale_id
-                      ? saleItemsMap.get(transaction.sale_id)
-                      : null;
-
+                    const isPositive = row.amount > 0;
                     return (
-                      <TableRow key={transaction.id}>
+                      <TableRow key={row.key}>
                         <TableCell className="whitespace-nowrap text-muted-foreground">
-                          {formatDateTime(transaction.created_at)}
+                          {formatDateTime(row.timestamp)}
                         </TableCell>
-                        <TableCell className="max-w-[280px]">
+                        <TableCell className="max-w-[320px]">
                           <span
                             className={cn(
                               "inline-flex items-center rounded-md px-2 py-1 text-xs font-medium",
-                              isCredit
-                                ? "bg-warning/10 text-warning"
-                                : "bg-success/10 text-success"
+                              isPositive ? "bg-warning/10 text-warning" : "bg-success/10 text-success",
                             )}
                           >
-                            {transaction.type === "sale_credit"
-                              ? t("typeSaleCredit")
-                              : t("typePayment")}
+                            {row.kind === "adjustment" ? t("typeAdjustment") : t("typePayment")}
                           </span>
-                          <p className="mt-1 truncate text-muted-foreground">
-                            {items ?? formatOptionalText(transaction.note, t("noNote"))}
+                          <p className="mt-1 truncate text-xs text-muted-foreground">
+                            {formatOptionalText(row.note, t("noNote"))}
                           </p>
                         </TableCell>
-                        <TableCell className="text-right font-medium text-warning">
-                          {isCredit ? formatCurrency(transaction.amount) : "—"}
+                        <TableCell className="text-right text-muted-foreground">—</TableCell>
+                        <TableCell className="text-right font-medium text-warning whitespace-nowrap">
+                          {isPositive ? formatCurrency(row.amount) : "—"}
                         </TableCell>
-                        <TableCell className="text-right font-medium text-success">
-                          {isCredit ? "—" : formatCurrency(Math.abs(transaction.amount))}
+                        <TableCell className="text-right font-medium text-success whitespace-nowrap">
+                          {isPositive ? "—" : formatCurrency(Math.abs(row.amount))}
                         </TableCell>
                         <TableCell
                           className={cn(
-                            "text-right font-bold",
-                            balanceAfter > 0 ? "text-warning" : "text-success"
+                            "text-right font-bold whitespace-nowrap",
+                            row.balanceAfter > 0 ? "text-warning" : "text-success",
                           )}
                         >
-                          {formatCurrency(balanceAfter)}
+                          {formatCurrency(row.balanceAfter)}
                         </TableCell>
-                        <TableCell className="text-right">
-                          {transaction.type === "sale_credit" && transaction.sale_id && (
-                            <a
-                              href={`/dashboard/sales/${transaction.sale_id}/invoice`}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="inline-flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-primary transition-colors"
-                              title="Print Invoice"
-                            >
-                              <Printer className="h-4 w-4" />
-                            </a>
-                          )}
-                        </TableCell>
+                        <TableCell></TableCell>
                       </TableRow>
                     );
                   })}
@@ -311,7 +361,7 @@ export default async function CustomerDetailPage({
             </div>
           ) : (
             <div className="flex h-32 items-center justify-center rounded-lg border border-dashed border-border">
-              <p className="text-sm text-muted-foreground">{t("noTransactionsYet")}</p>
+              <p className="text-sm text-muted-foreground">{t("noBillsYet")}</p>
             </div>
           )}
         </CardContent>

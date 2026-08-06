@@ -109,21 +109,30 @@ onboards store owners as tenants; shared Postgres schema, `store_id` + RLS isola
   the balance on the second edit. This only surfaces after 2+ edits or an edit-then-delete, so
   a single-pass test won't catch it — always test edit-edit-delete sequences for ledger-backed
   RPCs, not just create-once.
-- **Customer detail page ledger now shows a running balance — DONE 2026-08-06**: Suraj,
-  looking at a real customer's page in production, asked for a unified "what was billed,
-  what was received, what's owed after that" statement instead of two disconnected tables
-  (a Bills list and a separate Udhaar-history list with only a signed amount, no running
-  total). `src/app/dashboard/customers/[id]/page.tsx` now: (1) builds a `saleItemsMap`
-  once from the already-fetched `sales` query and reuses it for both the Bills table AND
-  to attach actual item names to each `sale_credit` ledger row (previously the ledger only
-  showed a generic note) — no extra DB query; (2) computes a running balance by sorting
-  `customer_credit_transactions` ascending to accumulate correctly, then looks up each
-  row's post-transaction balance for display in the existing newest-first order; (3) the
-  ledger table gained separate Billed/Received/Balance columns instead of one signed
-  Amount column. Live-verified the math against real data (not just logic review):
-  Kishor Mokashi (customer id 21) — summing every transaction chronologically landed on
-  exactly `-39760`, matching `customers.credit_balance` to the rupee. Pure read-side UI
-  change, no migration needed.
+- **Customer detail page: Bills + Udhaar history merged into one running ledger — DONE
+  2026-08-06** (Suraj, looking at a real customer's page in production, first got a
+  running-balance column added to the separate Udhaar-history table, then asked to merge
+  it into the Bills table entirely — "I don't want confusion here", everything in one
+  place). `src/app/dashboard/customers/[id]/page.tsx` now renders exactly one table under
+  "Detailed Purchase History (Bills)"; the separate Udhaar-history `<Card>` is gone.
+  Built via a `MergedRow` discriminated union (`kind: "bill" | "payment" | "adjustment"`):
+  every `sales` row becomes a bill row (its credited-to-Udhaar portion looked up from its
+  linked `sale_credit` transaction via `sale_id`, not re-derived from total/amount_paid, so
+  it can't drift from the real ledger); every `customer_credit_transactions` row of type
+  `payment`/`adjustment` becomes its own row (`sale_credit` rows are skipped — that amount
+  is already shown as part of its bill row, not duplicated). Both lists are merged, sorted
+  ascending to accumulate one running balance correctly, then reversed for the existing
+  newest-first display — so a bill paid fully in cash/UPI/card correctly shows "no change"
+  to the balance, distinct from a bill that was billed to Udhaar. **Live-verified the math
+  against real data, not just logic review**: Kishor Mokashi (customer id 21) — summing
+  every transaction chronologically landed on exactly `-39760`, matching
+  `customers.credit_balance` to the rupee. That negative number means the customer has
+  *overpaid* (a ₹50,000 payment against a ₹10,240 due balance) — "Udhaar balance" showing
+  negative reads as a paradox (Udhaar = debt), which was the real source of Suraj's "is this
+  correct?" — fixed by adding a plain-language caption under the balance number: due /
+  "paid ₹X in advance — no dues" / "fully settled", switched on sign. Also fixed while in
+  here: `Customers.noNote` was untranslated English ("No note") in both hi.json and mr.json.
+  Pure read-side UI change, no migration needed.
 - A `"use server"` file may only export async functions — a Zod schema (or any other
   runtime value) exported from `actions/*.ts` breaks the build. Shared validation schemas
   live in `lib/validators.ts` and get imported into the action file, not defined there.

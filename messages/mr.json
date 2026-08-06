@@ -515,6 +515,15 @@
     "receivedLabel": "मिळाले",
     "balanceAfterLabel": "शिल्लक",
     "noTransactionsYet": "अजून कोणतीही क्रेडिट क्रियाकलाप नाही.",
+    "billHistoryTitle": "तपशीलवार खरेदी इतिहास (बिल)",
+    "dateTimeLabel": "तारीख आणि वेळ",
+    "detailsLabel": "तपशील",
+    "totalAmountLabel": "एकूण रक्कम",
+    "typeAdjustment": "समायोजन",
+    "noBillsYet": "अजून कोणतेही बिल किंवा पेमेंट नाही.",
+    "dueBalanceNote": "ग्राहकाकडून वसूल करायची रक्कम.",
+    "advanceBalanceNote": "ग्राहकाने {amount} आगाऊ भरले आहे — कोणतीही थकबाकी नाही.",
+    "settledBalanceNote": "पूर्णपणे चुकते — कोणतीही थकबाकी नाही.",
     "errorInvalidInput": "कृपया फॉर्म फील्ड तपासा आणि पुन्हा प्रयत्न करा.",
     "errorInvalidPhone": "वैध 10-अंकी फोन नंबर टाका.",
     "errorSaveFailed": "जतन करता आले नाही. कृपया पुन्हा प्रयत्न करा.",
@@ -524,7 +533,7 @@
     "metricCustomersHint": "Every repeat customer profile available at the counter.",
     "metricCreditHint": "Outstanding credit that needs follow-up.",
     "metricCreditCustomersHint": "Customers currently carrying a running balance.",
-    "noNote": "No note"
+    "noNote": "टीप नाही"
   },
   "Billing": {
     "title": "बिलिंग",
