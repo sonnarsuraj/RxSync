@@ -6,7 +6,7 @@ import { type NextRequest, NextResponse } from "next/server";
 const AUTH_ONLY_PATHS = ["/login", "/signup"];
 // Reachable regardless of auth state — a logged-in customer re-reading the
 // policy later shouldn't get redirected away from it.
-const ALWAYS_PUBLIC_PATHS = ["/terms", "/privacy", "/refund-policy"];
+const ALWAYS_PUBLIC_PATHS = ["/terms", "/privacy", "/refund-policy", "/faq"];
 
 function matchesPath(pathname: string, paths: string[]) {
   return paths.some((path) => pathname === path || pathname.startsWith(`${path}/`));

@@ -35,6 +35,12 @@ export default async function LoginPage({
             {t("signUpLink")}
           </Link>
         </p>
+
+        <p className="text-center text-xs text-muted-foreground">
+          <Link href="/faq" className="underline underline-offset-2 hover:text-foreground">
+            {t("faqLinkText")}
+          </Link>
+        </p>
       </div>
     </div>
   );

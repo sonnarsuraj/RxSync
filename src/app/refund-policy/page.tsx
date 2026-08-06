@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { LegalPageNav } from "@/components/legal-page-nav";
 
 export const metadata = { title: "Refund Policy — RxSync" };
 
@@ -11,7 +12,7 @@ export default function RefundPolicyPage() {
 
       <div className="flex flex-col gap-1">
         <h1 className="font-heading text-2xl font-bold">Refund &amp; Cancellation Policy</h1>
-        <p className="text-xs text-muted-foreground">Last updated: 5 August 2026</p>
+        <p className="text-xs text-muted-foreground">Last updated: 6 August 2026</p>
       </div>
 
       <p className="rounded-lg border border-warning/40 bg-warning/10 p-3 text-xs text-warning">
@@ -57,12 +58,24 @@ export default function RefundPolicyPage() {
       </section>
 
       <section className="flex flex-col gap-2">
-        <h2 className="font-heading text-base font-semibold">5. Contact</h2>
+        <h2 className="font-heading text-base font-semibold">5. Your rights under Indian consumer law</h2>
+        <p>
+          Nothing in this policy limits your rights under the Consumer Protection Act, 2019, or the
+          Consumer Protection (E-Commerce) Rules, 2020. If you believe a charge was unfair or
+          deceptive, you may also pursue remedies available to you under that law in addition to
+          contacting us directly.
+        </p>
+      </section>
+
+      <section className="flex flex-col gap-2">
+        <h2 className="font-heading text-base font-semibold">6. Contact</h2>
         <p>
           Billing questions or refund requests:{" "}
           <a href="mailto:support.rxsync@gmail.com" className="underline underline-offset-2">support.rxsync@gmail.com</a>
         </p>
       </section>
+
+      <LegalPageNav current="/refund-policy" />
     </div>
   );
 }

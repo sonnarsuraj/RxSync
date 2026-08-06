@@ -403,11 +403,7 @@ export default async function InvoicePage(props: { params: Promise<{ id: string 
                   const expStr = expDate ? `${(expDate.getMonth() + 1).toString().padStart(2, '0')}/${expDate.getFullYear().toString().slice(-2)}` : "";
 
                   return (
-                    // We don't want a bottom border for the very last item because it will be followed by the filler row.
-                    // Actually, if we don't have border-b, then items don't have horizontal lines between them. 
-                    // Usually B2B invoices don't have horizontal lines between items, just vertical lines! 
-                    // Let's remove the border-b entirely for all items, matching the standard formal look.
-                    <tr key={item.id}>
+                    <tr key={item.id} className="h-[24px]">
                       <td className="border-r border-black py-1.5 px-1 text-gray-600">{idx + 1}.</td>
                       <td className="border-r border-black py-1.5 px-1 font-medium">{mfg}</td>
                       <td className="border-r border-black py-1.5 px-1 text-gray-600">{item.medicines?.hsn_code || ""}</td>
@@ -427,8 +423,27 @@ export default async function InvoicePage(props: { params: Promise<{ id: string 
                     </tr>
                   );
                 })}
-                {/* Filler row to stretch vertical lines to the bottom */}
-                <tr className="h-full">
+                {/* Empty filler rows to guarantee vertical lines stretch all the way down */}
+                {Array.from({ length: Math.max(0, 12 - items.length) }).map((_, i) => (
+                  <tr key={`empty-${i}`} className="h-[24px]">
+                    <td className="border-r border-black py-1">&nbsp;</td>
+                    <td className="border-r border-black py-1">&nbsp;</td>
+                    <td className="border-r border-black py-1">&nbsp;</td>
+                    <td className="border-r border-black py-1">&nbsp;</td>
+                    <td className="border-r border-black py-1">&nbsp;</td>
+                    <td className="border-r border-black py-1">&nbsp;</td>
+                    <td className="border-r border-black py-1">&nbsp;</td>
+                    <td className="border-r border-black py-1">&nbsp;</td>
+                    <td className="border-r border-black py-1">&nbsp;</td>
+                    <td className="border-r border-black py-1">&nbsp;</td>
+                    <td className="border-r border-black py-1">&nbsp;</td>
+                    <td className="border-r border-black py-1">&nbsp;</td>
+                    <td className="border-r border-black py-1">&nbsp;</td>
+                    <td className="py-1">&nbsp;</td>
+                  </tr>
+                ))}
+                {/* Filler row to stretch remaining flex space */}
+                <tr className="h-full" style={{ height: "100%" }}>
                   <td className="border-r border-black"></td>
                   <td className="border-r border-black"></td>
                   <td className="border-r border-black"></td>
