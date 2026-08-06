@@ -975,6 +975,36 @@ left the shelf (20 given free) — a live sale_items query, not a synthetic case
 - Pure app-code fix, no migration — this never touched the database, only how already-
   correct `sale_items` rows get summed and displayed across these two report pages.
 
+**Legal pages: Terms/Privacy/Refund Policy enhanced to standard, new FAQ page — DONE
+2026-08-06**: Suraj asked for all legal pages "as per standards" plus a new FAQ.
+- **Terms** gained the standard clauses that were missing: Intellectual Property,
+  Indemnification, Force Majeure, Dispute Resolution, Severability/Entire Agreement.
+- **Privacy** reframed around India's actual data protection law rather than generic
+  boilerplate: Digital Personal Data Protection Act 2023 terminology (Data Fiduciary/
+  Data Principal), a **Grievance Officer section** (legally required under the IT Act
+  and its Rules for any business collecting personal data online — this was missing
+  entirely before), explicit Data Principal rights, a security-measures section, breach
+  notification, children's privacy.
+- **Refund Policy**: added a Consumer Protection Act, 2019 / E-Commerce Rules, 2020
+  reference — it was already the most complete of the three.
+- **New `/faq` page** — grounded in RxSync's actual real features (trial length,
+  multi-language, GST handling, udhaar/credit ledger with running balance, bulk Excel
+  import, expiry alerts, supplier payables, free-item handling on both purchase and
+  sale sides, per-store data isolation, the feedback system), not generic SaaS
+  boilerplate. Uses native `<details>` accordions — no JS/client component needed.
+  Added to `proxy.ts`'s always-public paths and linked from both login and signup
+  page footers (new `faqLinkText` i18n key, en/hi/mr).
+- **New `src/components/legal-page-nav.tsx`** — small shared cross-link footer so all
+  four pages (Terms/Privacy/Refund/FAQ) link to each other, added to the bottom of
+  each.
+- **The standing caveat from when these were first drafted still applies and is
+  unchanged by this pass**: `[Company Legal Name]`, `[Registered Address]`,
+  `[Grievance Officer Name]`, and `[City]` are still placeholders, and this content
+  still needs an actual lawyer's review before being relied on for a live paid product.
+  This pass made the content more complete and standards-aligned (DPDP Act framing,
+  the clauses a real ToS needs, the legally-required Grievance Officer section) — it
+  did not and cannot make it legally certified.
+
 **Open/deferred** (full list: SPECS.md §6): GST invoice PDF export, prescription image
 upload to Storage, offline PWA, multi-branch — none started.
 
@@ -1037,7 +1067,8 @@ Root
     │   ├── login/            page.tsx, login-form.tsx
     │   ├── signup/            page.tsx, signup-form.tsx (public self-serve signup)
     │   ├── trial-ended/       page.tsx · account-suspended/  page.tsx
-    │   ├── terms/, privacy/, refund-policy/   page.tsx each (draft legal content)
+    │   ├── terms/, privacy/, refund-policy/, faq/   page.tsx each (draft legal content
+    │   │     + FAQ; cross-linked via components/legal-page-nav.tsx)
     │   ├── admin/            platform-admin area
     │   │   ├── page.tsx, layout.tsx, admin-sidebar.tsx, analytics-charts.tsx
     │   │   ├── add-store-form.tsx, edit-store-dialog.tsx, reset-password-dialog.tsx

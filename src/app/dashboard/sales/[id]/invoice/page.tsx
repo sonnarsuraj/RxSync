@@ -375,7 +375,7 @@ export default async function InvoicePage(props: { params: Promise<{ id: string 
               </span>
             </div>
 
-            <table className="w-full text-center border-collapse h-full">
+            <table className="w-full text-center border-collapse flex-1" style={{ minHeight: "400px", height: "100%" }}>
               <thead className="bg-gray-100 print:bg-transparent font-semibold border-b-[1.5px] border-black text-[11px] text-gray-800 h-[30px]">
                 <tr>
                   <th className="border-r border-black py-2 px-1 w-[36px]">Sn.</th>
@@ -394,7 +394,7 @@ export default async function InvoicePage(props: { params: Promise<{ id: string 
                   <th className="py-2 px-2 w-[80px] text-right">Amount</th>
                 </tr>
               </thead>
-              <tbody className="align-top h-full">
+              <tbody className="align-top">
                 {items.map((item, idx) => {
                   const mfg = item.medicines?.company?.substring(0, 4).toUpperCase() || "";
                   const expDate = item.medicine_batches?.expiry_date 
@@ -423,41 +423,22 @@ export default async function InvoicePage(props: { params: Promise<{ id: string 
                     </tr>
                   );
                 })}
-                {/* Empty filler rows to guarantee vertical lines stretch all the way down */}
-                {Array.from({ length: Math.max(0, 12 - items.length) }).map((_, i) => (
-                  <tr key={`empty-${i}`} className="h-[24px]">
-                    <td className="border-r border-black py-1">&nbsp;</td>
-                    <td className="border-r border-black py-1">&nbsp;</td>
-                    <td className="border-r border-black py-1">&nbsp;</td>
-                    <td className="border-r border-black py-1">&nbsp;</td>
-                    <td className="border-r border-black py-1">&nbsp;</td>
-                    <td className="border-r border-black py-1">&nbsp;</td>
-                    <td className="border-r border-black py-1">&nbsp;</td>
-                    <td className="border-r border-black py-1">&nbsp;</td>
-                    <td className="border-r border-black py-1">&nbsp;</td>
-                    <td className="border-r border-black py-1">&nbsp;</td>
-                    <td className="border-r border-black py-1">&nbsp;</td>
-                    <td className="border-r border-black py-1">&nbsp;</td>
-                    <td className="border-r border-black py-1">&nbsp;</td>
-                    <td className="py-1">&nbsp;</td>
-                  </tr>
-                ))}
-                {/* Filler row to stretch remaining flex space */}
-                <tr className="h-full" style={{ height: "100%" }}>
-                  <td className="border-r border-black"></td>
-                  <td className="border-r border-black"></td>
-                  <td className="border-r border-black"></td>
-                  <td className="border-r border-black"></td>
-                  <td className="border-r border-black"></td>
-                  <td className="border-r border-black"></td>
-                  <td className="border-r border-black"></td>
-                  <td className="border-r border-black"></td>
-                  <td className="border-r border-black"></td>
-                  <td className="border-r border-black"></td>
-                  <td className="border-r border-black"></td>
-                  <td className="border-r border-black"></td>
-                  <td className="border-r border-black"></td>
-                  <td></td>
+                {/* Single stretching filler row that expands to touch the bottom border line */}
+                <tr style={{ height: "100%" }}>
+                  <td className="border-r border-black">&nbsp;</td>
+                  <td className="border-r border-black">&nbsp;</td>
+                  <td className="border-r border-black">&nbsp;</td>
+                  <td className="border-r border-black">&nbsp;</td>
+                  <td className="border-r border-black">&nbsp;</td>
+                  <td className="border-r border-black">&nbsp;</td>
+                  <td className="border-r border-black">&nbsp;</td>
+                  <td className="border-r border-black">&nbsp;</td>
+                  <td className="border-r border-black">&nbsp;</td>
+                  <td className="border-r border-black">&nbsp;</td>
+                  <td className="border-r border-black">&nbsp;</td>
+                  <td className="border-r border-black">&nbsp;</td>
+                  <td className="border-r border-black">&nbsp;</td>
+                  <td>&nbsp;</td>
                 </tr>
               </tbody>
             </table>
