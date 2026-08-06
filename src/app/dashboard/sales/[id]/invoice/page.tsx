@@ -157,25 +157,151 @@ export default async function InvoicePage(props: { params: Promise<{ id: string 
           }
         }
       `}} />
-      <div className="min-h-screen bg-gray-100 py-12 print:py-0 print:bg-white overflow-x-auto print:overflow-visible font-sans text-neutral-900 selection:bg-blue-100">
-
-        {/* Print Action — normal document flow, right-aligned above the invoice,
-            same max-width/centering as the A4 container below so it lines up.
-            (Previously absolutely positioned above the card via a negative
-            top offset that had to exactly match the page's top padding —
-            fragile, and it overlapped the invoice content whenever it didn't.) */}
-        {/* Top Control Bar (Mobile-friendly) */}
-        <div style={{ width: "794px", minWidth: "794px" }} className="mx-auto mb-3 flex items-center justify-between gap-2 print:hidden print:w-full print:min-w-0">
-          <div className="sm:hidden text-xs text-amber-800 font-medium bg-amber-50 border border-amber-200 px-2.5 py-1 rounded">
-            💡 Scroll sideways for full A4 invoice
+      {/* --- MOBILE VIEW (Native card layout for smartphones < sm) --- */}
+      <div className="block sm:hidden print:hidden p-4 space-y-4 bg-gray-50 min-h-screen text-neutral-900">
+        {/* Top Control Bar */}
+        <div className="flex flex-col gap-3 rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
+          <div className="flex items-center justify-between">
+            <div>
+              <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">{invoiceTitle}</span>
+              <h1 className="text-xl font-bold text-gray-900">#{sale.sale_number}</h1>
+              <p className="text-xs text-muted-foreground">{formatDate(sale.sale_date)}</p>
+            </div>
+            <div className="flex flex-col items-end gap-1">
+              <span className="text-xs font-medium text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200">
+                Paid
+              </span>
+              <span className="text-xs text-muted-foreground">Admin</span>
+            </div>
           </div>
+          <div className="flex items-center gap-2 pt-2 border-t border-gray-100">
+            <ReturnItemsDialog saleId={sale.id} items={returnableItems} />
+            <PrintButton />
+          </div>
+        </div>
+
+        {/* Store & Customer Info */}
+        <div className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm space-y-3">
+          <div className="flex justify-between items-start">
+            <div>
+              <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Store</p>
+              <p className="font-bold text-base text-blue-800">{store?.name || "RxSync Pharmacy"}</p>
+              {store?.phone && <p className="text-xs text-gray-600">Ph: {store.phone}</p>}
+              <p className="text-xs font-medium text-gray-700 mt-0.5">GSTIN: {store?.gstin || "URP"}</p>
+            </div>
+            <div className="text-right">
+              <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Billed To</p>
+              <p className="font-bold text-base text-gray-900">{customer?.name || "Cash Customer"}</p>
+              {customer?.phone && <p className="text-xs text-gray-600">Ph: {customer.phone}</p>}
+            </div>
+          </div>
+        </div>
+
+        {/* Itemized List Cards */}
+        <div className="space-y-2.5">
+          <p className="text-xs font-bold uppercase tracking-wider text-muted-foreground px-1">
+            Items ({items.length})
+          </p>
+          {items.map((item, idx) => {
+            const mfg = item.medicines?.company?.substring(0, 8).toUpperCase() || "";
+            const expDate = item.medicine_batches?.expiry_date 
+              ? new Date(item.medicine_batches.expiry_date) 
+              : null;
+            const expStr = expDate ? `${(expDate.getMonth() + 1).toString().padStart(2, '0')}/${expDate.getFullYear().toString().slice(-2)}` : "—";
+            const lineAmt = lineNetInclusive(item);
+
+            return (
+              <div key={item.id} className="rounded-xl border border-gray-200 bg-white p-3.5 shadow-sm space-y-2">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <p className="font-bold text-sm text-gray-900 leading-snug">
+                      {idx + 1}. {item.medicines?.name}
+                    </p>
+                    <div className="flex items-center gap-2 text-[11px] text-muted-foreground mt-0.5">
+                      {mfg && <span className="font-medium text-gray-700">{mfg}</span>}
+                      {item.medicines?.hsn_code && <span>HSN: {item.medicines.hsn_code}</span>}
+                    </div>
+                  </div>
+                  <div className="text-right shrink-0">
+                    <p className="font-bold text-base text-gray-900">{formatCurrency(lineAmt)}</p>
+                    <p className="text-[10px] text-muted-foreground">GST {item.gst_percent}%</p>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-4 gap-2 pt-2 border-t border-gray-100 text-xs text-center bg-gray-50/80 p-2 rounded-lg">
+                  <div>
+                    <span className="text-[10px] text-muted-foreground block">Qty</span>
+                    <span className="font-bold text-gray-800">{item.quantity}</span>
+                    {item.free_quantity > 0 && <span className="text-[10px] text-emerald-600 block">+{item.free_quantity} free</span>}
+                  </div>
+                  <div>
+                    <span className="text-[10px] text-muted-foreground block">Rate</span>
+                    <span className="font-medium text-gray-800">₹{item.unit_price.toFixed(2)}</span>
+                  </div>
+                  <div>
+                    <span className="text-[10px] text-muted-foreground block">Batch</span>
+                    <span className="font-medium text-gray-800 truncate block">{item.medicine_batches?.batch_no || "—"}</span>
+                  </div>
+                  <div>
+                    <span className="text-[10px] text-muted-foreground block">Exp</span>
+                    <span className="font-medium text-gray-800">{expStr}</span>
+                  </div>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+
+        {/* Totals Summary Card */}
+        <div className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm space-y-2.5">
+          <div className="flex justify-between text-xs text-gray-600">
+            <span>Subtotal</span>
+            <span>{formatCurrency(sale.subtotal)}</span>
+          </div>
+          {sale.discount_amount > 0 && (
+            <div className="flex justify-between text-xs text-emerald-700 font-medium">
+              <span>Discount</span>
+              <span>-{formatCurrency(sale.discount_amount)}</span>
+            </div>
+          )}
+          <div className="flex justify-between text-xs text-gray-600">
+            <span>CGST</span>
+            <span>{formatCurrency(sale.cgst_amount)}</span>
+          </div>
+          <div className="flex justify-between text-xs text-gray-600">
+            <span>SGST</span>
+            <span>{formatCurrency(sale.sgst_amount)}</span>
+          </div>
+
+          <div className="pt-2 border-t border-gray-200 flex justify-between items-center bg-gray-900 text-white p-3 rounded-lg mt-2">
+            <div>
+              <span className="text-xs font-semibold text-gray-300 uppercase tracking-wider block">Grand Total</span>
+              <span className="text-[10px] text-gray-400 block">{numberToWords(sale.total)}</span>
+            </div>
+            <span className="text-2xl font-black">{formatCurrency(sale.total)}</span>
+          </div>
+        </div>
+
+        {/* A4 Paper Note */}
+        <div className="text-center py-2">
+          <p className="text-xs text-muted-foreground">
+            📄 Full printable A4 sheet layout available on desktop & print
+          </p>
+        </div>
+      </div>
+
+      {/* --- DESKTOP & PRINT VIEW (Full A4 Paper Document Sheet) --- */}
+      <div className="hidden sm:block min-h-screen bg-gray-100 py-12 print:py-0 print:bg-white overflow-x-auto print:overflow-visible font-sans text-neutral-900 selection:bg-blue-100">
+
+        {/* Top Control Bar (Desktop) */}
+        <div style={{ width: "794px", minWidth: "794px" }} className="mx-auto mb-3 flex items-center justify-between gap-2 print:hidden print:w-full print:min-w-0">
           <div className="flex items-center gap-2 ml-auto">
             <ReturnItemsDialog saleId={sale.id} items={returnableItems} />
             <PrintButton />
           </div>
         </div>
 
-        {/* A4 Container — fixed 794px A4 width so document layout ratios remain intact on mobile */}
+        {/* A4 Container — fixed 794px A4 width */}
         <div style={{ width: "794px", minWidth: "794px" }} className="mx-auto bg-white border border-gray-300 print:border-none shadow-xl print:shadow-none relative flex flex-col text-[12px] leading-snug print:w-full print:max-w-none print:min-w-0">
 
         {/* Invoice Border Wrapper */}
