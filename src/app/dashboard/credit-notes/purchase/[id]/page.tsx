@@ -46,8 +46,61 @@ export default async function PurchaseCreditNotePage(props: { params: Promise<{ 
   const supplier = purchase?.suppliers ?? null;
 
   return (
-    <div className="min-h-screen bg-neutral-100 py-6 sm:py-12 px-2 sm:px-4 print:py-0 print:px-0 print:bg-white overflow-x-auto print:overflow-visible font-sans text-neutral-900">
-      <div className="w-[21cm] min-w-[21cm] mx-auto bg-white shadow-2xl ring-1 ring-neutral-200/60 print:shadow-none print:ring-0 relative flex flex-col overflow-hidden rounded-xl print:rounded-none print:w-full print:min-w-0">
+    <>
+      {/* Mobile Smartphone Card View (< sm) */}
+      <div className="block sm:hidden print:hidden p-4 space-y-4 bg-gray-50 min-h-screen text-neutral-900">
+        <div className="flex flex-col gap-3 rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
+          <div className="flex items-center justify-between">
+            <div>
+              <span className="text-xs font-semibold uppercase tracking-wider text-amber-600">Debit Note</span>
+              <h1 className="text-xl font-bold text-gray-900">#{creditNote.return_number}</h1>
+              <p className="text-xs text-muted-foreground">{formatDate(creditNote.return_date)}</p>
+            </div>
+            <PrintButton />
+          </div>
+          {purchase && (
+            <p className="text-xs text-gray-600 border-t border-gray-100 pt-2">
+              Against Purchase Invoice:{" "}
+              <Link href={`/dashboard/purchases/${purchase.id}/edit`} className="font-semibold text-primary hover:underline">
+                {purchase.invoice_number || "—"}
+              </Link>
+            </p>
+          )}
+        </div>
+
+        <div className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm space-y-2">
+          <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Supplier / Stockist</p>
+          <p className="font-bold text-base text-gray-900">{supplier?.name || "Supplier"}</p>
+          {supplier?.phone && <p className="text-xs text-gray-600">Ph: {supplier.phone}</p>}
+          {supplier?.gst_no && <p className="text-xs font-medium text-gray-700">GSTIN: {supplier.gst_no}</p>}
+          {creditNote.reason && <p className="text-xs text-gray-700 pt-1">Reason: <span className="italic">{creditNote.reason}</span></p>}
+        </div>
+
+        <div className="space-y-2.5">
+          <p className="text-xs font-bold uppercase tracking-wider text-muted-foreground px-1">Returned Items ({items.length})</p>
+          {items.map((item, idx) => (
+            <div key={idx} className="rounded-xl border border-gray-200 bg-white p-3.5 shadow-sm flex items-center justify-between gap-3">
+              <div>
+                <p className="font-bold text-sm text-gray-900">{idx + 1}. {item.medicines?.name}</p>
+                <p className="text-xs text-muted-foreground mt-0.5">Qty Returned: <span className="font-semibold text-gray-800">{item.quantity}</span></p>
+              </div>
+              <p className="font-bold text-base text-amber-700">{formatCurrency(item.credit_amount)}</p>
+            </div>
+          ))}
+        </div>
+
+        <div className="rounded-xl bg-gray-900 text-white p-4 shadow-md flex justify-between items-center">
+          <div>
+            <span className="text-xs font-semibold text-gray-300 uppercase tracking-wider block">Total Credited</span>
+            <span className="text-[10px] text-gray-400">Stockist Credit</span>
+          </div>
+          <span className="text-2xl font-bold">{formatCurrency(creditNote.total_credit)}</span>
+        </div>
+      </div>
+
+      {/* Desktop & Print A4 Document View (sm: and above) */}
+      <div className="hidden sm:block min-h-screen bg-neutral-100 py-6 sm:py-12 px-2 sm:px-4 print:py-0 print:px-0 print:bg-white overflow-x-auto print:overflow-visible font-sans text-neutral-900">
+        <div style={{ width: "794px", minWidth: "794px" }} className="mx-auto bg-white shadow-2xl ring-1 ring-neutral-200/60 print:shadow-none print:ring-0 relative flex flex-col overflow-hidden rounded-xl print:rounded-none print:w-full print:min-w-0">
         <div className="absolute top-6 right-6 print:hidden z-10">
           <PrintButton />
         </div>
@@ -167,5 +220,6 @@ export default async function PurchaseCreditNotePage(props: { params: Promise<{ 
         </div>
       </div>
     </div>
+    </>
   );
 }

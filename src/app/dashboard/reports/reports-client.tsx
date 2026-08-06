@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { Download, TrendingUp, AlertTriangle, Clock, FileText, Printer, LayoutGrid, IndianRupee, Wallet, BookOpen, Wallet2, RotateCcw, PackageMinus, Building2 } from "lucide-react";
+import { Download, TrendingUp, AlertTriangle, Clock, FileText, Printer, LayoutGrid, IndianRupee, Wallet, BookOpen, Wallet2, RotateCcw, PackageMinus, Building2, ClipboardList } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -51,6 +51,15 @@ type ProfitRow = { period: string; profit: number };
 type LedgerRow = { id: number; partyName: string; type: string; amount: number; note: string | null; createdAt: string };
 type ReturnRow = { id: number; returnNumber: string; returnDate: string; amount: number; reason: string | null; reference: string; targetId: number | null };
 type StockIssueRow = { id: number; medicineName: string; quantityDelta: number; reason: string; note: string | null; createdAt: string };
+type StockStatementRow = {
+  name: string;
+  openingQty: number;
+  purchasedQty: number;
+  soldQty: number;
+  closingQty: number;
+  soldValue: number;
+  closingValue: number;
+};
 type CompanyDetailRow = {
   company: string;
   totalQuantity: number;
@@ -87,6 +96,7 @@ export function ReportsClient({
   stockistBreakdown,
   creditNotes,
   stockIssues,
+  stockStatement,
   companyDetails = [],
   fromParam,
   toParam,
@@ -111,6 +121,7 @@ export function ReportsClient({
   stockistBreakdown: StockistRow[];
   creditNotes: { saleReturns: ReturnRow[]; purchaseReturns: ReturnRow[] };
   stockIssues: StockIssueRow[];
+  stockStatement: StockStatementRow[];
   companyDetails?: CompanyDetailRow[];
   fromParam?: string;
   toParam?: string;
@@ -129,7 +140,7 @@ export function ReportsClient({
   const [toDate, setToDate] = useState(toParam ?? "");
   const [showCustomDates, setShowCustomDates] = useState(Boolean(fromParam && toParam));
 
-  const VALID_TABS = ["sales", "invoices", "companyWise", "breakdown", "creditNotes", "stockIssue", "lowStock", "expiring"];
+  const VALID_TABS = ["sales", "invoices", "companyWise", "breakdown", "creditNotes", "stockIssue", "stockStatement", "lowStock", "expiring"];
   const tabParam = searchParams.get("tab");
   const activeTab = tabParam && VALID_TABS.includes(tabParam) ? tabParam : "sales";
 
@@ -187,7 +198,7 @@ export function ReportsClient({
     }
   };
 
-  const downloadCSV = (type: "sales" | "lowStock" | "expiring") => {
+  const downloadCSV = (type: "sales" | "lowStock" | "expiring" | "stockStatement") => {
     let csvContent = "data:text/csv;charset=utf-8,";
 
     if (type === "sales") {
@@ -204,6 +215,11 @@ export function ReportsClient({
       csvContent += "Medicine,Batch No,Expiry Date,Quantity,Days to Expiry\n";
       expiring.forEach((row) => {
         csvContent += `"${row.medicine_name}","${row.batch_no}","${formatDate(row.expiry_date)}","${row.quantity_on_hand}","${row.days_to_expiry}"\n`;
+      });
+    } else if (type === "stockStatement") {
+      csvContent += "Medicine,Opening Stock,Purchased,Sold,Closing Stock,Sale Value,Closing Value (at cost)\n";
+      stockStatement.forEach((row) => {
+        csvContent += `"${row.name}","${row.openingQty}","${row.purchasedQty}","${row.soldQty}","${row.closingQty}","${row.soldValue}","${row.closingValue}"\n`;
       });
     }
 
@@ -284,6 +300,7 @@ export function ReportsClient({
           <TabsTrigger value="breakdown" className="flex items-center gap-1.5 shrink-0 whitespace-nowrap"><LayoutGrid className="w-4 h-4" /> Breakdown</TabsTrigger>
           <TabsTrigger value="creditNotes" className="flex items-center gap-1.5 shrink-0 whitespace-nowrap"><RotateCcw className="w-4 h-4" /> Credit Notes</TabsTrigger>
           <TabsTrigger value="stockIssue" className="flex items-center gap-1.5 shrink-0 whitespace-nowrap"><PackageMinus className="w-4 h-4" /> Stock Issue</TabsTrigger>
+          <TabsTrigger value="stockStatement" className="flex items-center gap-1.5 shrink-0 whitespace-nowrap"><ClipboardList className="w-4 h-4" /> Stock Statement</TabsTrigger>
           <TabsTrigger value="lowStock" className="flex items-center gap-1.5 shrink-0 whitespace-nowrap"><AlertTriangle className="w-4 h-4" /> {t("lowStock")}</TabsTrigger>
           <TabsTrigger value="expiring" className="flex items-center gap-1.5 shrink-0 whitespace-nowrap"><Clock className="w-4 h-4" /> {t("expiring")}</TabsTrigger>
         </TabsList>
@@ -780,6 +797,55 @@ export function ReportsClient({
                 </Table>
               ) : (
                 <div className="px-6 pb-6 text-sm text-muted-foreground">No stock adjustments for this period.</div>
+              )}
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        {/* Stock Statement: opening -> purchased -> sold -> closing, with values */}
+        <TabsContent value="stockStatement" className="mt-4">
+          <Card>
+            <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <div>
+                <CardTitle className="text-base">Stock Statement</CardTitle>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  For each medicine: stock at the start of this period, what came in, what sold, and what&apos;s left now — Opening + Purchased − Sold = Closing. Opening stock is estimated from your recorded history and floors at 0. Closing Value is at cost (purchase price), not MRP.
+                </p>
+              </div>
+              <Button variant="outline" size="sm" onClick={() => downloadCSV("stockStatement")} className="h-8 gap-2 w-full sm:w-auto justify-center shrink-0">
+                <Download className="w-3.5 h-3.5" /> Export CSV
+              </Button>
+            </CardHeader>
+            <CardContent className="px-0">
+              {stockStatement.length > 0 ? (
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Medicine</TableHead>
+                      <TableHead className="text-right">Opening</TableHead>
+                      <TableHead className="text-right">Purchased</TableHead>
+                      <TableHead className="text-right">Sold</TableHead>
+                      <TableHead className="text-right">Closing</TableHead>
+                      <TableHead className="text-right">Sale Value</TableHead>
+                      <TableHead className="text-right">Closing Value</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {stockStatement.map((row) => (
+                      <TableRow key={row.name}>
+                        <TableCell className="font-medium">{row.name}</TableCell>
+                        <TableCell className="text-right text-muted-foreground">{row.openingQty}</TableCell>
+                        <TableCell className="text-right text-muted-foreground">{row.purchasedQty > 0 ? `+${row.purchasedQty}` : "—"}</TableCell>
+                        <TableCell className="text-right text-warning font-medium">{row.soldQty > 0 ? `−${row.soldQty}` : "—"}</TableCell>
+                        <TableCell className="text-right font-semibold">{row.closingQty}</TableCell>
+                        <TableCell className="text-right">{formatCurrency(row.soldValue)}</TableCell>
+                        <TableCell className="text-right font-semibold">{formatCurrency(row.closingValue)}</TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              ) : (
+                <div className="px-6 pb-6 text-sm text-muted-foreground">No stock activity for this period.</div>
               )}
             </CardContent>
           </Card>

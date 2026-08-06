@@ -49,8 +49,57 @@ export default async function SaleCreditNotePage(props: { params: Promise<{ id: 
   const customer = sale?.customers ?? null;
 
   return (
-    <div className="min-h-screen bg-neutral-100 py-6 sm:py-12 px-2 sm:px-4 print:py-0 print:px-0 print:bg-white overflow-x-auto print:overflow-visible font-sans text-neutral-900">
-      <div className="w-[21cm] min-w-[21cm] mx-auto bg-white shadow-2xl ring-1 ring-neutral-200/60 print:shadow-none print:ring-0 relative flex flex-col overflow-hidden rounded-xl print:rounded-none print:w-full print:min-w-0">
+    <>
+      {/* Mobile Smartphone Card View (< sm) */}
+      <div className="block sm:hidden print:hidden p-4 space-y-4 bg-gray-50 min-h-screen text-neutral-900">
+        <div className="flex flex-col gap-3 rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
+          <div className="flex items-center justify-between">
+            <div>
+              <span className="text-xs font-semibold uppercase tracking-wider text-rose-600">Credit Note</span>
+              <h1 className="text-xl font-bold text-gray-900">#{creditNote.return_number}</h1>
+              <p className="text-xs text-muted-foreground">{formatDate(creditNote.return_date)}</p>
+            </div>
+            <PrintButton />
+          </div>
+          {sale && (
+            <p className="text-xs text-gray-600 border-t border-gray-100 pt-2">
+              Against Sale: <Link href={`/dashboard/sales/${sale.id}/invoice`} className="font-semibold text-primary hover:underline">#{sale.sale_number}</Link>
+            </p>
+          )}
+        </div>
+
+        <div className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm space-y-2">
+          <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Customer</p>
+          <p className="font-bold text-base text-gray-900">{customer?.name || "Walk-in Customer"}</p>
+          {customer?.phone && <p className="text-xs text-gray-600">Ph: {customer.phone}</p>}
+          {creditNote.reason && <p className="text-xs text-gray-700 pt-1">Reason: <span className="italic">{creditNote.reason}</span></p>}
+        </div>
+
+        <div className="space-y-2.5">
+          <p className="text-xs font-bold uppercase tracking-wider text-muted-foreground px-1">Returned Items ({items.length})</p>
+          {items.map((item, idx) => (
+            <div key={idx} className="rounded-xl border border-gray-200 bg-white p-3.5 shadow-sm flex items-center justify-between gap-3">
+              <div>
+                <p className="font-bold text-sm text-gray-900">{idx + 1}. {item.medicines?.name}</p>
+                <p className="text-xs text-muted-foreground mt-0.5">Qty Returned: <span className="font-semibold text-gray-800">{item.quantity}</span></p>
+              </div>
+              <p className="font-bold text-base text-rose-700">{formatCurrency(item.refund_amount)}</p>
+            </div>
+          ))}
+        </div>
+
+        <div className="rounded-xl bg-gray-900 text-white p-4 shadow-md flex justify-between items-center">
+          <div>
+            <span className="text-xs font-semibold text-gray-300 uppercase tracking-wider block">Total Credited</span>
+            <span className="text-[10px] text-gray-400">Customer Refund</span>
+          </div>
+          <span className="text-2xl font-bold">{formatCurrency(creditNote.total_refund)}</span>
+        </div>
+      </div>
+
+      {/* Desktop & Print A4 Document View (sm: and above) */}
+      <div className="hidden sm:block min-h-screen bg-neutral-100 py-6 sm:py-12 px-2 sm:px-4 print:py-0 print:px-0 print:bg-white overflow-x-auto print:overflow-visible font-sans text-neutral-900">
+        <div style={{ width: "794px", minWidth: "794px" }} className="mx-auto bg-white shadow-2xl ring-1 ring-neutral-200/60 print:shadow-none print:ring-0 relative flex flex-col overflow-hidden rounded-xl print:rounded-none print:w-full print:min-w-0">
         <div className="absolute top-6 right-6 print:hidden z-10">
           <PrintButton />
         </div>
@@ -188,5 +237,6 @@ export default async function SaleCreditNotePage(props: { params: Promise<{ id: 
         </div>
       </div>
     </div>
+    </>
   );
 }

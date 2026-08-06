@@ -47,6 +47,13 @@ export default async function ReportsPage(props: {
   let saleReturnsQuery = supabase.from("sale_returns").select("id, return_number, return_date, total_refund, reason, sales(id, sale_number)").gte("return_date", startDateISO).lte("return_date", endDateISO).order("return_date", { ascending: false });
   let purchaseReturnsQuery = supabase.from("purchase_returns").select("id, return_number, return_date, total_credit, reason, purchases(id, invoice_number)").gte("return_date", startDateISO).lte("return_date", endDateISO).order("return_date", { ascending: false });
   let stockAdjustmentsQuery = supabase.from("stock_adjustments").select("id, quantity_delta, reason, note, created_at, medicines(name)").gte("created_at", startDateISO).lte("created_at", endDateISO).order("created_at", { ascending: false });
+  // Stock Statement tab: current stock (all batches, not just this period) is
+  // the anchor "closing" figure; opening stock is reconstructed by reversing
+  // every movement type below back out of it.
+  let currentStockQuery = supabase.from("medicine_batches").select("quantity_on_hand, purchase_price, medicines(name)");
+  let purchasedInRangeQuery = supabase.from("purchase_items").select("quantity, medicines(name), purchases!inner(purchase_date, store_id)").gte("purchases.purchase_date", startDateStr).lte("purchases.purchase_date", endDateStr);
+  let saleReturnItemsQuery = supabase.from("sale_return_items").select("quantity, medicines(name), sale_returns!inner(return_date, store_id)").gte("sale_returns.return_date", startDateISO).lte("sale_returns.return_date", endDateISO);
+  let purchaseReturnItemsQuery = supabase.from("purchase_return_items").select("quantity, medicines(name), purchase_returns!inner(return_date, store_id)").gte("purchase_returns.return_date", startDateISO).lte("purchase_returns.return_date", endDateISO);
 
   if (storeId) {
     lowStockQuery = lowStockQuery.eq("store_id", storeId);
@@ -57,6 +64,10 @@ export default async function ReportsPage(props: {
     saleReturnsQuery = saleReturnsQuery.eq("store_id", storeId);
     purchaseReturnsQuery = purchaseReturnsQuery.eq("store_id", storeId);
     stockAdjustmentsQuery = stockAdjustmentsQuery.eq("store_id", storeId);
+    currentStockQuery = currentStockQuery.eq("store_id", storeId);
+    purchasedInRangeQuery = purchasedInRangeQuery.eq("purchases.store_id", storeId);
+    saleReturnItemsQuery = saleReturnItemsQuery.eq("sale_returns.store_id", storeId);
+    purchaseReturnItemsQuery = purchaseReturnItemsQuery.eq("purchase_returns.store_id", storeId);
   }
 
   const [
@@ -68,6 +79,10 @@ export default async function ReportsPage(props: {
     { data: saleReturns },
     { data: purchaseReturns },
     { data: stockAdjustments },
+    { data: currentStock },
+    { data: purchasedInRange },
+    { data: saleReturnItems },
+    { data: purchaseReturnItems },
   ] = await Promise.all([
     lowStockQuery,
     expiringQuery,
@@ -94,6 +109,10 @@ export default async function ReportsPage(props: {
     stockAdjustmentsQuery.returns<
       { id: number; quantity_delta: number; reason: string; note: string | null; created_at: string; medicines: { name: string } | null }[]
     >(),
+    currentStockQuery.returns<{ quantity_on_hand: number; purchase_price: number; medicines: { name: string } | null }[]>(),
+    purchasedInRangeQuery.returns<{ quantity: number; medicines: { name: string } | null }[]>(),
+    saleReturnItemsQuery.returns<{ quantity: number; medicines: { name: string } | null }[]>(),
+    purchaseReturnItemsQuery.returns<{ quantity: number; medicines: { name: string } | null }[]>(),
   ]);
 
   // Last-purchased supplier per low-stock medicine, so the Low Stock tab can
@@ -351,6 +370,81 @@ export default async function ReportsPage(props: {
     createdAt: row.created_at,
   }));
 
+  // Stock Statement: opening stock isn't stored anywhere (only the live
+  // current quantity is), so it's reconstructed by taking current stock and
+  // reversing every movement type that happened during the selected period.
+  // current = opening + purchased + adjustmentsNet + saleReturns - sold - purchaseReturns
+  // => opening = current - purchased - adjustmentsNet - saleReturns + sold + purchaseReturns
+  const currentQtyByMedicine = new Map<string, number>();
+  const currentValueByMedicine = new Map<string, number>(); // cost basis: qty * purchase_price, per batch
+  for (const row of currentStock ?? []) {
+    const name = row.medicines?.name;
+    if (!name) continue;
+    currentQtyByMedicine.set(name, (currentQtyByMedicine.get(name) ?? 0) + row.quantity_on_hand);
+    currentValueByMedicine.set(name, (currentValueByMedicine.get(name) ?? 0) + row.quantity_on_hand * row.purchase_price);
+  }
+
+  const purchasedQtyByMedicine = new Map<string, number>();
+  for (const row of purchasedInRange ?? []) {
+    const name = row.medicines?.name;
+    if (!name) continue;
+    purchasedQtyByMedicine.set(name, (purchasedQtyByMedicine.get(name) ?? 0) + row.quantity);
+  }
+
+  const saleReturnQtyByMedicine = new Map<string, number>();
+  for (const row of saleReturnItems ?? []) {
+    const name = row.medicines?.name;
+    if (!name) continue;
+    saleReturnQtyByMedicine.set(name, (saleReturnQtyByMedicine.get(name) ?? 0) + row.quantity);
+  }
+
+  const purchaseReturnQtyByMedicine = new Map<string, number>();
+  for (const row of purchaseReturnItems ?? []) {
+    const name = row.medicines?.name;
+    if (!name) continue;
+    purchaseReturnQtyByMedicine.set(name, (purchaseReturnQtyByMedicine.get(name) ?? 0) + row.quantity);
+  }
+
+  const adjustmentNetByMedicine = new Map<string, number>();
+  for (const row of stockAdjustments ?? []) {
+    const name = row.medicines?.name;
+    if (!name) continue;
+    adjustmentNetByMedicine.set(name, (adjustmentNetByMedicine.get(name) ?? 0) + row.quantity_delta);
+  }
+
+  const allStockMedicineNames = new Set<string>([
+    ...currentQtyByMedicine.keys(),
+    ...purchasedQtyByMedicine.keys(),
+    ...byProduct.keys(),
+    ...saleReturnQtyByMedicine.keys(),
+    ...purchaseReturnQtyByMedicine.keys(),
+    ...adjustmentNetByMedicine.keys(),
+  ]);
+
+  const stockStatement = Array.from(allStockMedicineNames)
+    .map((name) => {
+      const closingQty = currentQtyByMedicine.get(name) ?? 0;
+      const purchasedQty = purchasedQtyByMedicine.get(name) ?? 0;
+      const soldQty = byProduct.get(name)?.qty ?? 0;
+      const soldValue = byProduct.get(name)?.revenue ?? 0;
+      const saleReturnQty = saleReturnQtyByMedicine.get(name) ?? 0;
+      const purchaseReturnQty = purchaseReturnQtyByMedicine.get(name) ?? 0;
+      const adjustmentNet = adjustmentNetByMedicine.get(name) ?? 0;
+      // Reconstructed, not stored — can come out negative for stock whose
+      // real history predates what the store's movement records cover (e.g.
+      // stock that existed before this store started using RxSync). Physical
+      // stock can't be negative, so floor it at 0 for display rather than
+      // show a number that would look like a bug to the store owner.
+      const openingQty = Math.max(0, closingQty - purchasedQty - adjustmentNet - saleReturnQty + soldQty + purchaseReturnQty);
+      const closingValue = currentValueByMedicine.get(name) ?? 0;
+
+      return { name, openingQty, purchasedQty, soldQty, closingQty, soldValue, closingValue };
+    })
+    // Skip medicines with zero activity and zero stock on both ends — no
+    // point listing every untouched catalog item on every report.
+    .filter((row) => row.openingQty !== 0 || row.purchasedQty !== 0 || row.soldQty !== 0 || row.closingQty !== 0)
+    .sort((a, b) => b.soldValue - a.soldValue);
+
   return (
     <div className="mx-auto flex w-full max-w-[1500px] flex-col gap-6">
       <PageIntro title={t("title")} description={t("subtitle")} />
@@ -369,6 +463,7 @@ export default async function ReportsPage(props: {
         stockistBreakdown={stockistBreakdown}
         creditNotes={creditNotes}
         stockIssues={stockIssues}
+        stockStatement={stockStatement}
         companyDetails={companyDetails}
         fromParam={fromParam}
         toParam={toParam}

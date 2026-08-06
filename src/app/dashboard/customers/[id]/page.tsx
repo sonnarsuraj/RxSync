@@ -70,7 +70,7 @@ export default async function CustomerDetailPage({
   // Reused by both the Bills table and the ledger below, so a credit sale's
   // items only need to be joined/formatted once, not re-fetched per row.
   const saleItemsMap = new Map<number, string>();
-  ((sales ?? []) as SaleWithItems[]).forEach((sale) => {
+  ((sales ?? []) as unknown as SaleWithItems[]).forEach((sale) => {
     const itemsList = sale.sale_items
       ?.map((item) => `${item.medicines?.name} (x${item.quantity})`)
       .join(", ");
@@ -171,7 +171,7 @@ export default async function CustomerDetailPage({
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {(sales as SaleWithItems[]).map((sale) => {
+                  {(sales as unknown as SaleWithItems[]).map((sale) => {
                     const itemsList = saleItemsMap.get(sale.id);
 
                     return (
