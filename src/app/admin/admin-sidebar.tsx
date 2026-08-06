@@ -2,11 +2,11 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { 
-  BarChart3, 
-  Store, 
+import {
+  BarChart3,
+  Store,
   Megaphone,
-  Settings
+  LifeBuoy
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -26,9 +26,14 @@ const adminNavItems = [
     href: "/admin/announcements",
     icon: Megaphone,
   },
+  {
+    title: "Feedback",
+    href: "/admin/feedback",
+    icon: LifeBuoy,
+  },
 ];
 
-export function AdminSidebar() {
+export function AdminSidebar({ openFeedbackCount = 0 }: { openFeedbackCount?: number }) {
   const pathname = usePathname();
 
   return (
@@ -55,6 +60,11 @@ export function AdminSidebar() {
             >
               <Icon className="h-4 w-4" />
               {item.title}
+              {item.href === "/admin/feedback" && openFeedbackCount > 0 ? (
+                <span className="ml-auto flex h-5 min-w-5 items-center justify-center rounded-full bg-destructive/15 px-1.5 text-xs font-semibold text-destructive">
+                  {openFeedbackCount}
+                </span>
+              ) : null}
             </Link>
           );
         })}

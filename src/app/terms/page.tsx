@@ -114,7 +114,7 @@ export default function TermsPage() {
         <h2 className="font-heading text-base font-semibold">11. Contact</h2>
         <p>
           Questions about these Terms:{" "}
-          <a href="mailto:sonnarsuraj7@gmail.com" className="underline underline-offset-2">sonnarsuraj7@gmail.com</a>
+          <a href="mailto:support.rxsync@gmail.com" className="underline underline-offset-2">support.rxsync@gmail.com</a>
         </p>
       </section>
     </div>

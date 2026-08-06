@@ -47,7 +47,7 @@ export async function updateProfile(
 
 const passwordSchema = z
   .object({
-    newPassword: z.string().min(6, { message: "passwordTooShort" }),
+    newPassword: z.string().min(8, { message: "passwordTooShort" }),
     confirmPassword: z.string(),
   })
   .refine((d) => d.newPassword === d.confirmPassword, {

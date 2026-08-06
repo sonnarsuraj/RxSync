@@ -35,7 +35,7 @@ export default async function AccountSuspendedPage({
           <p className="text-sm text-muted-foreground">{t(config.descriptionKey)}</p>
         </div>
         <a
-          href={`mailto:sonnarsuraj7@gmail.com?subject=RxSync%20-%20${encodeURIComponent(config.subject)}`}
+          href={`mailto:support.rxsync@gmail.com?subject=RxSync%20-%20${encodeURIComponent(config.subject)}`}
           className="w-full"
         >
           <Button className="w-full">{t("contactUsButton")}</Button>

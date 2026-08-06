@@ -14,7 +14,7 @@ const signUpSchema = z
     ownerFullName: z.string().trim().min(1),
     ownerEmail: z.string().trim().email(),
     phone: phoneSchema,
-    password: z.string().min(6, "passwordTooShort").max(72),
+    password: z.string().min(8, "passwordTooShort").max(72),
     confirmPassword: z.string(),
   })
   .refine((data) => data.password === data.confirmPassword, {

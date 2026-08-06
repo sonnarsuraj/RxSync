@@ -1,9 +1,9 @@
 "use client";
 
-import { useTransition } from "react";
+import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
-import { Settings, LogOut, Globe } from "lucide-react";
+import { Settings, LogOut, Globe, MessageSquarePlus } from "lucide-react";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import {
   DropdownMenu,
@@ -25,11 +25,13 @@ import { setLocale } from "@/lib/actions/locale";
 import { signOut } from "@/lib/actions/auth";
 import { type SubscriptionDisplay } from "@/lib/subscription-status";
 import { formatDate } from "@/lib/utils";
+import { FeedbackDialog } from "@/components/feedback-dialog";
 
 interface UserNavProps {
   profile: {
     full_name: string;
     role: string;
+    store_id?: number | null;
   };
   subscription?: SubscriptionDisplay | null;
 }
@@ -45,6 +47,7 @@ export function UserNav({ profile, subscription }: UserNavProps) {
   const locale = useLocale();
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
+  const [feedbackOpen, setFeedbackOpen] = useState(false);
 
   const roleLabel = profile.role.replace(/_/g, " ");
 
@@ -65,6 +68,7 @@ export function UserNav({ profile, subscription }: UserNavProps) {
   }
 
   return (
+    <>
     <DropdownMenu>
       <DropdownMenuTrigger
         render={
@@ -133,7 +137,12 @@ export function UserNav({ profile, subscription }: UserNavProps) {
             <Settings className="mr-2 h-4 w-4" />
             <span>{t("settings")}</span>
           </DropdownMenuItem>
-          
+
+          <DropdownMenuItem onClick={() => setFeedbackOpen(true)}>
+            <MessageSquarePlus className="mr-2 h-4 w-4" />
+            <span>{t("sendFeedback")}</span>
+          </DropdownMenuItem>
+
           <DropdownMenuSub>
             <DropdownMenuSubTrigger>
               <Globe className="mr-2 h-4 w-4" />
@@ -161,5 +170,7 @@ export function UserNav({ profile, subscription }: UserNavProps) {
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
+    <FeedbackDialog storeId={profile.store_id ?? null} open={feedbackOpen} onOpenChange={setFeedbackOpen} />
+    </>
   );
 }

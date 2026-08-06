@@ -27,6 +27,12 @@ onboards store owners as tenants; shared Postgres schema, `store_id` + RLS isola
 - react-hook-form + zod · recharts · date-fns · next-intl (en/hi/mr, cookie-based) · sonner
 - Cream/sage design system (tokens in `src/app/globals.css`) — never drift to shadcn defaults
 - Supabase project ref `epjayksrocvcafntrqdj`; migrations in `supabase/migrations/`
+- Customer-facing contact email is **`support.rxsync@gmail.com`** (dedicated account,
+  not Suraj's personal one) — used in every `mailto:` link across the app (trial-ended,
+  account-suspended, terms, privacy, refund-policy, subscription upgrade CTAs). Use this
+  for any new contact link; don't reintroduce a personal address. Gmail App Password +
+  Supabase SMTP wiring for this address (so it can also send signup-confirmation/
+  password-reset auth emails) is still pending — not yet configured.
 
 ## Standing conventions (don't re-decide these)
 - New tenant tables always get `store_id DEFAULT private.current_store_id()`.
@@ -658,11 +664,86 @@ Suraj reported that a store with `subscription_status = 'past_due'` displayed "T
 - **Platform-Admin Impersonation Read-Scoping Sweep — DONE (same day)**: Swept all 10 dashboard pages (`dashboard/page.tsx`, `customers/page.tsx`, `suppliers/page.tsx`, `inventory/page.tsx`, `purchases/page.tsx`, `gross-profit/page.tsx`, `daily-collection/page.tsx`, `outstanding/page.tsx`, `ledger/page.tsx`, `reports/page.tsx`) to add explicit `.eq("store_id", profile.store_id)` filters to every Supabase query. Previously, because `platform_admin` bypasses Supabase RLS, an admin impersonating a pharmacy store saw data from ALL stores combined on these pages. Now, every query is strictly scoped to `profile.store_id`, guaranteeing full isolation during impersonation support sessions.
 - **Billing Search Live Inventory Display — DONE (same day)**: Suraj requested displaying available inventory quantity directly in the Billing medicine search dropdown list so staff don't have to select out-of-stock items to discover their stock level. Updated `billing-client.tsx` to query `medicine_batches(quantity_on_hand, expiry_date)` along with medicine search results, filtered by `store_id`. The search dropdown list now displays exact available unexpired stock (e.g., `"120 tablets in stock"` in emerald green, or `"Out of stock"` in red) for each medicine upfront, saving time and preventing out-of-stock checkout attempts.
 
+**Security hardening pass — DONE 2026-08-06**: Suraj asked directly whether the app is
+production-ready/secure for multiple real shops and explicitly wants it hard to hack.
+Audited DB + app-layer security, shipped the two free/no-tradeoff fixes, documented the
+rest as open decisions (see SPECS.md decision log for full detail):
+- **`next.config.ts`** now sets a real `Content-Security-Policy` (scoped to `'self'` +
+  the Supabase origin only — no wildcard domains) plus `X-Frame-Options: DENY`,
+  `X-Content-Type-Options: nosniff`, `Referrer-Policy`, `Permissions-Policy`, and HSTS.
+  `script-src` includes `'unsafe-eval'` **only when `NODE_ENV !== "production"`** —
+  React dev-mode debugging needs it, production builds don't; verified live via
+  Playwright against a real dev server (headers confirmed present, login form fully
+  functional end-to-end including a real Supabase network round-trip under the new CSP).
+- **Password minimum raised 6 → 8 chars** in all three enforcement points
+  (`signup.ts`, `settings.ts`'s password-change action, `admin-stores.ts`'s admin
+  password-reset action) + matching `errorPasswordTooShort`/`passwordMinLengthHint` text
+  in en/hi/mr. Non-breaking: only applies when a password is newly *set* going forward;
+  existing users with a 6-char password already stored in Supabase Auth are unaffected
+  and can still log in normally.
+- **Audit findings, already solid (no action needed)**: all 18 tables have RLS enabled
+  1:1 with real scoped policies (not permissive placeholders); a dedicated trigger
+  (`enforce_profile_update_rules`) blocks self privilege-escalation on
+  `profiles.role/store_id/is_active` — the single most dangerous possible multi-tenant
+  hole, confirmed present and correct; **every** `SECURITY DEFINER` function in the
+  schema locks `search_path = ''`, no exceptions; no dynamic/`execute format` SQL
+  anywhere (no injection surface); the service-role key is confined to
+  `lib/supabase/admin.ts` behind `import "server-only"`; `.env` is gitignored, never
+  committed; financial RPCs already store_id-scope-checked (Aug 3 pass, see above).
+- **Gotcha hit while testing**: starting a second local `npm run dev` against this
+  project while another session already has one running causes Turbopack persistent-
+  cache contention — pages hang mid-compile indefinitely (no error, no log line, just
+  never responds). Not a code bug. If a route hangs during local dev, check
+  `Get-CimInstance Win32_Process -Filter "Name='node.exe'"` for more than one `next dev`
+  tree before assuming the code is broken.
+
 **Still open before the public launch is actually promoted** (see SPECS.md for the full
 readiness assessment): payment gateway integration + real plan enforcement (currently
 "contact us" is the only path past trial expiry), Supabase upgraded off free tier for
-real backups, error monitoring (Sentry or equivalent), signup rate-limiting beyond the
-honeypot, and filling in the legal pages' placeholder company details.
+real backups, error monitoring (Sentry or equivalent), app-level rate limiting on
+login/signup (Supabase's own GoTrue throttling is the only protection today),
+signup email verification (`email_confirm: true` auto-confirms — anyone can sign up
+with an email they don't own and get a working trial instantly), no automated test
+suite, no professional security review/pentest before charging real money, and filling
+in the legal pages' placeholder company details.
+
+**Feedback / support-ticket module — BUILT, not yet pushed live (2026-08-06)**: Suraj
+wants a "Send feedback" flow — any user reports a bug/suggestion/question with a
+title + description + optional screenshot/video, platform admin triages it in a new
+admin tab. Migration `20260806130000_feedback_module.sql` (new `feedback` table +
+private `feedback-attachments` Storage bucket) is written but **not yet applied** —
+needs the usual explicit confirmation before `npx supabase db push`; nothing in this
+feature works end-to-end until that runs.
+- **`feedback` table**: `type` (bug/suggestion/question/other), `title`, `description`,
+  `attachment_path`/`attachment_mime_type`, `status` (open/in_progress/resolved),
+  `admin_notes`. RLS: a store's whole team can create/view their own store's feedback
+  (same visibility model as every other store-scoped table); only `platform_admin` can
+  update status/notes — the ticket stays an honest record neither side can quietly edit.
+- **`created_by` references `profiles(id)`, deliberately not `auth.users(id)`** — the
+  two share the same uuid 1:1 in this schema, but pointing at `profiles` is what lets
+  PostgREST embed-join the submitter's `full_name` in the admin list query
+  (`.select("*, stores(name), profiles(full_name)")`) without a second round-trip.
+- **Attachment upload is direct browser → Supabase Storage, not routed through a
+  Server Action** — Next's default Server Action body limit (~1MB) would choke on a
+  video attachment; `feedback-dialog.tsx` uploads client-side via the browser Supabase
+  client to `{store_id}/{uuid}.{ext}` in the **private** `feedback-attachments` bucket
+  (not public — screenshots can contain real pharmacy/financial data), then calls
+  `createFeedback()` with just the resulting path. Storage RLS policies mirror the
+  table's: a store can insert/read under its own `store_id` folder prefix, platform
+  admin reads all. Viewing an attachment (admin side) goes through
+  `getFeedbackAttachmentUrl()`, a platform-admin-only action generating a 1-hour signed
+  URL server-side (required since the bucket is private).
+- **Files**: `src/lib/actions/feedback.ts` (`createFeedback`/`updateFeedback`/
+  `getFeedbackAttachmentUrl`/`getOpenFeedbackCount`); `src/components/feedback-dialog.tsx`
+  (the submit UI, reachable from a new "Send feedback" item in `user-nav.tsx`'s profile
+  dropdown); `src/app/admin/feedback/page.tsx` + `feedback-list-client.tsx` (filterable
+  table + a detail Sheet with status/notes editing and attachment preview, matching the
+  existing store-detail Sheet pattern); `admin-sidebar.tsx` gained a "Feedback" nav item
+  with a live open-ticket count badge (fetched in `admin/layout.tsx`).
+- **Scope note**: the admin-side feedback UI is plain English, matching the sibling
+  `/admin/announcements` page's existing (unlocalized) convention — the user-facing
+  submit dialog IS fully localized (new `Feedback` i18n namespace in en/hi/mr) since
+  regular pharmacy staff use it.
 
 **Open/deferred** (full list: SPECS.md §6): GST invoice PDF export, prescription image
 upload to Storage, offline PWA, multi-branch — none started.

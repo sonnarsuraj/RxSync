@@ -57,7 +57,7 @@ export async function SubscriptionCard({ subscription }: { subscription: Subscri
               {t("subscriptionTrialProgress", { day: daysElapsed + 1 })}
               {trialEndsAt ? ` · ${t("subscriptionEndsOn", { date: formatDate(trialEndsAt) })}` : ""}
             </p>
-            <a href="mailto:sonnarsuraj7@gmail.com?subject=RxSync%20-%20Upgrade%20my%20plan" className="mt-1">
+            <a href="mailto:support.rxsync@gmail.com?subject=RxSync%20-%20Upgrade%20my%20plan" className="mt-1">
               <Button size="sm" variant="outline">
                 {t("subscriptionContactButton")}
               </Button>
@@ -66,7 +66,7 @@ export async function SubscriptionCard({ subscription }: { subscription: Subscri
         ) : blocked ? (
           <div className="flex flex-col gap-1.5 rounded-lg border border-destructive/30 bg-destructive/10 p-3">
             <p className="text-sm font-semibold text-destructive">{statusLabel}</p>
-            <a href="mailto:sonnarsuraj7@gmail.com?subject=RxSync%20-%20Account%20status" className="mt-1">
+            <a href="mailto:support.rxsync@gmail.com?subject=RxSync%20-%20Account%20status" className="mt-1">
               <Button size="sm" variant="outline">
                 {t("subscriptionContactButton")}
               </Button>

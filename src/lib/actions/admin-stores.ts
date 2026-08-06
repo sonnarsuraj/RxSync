@@ -97,7 +97,7 @@ export type ResetPasswordState = {
 const updateStoreOwnerPasswordSchema = z
   .object({
     storeId: z.number().int().positive(),
-    password: z.string().min(6, "passwordTooShort").max(72),
+    password: z.string().min(8, "passwordTooShort").max(72),
     confirmPassword: z.string(),
   })
   .refine((data) => data.password === data.confirmPassword, {
