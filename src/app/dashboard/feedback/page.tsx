@@ -52,22 +52,22 @@ export default async function MyFeedbackPage() {
               <Card key={f.id}>
                 <CardContent className="flex flex-col gap-3">
                   <div className="flex flex-wrap items-start justify-between gap-2">
-                    <div className="flex items-center gap-2">
+                    <div className="flex items-center gap-2 min-w-0 max-w-full">
                       <Icon className="h-4 w-4 shrink-0 text-muted-foreground" />
-                      <p className="font-medium text-foreground">{f.title}</p>
+                      <p className="font-medium text-foreground break-words">{f.title}</p>
                       {f.attachment_path ? <Paperclip className="h-3.5 w-3.5 shrink-0 text-muted-foreground" /> : null}
                     </div>
-                    <Badge variant={statusVariant[f.status]}>{statusLabel[f.status]}</Badge>
+                    <Badge variant={statusVariant[f.status]} className="shrink-0">{statusLabel[f.status]}</Badge>
                   </div>
 
-                  <p className="whitespace-pre-wrap text-sm text-muted-foreground">{f.description}</p>
+                  <p className="whitespace-pre-wrap break-words text-sm text-muted-foreground">{f.description}</p>
 
                   {f.store_message ? (
                     <div className="flex flex-col gap-1.5 rounded-lg border border-success/30 bg-success/10 p-3">
                       <p className="flex items-center gap-1.5 text-xs font-semibold text-success">
                         <MessageSquareReply className="h-3.5 w-3.5" /> {t("replyFromTeam")}
                       </p>
-                      <p className="whitespace-pre-wrap text-sm text-foreground">{f.store_message}</p>
+                      <p className="whitespace-pre-wrap break-words text-sm text-foreground">{f.store_message}</p>
                     </div>
                   ) : null}
 
