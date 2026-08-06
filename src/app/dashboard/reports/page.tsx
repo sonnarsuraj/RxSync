@@ -326,9 +326,9 @@ export default async function ReportsPage(props: {
     totalCost += costTaxable;
   }
 
-  const toSortedRows = (map: Map<string, { qty: number; revenue: number }>) =>
+  const toSortedRows = (map: Map<string, { qty: number; freeQty: number; revenue: number }>) =>
     Array.from(map.entries())
-      .map(([name, v]) => ({ name, quantity: v.qty, revenue: v.revenue }))
+      .map(([name, v]) => ({ name, quantity: v.qty, freeQuantity: v.freeQty, revenue: v.revenue }))
       .sort((a, b) => b.revenue - a.revenue);
 
   const productBreakdown = toSortedRows(byProduct);
@@ -339,9 +339,10 @@ export default async function ReportsPage(props: {
     .map(([company, data]) => ({
       company,
       totalQuantity: data.totalQty,
+      totalFreeQuantity: data.totalFreeQty,
       totalRevenue: data.totalRev,
       products: Array.from(data.products.entries())
-        .map(([name, p]) => ({ name, quantity: p.qty, revenue: p.rev }))
+        .map(([name, p]) => ({ name, quantity: p.qty, freeQuantity: p.freeQty, revenue: p.rev }))
         .sort((a, b) => b.revenue - a.revenue),
     }))
     .sort((a, b) => b.totalRevenue - a.totalRevenue);
@@ -444,8 +445,9 @@ export default async function ReportsPage(props: {
     .map((name) => {
       const closingQty = currentQtyByMedicine.get(name) ?? 0;
       const purchasedQty = purchasedQtyByMedicine.get(name) ?? 0;
-      const soldQty = byProduct.get(name)?.qty ?? 0;
-      const soldValue = byProduct.get(name)?.revenue ?? 0;
+      const soldQty = byProduct.get(name)?.qty ?? 0; // paid + free units that left the shelf
+      const soldFreeQty = byProduct.get(name)?.freeQty ?? 0;
+      const soldValue = byProduct.get(name)?.revenue ?? 0; // paid-only, free = ₹0 billed
       const saleReturnQty = saleReturnQtyByMedicine.get(name) ?? 0;
       const purchaseReturnQty = purchaseReturnQtyByMedicine.get(name) ?? 0;
       const adjustmentNet = adjustmentNetByMedicine.get(name) ?? 0;
@@ -457,7 +459,7 @@ export default async function ReportsPage(props: {
       const openingQty = Math.max(0, closingQty - purchasedQty - adjustmentNet - saleReturnQty + soldQty + purchaseReturnQty);
       const closingValue = currentValueByMedicine.get(name) ?? 0;
 
-      return { name, openingQty, purchasedQty, soldQty, closingQty, soldValue, closingValue };
+      return { name, openingQty, purchasedQty, soldQty, soldFreeQty, closingQty, soldValue, closingValue };
     })
     // Skip medicines with zero activity and zero stock on both ends — no
     // point listing every untouched catalog item on every report.

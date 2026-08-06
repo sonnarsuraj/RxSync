@@ -61,9 +61,12 @@ export default async function GrossProfitPage(props: {
       }[]
     >();
 
-  const byProduct = new Map<string, { qty: number; revenue: number }>();
-  const byCompany = new Map<string, { qty: number; revenue: number }>();
-  const byArea = new Map<string, { qty: number; revenue: number }>();
+  // qty is total physical units that left the shelf (paid + free) — matches
+  // how stock is actually deducted in create_sale. Revenue stays
+  // paid-quantity-only (free = ₹0 billed).
+  const byProduct = new Map<string, { qty: number; freeQty: number; revenue: number }>();
+  const byCompany = new Map<string, { qty: number; freeQty: number; revenue: number }>();
+  const byArea = new Map<string, { qty: number; freeQty: number; revenue: number }>();
 
   type ProfitDetailItem = {
     saleId: number;
@@ -133,18 +136,23 @@ export default async function GrossProfitPage(props: {
       profit: profit,
     };
 
-    const p = byProduct.get(productName) ?? { qty: 0, revenue: 0 };
-    p.qty += item.quantity;
+    const totalUnits = item.quantity + item.free_quantity;
+
+    const p = byProduct.get(productName) ?? { qty: 0, freeQty: 0, revenue: 0 };
+    p.qty += totalUnits;
+    p.freeQty += item.free_quantity;
     p.revenue += lineInclusive;
     byProduct.set(productName, p);
 
-    const c = byCompany.get(companyName) ?? { qty: 0, revenue: 0 };
-    c.qty += item.quantity;
+    const c = byCompany.get(companyName) ?? { qty: 0, freeQty: 0, revenue: 0 };
+    c.qty += totalUnits;
+    c.freeQty += item.free_quantity;
     c.revenue += lineInclusive;
     byCompany.set(companyName, c);
 
-    const a = byArea.get(areaName) ?? { qty: 0, revenue: 0 };
-    a.qty += item.quantity;
+    const a = byArea.get(areaName) ?? { qty: 0, freeQty: 0, revenue: 0 };
+    a.qty += totalUnits;
+    a.freeQty += item.free_quantity;
     a.revenue += lineInclusive;
     byArea.set(areaName, a);
 
@@ -173,9 +181,9 @@ export default async function GrossProfitPage(props: {
     totalCost += costTaxable;
   }
 
-  const toSortedRows = (map: Map<string, { qty: number; revenue: number }>) =>
+  const toSortedRows = (map: Map<string, { qty: number; freeQty: number; revenue: number }>) =>
     Array.from(map.entries())
-      .map(([name, v]) => ({ name, quantity: v.qty, revenue: v.revenue }))
+      .map(([name, v]) => ({ name, quantity: v.qty, freeQuantity: v.freeQty, revenue: v.revenue }))
       .sort((a, b) => b.revenue - a.revenue);
 
   const productBreakdown = toSortedRows(byProduct);

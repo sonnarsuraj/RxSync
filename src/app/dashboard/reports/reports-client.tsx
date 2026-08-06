@@ -45,7 +45,7 @@ type LowStockData = {
   lastSupplierName: string | null;
 }[];
 type ExpiringData = { batch_id: number; medicine_name: string; batch_no: string; expiry_date: string; quantity_on_hand: number; days_to_expiry: number }[];
-type BreakdownRow = { name: string; quantity: number; revenue: number };
+type BreakdownRow = { name: string; quantity: number; freeQuantity: number; revenue: number };
 type StockistRow = { name: string; count: number; total: number };
 type ProfitRow = { period: string; profit: number };
 type LedgerRow = { id: number; partyName: string; type: string; amount: number; note: string | null; createdAt: string };
@@ -56,6 +56,7 @@ type StockStatementRow = {
   openingQty: number;
   purchasedQty: number;
   soldQty: number;
+  soldFreeQty: number;
   closingQty: number;
   soldValue: number;
   closingValue: number;
@@ -63,8 +64,9 @@ type StockStatementRow = {
 type CompanyDetailRow = {
   company: string;
   totalQuantity: number;
+  totalFreeQuantity: number;
   totalRevenue: number;
-  products: { name: string; quantity: number; revenue: number }[];
+  products: { name: string; quantity: number; freeQuantity: number; revenue: number }[];
 };
 
 function downloadRows(filename: string, headers: string[], rows: (string | number)[][]) {
@@ -217,9 +219,9 @@ export function ReportsClient({
         csvContent += `"${row.medicine_name}","${row.batch_no}","${formatDate(row.expiry_date)}","${row.quantity_on_hand}","${row.days_to_expiry}"\n`;
       });
     } else if (type === "stockStatement") {
-      csvContent += "Medicine,Opening Stock,Purchased,Sold,Closing Stock,Sale Value,Closing Value (at cost)\n";
+      csvContent += "Medicine,Opening Stock,Purchased,Sold,Of Which Free,Closing Stock,Sale Value,Closing Value (at cost)\n";
       stockStatement.forEach((row) => {
-        csvContent += `"${row.name}","${row.openingQty}","${row.purchasedQty}","${row.soldQty}","${row.closingQty}","${row.soldValue}","${row.closingValue}"\n`;
+        csvContent += `"${row.name}","${row.openingQty}","${row.purchasedQty}","${row.soldQty}","${row.soldFreeQty}","${row.closingQty}","${row.soldValue}","${row.closingValue}"\n`;
       });
     }
 
@@ -431,16 +433,16 @@ export function ReportsClient({
                     if (selectedCompany === "all") {
                       downloadRows(
                         `rxsync_company_wise_${new Date().toISOString().slice(0, 10)}.csv`,
-                        ["Company", "Total Quantity Sold", "Total Revenue"],
-                        companyDetails.map((c) => [c.company, c.totalQuantity, c.totalRevenue.toFixed(2)])
+                        ["Company", "Total Quantity Sold", "Of Which Free", "Total Revenue"],
+                        companyDetails.map((c) => [c.company, c.totalQuantity, c.totalFreeQuantity, c.totalRevenue.toFixed(2)])
                       );
                     } else {
                       const comp = companyDetails.find((c) => c.company === selectedCompany);
                       if (comp) {
                         downloadRows(
                           `rxsync_brand_${comp.company.replace(/\s+/g, "_")}_report.csv`,
-                          ["Product Name", "Quantity Sold", "Revenue"],
-                          comp.products.map((p) => [p.name, p.quantity, p.revenue.toFixed(2)])
+                          ["Product Name", "Quantity Sold", "Of Which Free", "Revenue"],
+                          comp.products.map((p) => [p.name, p.quantity, p.freeQuantity, p.revenue.toFixed(2)])
                         );
                       }
                     }
@@ -475,7 +477,10 @@ export function ReportsClient({
                         .map((c) => (
                           <TableRow key={c.company}>
                             <TableCell className="font-medium">{c.company}</TableCell>
-                            <TableCell className="text-right font-medium">{c.totalQuantity}</TableCell>
+                            <TableCell className="text-right font-medium">
+                              {c.totalQuantity}
+                              {c.totalFreeQuantity > 0 ? <span className="ml-1 text-xs text-warning">(+{c.totalFreeQuantity} free)</span> : null}
+                            </TableCell>
                             <TableCell className="text-right font-semibold">{formatCurrency(c.totalRevenue)}</TableCell>
                             <TableCell className="text-right">
                               <Button
@@ -520,7 +525,10 @@ export function ReportsClient({
                           </div>
                           <div>
                             <span className="text-xs text-muted-foreground block">Items Sold</span>
-                            <span className="text-base font-bold">{activeComp.totalQuantity}</span>
+                            <span className="text-base font-bold">
+                              {activeComp.totalQuantity}
+                              {activeComp.totalFreeQuantity > 0 ? <span className="ml-1 text-xs font-normal text-warning">(+{activeComp.totalFreeQuantity} free)</span> : null}
+                            </span>
                           </div>
                           <Button variant="outline" size="sm" onClick={() => setSelectedCompany("all")}>
                             Show All Brands
@@ -540,7 +548,10 @@ export function ReportsClient({
                           {activeComp.products.map((p) => (
                             <TableRow key={p.name}>
                               <TableCell className="font-medium">{p.name}</TableCell>
-                              <TableCell className="text-right">{p.quantity}</TableCell>
+                              <TableCell className="text-right">
+                                {p.quantity}
+                                {p.freeQuantity > 0 ? <span className="ml-1 text-xs text-warning">(+{p.freeQuantity} free)</span> : null}
+                              </TableCell>
                               <TableCell className="text-right font-semibold">
                                 {formatCurrency(p.revenue)}
                               </TableCell>
@@ -636,8 +647,8 @@ export function ReportsClient({
                         )
                       : downloadRows(
                           `rxsync_breakdown_${breakdownView}_${new Date().toISOString().split("T")[0]}.csv`,
-                          ["Name", "Quantity", "Revenue"],
-                          breakdownRows.map((r) => [r.name, r.quantity, r.revenue.toFixed(2)]),
+                          ["Name", "Quantity", "Of Which Free", "Revenue"],
+                          breakdownRows.map((r) => [r.name, r.quantity, r.freeQuantity, r.revenue.toFixed(2)]),
                         )
                   }
                 >
@@ -682,7 +693,10 @@ export function ReportsClient({
                     {breakdownRows.map((row) => (
                       <TableRow key={row.name}>
                         <TableCell className="font-medium">{row.name}</TableCell>
-                        <TableCell className="text-right">{row.quantity}</TableCell>
+                        <TableCell className="text-right">
+                          {row.quantity}
+                          {row.freeQuantity > 0 ? <span className="ml-1 text-xs text-warning">(+{row.freeQuantity} free)</span> : null}
+                        </TableCell>
                         <TableCell className="text-right font-semibold">{formatCurrency(row.revenue)}</TableCell>
                       </TableRow>
                     ))}
@@ -836,7 +850,10 @@ export function ReportsClient({
                         <TableCell className="font-medium">{row.name}</TableCell>
                         <TableCell className="text-right text-muted-foreground">{row.openingQty}</TableCell>
                         <TableCell className="text-right text-muted-foreground">{row.purchasedQty > 0 ? `+${row.purchasedQty}` : "—"}</TableCell>
-                        <TableCell className="text-right text-warning font-medium">{row.soldQty > 0 ? `−${row.soldQty}` : "—"}</TableCell>
+                        <TableCell className="text-right text-warning font-medium">
+                          {row.soldQty > 0 ? `−${row.soldQty}` : "—"}
+                          {row.soldFreeQty > 0 ? <span className="ml-1 text-xs font-normal">({row.soldFreeQty} free)</span> : null}
+                        </TableCell>
                         <TableCell className="text-right font-semibold">{row.closingQty}</TableCell>
                         <TableCell className="text-right">{formatCurrency(row.soldValue)}</TableCell>
                         <TableCell className="text-right font-semibold">{formatCurrency(row.closingValue)}</TableCell>

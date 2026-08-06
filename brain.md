@@ -908,6 +908,73 @@ tab's qty+revenue, with no stock-level dimension at all). Built in
   modeled after, which is also fully hardcoded English (an existing, consistent
   convention already in this specific file, not a new gap).
 
+**CRITICAL: purchase-side free_quantity wasn't diluting batch cost — DONE, live
+(2026-08-06)**: Suraj reported a purchase with a free unit ("buy 4 get 1 free") showing
+a loss on sale that shouldn't exist. Traced it to `create_purchase`/`update_purchase`:
+`free_quantity` was correctly added to `medicine_batches.quantity_on_hand`, but
+`purchase_price` was set to `unit_cost * (1 - discount/100)` — the *paid*-unit rate —
+applied uniformly across every unit in the batch, paid and free alike, instead of
+spreading only the money actually paid across all units received. Buy 5 paid + 1 free
+(pay ₹4,320, receive 6) should cost ₹720/unit; the bug stored ₹864/unit — the free
+unit's cost never left the batch's books, it just got smeared onto the paid units'
+price instead of correctly being ₹0. This was a known, deliberately-deferred gap, not a
+fresh bug — `20260803170000_harden_purchase_rpcs.sql`'s own comment flagged it and
+explicitly chose not to resolve it in that pass. Verified against Suraj's exact
+real purchase (#40, invoice CR000683, store 39) before touching code: all 4 line items
+matched the buggy formula exactly (₹864 stored vs ₹720 correct, etc.).
+- Fix (migration `20260806160000_purchase_price_ignores_free_quantity.sql`, pushed
+  live): a purchase line's cost contribution is now `quantity * unit_cost * (1 -
+  discount/100)` (money actually paid, paid-quantity only) spread across `quantity +
+  free_quantity` units — both the existing-batch blend and the brand-new-batch insert
+  path. A pure-free line (quantity=0) correctly contributes ₹0 cost. Both RPCs
+  reproduced in full per this project's established convention for these two functions.
+- **Backfill included in the same migration**: every existing batch with
+  `purchase_items` history recomputed as `SUM(paid amount across all its purchase_items)
+  / SUM(paid+free units across all its purchase_items)` — a true weighted average,
+  mathematically equivalent to replaying the sequential per-line blend without needing
+  to. Selling stock never changes a batch's average cost, and purchase returns credit
+  proportionally at the batch's own average (so they don't shift it either) — safe to
+  backfill regardless of how much has already sold or been returned.
+- Re-verified the same real purchase (#40) immediately after pushing: all 4 batches now
+  show the correct cost (₹720, ₹720, ₹420, ₹999), `quantity_on_hand` unchanged (only
+  price was wrong, never the counts).
+- Downstream (Gross Profit, Reports, the new Stock Statement) needed **no code changes**
+  — they all read `medicine_batches.purchase_price` as the single COGS source of truth,
+  so fixing it at the source automatically corrected every consumer.
+- Confirmed the *other* side (a store giving a customer a free unit at the counter) was
+  already correct and needed no change: `cost = (quantity + free_quantity) *
+  purchase_price` in both Gross Profit and Reports already counts a customer-free
+  unit's real cost (the store paid for it at purchase time) — that formula was always
+  right, it was just being fed the wrong `purchase_price` before this fix.
+
+**Reports & Gross Profit: "units sold" was undercounting customer-free units — DONE
+(2026-08-06)**: same investigation thread, a distinct issue from the cost bug above —
+this one is about *quantity* counting, not cost. Suraj's own framing: "quantity should
+work on the quantity base, but calculation should work on free or paid base." Found
+`byProduct`/`byCompany`/`byArea`/`companyDetailMap` in **both**
+`reports/page.tsx` and `gross-profit/page.tsx` summed `qty` as `item.quantity` only,
+never adding `item.free_quantity` — so a customer-free unit was correctly deducted from
+stock (`create_sale` already does `quantity + free_quantity`) and correctly costed
+(see above), but silently missing from every "quantity sold" figure built from these
+four maps: the Reports Breakdown tab, the Company-wise drill-down, the new Stock
+Statement's Sold column, and Gross Profit's own Breakdown tab. Proved it against real
+data before fixing: "Ashokarishtam" showed "100 sold" when 120 physical units actually
+left the shelf (20 given free) — a live sale_items query, not a synthetic case.
+- Fixed by tracking `qty` as the true paid+free total (matching physical stock
+  movement) with a separate `freeQty`/`freeQuantity` field threaded through
+  alongside it for display — revenue stays paid-quantity-only (free = ₹0 billed),
+  unaffected.
+- Added a small `(+N free)` indicator (matching the warning-colored style precedent
+  already used in Gross Profit's per-line sale-item detail table) to every place these
+  totals render — Reports Breakdown, Company-wise summary + product drill-down, Stock
+  Statement's Sold column, Gross Profit Breakdown — plus a new "Of Which Free" column
+  on every corresponding CSV export.
+- Deliberately did **not** touch `ProfitDetailItem` (Gross Profit's per-sale-line
+  detail data) — it already tracked `quantity` and `freeQuantity` as separate fields
+  correctly; only the aggregate rollup maps had the gap.
+- Pure app-code fix, no migration — this never touched the database, only how already-
+  correct `sale_items` rows get summed and displayed across these two report pages.
+
 **Open/deferred** (full list: SPECS.md §6): GST invoice PDF export, prescription image
 upload to Storage, offline PWA, multi-branch — none started.
 

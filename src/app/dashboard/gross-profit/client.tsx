@@ -48,9 +48,9 @@ export function GrossProfitClient({
   toParam,
 }: {
   days: number;
-  productBreakdown: { name: string; quantity: number; revenue: number }[];
-  companyBreakdown: { name: string; quantity: number; revenue: number }[];
-  areaBreakdown: { name: string; quantity: number; revenue: number }[];
+  productBreakdown: { name: string; quantity: number; freeQuantity: number; revenue: number }[];
+  companyBreakdown: { name: string; quantity: number; freeQuantity: number; revenue: number }[];
+  areaBreakdown: { name: string; quantity: number; freeQuantity: number; revenue: number }[];
   grossProfit: {
     total: number;
     daily: PeriodProfitRow[];
@@ -343,7 +343,10 @@ export function GrossProfitClient({
                 {breakdownRows.map((row) => (
                   <TableRow key={row.name}>
                     <TableCell className="font-medium">{row.name}</TableCell>
-                    <TableCell className="text-right">{row.quantity}</TableCell>
+                    <TableCell className="text-right">
+                      {row.quantity}
+                      {row.freeQuantity > 0 ? <span className="ml-1 text-xs text-warning">(+{row.freeQuantity} free)</span> : null}
+                    </TableCell>
                     <TableCell className="text-right font-semibold">{formatCurrency(row.revenue)}</TableCell>
                   </TableRow>
                 ))}
