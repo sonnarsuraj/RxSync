@@ -100,7 +100,7 @@ export default async function PurchasesPage() {
                   <TableHead>{t("supplier")}</TableHead>
                   <TableHead>{t("invoiceNumber")}</TableHead>
                   <TableHead>{t("total")}</TableHead>
-                  {canEdit ? <TableHead className="sticky right-0 bg-card" /> : null}
+                  {canEdit ? <TableHead className="sm:sticky sm:right-0 bg-card" /> : null}
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -126,7 +126,7 @@ export default async function PurchasesPage() {
                     </TableCell>
                     <TableCell>{formatCurrency(purchase.total)}</TableCell>
                     {canEdit ? (
-                      <TableCell className="sticky right-0 bg-card">
+                      <TableCell className="sm:sticky sm:right-0 bg-card">
                         <PurchaseRowActions
                           purchaseId={purchase.id}
                           supplierId={purchase.supplier_id ? Number(purchase.supplier_id) : null}

@@ -15,6 +15,7 @@
     "accessFiltered": "Access filtered to your store profile",
     "settings": "Settings",
     "sendFeedback": "Send feedback",
+    "myFeedback": "My feedback",
     "language": "Language",
     "collapse": "Collapse",
     "expand": "Expand",
@@ -47,7 +48,15 @@
     "errorFileSize": "That file is too large (max 45MB).",
     "errorNoStore": "You must be signed in to a store to send feedback.",
     "errorRequired": "Please fill in a title and description.",
-    "errorSubmitFailed": "Could not send your feedback. Please try again."
+    "errorSubmitFailed": "Could not send your feedback. Please try again.",
+    "viewMyFeedback": "View",
+    "myFeedbackTitle": "My feedback",
+    "myFeedbackSubtitle": "Everything your store has sent us, and our replies.",
+    "myFeedbackEmpty": "You haven't sent any feedback yet. Use \"Send feedback\" in the profile menu to report a bug, ask a question, or suggest something.",
+    "status_open": "Open",
+    "status_in_progress": "In Progress",
+    "status_resolved": "Resolved",
+    "replyFromTeam": "Reply from the RxSync team"
   },
   "Auth": {
     "loginTitle": "Sign in to RxSync",

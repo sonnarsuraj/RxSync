@@ -164,15 +164,19 @@ export default async function InvoicePage(props: { params: Promise<{ id: string 
             (Previously absolutely positioned above the card via a negative
             top offset that had to exactly match the page's top padding —
             fragile, and it overlapped the invoice content whenever it didn't.) */}
-        <div className="w-full max-w-[21cm] mx-auto mb-3 flex justify-end gap-2 print:hidden">
-          <ReturnItemsDialog saleId={sale.id} items={returnableItems} />
-          <PrintButton />
+        {/* Top Control Bar (Mobile-friendly) */}
+        <div className="w-[21cm] min-w-[21cm] mx-auto mb-3 flex items-center justify-between gap-2 print:hidden">
+          <div className="sm:hidden text-xs text-amber-800 font-medium bg-amber-50 border border-amber-200 px-2.5 py-1 rounded">
+            💡 Scroll sideways for full A4 invoice
+          </div>
+          <div className="flex items-center gap-2 ml-auto">
+            <ReturnItemsDialog saleId={sale.id} items={returnableItems} />
+            <PrintButton />
+          </div>
         </div>
 
-        {/* A4 Container — mx-auto (not a flex justify-center parent) so the
-            fixed-width print layout stays scrollable to both edges on a
-            narrow screen instead of clipping the start of the content. */}
-      <div className="w-full max-w-[21cm] mx-auto bg-white border border-gray-300 print:border-none shadow-xl print:shadow-none relative flex flex-col text-[12px] leading-snug print:w-full print:max-w-none">
+        {/* A4 Container — fixed 21cm width so A4 layout ratios remain intact on mobile */}
+        <div className="w-[21cm] min-w-[21cm] mx-auto bg-white border border-gray-300 print:border-none shadow-xl print:shadow-none relative flex flex-col text-[12px] leading-snug print:w-full print:max-w-none print:min-w-0">
 
         {/* Invoice Border Wrapper */}
         <div className="border-[1.5px] border-black m-2 print:m-0 flex flex-col h-full">

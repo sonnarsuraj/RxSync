@@ -277,26 +277,26 @@ export function ReportsClient({
       </div>
 
       <Tabs value={activeTab} onValueChange={handleTabChange}>
-        <TabsList className="w-full justify-start overflow-x-auto sm:w-fit flex-wrap">
-          <TabsTrigger value="sales" className="flex items-center gap-2"><TrendingUp className="w-4 h-4" /> {t("dailySales")}</TabsTrigger>
-          <TabsTrigger value="invoices" className="flex items-center gap-2"><FileText className="w-4 h-4" /> All Invoices</TabsTrigger>
-          <TabsTrigger value="companyWise" className="flex items-center gap-2"><Building2 className="w-4 h-4" /> Company Wise</TabsTrigger>
-          <TabsTrigger value="breakdown" className="flex items-center gap-2"><LayoutGrid className="w-4 h-4" /> Breakdown</TabsTrigger>
-          <TabsTrigger value="creditNotes" className="flex items-center gap-2"><RotateCcw className="w-4 h-4" /> Credit Notes</TabsTrigger>
-          <TabsTrigger value="stockIssue" className="flex items-center gap-2"><PackageMinus className="w-4 h-4" /> Stock Issue</TabsTrigger>
-          <TabsTrigger value="lowStock" className="flex items-center gap-2"><AlertTriangle className="w-4 h-4" /> {t("lowStock")}</TabsTrigger>
-          <TabsTrigger value="expiring" className="flex items-center gap-2"><Clock className="w-4 h-4" /> {t("expiring")}</TabsTrigger>
+        <TabsList className="flex w-full overflow-x-auto flex-nowrap justify-start h-auto p-1 gap-1 sm:w-fit shrink-0 max-w-full">
+          <TabsTrigger value="sales" className="flex items-center gap-1.5 shrink-0 whitespace-nowrap"><TrendingUp className="w-4 h-4" /> {t("dailySales")}</TabsTrigger>
+          <TabsTrigger value="invoices" className="flex items-center gap-1.5 shrink-0 whitespace-nowrap"><FileText className="w-4 h-4" /> All Invoices</TabsTrigger>
+          <TabsTrigger value="companyWise" className="flex items-center gap-1.5 shrink-0 whitespace-nowrap"><Building2 className="w-4 h-4" /> Company Wise</TabsTrigger>
+          <TabsTrigger value="breakdown" className="flex items-center gap-1.5 shrink-0 whitespace-nowrap"><LayoutGrid className="w-4 h-4" /> Breakdown</TabsTrigger>
+          <TabsTrigger value="creditNotes" className="flex items-center gap-1.5 shrink-0 whitespace-nowrap"><RotateCcw className="w-4 h-4" /> Credit Notes</TabsTrigger>
+          <TabsTrigger value="stockIssue" className="flex items-center gap-1.5 shrink-0 whitespace-nowrap"><PackageMinus className="w-4 h-4" /> Stock Issue</TabsTrigger>
+          <TabsTrigger value="lowStock" className="flex items-center gap-1.5 shrink-0 whitespace-nowrap"><AlertTriangle className="w-4 h-4" /> {t("lowStock")}</TabsTrigger>
+          <TabsTrigger value="expiring" className="flex items-center gap-1.5 shrink-0 whitespace-nowrap"><Clock className="w-4 h-4" /> {t("expiring")}</TabsTrigger>
         </TabsList>
 
         <TabsContent value="sales" className="mt-4 flex flex-col gap-4">
           <Card>
-            <CardHeader className="flex flex-row items-center justify-between pb-2">
+            <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between pb-2">
               <CardTitle className="text-base font-semibold">Sales Trend</CardTitle>
-              <div className="flex items-center gap-2">
-                <Button variant="outline" size="sm" onClick={() => downloadCSV("sales")} className="h-8 gap-2">
+              <div className="flex items-center gap-2 flex-wrap sm:flex-nowrap">
+                <Button variant="outline" size="sm" onClick={() => downloadCSV("sales")} className="h-8 gap-2 flex-1 sm:flex-initial justify-center">
                   <Download className="w-3.5 h-3.5" /> Export Summary
                 </Button>
-                <Button variant="default" size="sm" onClick={handleDetailedExport} disabled={isExportingDetailed} className="h-8 gap-2">
+                <Button variant="default" size="sm" onClick={handleDetailedExport} disabled={isExportingDetailed} className="h-8 gap-2 flex-1 sm:flex-initial justify-center">
                   <FileText className="w-3.5 h-3.5" /> {isExportingDetailed ? "Exporting..." : "Detailed Export"}
                 </Button>
               </div>
@@ -541,9 +541,9 @@ export function ReportsClient({
 
         <TabsContent value="invoices" className="mt-4">
           <Card>
-            <CardHeader className="flex flex-row items-center justify-between pb-2">
+            <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between pb-2">
               <CardTitle className="text-base font-semibold">All Invoices</CardTitle>
-              <Button variant="default" size="sm" onClick={handleDetailedExport} disabled={isExportingDetailed} className="h-8 gap-2">
+              <Button variant="default" size="sm" onClick={handleDetailedExport} disabled={isExportingDetailed} className="h-8 gap-2 w-full sm:w-auto justify-center">
                 <FileText className="w-3.5 h-3.5" /> {isExportingDetailed ? "Exporting..." : "Detailed Export"}
               </Button>
             </CardHeader>
@@ -683,10 +683,10 @@ export function ReportsClient({
         {/* Credit Notes: Sale returns / Purchase returns */}
         <TabsContent value="creditNotes" className="mt-4">
           <Card>
-            <CardHeader className="flex flex-row items-center justify-between">
+            <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <CardTitle className="text-base">Credit Notes</CardTitle>
               <Select value={creditNoteView} onValueChange={(v) => v && setCreditNoteView(v as typeof creditNoteView)}>
-                <SelectTrigger className="w-[200px]"><SelectValue /></SelectTrigger>
+                <SelectTrigger className="w-full sm:w-[200px]"><SelectValue /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value="sale">Sale Return Credit Notes</SelectItem>
                   <SelectItem value="purchase">Purchase Return Credit Notes</SelectItem>
@@ -787,9 +787,9 @@ export function ReportsClient({
 
         <TabsContent value="lowStock" className="mt-4">
           <Card>
-            <CardHeader className="flex flex-row items-center justify-between">
+            <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <CardTitle className="text-base">{t("lowStockTitle")}</CardTitle>
-              <Button variant="outline" size="sm" onClick={() => downloadCSV("lowStock")} className="h-8 gap-2">
+              <Button variant="outline" size="sm" onClick={() => downloadCSV("lowStock")} className="h-8 gap-2 w-full sm:w-auto justify-center">
                 <Download className="w-3.5 h-3.5" /> Export CSV
               </Button>
             </CardHeader>

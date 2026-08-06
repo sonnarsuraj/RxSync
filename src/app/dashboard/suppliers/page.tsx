@@ -59,7 +59,7 @@ export default async function SuppliersPage() {
                   <TableHead>{t("phone")}</TableHead>
                   <TableHead>{t("gstNo")}</TableHead>
                   <TableHead className="text-right">{t("outstandingBalance")}</TableHead>
-                  {canEdit ? <TableHead className="sticky right-0 bg-card" /> : null}
+                  {canEdit ? <TableHead className="sm:sticky sm:right-0 bg-card" /> : null}
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -82,15 +82,15 @@ export default async function SuppliersPage() {
                       {formatCurrency(supplier.payable_balance)}
                     </TableCell>
                     {canEdit ? (
-                      <TableCell className="sticky right-0 bg-card text-right">
+                      <TableCell className="sm:sticky sm:right-0 bg-card text-right">
                         <div className="flex justify-end gap-2 items-center">
                           <RecordSupplierPaymentDialog
                             supplierId={supplier.id}
                             currentBalance={supplier.payable_balance}
                             trigger={
-                              <Button variant="outline" size="sm" className="h-8 gap-2">
+                              <Button variant="outline" size="sm" className="h-8 gap-1.5 px-2 sm:px-3">
                                 <Banknote className="h-3.5 w-3.5" />
-                                {t("recordPayment")}
+                                <span>{t("recordPayment")}</span>
                               </Button>
                             }
                           />

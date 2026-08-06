@@ -36,6 +36,7 @@ type FeedbackRow = {
   attachment_mime_type: string | null;
   status: "open" | "in_progress" | "resolved";
   admin_notes: string | null;
+  store_message: string | null;
   created_at: string;
   stores: { name: string } | null;
   profiles: { full_name: string } | null;
@@ -159,6 +160,7 @@ function FeedbackDetail({ feedback, onSaved }: { feedback: FeedbackRow; onSaved:
   // effect to re-sync them on every selection change.
   const [status, setStatus] = useState<FeedbackRow["status"]>(feedback.status);
   const [notes, setNotes] = useState(feedback.admin_notes ?? "");
+  const [storeMessage, setStoreMessage] = useState(feedback.store_message ?? "");
   const [attachmentUrl, setAttachmentUrl] = useState<string | null>(null);
   const [attachmentLoading, setAttachmentLoading] = useState(!!feedback.attachment_path);
   const [isPending, startTransition] = useTransition();
@@ -184,7 +186,7 @@ function FeedbackDetail({ feedback, onSaved }: { feedback: FeedbackRow; onSaved:
   function handleSave() {
     startTransition(async () => {
       try {
-        await updateFeedback(feedback.id, status, notes);
+        await updateFeedback(feedback.id, status, notes, storeMessage);
         toast.success("Feedback updated.");
         onSaved();
       } catch (e) {
@@ -209,7 +211,7 @@ function FeedbackDetail({ feedback, onSaved }: { feedback: FeedbackRow; onSaved:
           <Badge variant={STATUS_VARIANT[feedback.status]}>{STATUS_LABEL[feedback.status]}</Badge>
         </div>
 
-        <p className="whitespace-pre-wrap text-sm text-foreground">{feedback.description}</p>
+        <p className="whitespace-pre-wrap break-words text-sm text-foreground">{feedback.description}</p>
 
         {feedback.attachment_path ? (
           <div className="flex flex-col gap-2">
@@ -256,12 +258,28 @@ function FeedbackDetail({ feedback, onSaved }: { feedback: FeedbackRow; onSaved:
         </div>
 
         <div className="flex flex-col gap-2">
-          <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">Internal notes</p>
+          <p className="flex items-center gap-1.5 text-xs font-medium uppercase tracking-wider text-muted-foreground">
+            Message to store
+            <Badge variant="success" className="normal-case">Visible to store</Badge>
+          </p>
+          <Textarea
+            value={storeMessage}
+            onChange={(e) => setStoreMessage(e.target.value)}
+            placeholder="A reply the submitting store's team will see on their Feedback page — e.g. what you fixed, or a question back to them."
+            className="min-h-[70px]"
+          />
+        </div>
+
+        <div className="flex flex-col gap-2">
+          <p className="flex items-center gap-1.5 text-xs font-medium uppercase tracking-wider text-muted-foreground">
+            Internal notes
+            <Badge variant="outline" className="normal-case">Private — admin only</Badge>
+          </p>
           <Textarea
             value={notes}
             onChange={(e) => setNotes(e.target.value)}
             placeholder="Notes for the team — not visible to the store."
-            className="min-h-[80px]"
+            className="min-h-[70px]"
           />
         </div>
 

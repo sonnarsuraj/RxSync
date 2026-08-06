@@ -42,7 +42,12 @@ export async function createFeedback(input: CreateFeedbackInput) {
   revalidatePath("/admin/feedback");
 }
 
-export async function updateFeedback(id: number, status: "open" | "in_progress" | "resolved", adminNotes: string) {
+export async function updateFeedback(
+  id: number,
+  status: "open" | "in_progress" | "resolved",
+  adminNotes: string,
+  storeMessage: string,
+) {
   const profile = await getCurrentProfile(true);
   if (!profile || profile.role !== "platform_admin") {
     throw new Error("Unauthorized");
@@ -51,12 +56,17 @@ export async function updateFeedback(id: number, status: "open" | "in_progress" 
   const supabase = await createClient();
   const { error } = await supabase
     .from("feedback")
-    .update({ status, admin_notes: adminNotes.trim() || null })
+    .update({
+      status,
+      admin_notes: adminNotes.trim() || null,
+      store_message: storeMessage.trim() || null,
+    })
     .eq("id", id);
 
   if (error) throw new Error(error.message);
 
   revalidatePath("/admin/feedback");
+  revalidatePath("/dashboard/feedback");
 }
 
 export async function getFeedbackAttachmentUrl(path: string) {
@@ -75,6 +85,34 @@ export async function getFeedbackAttachmentUrl(path: string) {
   }
 
   return data.signedUrl;
+}
+
+export type MyFeedbackRow = {
+  id: number;
+  type: "bug" | "suggestion" | "question" | "other";
+  title: string;
+  description: string;
+  attachment_path: string | null;
+  status: "open" | "in_progress" | "resolved";
+  store_message: string | null;
+  created_at: string;
+  profiles: { full_name: string } | null;
+};
+
+// Deliberately excludes admin_notes — that's internal-only, never shown to
+// the submitting store, even though RLS itself is row- not column-scoped.
+// store_message IS included — it's the admin's deliberate reply to this store.
+export async function getMyStoreFeedback(): Promise<MyFeedbackRow[]> {
+  const profile = await getCurrentProfile();
+  if (!profile || !profile.store_id) return [];
+
+  const supabase = await createClient();
+  const { data } = await supabase
+    .from("feedback")
+    .select("id, type, title, description, attachment_path, status, store_message, created_at, profiles(full_name)")
+    .order("created_at", { ascending: false });
+
+  return (data as MyFeedbackRow[] | null) ?? [];
 }
 
 export async function getOpenFeedbackCount() {

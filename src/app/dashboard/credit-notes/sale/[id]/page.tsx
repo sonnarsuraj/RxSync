@@ -49,8 +49,8 @@ export default async function SaleCreditNotePage(props: { params: Promise<{ id: 
   const customer = sale?.customers ?? null;
 
   return (
-    <div className="min-h-screen bg-neutral-100 py-12 print:py-0 print:bg-white overflow-x-auto print:overflow-visible font-sans text-neutral-900">
-      <div className="w-full max-w-[21cm] mx-auto bg-white shadow-2xl ring-1 ring-neutral-200/60 print:shadow-none print:ring-0 relative flex flex-col overflow-hidden rounded-xl print:rounded-none">
+    <div className="min-h-screen bg-neutral-100 py-6 sm:py-12 px-2 sm:px-4 print:py-0 print:px-0 print:bg-white overflow-x-auto print:overflow-visible font-sans text-neutral-900">
+      <div className="w-[21cm] min-w-[21cm] mx-auto bg-white shadow-2xl ring-1 ring-neutral-200/60 print:shadow-none print:ring-0 relative flex flex-col overflow-hidden rounded-xl print:rounded-none print:w-full print:min-w-0">
         <div className="absolute top-6 right-6 print:hidden z-10">
           <PrintButton />
         </div>

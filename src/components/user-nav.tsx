@@ -3,7 +3,7 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
-import { Settings, LogOut, Globe, MessageSquarePlus } from "lucide-react";
+import { Settings, LogOut, Globe, MessageSquarePlus, ListChecks } from "lucide-react";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import {
   DropdownMenu,
@@ -65,6 +65,10 @@ export function UserNav({ profile, subscription }: UserNavProps) {
 
   function handleSettingsClick() {
     router.push("/dashboard/settings");
+  }
+
+  function handleMyFeedbackClick() {
+    router.push("/dashboard/feedback");
   }
 
   return (
@@ -141,6 +145,11 @@ export function UserNav({ profile, subscription }: UserNavProps) {
           <DropdownMenuItem onClick={() => setFeedbackOpen(true)}>
             <MessageSquarePlus className="mr-2 h-4 w-4" />
             <span>{t("sendFeedback")}</span>
+          </DropdownMenuItem>
+
+          <DropdownMenuItem onClick={handleMyFeedbackClick}>
+            <ListChecks className="mr-2 h-4 w-4" />
+            <span>{t("myFeedback")}</span>
           </DropdownMenuItem>
 
           <DropdownMenuSub>

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { toast } from "sonner";
 import { UploadCloud, ImageIcon, Video, X } from "lucide-react";
@@ -39,6 +40,7 @@ export function FeedbackDialog({
   onOpenChange: (open: boolean) => void;
 }) {
   const t = useTranslations("Feedback");
+  const router = useRouter();
   const [type, setType] = useState<CreateFeedbackInput["type"]>("bug");
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
@@ -122,7 +124,13 @@ export function FeedbackDialog({
           attachmentMimeType,
         });
 
-        toast.success(t("submitSuccess"));
+        toast.success(t("submitSuccess"), {
+          duration: 8000,
+          action: {
+            label: t("viewMyFeedback"),
+            onClick: () => router.push("/dashboard/feedback"),
+          },
+        });
         handleOpenChange(false);
         reset();
       } catch (e) {
@@ -174,7 +182,7 @@ export function FeedbackDialog({
               value={description}
               onChange={(e) => setDescription(e.target.value)}
               placeholder={t("descriptionPlaceholder")}
-              className="min-h-[100px]"
+              className="min-h-[100px] break-words resize-none"
               maxLength={5000}
               disabled={isPending}
               required

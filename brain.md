@@ -707,13 +707,16 @@ with an email they don't own and get a working trial instantly), no automated te
 suite, no professional security review/pentest before charging real money, and filling
 in the legal pages' placeholder company details.
 
-**Feedback / support-ticket module — BUILT, not yet pushed live (2026-08-06)**: Suraj
-wants a "Send feedback" flow — any user reports a bug/suggestion/question with a
-title + description + optional screenshot/video, platform admin triages it in a new
-admin tab. Migration `20260806130000_feedback_module.sql` (new `feedback` table +
-private `feedback-attachments` Storage bucket) is written but **not yet applied** —
-needs the usual explicit confirmation before `npx supabase db push`; nothing in this
-feature works end-to-end until that runs.
+**Feedback / support-ticket module — DONE, live (2026-08-06)**: Suraj wants a "Send
+feedback" flow — any user reports a bug/suggestion/question with a title + description
++ optional screenshot/video, platform admin triages it in a new admin tab. Migration
+`20260806130000_feedback_module.sql` (new `feedback` table + private
+`feedback-attachments` Storage bucket) pushed live via `npx supabase db push`. Verified
+against the real database, not just the migration file: table + bucket exist
+(`public=false`, confirmed); an anonymous/unauthenticated client was tested directly
+against a real inserted row and correctly blocked on select, insert, AND storage
+upload (even with an allowed mime type) — RLS is genuinely enforced, not just present
+in SQL.
 - **`feedback` table**: `type` (bug/suggestion/question/other), `title`, `description`,
   `attachment_path`/`attachment_mime_type`, `status` (open/in_progress/resolved),
   `admin_notes`. RLS: a store's whole team can create/view their own store's feedback
