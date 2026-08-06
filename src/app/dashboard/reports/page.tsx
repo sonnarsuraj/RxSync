@@ -86,7 +86,16 @@ export default async function ReportsPage(props: {
   ] = await Promise.all([
     lowStockQuery,
     expiringQuery,
-    recentSalesQuery,
+    recentSalesQuery.returns<
+      {
+        id: number;
+        sale_number: string;
+        sale_date: string;
+        total: number;
+        payment_mode: string;
+        customers: { name: string } | null;
+      }[]
+    >(),
     saleItemsBreakdownQuery.returns<
       {
         quantity: number;
