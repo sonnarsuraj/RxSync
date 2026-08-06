@@ -190,18 +190,18 @@ export function DailyCollectionClient({
       </div>
 
       <Tabs defaultValue="customers" className="w-full">
-        <TabsList className="w-full justify-start overflow-x-auto sm:w-fit flex-wrap">
-          <TabsTrigger value="customers" className="flex items-center gap-2">
+        <TabsList className="flex w-full overflow-x-auto flex-nowrap justify-start h-auto p-1 gap-1 sm:w-fit shrink-0">
+          <TabsTrigger value="customers" className="flex items-center gap-2 shrink-0 whitespace-nowrap">
             <Users className="w-4 h-4" /> Customer Collections
           </TabsTrigger>
-          <TabsTrigger value="suppliers" className="flex items-center gap-2">
+          <TabsTrigger value="suppliers" className="flex items-center gap-2 shrink-0 whitespace-nowrap">
             <Truck className="w-4 h-4" /> Supplier Payments
           </TabsTrigger>
         </TabsList>
 
         <TabsContent value="customers" className="mt-4">
           <Card>
-            <CardHeader className="flex flex-row items-center justify-between flex-wrap gap-3">
+            <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <div>
                 <CardTitle className="text-base font-semibold">Customer Collections</CardTitle>
                 <p className="text-xs text-muted-foreground mt-0.5">
@@ -312,7 +312,7 @@ export function DailyCollectionClient({
 
         <TabsContent value="suppliers" className="mt-4">
           <Card>
-            <CardHeader className="flex flex-row items-center justify-between flex-wrap gap-3">
+            <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <div>
                 <CardTitle className="text-base font-semibold">Supplier Payments</CardTitle>
                 <p className="text-xs text-muted-foreground mt-0.5">Everything paid out to stockists/suppliers for the selected period.</p>

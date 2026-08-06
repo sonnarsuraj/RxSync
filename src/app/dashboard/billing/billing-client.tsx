@@ -509,9 +509,10 @@ export function BillingClient({
         </p>
 
         {cart.length > 0 ? (
-          <Table>
-            <TableHeader>
-              <TableRow>
+          <div className="overflow-x-auto rounded-lg border border-border">
+            <Table>
+              <TableHeader>
+                <TableRow>
                 <TableHead>{t("medicine")}</TableHead>
                 <TableHead>{t("expiry")}</TableHead>
                 <TableHead>MRP</TableHead>
@@ -603,6 +604,7 @@ export function BillingClient({
               })}
             </TableBody>
           </Table>
+        </div>
         ) : (
           <div className="rounded-lg border border-dashed px-4 py-8 text-center text-sm text-muted-foreground">
             {t("emptyCart")}

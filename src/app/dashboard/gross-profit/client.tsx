@@ -163,7 +163,7 @@ export function GrossProfitClient({
       </div>
 
       <Card>
-        <CardHeader className="flex flex-row items-center justify-between">
+        <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <CardTitle className="text-base font-semibold">Gross Profit Breakdown</CardTitle>
             <p className="text-xs text-muted-foreground mt-0.5">
@@ -171,7 +171,7 @@ export function GrossProfitClient({
             </p>
           </div>
           <Select value={profitView} onValueChange={(v) => v && setProfitView(v as typeof profitView)}>
-            <SelectTrigger className="w-[140px]"><SelectValue /></SelectTrigger>
+            <SelectTrigger className="w-full sm:w-[140px]"><SelectValue /></SelectTrigger>
             <SelectContent>
               <SelectItem value="daily">Daily</SelectItem>
               <SelectItem value="monthly">Monthly</SelectItem>
