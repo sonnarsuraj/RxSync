@@ -117,7 +117,7 @@ export default async function CustomersPage({
                         <span className="text-muted-foreground">{formatCurrency(0)}</span>
                       )}
                     </TableCell>
-                    <TableCell className="text-right">
+                    <TableCell className="text-right whitespace-nowrap">
                       <RecordPaymentDialog
                         customerId={customer.id}
                         currentBalance={customer.credit_balance}

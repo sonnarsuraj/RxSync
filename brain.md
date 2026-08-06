@@ -748,6 +748,40 @@ in SQL.
   submit dialog IS fully localized (new `Feedback` i18n namespace in en/hi/mr) since
   regular pharmacy staff use it.
 
+**Feedback: two-way reply channel + "My Feedback" status page — BUILT, migration not
+yet pushed (2026-08-06)**: Suraj tested the module live on production, submitted a real
+ticket, and reported "submitted but nothing else was visible." Checked the live DB
+directly rather than guess — the submission had actually succeeded; the only real gap
+was confirmation UX (a toast alone is too easy to miss/forget). Fixed properly rather
+than just making the toast louder:
+- **New `feedback.store_message` column** (migration `20260806140000_feedback_store_message.sql`,
+  **not yet applied** — needs the usual explicit push confirmation). Admin-only writable,
+  intended as a deliberate reply to the submitting store — distinct from `admin_notes`,
+  which stays private. The admin Sheet UI (`feedback-list-client.tsx`) now shows both
+  fields with unmistakable badges — "Visible to store" (success/green) on the reply
+  field, "Private — admin only" (outline) on internal notes — specifically so an admin
+  can never confuse which one the store will actually see.
+- **New `src/app/dashboard/feedback/page.tsx`** ("My Feedback") — any store user can see
+  every ticket their store has submitted, its current status, and the admin's reply if
+  one exists. `getMyStoreFeedback()` in `feedback.ts` deliberately selects columns
+  explicitly (never `admin_notes`) rather than `select("*")`, since Postgres RLS is
+  row-level not column-level — the table's `feedback_select_same_store` policy would
+  technically allow a same-store SELECT of `admin_notes` too if the query asked for it.
+- Reachable via a new "My feedback" item in the profile dropdown; the submit-success
+  toast in `feedback-dialog.tsx` now carries an actionable "View" button routing there
+  (`duration: 8000`), giving a persistent, findable confirmation instead of relying on
+  a toast being noticed in the moment.
+- **Bug found and fixed in the same pass**: `UserNav` is shared between the store
+  dashboard layout AND the admin shell layout. The new "Send feedback"/"My feedback"
+  items were unconditionally added, so they also appeared for `platform_admin` viewing
+  their own `/admin` portal (no store context) — clicking either would have thrown "You
+  must be signed in to a store" or bounced `/dashboard/feedback` back to `/admin` via
+  the layout guard. Suraj caught this directly from a screenshot. Fixed by gating both
+  items on `profile.store_id` — correctly still shows while impersonating (impersonation
+  sets `store_id`), hides only for admin's own non-impersonating view. **Lesson: any new
+  item added to `UserNav` must be checked against both layouts it's shared by, not just
+  the one it was designed for.**
+
 **Open/deferred** (full list: SPECS.md §6): GST invoice PDF export, prescription image
 upload to Storage, offline PWA, multi-branch — none started.
 
