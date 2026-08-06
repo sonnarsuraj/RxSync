@@ -221,7 +221,7 @@ export default async function ReportsPage(props: {
     sale_date: sale.sale_date,
     total: sale.total,
     payment_mode: sale.payment_mode,
-    customer_name: sale.customers ? (sale.customers as any).name : null,
+    customer_name: sale.customers ? sale.customers.name : null,
   }));
 
   // Product / Company / Area breakdown + Gross Profit, all derived from the

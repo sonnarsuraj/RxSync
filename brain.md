@@ -830,6 +830,37 @@ security-tightening fix with no behavior change for any legitimate flow, found d
 an audit Suraj explicitly asked for. Flagged to him directly as a one-off, not a new
 standing practice — future migrations go back to requiring explicit confirmation first.
 
+**Reports: new "Stock Statement" tab — DONE 2026-08-06**: a real store owner's feedback,
+relayed via Suraj, asked for opening stock / sold / closing stock / sale value / closing
+value per medicine — didn't exist anywhere in Reports before (closest was the Breakdown
+tab's qty+revenue, with no stock-level dimension at all). Built in
+`src/app/dashboard/reports/page.tsx` + `reports-client.tsx`:
+- **Opening stock is reconstructed, not stored** — there's no historical stock-snapshot
+  table, so it's derived by taking *current* `medicine_batches.quantity_on_hand` (the one
+  fact that's always exactly right) and reversing every movement type that happened
+  during the selected date range: purchases (`purchase_items`), sales (already computed
+  in the existing `byProduct` map, reused rather than re-queried), stock adjustments
+  (already fetched for the Stock Issue tab, reused), sale returns (`sale_return_items`,
+  adds stock back), purchase returns (`purchase_return_items`, removes stock). Formula:
+  `opening = closing − purchased − adjustmentsNet − saleReturns + sold + purchaseReturns`.
+- **Live-verified the identity against real data**, not just logic review: wrote a
+  standalone script reconstructing the same math against Avadhut Ayureveda's actual
+  purchase/sale/return/adjustment history — 0 mismatches across all 8 medicines with
+  real activity in the test window.
+- **Real edge case found by that same live test, handled honestly**: one medicine
+  (Amritarishtam) reconstructed to a *negative* opening stock (-2) — physically
+  impossible, most likely stock whose real history predates what this store's tracked
+  event records cover. Rather than silently show a number that would look like a bug,
+  floored it at `Math.max(0, ...)` for display and added an explanatory caption ("Opening
+  stock is estimated from your recorded history and floors at 0") instead of overclaiming
+  precision the reconstruction can't actually guarantee for pre-tracking-history stock.
+- **Closing Value is cost-basis** (`quantity_on_hand × purchase_price`, summed per batch
+  per medicine) — matches this codebase's existing COGS convention (Gross Profit report),
+  not MRP. Labeled explicitly in the UI so it's never ambiguous which basis is shown.
+- New CSV export for the tab. No i18n added — matches the sibling "Stock Issue" tab it's
+  modeled after, which is also fully hardcoded English (an existing, consistent
+  convention already in this specific file, not a new gap).
+
 **Open/deferred** (full list: SPECS.md §6): GST invoice PDF export, prescription image
 upload to Storage, offline PWA, multi-branch — none started.
 

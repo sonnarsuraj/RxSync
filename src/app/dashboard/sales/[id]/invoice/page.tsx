@@ -342,21 +342,21 @@ export default async function InvoicePage(props: { params: Promise<{ id: string 
 
               {/* Invoice Meta */}
               <div className="flex border-t-[1.5px] border-black bg-gray-50 print:bg-transparent">
-                <div className="w-[140px] shrink-0 border-r-[1.5px] border-black flex items-center justify-center p-2">
-                  <h2 className="text-sm font-bold tracking-widest uppercase text-gray-800 text-center leading-tight">
+                <div className="w-[130px] shrink-0 border-r-[1.5px] border-black flex items-center justify-center p-2">
+                  <h2 className="text-xs font-bold tracking-widest uppercase text-gray-800 text-center leading-tight">
                     {invoiceTitle}
                   </h2>
                 </div>
-                <div className="flex-1 p-2 bg-white flex flex-col gap-1 text-xs whitespace-nowrap">
-                  <div className="flex justify-between items-center gap-2">
+                <div className="flex-1 p-2 bg-white flex flex-col justify-center gap-1 text-[11.5px]">
+                  <div className="flex justify-between items-center gap-1">
                     <span className="font-semibold text-gray-600">Invoice No:</span>
                     <span className="font-bold text-gray-900">{sale.sale_number}</span>
                   </div>
-                  <div className="flex justify-between items-center gap-2">
+                  <div className="flex justify-between items-center gap-1">
                     <span className="font-semibold text-gray-600">Date:</span>
                     <span className="font-medium">{formatDate(sale.sale_date)}</span>
                   </div>
-                  <div className="flex justify-between items-center gap-2">
+                  <div className="flex justify-between items-center gap-1">
                     <span className="font-semibold text-gray-600">Sales Man:</span>
                     <span className="uppercase font-medium">ADMIN</span>
                   </div>
@@ -375,23 +375,23 @@ export default async function InvoicePage(props: { params: Promise<{ id: string 
               </span>
             </div>
 
-            <table className="w-full text-center border-collapse h-full table-fixed min-w-[776px]">
+            <table className="w-full text-center border-collapse h-full">
               <thead className="bg-gray-100 print:bg-transparent font-semibold border-b-[1.5px] border-black text-[11px] text-gray-800 h-[30px]">
                 <tr>
-                  <th className="border-r border-black py-2 px-1 w-[32px]">Sn.</th>
-                  <th className="border-r border-black py-2 px-1 w-[45px]">MFG</th>
-                  <th className="border-r border-black py-2 px-1 w-[50px]">HSN</th>
-                  <th className="border-r border-black py-2 px-2 text-left w-[185px]">PRODUCT NAME</th>
-                  <th className="border-r border-black py-2 px-1 w-[40px]">Pack</th>
-                  <th className="border-r border-black py-2 px-1 w-[38px]">Qty</th>
-                  <th className="border-r border-black py-2 px-1 w-[38px]">Sch.</th>
-                  <th className="border-r border-black py-2 px-1 w-[65px]">Batch</th>
-                  <th className="border-r border-black py-2 px-1 w-[48px]">Exp.</th>
-                  <th className="border-r border-black py-2 px-1 w-[58px]">MRP</th>
-                  <th className="border-r border-black py-2 px-1 w-[58px]">RATE</th>
-                  <th className="border-r border-black py-2 px-1 w-[42px]">Dis%</th>
-                  <th className="border-r border-black py-2 px-1 w-[42px]">GST%</th>
-                  <th className="py-2 px-2 w-[75px] text-right">Amount</th>
+                  <th className="border-r border-black py-2 px-1 w-[36px]">Sn.</th>
+                  <th className="border-r border-black py-2 px-1 w-[50px]">MFG</th>
+                  <th className="border-r border-black py-2 px-1 w-[55px]">HSN</th>
+                  <th className="border-r border-black py-2 px-2 text-left">PRODUCT NAME</th>
+                  <th className="border-r border-black py-2 px-1 w-[42px]">Pack</th>
+                  <th className="border-r border-black py-2 px-1 w-[40px]">Qty</th>
+                  <th className="border-r border-black py-2 px-1 w-[40px]">Sch.</th>
+                  <th className="border-r border-black py-2 px-1 w-[70px]">Batch</th>
+                  <th className="border-r border-black py-2 px-1 w-[52px]">Exp.</th>
+                  <th className="border-r border-black py-2 px-1 w-[62px]">MRP</th>
+                  <th className="border-r border-black py-2 px-1 w-[62px]">RATE</th>
+                  <th className="border-r border-black py-2 px-1 w-[45px]">Dis%</th>
+                  <th className="border-r border-black py-2 px-1 w-[45px]">GST%</th>
+                  <th className="py-2 px-2 w-[80px] text-right">Amount</th>
                 </tr>
               </thead>
               <tbody className="align-top h-full">
