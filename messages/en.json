@@ -529,8 +529,11 @@
     "typeAdjustment": "Adjustment",
     "noBillsYet": "No bills or payments yet.",
     "dueBalanceNote": "Amount to collect from the customer.",
-    "advanceBalanceNote": "Customer has paid {amount} in advance — no dues.",
+    "advanceBalanceNote": "Customer has {amount} in advance — this will be adjusted against their next purchases, not paid back in cash.",
     "settledBalanceNote": "Fully settled — no dues.",
+    "noDuesWarning": "This customer currently has no outstanding dues. Recording a payment here adds to their advance balance instead of settling a debt.",
+    "overpaymentWarning": "This is {amount} more than what's currently due — the extra amount will be added to their advance balance.",
+    "newBalancePreview": "Balance after this payment: {amount}",
     "errorInvalidInput": "Please check the form fields and try again.",
     "errorInvalidPhone": "Enter a valid 10-digit phone number.",
     "errorSaveFailed": "Could not save. Please try again."

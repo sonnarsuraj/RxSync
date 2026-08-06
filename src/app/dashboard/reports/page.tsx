@@ -235,9 +235,13 @@ export default async function ReportsPage(props: {
 
   // Product / Company / Area breakdown + Gross Profit, all derived from the
   // same sale_items pull above.
-  const byProduct = new Map<string, { qty: number; revenue: number }>();
-  const byCompany = new Map<string, { qty: number; revenue: number }>();
-  const byArea = new Map<string, { qty: number; revenue: number }>();
+  // qty is total physical units that left the shelf (paid + free) — matches
+  // how stock is actually deducted in create_sale. freeQty tracks how many
+  // of those were given free, so displays can show the split rather than a
+  // single opaque number. Revenue stays paid-quantity-only (free = ₹0 billed).
+  const byProduct = new Map<string, { qty: number; freeQty: number; revenue: number }>();
+  const byCompany = new Map<string, { qty: number; freeQty: number; revenue: number }>();
+  const byArea = new Map<string, { qty: number; freeQty: number; revenue: number }>();
   const profitByDay = new Map<string, number>();
   const profitByMonth = new Map<string, number>();
   const profitByYear = new Map<string, number>();
@@ -250,7 +254,7 @@ export default async function ReportsPage(props: {
   // those rows would understate revenue/profit, so branch on sale_date.
   const PRICING_FORMULA_CUTOVER = new Date("2026-07-16T00:00:00Z");
 
-  const companyDetailMap = new Map<string, { totalQty: number; totalRev: number; products: Map<string, { qty: number; rev: number }> }>();
+  const companyDetailMap = new Map<string, { totalQty: number; totalFreeQty: number; totalRev: number; products: Map<string, { qty: number; freeQty: number; rev: number }> }>();
 
   for (const item of saleItemsBreakdown ?? []) {
     const isOldEra = new Date(item.sales.sale_date) < PRICING_FORMULA_CUTOVER;
@@ -272,36 +276,42 @@ export default async function ReportsPage(props: {
     const productName = item.medicines?.name ?? "Unknown";
     const companyName = item.medicines?.company ?? "Unspecified";
     const areaName = item.sales.customers?.area ?? "Unspecified";
+    const totalUnits = item.quantity + item.free_quantity;
 
-    const p = byProduct.get(productName) ?? { qty: 0, revenue: 0 };
-    p.qty += item.quantity;
+    const p = byProduct.get(productName) ?? { qty: 0, freeQty: 0, revenue: 0 };
+    p.qty += totalUnits;
+    p.freeQty += item.free_quantity;
     p.revenue += lineInclusive;
     byProduct.set(productName, p);
 
-    const c = byCompany.get(companyName) ?? { qty: 0, revenue: 0 };
-    c.qty += item.quantity;
+    const c = byCompany.get(companyName) ?? { qty: 0, freeQty: 0, revenue: 0 };
+    c.qty += totalUnits;
+    c.freeQty += item.free_quantity;
     c.revenue += lineInclusive;
     byCompany.set(companyName, c);
 
-    const a = byArea.get(areaName) ?? { qty: 0, revenue: 0 };
-    a.qty += item.quantity;
+    const a = byArea.get(areaName) ?? { qty: 0, freeQty: 0, revenue: 0 };
+    a.qty += totalUnits;
+    a.freeQty += item.free_quantity;
     a.revenue += lineInclusive;
     byArea.set(areaName, a);
 
     let cEntry = companyDetailMap.get(companyName);
     if (!cEntry) {
-      cEntry = { totalQty: 0, totalRev: 0, products: new Map() };
+      cEntry = { totalQty: 0, totalFreeQty: 0, totalRev: 0, products: new Map() };
       companyDetailMap.set(companyName, cEntry);
     }
-    cEntry.totalQty += item.quantity;
+    cEntry.totalQty += totalUnits;
+    cEntry.totalFreeQty += item.free_quantity;
     cEntry.totalRev += lineInclusive;
 
     let pEntry = cEntry.products.get(productName);
     if (!pEntry) {
-      pEntry = { qty: 0, rev: 0 };
+      pEntry = { qty: 0, freeQty: 0, rev: 0 };
       cEntry.products.set(productName, pEntry);
     }
-    pEntry.qty += item.quantity;
+    pEntry.qty += totalUnits;
+    pEntry.freeQty += item.free_quantity;
     pEntry.rev += lineInclusive;
 
     const saleDate = new Date(item.sales.sale_date);

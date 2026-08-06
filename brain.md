@@ -133,6 +133,44 @@ onboards store owners as tenants; shared Postgres schema, `store_id` + RLS isola
   "paid ₹X in advance — no dues" / "fully settled", switched on sign. Also fixed while in
   here: `Customers.noNote` was untranslated English ("No note") in both hi.json and mr.json.
   Pure read-side UI change, no migration needed.
+- **RecordPaymentDialog now warns before recording a payment against a no-dues customer —
+  DONE 2026-08-06** (Suraj tested this live: recorded a ~₹39,760 payment against a customer
+  who already had a -₹39,760 balance i.e. already-settled/advance, and it silently went to
+  -₹79,520 — "how we're gonna make this confusion clear"). The dialog previously showed only
+  the raw balance number with zero context and no guard. Now: (1) shows the same due/advance/
+  settled framing as the customer page; (2) shows a warning box whenever `currentBalance <= 0`
+  explaining a payment here adds to their advance instead of settling a debt; (3) a live
+  "balance after this payment" preview as the amount is typed; (4) a separate warning if the
+  entered amount exceeds what's actually due. Not blocked outright — a deliberate advance
+  deposit is legitimate — just impossible to do by accident now. Also strengthened
+  `advanceBalanceNote`'s copy itself (used on both the customer page and this dialog) to
+  directly answer the recurring question: an advance balance is *adjusted against future
+  purchases*, never paid back as cash — there's no refund flow in this app, only credit-sale
+  offsetting (a later purchase billed as `type: credit` adds back to `credit_balance`,
+  working the advance down over time). **Self-review caught a real bug**: `useAutoClose`
+  closes the dialog by calling its `close` callback directly — `() => setOpen(false)` — which
+  bypasses `onOpenChange` entirely, so the new controlled `amount` input never reset after a
+  *successful* submission (only on manual close). Fixed by also clearing `amount` inside the
+  `useAutoClose` callback itself, not relying on `onOpenChange` for that path.
+- **Gross Profit page color logic was actively misleading, fixed 2026-08-06** (Suraj: "keep
+  profit in green and loss in red... still confusing"). Root cause, found by inspecting
+  `globals.css`'s actual token values: `--warning` in this theme is a brown/amber
+  (`#8a5a12` light / `#d99a3d` dark), **not red** — while loss indicators elsewhere used the
+  real red token, `text-destructive`. Worse, three spots had no sign-based logic at all: the
+  headline `MetricCard` "Gross Profit (period)" never passed a `tone` (always neutral text
+  regardless of profit/loss), and the breakdown modal's "Gross Profit" stat card was
+  hardcoded `bg-emerald-500/10 text-emerald-600` — **always green, even on a loss** — with
+  "Profit Margin" next to it having no color at all. Also a design-system drift: positive
+  profit used a raw Tailwind `emerald-600`/`emerald-400` instead of the theme's own
+  `--success` token (a different, more saturated green than the rest of the app). Fixed by:
+  extending `MetricCard`'s `tone` prop with `"destructive"`; wiring the headline card's tone
+  to `total < 0`; swapping every `emerald-*` class for `text-success`/`bg-success`; making
+  both modal stat cards (profit AND margin) share one sign-conditional color; and collapsing
+  the daily table's 3-tier margin badge (a `>=15%` "good" threshold that left ordinary
+  positive-but-<15%-margin days looking neutral-gray) down to the simple 2-tier green/red the
+  ask was actually for. Also added Sort-by controls (field + asc/desc toggle) to both the
+  Gross Profit Breakdown table (period/revenue/cost/profit/margin) and the Sale Breakdown
+  table (name/quantity/revenue) — previously fixed-order only.
 - A `"use server"` file may only export async functions — a Zod schema (or any other
   runtime value) exported from `actions/*.ts` breaks the build. Shared validation schemas
   live in `lib/validators.ts` and get imported into the action file, not defined there.

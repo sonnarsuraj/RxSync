@@ -12,7 +12,7 @@ export function MetricCard({
   label: string;
   value: ReactNode;
   hint?: string;
-  tone?: "default" | "warning" | "success";
+  tone?: "default" | "warning" | "success" | "destructive";
   onClick?: () => void;
   className?: string;
 }) {
@@ -32,7 +32,8 @@ export function MetricCard({
         className={cn(
           "mt-0.5 font-heading text-[22px] font-bold leading-tight",
           tone === "warning" && "text-warning",
-          tone === "success" && "text-success"
+          tone === "success" && "text-success",
+          tone === "destructive" && "text-destructive"
         )}
       >
         {value}

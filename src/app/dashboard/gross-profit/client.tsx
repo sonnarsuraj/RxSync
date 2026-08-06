@@ -15,7 +15,7 @@ import { MetricCard } from "@/components/metric-card";
 import { WhatsAppShareButton } from "@/components/whatsapp-share-button";
 import { useRouter, useSearchParams } from "next/navigation";
 import { toast } from "sonner";
-import { Download, Eye } from "lucide-react";
+import { Download, Eye, ArrowUp, ArrowDown } from "lucide-react";
 
 type ProfitDetailItem = {
   saleId: number;
@@ -68,13 +68,42 @@ export function GrossProfitClient({
   const [breakdownView, setBreakdownView] = useState<"product" | "company" | "area">("product");
   const [selectedPeriodRow, setSelectedPeriodRow] = useState<PeriodProfitRow | null>(null);
 
+  const [profitSortField, setProfitSortField] = useState<"period" | "revenue" | "cost" | "profit" | "margin">("period");
+  const [profitSortDir, setProfitSortDir] = useState<"asc" | "desc">("desc");
+  const [breakdownSortField, setBreakdownSortField] = useState<"name" | "quantity" | "revenue">("revenue");
+  const [breakdownSortDir, setBreakdownSortDir] = useState<"asc" | "desc">("desc");
+
   const [fromDate, setFromDate] = useState(fromParam ?? "");
   const [toDate, setToDate] = useState(toParam ?? "");
   const [showCustomDates, setShowCustomDates] = useState(Boolean(fromParam && toParam));
 
-  const profitRows = profitView === "daily" ? grossProfit.daily : profitView === "monthly" ? grossProfit.monthly : grossProfit.yearly;
-  const breakdownRows =
+  const profitRowsRaw = profitView === "daily" ? grossProfit.daily : profitView === "monthly" ? grossProfit.monthly : grossProfit.yearly;
+  const profitRowsWithMargin = profitRowsRaw.map((row) => ({
+    ...row,
+    margin: row.revenue > 0 ? (row.profit / row.revenue) * 100 : 0,
+  }));
+  // Base comparator is always ascending (oldest/smallest first); the direction
+  // multiplier flips it for "desc" — so "desc" consistently means "biggest or
+  // newest first" across every field, including period.
+  const profitSortMultiplier = profitSortDir === "asc" ? 1 : -1;
+  const profitRows = [...profitRowsWithMargin].sort((a, b) => {
+    const base =
+      profitSortField === "period"
+        ? a.period < b.period ? -1 : a.period > b.period ? 1 : 0
+        : a[profitSortField] - b[profitSortField];
+    return base * profitSortMultiplier;
+  });
+
+  const breakdownRowsRaw =
     breakdownView === "product" ? productBreakdown : breakdownView === "company" ? companyBreakdown : areaBreakdown;
+  const breakdownSortMultiplier = breakdownSortDir === "asc" ? 1 : -1;
+  const breakdownRows = [...breakdownRowsRaw].sort((a, b) => {
+    const base =
+      breakdownSortField === "name"
+        ? a.name < b.name ? -1 : a.name > b.name ? 1 : 0
+        : a[breakdownSortField] - b[breakdownSortField];
+    return base * breakdownSortMultiplier;
+  });
 
   const handleRangeChange = (val: string | null) => {
     if (!val) return;
@@ -150,7 +179,13 @@ export function GrossProfitClient({
       </div>
 
       <div className="flex items-start gap-3 flex-wrap">
-        <MetricCard label="Gross Profit (period)" value={formatCurrency(grossProfit.total)} hint="Revenue (excl. GST) minus estimated cost of goods sold" className="flex-1 min-w-[220px]" />
+        <MetricCard
+          label="Gross Profit (period)"
+          value={formatCurrency(grossProfit.total)}
+          hint="Revenue (excl. GST) minus estimated cost of goods sold"
+          tone={grossProfit.total < 0 ? "destructive" : "success"}
+          className="flex-1 min-w-[220px]"
+        />
         <WhatsAppShareButton
           label="Share Summary"
           message={[
@@ -171,14 +206,38 @@ export function GrossProfitClient({
               Click on any row or profit amount to see the exact sales and product breakdown.
             </p>
           </div>
-          <Select value={profitView} onValueChange={(v) => v && setProfitView(v as typeof profitView)}>
-            <SelectTrigger className="w-full sm:w-[140px]"><SelectValue /></SelectTrigger>
-            <SelectContent>
-              <SelectItem value="daily">Daily</SelectItem>
-              <SelectItem value="monthly">Monthly</SelectItem>
-              <SelectItem value="yearly">Yearly</SelectItem>
-            </SelectContent>
-          </Select>
+          <div className="flex items-center gap-2 flex-wrap">
+            <Select value={profitView} onValueChange={(v) => v && setProfitView(v as typeof profitView)}>
+              <SelectTrigger className="w-full sm:w-[140px]"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="daily">Daily</SelectItem>
+                <SelectItem value="monthly">Monthly</SelectItem>
+                <SelectItem value="yearly">Yearly</SelectItem>
+              </SelectContent>
+            </Select>
+            <Select value={profitSortField} onValueChange={(v) => v && setProfitSortField(v as typeof profitSortField)}>
+              <SelectTrigger className="w-full sm:w-[140px]">
+                <SelectValue>{(v: string | null) => (v ? `Sort: ${v[0].toUpperCase()}${v.slice(1)}` : "Sort by")}</SelectValue>
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="period">Period</SelectItem>
+                <SelectItem value="revenue">Sales Revenue</SelectItem>
+                <SelectItem value="cost">Cost (COGS)</SelectItem>
+                <SelectItem value="profit">Gross Profit</SelectItem>
+                <SelectItem value="margin">Margin %</SelectItem>
+              </SelectContent>
+            </Select>
+            <Button
+              type="button"
+              variant="outline"
+              size="icon"
+              className="h-9 w-9 shrink-0"
+              title={profitSortDir === "asc" ? "Ascending" : "Descending"}
+              onClick={() => setProfitSortDir((d) => (d === "asc" ? "desc" : "asc"))}
+            >
+              {profitSortDir === "asc" ? <ArrowUp className="h-4 w-4" /> : <ArrowDown className="h-4 w-4" />}
+            </Button>
+          </div>
         </CardHeader>
         <CardContent className="px-0">
           {profitRows.length > 0 ? (
@@ -195,7 +254,6 @@ export function GrossProfitClient({
               </TableHeader>
               <TableBody>
                 {profitRows.map((row) => {
-                  const margin = row.revenue > 0 ? (row.profit / row.revenue) * 100 : 0;
                   return (
                     <TableRow
                       key={row.period}
@@ -205,12 +263,12 @@ export function GrossProfitClient({
                       <TableCell className="font-semibold">{row.period}</TableCell>
                       <TableCell className="text-right font-medium">{formatCurrency(row.revenue)}</TableCell>
                       <TableCell className="text-right text-muted-foreground">{formatCurrency(row.cost)}</TableCell>
-                      <TableCell className={cn("text-right font-bold text-base", row.profit < 0 ? "text-destructive" : "text-emerald-600 dark:text-emerald-400")}>
+                      <TableCell className={cn("text-right font-bold text-base", row.profit < 0 ? "text-destructive" : "text-success")}>
                         {formatCurrency(row.profit)}
                       </TableCell>
                       <TableCell className="text-right">
-                        <Badge variant={margin >= 15 ? "secondary" : margin > 0 ? "outline" : "destructive"}>
-                          {margin.toFixed(1)}%
+                        <Badge variant={row.margin >= 0 ? "success" : "destructive"}>
+                          {row.margin.toFixed(1)}%
                         </Badge>
                       </TableCell>
                       <TableCell className="text-right">
@@ -240,14 +298,36 @@ export function GrossProfitClient({
       <Card>
         <CardHeader className="flex flex-row items-center justify-between flex-wrap gap-3">
           <CardTitle className="text-base">Sale Breakdown</CardTitle>
-          <Select value={breakdownView} onValueChange={(v) => v && setBreakdownView(v as typeof breakdownView)}>
-            <SelectTrigger className="w-[180px]"><SelectValue /></SelectTrigger>
-            <SelectContent>
-              <SelectItem value="product">Product-wise</SelectItem>
-              <SelectItem value="company">Company-wise</SelectItem>
-              <SelectItem value="area">Area-wise (Route)</SelectItem>
-            </SelectContent>
-          </Select>
+          <div className="flex items-center gap-2 flex-wrap">
+            <Select value={breakdownView} onValueChange={(v) => v && setBreakdownView(v as typeof breakdownView)}>
+              <SelectTrigger className="w-[180px]"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="product">Product-wise</SelectItem>
+                <SelectItem value="company">Company-wise</SelectItem>
+                <SelectItem value="area">Area-wise (Route)</SelectItem>
+              </SelectContent>
+            </Select>
+            <Select value={breakdownSortField} onValueChange={(v) => v && setBreakdownSortField(v as typeof breakdownSortField)}>
+              <SelectTrigger className="w-[140px]">
+                <SelectValue>{(v: string | null) => (v ? `Sort: ${v[0].toUpperCase()}${v.slice(1)}` : "Sort by")}</SelectValue>
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="name">Name</SelectItem>
+                <SelectItem value="quantity">Quantity Sold</SelectItem>
+                <SelectItem value="revenue">Sales Revenue</SelectItem>
+              </SelectContent>
+            </Select>
+            <Button
+              type="button"
+              variant="outline"
+              size="icon"
+              className="h-9 w-9 shrink-0"
+              title={breakdownSortDir === "asc" ? "Ascending" : "Descending"}
+              onClick={() => setBreakdownSortDir((d) => (d === "asc" ? "desc" : "asc"))}
+            >
+              {breakdownSortDir === "asc" ? <ArrowUp className="h-4 w-4" /> : <ArrowDown className="h-4 w-4" />}
+            </Button>
+          </div>
         </CardHeader>
         <CardContent className="px-0">
           {breakdownRows.length > 0 ? (
@@ -297,15 +377,15 @@ export function GrossProfitClient({
                   <span className="text-xs text-muted-foreground block">Cost of Goods</span>
                   <span className="text-base font-bold text-muted-foreground">{formatCurrency(selectedPeriodRow.cost)}</span>
                 </div>
-                <div className="p-3 bg-emerald-500/10 rounded-lg border border-emerald-500/20 text-center">
-                  <span className="text-xs text-emerald-700 dark:text-emerald-300 block">Gross Profit</span>
-                  <span className="text-base font-bold text-emerald-600 dark:text-emerald-400">
+                <div className={cn("p-3 rounded-lg border text-center", selectedPeriodRow.profit < 0 ? "bg-destructive/10 border-destructive/20" : "bg-success/10 border-success/20")}>
+                  <span className={cn("text-xs block", selectedPeriodRow.profit < 0 ? "text-destructive" : "text-success")}>Gross Profit</span>
+                  <span className={cn("text-base font-bold", selectedPeriodRow.profit < 0 ? "text-destructive" : "text-success")}>
                     {formatCurrency(selectedPeriodRow.profit)}
                   </span>
                 </div>
-                <div className="p-3 bg-muted/40 rounded-lg border text-center">
-                  <span className="text-xs text-muted-foreground block">Profit Margin</span>
-                  <span className="text-base font-bold">
+                <div className={cn("p-3 rounded-lg border text-center", selectedPeriodRow.profit < 0 ? "bg-destructive/10 border-destructive/20" : "bg-success/10 border-success/20")}>
+                  <span className={cn("text-xs block", selectedPeriodRow.profit < 0 ? "text-destructive" : "text-success")}>Profit Margin</span>
+                  <span className={cn("text-base font-bold", selectedPeriodRow.profit < 0 ? "text-destructive" : "text-success")}>
                     {selectedPeriodRow.revenue > 0
                       ? `${((selectedPeriodRow.profit / selectedPeriodRow.revenue) * 100).toFixed(1)}%`
                       : "0.0%"}
@@ -395,7 +475,7 @@ export function GrossProfitClient({
                         </TableCell>
                         <TableCell className="text-right text-xs font-medium whitespace-nowrap">{formatCurrency(item.revenue)}</TableCell>
                         <TableCell className="text-right text-xs text-muted-foreground whitespace-nowrap">{formatCurrency(item.cost)}</TableCell>
-                        <TableCell className={cn("text-right text-xs font-bold whitespace-nowrap", item.profit < 0 ? "text-destructive" : "text-emerald-600 dark:text-emerald-400")}>
+                        <TableCell className={cn("text-right text-xs font-bold whitespace-nowrap", item.profit < 0 ? "text-destructive" : "text-success")}>
                           {formatCurrency(item.profit)}
                         </TableCell>
                       </TableRow>
