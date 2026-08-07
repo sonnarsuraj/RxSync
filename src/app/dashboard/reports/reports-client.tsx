@@ -99,6 +99,7 @@ export function ReportsClient({
   creditNotes,
   stockIssues,
   stockStatement,
+  stockStatementByCompany,
   companyDetails = [],
   fromParam,
   toParam,
@@ -124,6 +125,7 @@ export function ReportsClient({
   creditNotes: { saleReturns: ReturnRow[]; purchaseReturns: ReturnRow[] };
   stockIssues: StockIssueRow[];
   stockStatement: StockStatementRow[];
+  stockStatementByCompany: StockStatementRow[];
   companyDetails?: CompanyDetailRow[];
   fromParam?: string;
   toParam?: string;
@@ -134,6 +136,7 @@ export function ReportsClient({
 
   const [isExportingDetailed, setIsExportingDetailed] = useState(false);
   const [breakdownView, setBreakdownView] = useState<"product" | "company" | "area" | "stockist">("product");
+  const [stockStatementView, setStockStatementView] = useState<"medicine" | "company">("medicine");
   const [creditNoteView, setCreditNoteView] = useState<"sale" | "purchase">("sale");
   const [selectedCompany, setSelectedCompany] = useState<string>("all");
   const [companySearch, setCompanySearch] = useState<string>("");
@@ -219,8 +222,8 @@ export function ReportsClient({
         csvContent += `"${row.medicine_name}","${row.batch_no}","${formatDate(row.expiry_date)}","${row.quantity_on_hand}","${row.days_to_expiry}"\n`;
       });
     } else if (type === "stockStatement") {
-      csvContent += "Medicine,Opening Stock,Purchased,Sold,Of Which Free,Closing Stock,Sale Value,Closing Value (at cost)\n";
-      stockStatement.forEach((row) => {
+      csvContent += `${stockStatementView === "company" ? "Company" : "Medicine"},Opening Stock,Purchased,Sold,Of Which Free,Closing Stock,Sale Value,Closing Value (at cost)\n`;
+      (stockStatementView === "company" ? stockStatementByCompany : stockStatement).forEach((row) => {
         csvContent += `"${row.name}","${row.openingQty}","${row.purchasedQty}","${row.soldQty}","${row.soldFreeQty}","${row.closingQty}","${row.soldValue}","${row.closingValue}"\n`;
       });
     }
@@ -823,19 +826,28 @@ export function ReportsClient({
               <div>
                 <CardTitle className="text-base">Stock Statement</CardTitle>
                 <p className="mt-1 text-xs text-muted-foreground">
-                  For each medicine: stock at the start of this period, what came in, what sold, and what&apos;s left now — Opening + Purchased − Sold = Closing. Opening stock is estimated from your recorded history and floors at 0. Closing Value is at cost (purchase price), not MRP.
+                  {stockStatementView === "company" ? "For each company/brand" : "For each medicine"}: stock at the start of this period, what came in, what sold, and what&apos;s left now — Opening + Purchased − Sold = Closing. Opening stock is estimated from your recorded history and floors at 0. Closing Value is at cost (purchase price), not MRP.
                 </p>
               </div>
-              <Button variant="outline" size="sm" onClick={() => downloadCSV("stockStatement")} className="h-8 gap-2 w-full sm:w-auto justify-center shrink-0">
-                <Download className="w-3.5 h-3.5" /> Export CSV
-              </Button>
+              <div className="flex items-center gap-2 shrink-0">
+                <Select value={stockStatementView} onValueChange={(v) => v && setStockStatementView(v as typeof stockStatementView)}>
+                  <SelectTrigger className="w-[150px]"><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="medicine">By Medicine</SelectItem>
+                    <SelectItem value="company">By Company</SelectItem>
+                  </SelectContent>
+                </Select>
+                <Button variant="outline" size="sm" onClick={() => downloadCSV("stockStatement")} className="h-8 gap-2 justify-center">
+                  <Download className="w-3.5 h-3.5" /> Export CSV
+                </Button>
+              </div>
             </CardHeader>
             <CardContent className="px-0">
-              {stockStatement.length > 0 ? (
+              {(stockStatementView === "company" ? stockStatementByCompany : stockStatement).length > 0 ? (
                 <Table>
                   <TableHeader>
                     <TableRow>
-                      <TableHead>Medicine</TableHead>
+                      <TableHead>{stockStatementView === "company" ? "Company" : "Medicine"}</TableHead>
                       <TableHead className="text-right">Opening</TableHead>
                       <TableHead className="text-right">Purchased</TableHead>
                       <TableHead className="text-right">Sold</TableHead>
@@ -845,7 +857,7 @@ export function ReportsClient({
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {stockStatement.map((row) => (
+                    {(stockStatementView === "company" ? stockStatementByCompany : stockStatement).map((row) => (
                       <TableRow key={row.name}>
                         <TableCell className="font-medium">{row.name}</TableCell>
                         <TableCell className="text-right text-muted-foreground">{row.openingQty}</TableCell>

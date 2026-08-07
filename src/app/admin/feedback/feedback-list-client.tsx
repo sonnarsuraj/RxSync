@@ -3,7 +3,7 @@
 import { useEffect, useState, useTransition } from "react";
 import { format } from "date-fns";
 import { toast } from "sonner";
-import { Bug, Lightbulb, HelpCircle, MessageCircle, Paperclip, ExternalLink } from "lucide-react";
+import { Bug, Lightbulb, HelpCircle, MessageCircle, Paperclip, ExternalLink, UploadCloud, FileText, Video as VideoIcon, X } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import {
   Table,
@@ -25,10 +25,20 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Textarea } from "@/components/ui/textarea";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
+import { cn } from "@/lib/utils";
+import { createClient } from "@/lib/supabase/client";
 import { updateFeedback, getFeedbackAttachmentUrl } from "@/lib/actions/feedback";
+
+const REPLY_ACCEPTED_TYPES = [
+  "image/png", "image/jpeg", "image/webp", "image/gif",
+  "video/mp4", "video/webm", "video/quicktime",
+  "application/pdf",
+];
+const REPLY_MAX_FILE_BYTES = 45 * 1024 * 1024;
 
 type FeedbackRow = {
   id: number;
+  store_id: number;
   type: "bug" | "suggestion" | "question" | "other";
   title: string;
   description: string;
@@ -37,6 +47,8 @@ type FeedbackRow = {
   status: "open" | "in_progress" | "resolved";
   admin_notes: string | null;
   store_message: string | null;
+  reply_attachment_path: string | null;
+  reply_attachment_mime_type: string | null;
   created_at: string;
   stores: { name: string } | null;
   profiles: { full_name: string } | null;
@@ -163,12 +175,17 @@ function FeedbackDetail({ feedback, onSaved }: { feedback: FeedbackRow; onSaved:
   const [storeMessage, setStoreMessage] = useState(feedback.store_message ?? "");
   const [attachmentUrl, setAttachmentUrl] = useState<string | null>(null);
   const [attachmentLoading, setAttachmentLoading] = useState(!!feedback.attachment_path);
+  const [replyAttachmentUrl, setReplyAttachmentUrl] = useState<string | null>(null);
+  const [replyAttachmentLoading, setReplyAttachmentLoading] = useState(!!feedback.reply_attachment_path);
+  const [replyFile, setReplyFile] = useState<File | null>(null);
+  const [replyFileError, setReplyFileError] = useState<string | null>(null);
+  const [removeExistingReplyAttachment, setRemoveExistingReplyAttachment] = useState(false);
   const [isPending, startTransition] = useTransition();
 
   useEffect(() => {
     if (!feedback.attachment_path) return;
     let cancelled = false;
-    getFeedbackAttachmentUrl(feedback.attachment_path)
+    getFeedbackAttachmentUrl(feedback.id, "attachment")
       .then((url) => {
         if (!cancelled) setAttachmentUrl(url);
       })
@@ -181,12 +198,64 @@ function FeedbackDetail({ feedback, onSaved }: { feedback: FeedbackRow; onSaved:
     return () => {
       cancelled = true;
     };
-  }, [feedback.attachment_path]);
+  }, [feedback.id, feedback.attachment_path]);
+
+  useEffect(() => {
+    if (!feedback.reply_attachment_path) return;
+    let cancelled = false;
+    getFeedbackAttachmentUrl(feedback.id, "reply_attachment")
+      .then((url) => {
+        if (!cancelled) setReplyAttachmentUrl(url);
+      })
+      .catch(() => {
+        if (!cancelled) toast.error("Could not load the reply attachment.");
+      })
+      .finally(() => {
+        if (!cancelled) setReplyAttachmentLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [feedback.id, feedback.reply_attachment_path]);
+
+  function handleReplyFileChange(e: React.ChangeEvent<HTMLInputElement>) {
+    const f = e.target.files?.[0];
+    if (!f) return;
+    if (!REPLY_ACCEPTED_TYPES.includes(f.type)) {
+      setReplyFileError("That file type isn't supported. Use an image, video, or PDF.");
+      return;
+    }
+    if (f.size > REPLY_MAX_FILE_BYTES) {
+      setReplyFileError("File is too large (max 45MB).");
+      return;
+    }
+    setReplyFileError(null);
+    setRemoveExistingReplyAttachment(false);
+    setReplyFile(f);
+  }
 
   function handleSave() {
     startTransition(async () => {
       try {
-        await updateFeedback(feedback.id, status, notes, storeMessage);
+        let replyAttachmentPath: string | null | undefined = feedback.reply_attachment_path;
+        let replyAttachmentMimeType: string | null | undefined = feedback.reply_attachment_mime_type;
+
+        if (replyFile) {
+          const ext = replyFile.name.includes(".") ? replyFile.name.split(".").pop() : "";
+          const path = `${feedback.store_id}/reply-${crypto.randomUUID()}${ext ? `.${ext}` : ""}`;
+          const supabase = createClient();
+          const { error: uploadError } = await supabase.storage
+            .from("feedback-attachments")
+            .upload(path, replyFile, { contentType: replyFile.type, upsert: false });
+          if (uploadError) throw new Error(uploadError.message);
+          replyAttachmentPath = path;
+          replyAttachmentMimeType = replyFile.type;
+        } else if (removeExistingReplyAttachment) {
+          replyAttachmentPath = null;
+          replyAttachmentMimeType = null;
+        }
+
+        await updateFeedback(feedback.id, status, notes, storeMessage, replyAttachmentPath, replyAttachmentMimeType);
         toast.success("Feedback updated.");
         onSaved();
       } catch (e) {
@@ -268,6 +337,68 @@ function FeedbackDetail({ feedback, onSaved }: { feedback: FeedbackRow; onSaved:
             placeholder="A reply the submitting store's team will see on their Feedback page — e.g. what you fixed, or a question back to them."
             className="min-h-[70px]"
           />
+
+          {replyFile ? (
+            <div className="flex items-center gap-3 rounded-xl border border-border bg-muted/30 px-4 py-3">
+              {replyFile.type.startsWith("video/") ? (
+                <VideoIcon className="h-5 w-5 shrink-0 text-primary" />
+              ) : replyFile.type === "application/pdf" ? (
+                <FileText className="h-5 w-5 shrink-0 text-primary" />
+              ) : (
+                <Paperclip className="h-5 w-5 shrink-0 text-primary" />
+              )}
+              <span className="flex-1 truncate text-sm text-foreground">{replyFile.name}</span>
+              <button
+                type="button"
+                onClick={() => setReplyFile(null)}
+                className="shrink-0 rounded-md p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
+                aria-label="Remove selected file"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+          ) : feedback.reply_attachment_path && !removeExistingReplyAttachment ? (
+            <div className="flex items-center gap-3 rounded-xl border border-border bg-muted/30 px-4 py-3">
+              <Paperclip className="h-5 w-5 shrink-0 text-primary" />
+              <span className="flex-1 truncate text-sm text-foreground">
+                {replyAttachmentLoading ? "Loading…" : replyAttachmentUrl ? "Reply attachment" : "Could not load"}
+              </span>
+              {replyAttachmentUrl ? (
+                <a
+                  href={replyAttachmentUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="shrink-0 text-xs font-medium text-primary hover:underline"
+                >
+                  View
+                </a>
+              ) : null}
+              <button
+                type="button"
+                onClick={() => setRemoveExistingReplyAttachment(true)}
+                className="shrink-0 rounded-md p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
+                aria-label="Remove reply attachment"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+          ) : (
+            <label
+              className={cn(
+                "flex cursor-pointer flex-col items-center justify-center gap-1.5 rounded-xl border-2 border-dashed border-border bg-muted/30 px-4 py-4 text-center transition-colors hover:border-primary/50 hover:bg-muted/50",
+              )}
+            >
+              <input
+                type="file"
+                accept={REPLY_ACCEPTED_TYPES.join(",")}
+                onChange={handleReplyFileChange}
+                className="sr-only"
+              />
+              <UploadCloud className="h-5 w-5 text-muted-foreground" />
+              <p className="text-xs text-muted-foreground">Attach an image, video, or PDF to this reply (optional)</p>
+            </label>
+          )}
+          {replyFileError ? <p className="text-xs text-destructive">{replyFileError}</p> : null}
         </div>
 
         <div className="flex flex-col gap-2">

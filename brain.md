@@ -877,6 +877,34 @@ security-tightening fix with no behavior change for any legitimate flow, found d
 an audit Suraj explicitly asked for. Flagged to him directly as a one-off, not a new
 standing practice — future migrations go back to requiring explicit confirmation first.
 
+**Feedback: store users can view their own attachment; admin replies can include a file
+— migration written 2026-08-07, awaiting push approval** (Suraj: users should be able
+to see their submitted screenshot; admin should be able to attach a file — image or PDF
+— to a reply too). Two related fixes:
+- **Store users viewing their own attachment was never an RLS gap** —
+  `feedback_attachments_select` already let a same-store user read their own folder;
+  only `getFeedbackAttachmentUrl()` was hard-coded `platform_admin`-only. Redesigned its
+  signature from a raw path string to `(feedbackId, which: "attachment" |
+  "reply_attachment")` — looks the row up server-side and checks `platform_admin` OR
+  same-store, so a caller can't fish for an arbitrary path even though storage RLS would
+  already block cross-store access on its own. New `src/app/dashboard/feedback/
+  attachment-link.tsx` (client component) fetches the signed URL lazily on click, not on
+  mount for every row — a long feedback list shouldn't mint signed URLs it'll never use.
+- **Admin reply attachments are new**: `feedback.reply_attachment_path`/
+  `reply_attachment_mime_type` columns (migration `20260807100000_feedback_reply_
+  attachment_and_user_view.sql`, **not yet pushed — needs `npx supabase db push`
+  approval**). Same insert-lock pattern as the `20260806150000` fix — a store user's own
+  ticket insert must not be able to pre-seed a fake reply attachment either. Admin
+  uploads into the *ticket's* store folder, not their own (platform admins have no
+  `store_id`, so the existing same-store-only storage insert policy would never match
+  them) — new `feedback_attachments_admin_insert` policy, unrestricted-path like the
+  existing admin `select` escape hatch. Bucket `allowed_mime_types` extended with
+  `application/pdf` (reply attachments support PDF; the original submission attachment
+  still doesn't — image/video only — since that wasn't what was asked for). Admin Sheet
+  (`feedback-list-client.tsx`) gained upload/remove UI next to "Message to store";
+  `updateFeedback()` now takes two more optional params and preserves the existing
+  reply attachment when neither a new file nor explicit removal is present on save.
+
 **Reports: new "Stock Statement" tab — DONE 2026-08-06**: a real store owner's feedback,
 relayed via Suraj, asked for opening stock / sold / closing stock / sale value / closing
 value per medicine — didn't exist anywhere in Reports before (closest was the Breakdown
@@ -907,6 +935,17 @@ tab's qty+revenue, with no stock-level dimension at all). Built in
 - New CSV export for the tab. No i18n added — matches the sibling "Stock Issue" tab it's
   modeled after, which is also fully hardcoded English (an existing, consistent
   convention already in this specific file, not a new gap).
+- **Company-wise view added same day**: Suraj asked for the same statement grouped by
+  company/brand, not just per medicine. Refactored the computation into a shared
+  `buildStockStatement(keyFn, soldMap)` helper (generic `sumByKey`) so the by-medicine
+  and by-company views share one code path and can never silently disagree — called
+  once keyed by name (reusing `byProduct`), once by `company ?? "Unspecified"` (reusing
+  `byCompany`). Added `company` to the `medicines()` select on the 4 movement queries
+  that only had `name` before. UI gained a "By Medicine"/"By Company" toggle in the
+  tab header. Verified with a genuine independent cross-check (not the earlier
+  tautological-identity issue) against real data: computed company totals two different
+  ways — direct aggregation vs. summing per-medicine stats grouped by company — 0
+  mismatches across all 7 real companies.
 
 **CRITICAL: purchase-side free_quantity wasn't diluting batch cost — DONE, live
 (2026-08-06)**: Suraj reported a purchase with a free unit ("buy 4 get 1 free") showing
@@ -946,6 +985,49 @@ matched the buggy formula exactly (₹864 stored vs ₹720 correct, etc.).
   purchase_price` in both Gross Profit and Reports already counts a customer-free
   unit's real cost (the store paid for it at purchase time) — that formula was always
   right, it was just being fed the wrong `purchase_price` before this fix.
+
+**CRITICAL: scheme_percent (Sch %) never reduced the purchase total or cost basis —
+DONE, live (2026-08-06)**: a store owner's Tally reconciliation didn't match RxSync's
+purchase total by ₹577.50 (reported via Suraj). Traced to TWO separate causes on the
+exact real purchase (Ayush Enterprises invoice CR000841): a one-off unit-cost data-
+entry mistake (₹385 typed instead of the real ₹308 — not a RxSync bug, a human entry
+error) worth ₹346.50, plus a genuine, confirmed RxSync gap worth ₹231.00 — `Sch %` was
+captured on every purchase line and shown in the UI, but never actually applied to
+either the invoice total or the batch's cost basis.
+- This reverses a **deliberate** decision from `20260803150000`'s own migration
+  comment: "scheme_percent... was never used in the invoice's own total/taxable-value
+  math either... netting it out here would invent a discount that was never actually
+  money-equivalent." A real supplier invoice (standard Marg ERP format — a very common
+  distributor billing software in this market) proved that assumption wrong: Sch % is a
+  second, real discount applied *after* Dis %, compounding, that genuinely reduces what
+  gets paid.
+- Verified the exact formula against the real invoice before writing any code:
+  `qty * unit_cost * (1 - discount%/100) * (1 - scheme%/100)` reproduced the real
+  invoice's grand total to within 5 paise (₹9,146.95 vs. the physical invoice's
+  ₹9,147.00 — pure rounding from Sch % being displayed/stored to 2 decimal places).
+- Fix (migration `20260806170000_purchase_scheme_percent_reduces_total.sql`, pushed
+  live): inserted `* (1 - (v_scheme_percent / 100))` everywhere
+  `* (1 - (v_discount_percent / 100))` already appeared in both `create_purchase` and
+  `update_purchase` — the invoice total/taxable value AND the batch cost-basis
+  computation (existing-batch blend and brand-new-batch insert), for the same reason
+  `discount_percent` was added to the cost basis in `20260803150000`: cost must
+  reflect money actually paid, in both directions.
+- **Live-verified against the deployed function itself, not just a JS simulation of
+  the intended formula**: called the real `create_purchase` RPC (via a throwaway store,
+  cleaned up after) with the real invoice's exact line items — got `total=9146.95`
+  (matching the physical invoice to 5 paise) and `purchase_price=230.99` for the
+  scheme-discounted batch, exactly matching the hand-derived expectation.
+- **Backfill included in the same migration**, same weighted-average approach as the
+  free_quantity backfill, now also netting `(1 - scheme_percent/100)` per contributing
+  `purchase_items` row. Checked every batch in the live database with any
+  `scheme_percent > 0` history (1 real batch, INSUWIN TAB 10*10) — its `purchase_price`
+  now matches the correct weighted-average formula exactly.
+- The store's original purchase (invoice CR000841, purchase id 43) still has the
+  uncorrected ₹385 unit cost saved — that's the store owner's own data-entry fix to
+  make in the UI, not something backfillable (RxSync has no way to know the "right"
+  unit cost was 308 instead of 385 without the physical invoice). Once they re-save
+  that purchase with the corrected unit cost, both fixes together will make the total
+  match their supplier invoice exactly.
 
 **Reports & Gross Profit: "units sold" was undercounting customer-free units — DONE
 (2026-08-06)**: same investigation thread, a distinct issue from the cost bug above —
@@ -1004,6 +1086,41 @@ left the shelf (20 given free) — a live sale_items query, not a synthetic case
   This pass made the content more complete and standards-aligned (DPDP Act framing,
   the clauses a real ToS needs, the legally-required Grievance Officer section) — it
   did not and cannot make it legally certified.
+
+**Mobile Purchases: unsearchable, viewport-overflowing medicine dropdown — DONE
+2026-08-07**: Suraj reported (with a mobile screenshot) that the Purchases "Select a
+medicine" dropdown had no way to type-search and grew taller than the phone screen —
+plain Base UI `Select` has no filtering, so with a real catalog of hundreds of
+medicines it was unusable on a small screen.
+- New reusable **`src/components/searchable-medicine-select.tsx`** (`SearchableMedicineSelect`):
+  a `SelectTrigger`-styled button opening a Base UI `Popover` (new thin wrapper
+  `src/components/ui/popover.tsx`, same `data-slot`/`cn()` convention as the other
+  `components/ui/*` primitives) containing an autofocused search `Input` pinned at
+  top and a client-side-filtered (case-insensitive substring on name), height-capped
+  (`max-h-[min(60vh,320px)]`) scrollable list. Takes an optional `extraOption` (used
+  for the existing "Add new medicine" special row) so callers don't need Select's
+  sentinel-value pattern reimplemented.
+- Wired into `new-purchase-form.tsx`'s per-line medicine picker, replacing the old
+  `Select`/`SelectContent`/`SelectItem` block. **`edit-purchase-details-dialog.tsx`
+  turned out not to need this fix** — despite an earlier assumption it shared the
+  same picker, it only edits purchase-level metadata (supplier/invoice/date), no line
+  items; `new-purchase-form.tsx` is the one component used for both add and edit
+  (line items included) per `purchases/new/page.tsx` and `purchases/[id]/edit/page.tsx`.
+- New i18n keys `searchMedicinePlaceholder`/`noMedicinesFound` (en/hi/mr) in the
+  `Purchases` namespace.
+- `tsc --noEmit` and `eslint` clean (one real lint catch during this fix: `setQuery("")`
+  called synchronously inside the open-effect tripped `react-hooks/set-state-in-effect`
+  — moved into the `Popover`'s `onOpenChange` handler instead, which is an event
+  callback, not an effect body). Verified via source inspection that the ref chain
+  actually reaches the native `<input>` for autofocus: `components/ui/input.tsx`'s
+  `Input` wrapper is a plain function component (not `forwardRef`), but React 19 lets
+  a `ref` prop land in `...rest` via normal destructuring and spreads through
+  unchanged to Base UI's `Input` primitive, which **is** `forwardRef`-wrapped down to
+  the real DOM node (confirmed by reading `@base-ui/react`'s compiled source).
+  **Not visually tested in an actual browser** — no browser-automation tool is
+  available in this environment/session; only static verification (types, lint, ref-
+  forwarding chain) plus a running dev server was possible. Worth a real-device check
+  before considering this fully closed.
 
 **Open/deferred** (full list: SPECS.md §6): GST invoice PDF export, prescription image
 upload to Storage, offline PWA, multi-branch — none started.
@@ -1104,14 +1221,16 @@ Root
     │                            preferences-form.tsx, store-form.tsx
     │
     ├── components/
-    │   ├── app-header.tsx, dashboard-nav.tsx, header-title.tsx, language-switcher.tsx,
-    │   │   metric-card.tsx, page-intro.tsx, sales-trend-chart.tsx, sign-out-button.tsx,
-    │   │   theme-provider.tsx, user-nav.tsx, whatsapp-share-button.tsx (shared wa.me
-    │   │   share dialog — phone + editable message, used across reports/details)
+    │   ├── app-header.tsx, dashboard-nav.tsx, feedback-dialog.tsx, header-title.tsx,
+    │   │   language-switcher.tsx, legal-page-nav.tsx, metric-card.tsx, page-intro.tsx,
+    │   │   sales-trend-chart.tsx, searchable-medicine-select.tsx (generic search+scroll
+    │   │   combobox for large client-loaded lists, used by purchases' medicine picker),
+    │   │   sign-out-button.tsx, theme-provider.tsx, user-nav.tsx, whatsapp-share-button.tsx
+    │   │   (shared wa.me share dialog — phone + editable message, used across reports/details)
     │   └── ui/                shadcn/Base UI primitives (rethemed): alert(-dialog), avatar,
     │                          badge, button, card, checkbox, dialog, dropdown-menu, input,
-    │                          label, select, separator, sheet, skeleton, sonner, switch,
-    │                          table, tabs, textarea
+    │                          label, popover, select, separator, sheet, skeleton, sonner,
+    │                          switch, table, tabs, textarea
     │
     ├── lib/
     │   ├── actions/            Server Actions — admin(-stores), announcements, auth, billing,

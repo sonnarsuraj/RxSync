@@ -56,7 +56,10 @@
     "status_open": "Open",
     "status_in_progress": "In Progress",
     "status_resolved": "Resolved",
-    "replyFromTeam": "Reply from the RxSync team"
+    "replyFromTeam": "Reply from the RxSync team",
+    "viewMyAttachment": "View your attachment",
+    "viewReplyAttachment": "View attachment",
+    "errorAttachmentLoad": "Could not load the attachment. Please try again."
   },
   "Auth": {
     "loginTitle": "Sign in to RxSync",
@@ -439,6 +442,8 @@
     "items": "Items",
     "medicine": "Medicine",
     "selectMedicine": "Select a medicine",
+    "searchMedicinePlaceholder": "Search medicines...",
+    "noMedicinesFound": "No medicines found",
     "addNewMedicine": "Add new medicine",
     "addNewSupplier": "Add new supplier",
     "batchNo": "Batch no.",

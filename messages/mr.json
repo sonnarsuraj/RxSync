@@ -56,7 +56,10 @@
     "status_open": "उघडे",
     "status_in_progress": "प्रगतीपथावर",
     "status_resolved": "निकाली काढले",
-    "replyFromTeam": "RxSync टीमकडून उत्तर"
+    "replyFromTeam": "RxSync टीमकडून उत्तर",
+    "viewMyAttachment": "तुमचे अटॅचमेंट पहा",
+    "viewReplyAttachment": "अटॅचमेंट पहा",
+    "errorAttachmentLoad": "अटॅचमेंट लोड होऊ शकले नाही. कृपया पुन्हा प्रयत्न करा."
   },
   "Auth": {
     "loginTitle": "RxSync मध्ये साइन इन करा",
@@ -438,6 +441,8 @@
     "items": "वस्तू",
     "medicine": "औषध",
     "selectMedicine": "औषध निवडा",
+    "searchMedicinePlaceholder": "औषध शोधा...",
+    "noMedicinesFound": "कोणतेही औषध सापडले नाही",
     "addNewMedicine": "नवीन औषध जोडा",
     "addNewSupplier": "नवीन पुरवठादार जोडा",
     "batchNo": "बॅच क्रमांक",

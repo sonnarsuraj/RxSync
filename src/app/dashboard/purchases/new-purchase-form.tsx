@@ -19,6 +19,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { SearchableMedicineSelect } from "@/components/searchable-medicine-select";
 import { createPurchase, updatePurchase } from "@/lib/actions/purchases";
 import { formatCurrency } from "@/lib/utils";
 
@@ -351,7 +352,9 @@ export function NewPurchaseForm({
             >
               <div className="flex flex-col gap-1 sm:col-span-2">
                 <Label htmlFor={`${item.key}-medicine`} className="text-xs">{t("medicine")}</Label>
-                <Select
+                <SearchableMedicineSelect
+                  id={`${item.key}-medicine`}
+                  medicines={medicineList}
                   value={item.medicineId}
                   onValueChange={(value) => {
                     if (value === NEW_MEDICINE_VALUE) {
@@ -366,28 +369,19 @@ export function NewPurchaseForm({
                       gstPercent: selected ? String(selected.gst_percent) : item.gstPercent,
                     });
                   }}
-                >
-                  <SelectTrigger id={`${item.key}-medicine`}>
-                    <SelectValue placeholder={t("selectMedicine")}>
-                      {(value: string | null) =>
-                        medicineList.find((medicine) => String(medicine.id) === value)?.name ??
-                        t("selectMedicine")
-                      }
-                    </SelectValue>
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value={NEW_MEDICINE_VALUE} className="font-medium text-primary">
-                      <Plus className="h-3.5 w-3.5" />
-                      {t("addNewMedicine")}
-                    </SelectItem>
-                    {medicineList.length > 0 ? <SelectSeparator /> : null}
-                    {medicineList.map((medicine) => (
-                      <SelectItem key={medicine.id} value={String(medicine.id)}>
-                        {medicine.name}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                  placeholder={t("selectMedicine")}
+                  searchPlaceholder={t("searchMedicinePlaceholder")}
+                  noResultsText={t("noMedicinesFound")}
+                  extraOption={{
+                    value: NEW_MEDICINE_VALUE,
+                    label: (
+                      <>
+                        <Plus className="h-3.5 w-3.5" />
+                        {t("addNewMedicine")}
+                      </>
+                    ),
+                  }}
+                />
               </div>
 
               <div className="flex flex-col gap-1">
