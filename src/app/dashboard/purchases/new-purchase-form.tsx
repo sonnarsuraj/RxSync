@@ -20,8 +20,16 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { SearchableMedicineSelect } from "@/components/searchable-medicine-select";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
 import { createPurchase, updatePurchase } from "@/lib/actions/purchases";
-import { formatCurrency } from "@/lib/utils";
+import { cn, formatCurrency } from "@/lib/utils";
 
 const NEW_MEDICINE_VALUE = "__new__";
 const NEW_SUPPLIER_VALUE = "__new__";
@@ -159,15 +167,20 @@ export function NewPurchaseForm({
     const qty = Number(item.quantity) || 0;
     const cost = Number(item.unitCost) || 0;
     const discount = Number(item.discountPercent) || 0;
+    const scheme = Number(item.schemePercent) || 0;
     const gstPercent = Number(item.gstPercent) || 0;
 
+    // Must mirror create_purchase/update_purchase exactly (both compound Dis %
+    // and Sch % as two separate discounts) — this preview is what the user
+    // decides "amount paid" and reviews the total against before saving, so it
+    // has to match what the server will actually charge, not just approximate it.
     let lineInclusive: number;
     let lineTaxable: number;
     if (isGstInclusive) {
-      lineInclusive = qty * cost * (1 - discount / 100);
+      lineInclusive = qty * cost * (1 - discount / 100) * (1 - scheme / 100);
       lineTaxable = lineInclusive / (1 + gstPercent / 100);
     } else {
-      lineTaxable = qty * cost * (1 - discount / 100);
+      lineTaxable = qty * cost * (1 - discount / 100) * (1 - scheme / 100);
       lineInclusive = lineTaxable * (1 + gstPercent / 100);
     }
 
@@ -345,10 +358,218 @@ export function NewPurchaseForm({
 
         <div className="flex flex-col gap-3">
           <Label>{t("items")}</Label>
+
+          {/* Desktop/tablet: dense invoice-style table, one row per line —
+              matches the layout distributors' own paper invoices already use
+              (a real store owner asked for this explicitly), so a pharmacist
+              transcribing from a paper bill can scan column-for-column. */}
+          <div className="hidden overflow-hidden rounded-lg border border-border md:block">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead className="w-8">#</TableHead>
+                  <TableHead className="min-w-[220px]">{t("medicine")}</TableHead>
+                  <TableHead className="w-28">{t("batchNo")}</TableHead>
+                  <TableHead className="w-36">{t("expiryDate")}</TableHead>
+                  <TableHead className="w-20">MRP</TableHead>
+                  <TableHead className="w-20">GST %</TableHead>
+                  <TableHead className="w-16">{t("quantity")}</TableHead>
+                  <TableHead className="w-16">Free</TableHead>
+                  <TableHead className="w-16">Dis %</TableHead>
+                  <TableHead className="w-16">Sch %</TableHead>
+                  <TableHead className="w-24">{t("unitCost")}</TableHead>
+                  <TableHead className="w-24 text-right">{t("lineTotal")}</TableHead>
+                  <TableHead className="w-10" />
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {items.map((item, index) => {
+                  const mrpNum = Number(item.mrp);
+                  const unitCostNum = Number(item.unitCost);
+                  const hasMargin = mrpNum > 0 && unitCostNum > 0;
+                  const isNegativeMargin = hasMargin && unitCostNum > mrpNum;
+                  const marginPercent = hasMargin ? Math.round(((mrpNum - unitCostNum) / mrpNum) * 1000) / 10 : null;
+                  // Gross amount (rate × qty), matching how distributor invoices
+                  // themselves display the line "Amount" column — Dis %/Sch % are
+                  // real discounts, but they're applied in the invoice's own total/
+                  // GST math (and here, server-side in create_purchase/update_purchase),
+                  // never subtracted from the per-line figure shown per item.
+                  const lineTotal = (Number(item.quantity) || 0) * (Number(item.unitCost) || 0);
+
+                  return (
+                    <TableRow key={item.key}>
+                      <TableCell className="p-2 text-muted-foreground">{index + 1}</TableCell>
+                      <TableCell className="p-2">
+                        <SearchableMedicineSelect
+                          id={`${item.key}-medicine-table`}
+                          medicines={medicineList}
+                          value={item.medicineId}
+                          onValueChange={(value) => {
+                            if (value === NEW_MEDICINE_VALUE) {
+                              setAddMedicineForKey(item.key);
+                              return;
+                            }
+                            const selected = medicineList.find((m) => String(m.id) === value);
+                            updateItem(item.key, {
+                              medicineId: value ?? "",
+                              gstPercent: selected ? String(selected.gst_percent) : item.gstPercent,
+                            });
+                          }}
+                          placeholder={t("selectMedicine")}
+                          searchPlaceholder={t("searchMedicinePlaceholder")}
+                          noResultsText={t("noMedicinesFound")}
+                          extraOption={{
+                            value: NEW_MEDICINE_VALUE,
+                            label: (
+                              <>
+                                <Plus className="h-3.5 w-3.5" />
+                                {t("addNewMedicine")}
+                              </>
+                            ),
+                          }}
+                        />
+                        {getMedicineUnitLabel(item.medicineId) ? (
+                          <span className="mt-0.5 block truncate text-[10px] text-muted-foreground">
+                            {getMedicineUnitLabel(item.medicineId)}
+                          </span>
+                        ) : null}
+                      </TableCell>
+                      <TableCell className="p-2">
+                        <Input
+                          aria-label={t("batchNo")}
+                          autoComplete="off"
+                          value={item.batchNo}
+                          onChange={(event) => updateItem(item.key, { batchNo: event.target.value })}
+                        />
+                      </TableCell>
+                      <TableCell className="p-2">
+                        <Input
+                          aria-label={t("expiryDate")}
+                          type="date"
+                          min={editingPurchase ? undefined : getLocalToday()}
+                          value={item.expiryDate}
+                          required
+                          onChange={(event) => updateItem(item.key, { expiryDate: event.target.value })}
+                        />
+                      </TableCell>
+                      <TableCell className="p-2">
+                        <Input
+                          aria-label="MRP"
+                          type="number"
+                          min="0"
+                          step="0.01"
+                          value={item.mrp}
+                          onChange={(event) => updateItem(item.key, { mrp: event.target.value })}
+                        />
+                      </TableCell>
+                      <TableCell className="p-2">
+                        <Select
+                          value={item.gstPercent}
+                          onValueChange={(value) => updateItem(item.key, { gstPercent: value ?? "" })}
+                        >
+                          <SelectTrigger aria-label="GST %">
+                            <SelectValue placeholder="GST %">
+                              {(value: string | null) => (value ? `${value}%` : "—")}
+                            </SelectValue>
+                          </SelectTrigger>
+                          <SelectContent>
+                            {GST_SLABS.map((slab) => (
+                              <SelectItem key={slab} value={slab}>
+                                {slab}%
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      </TableCell>
+                      <TableCell className="p-2">
+                        <Input
+                          aria-label={t("quantity")}
+                          type="number"
+                          min="1"
+                          step="1"
+                          inputMode="numeric"
+                          value={item.quantity}
+                          onChange={(event) => updateItem(item.key, { quantity: event.target.value })}
+                        />
+                      </TableCell>
+                      <TableCell className="p-2">
+                        <Input
+                          aria-label="Free Qty"
+                          type="number"
+                          min="0"
+                          step="1"
+                          inputMode="numeric"
+                          value={item.freeQuantity}
+                          onChange={(event) => updateItem(item.key, { freeQuantity: event.target.value })}
+                        />
+                      </TableCell>
+                      <TableCell className="p-2">
+                        <Input
+                          aria-label="Dis %"
+                          type="number"
+                          min="0"
+                          max="100"
+                          step="0.01"
+                          value={item.discountPercent}
+                          onChange={(event) => updateItem(item.key, { discountPercent: event.target.value })}
+                        />
+                      </TableCell>
+                      <TableCell className="p-2">
+                        <Input
+                          aria-label="Sch %"
+                          type="number"
+                          min="0"
+                          max="100"
+                          step="0.01"
+                          value={item.schemePercent}
+                          onChange={(event) => updateItem(item.key, { schemePercent: event.target.value })}
+                        />
+                      </TableCell>
+                      <TableCell className="p-2">
+                        <Input
+                          aria-label={t("unitCost")}
+                          type="number"
+                          min="0.01"
+                          inputMode="decimal"
+                          step="0.01"
+                          value={item.unitCost}
+                          onChange={(event) => updateItem(item.key, { unitCost: event.target.value })}
+                        />
+                        {hasMargin ? (
+                          <p className={cn("mt-0.5 whitespace-nowrap text-[10px]", isNegativeMargin ? "text-destructive" : "text-muted-foreground")}>
+                            {isNegativeMargin ? t("purchaseRateAboveMrp") : t("marginHint", { percent: marginPercent ?? 0 })}
+                          </p>
+                        ) : null}
+                      </TableCell>
+                      <TableCell className="p-2 text-right font-medium whitespace-nowrap">
+                        {formatCurrency(lineTotal)}
+                      </TableCell>
+                      <TableCell className="p-2">
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon"
+                          onClick={() => removeItem(item.key)}
+                          disabled={items.length === 1}
+                          aria-label={tCommon("delete")}
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </Button>
+                      </TableCell>
+                    </TableRow>
+                  );
+                })}
+              </TableBody>
+            </Table>
+          </div>
+
+          {/* Mobile: the table above gets cramped below md, so line items
+              fall back to one stacked card per item instead. */}
+          <div className="flex flex-col gap-3 md:hidden">
           {items.map((item) => (
             <div
               key={item.key}
-              className="grid grid-cols-1 items-end gap-3 rounded-lg border border-border bg-muted/40 p-3 sm:grid-cols-2 md:grid-cols-6"
+              className="grid grid-cols-1 items-end gap-3 rounded-lg border border-border bg-muted/40 p-3 sm:grid-cols-2"
             >
               <div className="flex flex-col gap-1 sm:col-span-2">
                 <Label htmlFor={`${item.key}-medicine`} className="text-xs">{t("medicine")}</Label>
@@ -530,24 +751,25 @@ export function NewPurchaseForm({
                 const isNegative = unitCostNum > mrpNum;
                 const percent = Math.round(((mrpNum - unitCostNum) / mrpNum) * 1000) / 10;
                 return (
-                  <p className={`sm:col-span-2 md:col-span-6 text-xs ${isNegative ? "text-destructive" : "text-muted-foreground"}`}>
+                  <p className={`sm:col-span-2 text-xs ${isNegative ? "text-destructive" : "text-muted-foreground"}`}>
                     {isNegative ? t("purchaseRateAboveMrp") : t("marginHint", { percent })}
                   </p>
                 );
               })()}
 
-              <div className="flex flex-col gap-1 sm:col-span-2 md:col-span-6 md:items-end">
+              <div className="flex flex-col gap-1 sm:col-span-2">
                 <span className="text-xs text-muted-foreground">{t("lineTotal")}</span>
                 <span className="text-sm font-medium">
-                  {formatCurrency(
-                    (Number(item.quantity) || 0) * 
-                    (Number(item.unitCost) || 0) * 
-                    (1 - (Number(item.discountPercent) || 0) / 100)
-                  )}
+                  {/* Gross (rate × qty) — matches the distributor invoice's own
+                      "Amount" column; Dis %/Sch % apply to the invoice total below,
+                      not this per-line figure. See matching comment in the desktop
+                      table's lineTotal for the full reasoning. */}
+                  {formatCurrency((Number(item.quantity) || 0) * (Number(item.unitCost) || 0))}
                 </span>
               </div>
             </div>
           ))}
+          </div>
 
           <Button
             type="button"
