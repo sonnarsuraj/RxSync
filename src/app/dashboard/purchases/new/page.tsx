@@ -4,6 +4,7 @@ import { NewPurchaseForm } from "../new-purchase-form";
 import { PageIntro } from "@/components/page-intro";
 import { getCurrentProfile, canEditInventory } from "@/lib/auth/get-profile";
 import { createClient } from "@/lib/supabase/server";
+import { computePurchaseCostStats } from "@/lib/utils";
 
 export default async function NewPurchasePage({
   searchParams,
@@ -18,14 +19,29 @@ export default async function NewPurchasePage({
   }
 
   const supabase = await createClient();
-  const [{ data: suppliers }, { data: medicines }] = await Promise.all([
+  const [{ data: suppliers }, { data: medicines }, { data: purchaseCostHistory }] = await Promise.all([
     supabase.from("suppliers").select("id, name").order("name"),
     supabase
       .from("medicines")
       .select("id, name, unit_label, gst_percent")
       .eq("is_active", true)
       .order("name"),
+    // Every past unit_cost this store has ever paid per medicine, used to
+    // flag a line whose entered cost is a likely typo (see the "why" note
+    // in new-purchase-form.tsx next to purchaseCostStats).
+    supabase.from("purchase_items").select("medicine_id, unit_cost"),
   ]);
+
+  const purchaseCostStats = computePurchaseCostStats(purchaseCostHistory ?? []);
+  const medicinesWithCostStats = (medicines ?? []).map((medicine) => {
+    const stats = purchaseCostStats.get(medicine.id);
+    return {
+      ...medicine,
+      avgPurchaseCost: stats?.avg ?? null,
+      purchaseCostStddev: stats?.stddev ?? null,
+      purchaseCostSampleCount: stats?.count ?? 0,
+    };
+  });
 
   return (
     <div className="mx-auto flex w-full max-w-[1280px] flex-col gap-6">
@@ -33,7 +49,7 @@ export default async function NewPurchasePage({
       <div className="rounded-lg border border-border bg-card p-4 sm:p-6">
         <NewPurchaseForm
           suppliers={suppliers ?? []}
-          medicines={medicines ?? []}
+          medicines={medicinesWithCostStats}
           initialSupplierId={supplierId}
           initialMedicineId={medicineId}
         />

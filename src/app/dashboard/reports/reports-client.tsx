@@ -43,6 +43,8 @@ type LowStockData = {
   total_quantity_on_hand: number;
   lastSupplierId: number | null;
   lastSupplierName: string | null;
+  unitsPerWeek: number | null;
+  daysOfStockLeft: number | null;
 }[];
 type ExpiringData = { batch_id: number; medicine_name: string; batch_no: string; expiry_date: string; quantity_on_hand: number; days_to_expiry: number }[];
 type BreakdownRow = { name: string; quantity: number; freeQuantity: number; revenue: number };
@@ -53,13 +55,17 @@ type ReturnRow = { id: number; returnNumber: string; returnDate: string; amount:
 type StockIssueRow = { id: number; medicineName: string; quantityDelta: number; reason: string; note: string | null; createdAt: string };
 type StockStatementRow = {
   name: string;
+  company: string;
   openingQty: number;
-  purchasedQty: number;
-  soldQty: number;
-  soldFreeQty: number;
+  openingValue: number;
+  receiptQty: number;
+  receiptValue: number;
+  issueQty: number;
+  issueFreeQty: number;
+  issueValue: number;
   closingQty: number;
-  soldValue: number;
   closingValue: number;
+  dumpQty: number;
 };
 type CompanyDetailRow = {
   company: string;
@@ -99,7 +105,6 @@ export function ReportsClient({
   creditNotes,
   stockIssues,
   stockStatement,
-  stockStatementByCompany,
   companyDetails = [],
   fromParam,
   toParam,
@@ -125,7 +130,6 @@ export function ReportsClient({
   creditNotes: { saleReturns: ReturnRow[]; purchaseReturns: ReturnRow[] };
   stockIssues: StockIssueRow[];
   stockStatement: StockStatementRow[];
-  stockStatementByCompany: StockStatementRow[];
   companyDetails?: CompanyDetailRow[];
   fromParam?: string;
   toParam?: string;
@@ -136,7 +140,6 @@ export function ReportsClient({
 
   const [isExportingDetailed, setIsExportingDetailed] = useState(false);
   const [breakdownView, setBreakdownView] = useState<"product" | "company" | "area" | "stockist">("product");
-  const [stockStatementView, setStockStatementView] = useState<"medicine" | "company">("medicine");
   const [creditNoteView, setCreditNoteView] = useState<"sale" | "purchase">("sale");
   const [selectedCompany, setSelectedCompany] = useState<string>("all");
   const [companySearch, setCompanySearch] = useState<string>("");
@@ -212,9 +215,9 @@ export function ReportsClient({
         csvContent += `"${formatDate(row.date)}","${row.total}"\n`;
       });
     } else if (type === "lowStock") {
-      csvContent += "Medicine,Stock,Reorder Level,Last Stockist\n";
+      csvContent += "Medicine,Stock,Reorder Level,Sells Per Week,Days of Stock Left,Last Stockist\n";
       lowStock.forEach((row) => {
-        csvContent += `"${row.name}","${row.total_quantity_on_hand} ${row.unit_label ?? ""}","${row.reorder_level}","${row.lastSupplierName ?? ""}"\n`;
+        csvContent += `"${row.name}","${row.total_quantity_on_hand} ${row.unit_label ?? ""}","${row.reorder_level}","${row.unitsPerWeek ?? "No recent sales"}","${row.daysOfStockLeft ?? "No recent sales"}","${row.lastSupplierName ?? ""}"\n`;
       });
     } else if (type === "expiring") {
       csvContent += "Medicine,Batch No,Expiry Date,Quantity,Days to Expiry\n";
@@ -222,9 +225,9 @@ export function ReportsClient({
         csvContent += `"${row.medicine_name}","${row.batch_no}","${formatDate(row.expiry_date)}","${row.quantity_on_hand}","${row.days_to_expiry}"\n`;
       });
     } else if (type === "stockStatement") {
-      csvContent += `${stockStatementView === "company" ? "Company" : "Medicine"},Opening Stock,Purchased,Sold,Of Which Free,Closing Stock,Sale Value,Closing Value (at cost)\n`;
-      (stockStatementView === "company" ? stockStatementByCompany : stockStatement).forEach((row) => {
-        csvContent += `"${row.name}","${row.openingQty}","${row.purchasedQty}","${row.soldQty}","${row.soldFreeQty}","${row.closingQty}","${row.soldValue}","${row.closingValue}"\n`;
+      csvContent += "Medicine,Company,Opening Qty,Opening Value,Receipt Qty,Receipt Value,Issue Qty,Of Which Free,Issue Value,Closing Qty,Closing Value,Dump Qty\n";
+      stockStatement.forEach((row) => {
+        csvContent += `"${row.name}","${row.company}","${row.openingQty}","${row.openingValue.toFixed(2)}","${row.receiptQty}","${row.receiptValue.toFixed(2)}","${row.issueQty}","${row.issueFreeQty}","${row.issueValue.toFixed(2)}","${row.closingQty}","${row.closingValue.toFixed(2)}","${row.dumpQty}"\n`;
       });
     }
 
@@ -819,56 +822,66 @@ export function ReportsClient({
           </Card>
         </TabsContent>
 
-        {/* Stock Statement: opening -> purchased -> sold -> closing, with values */}
+        {/* Stock Statement: opening -> receipt -> issue -> closing, qty + value
+            each, plus dump qty — mirrors a real distributor's own printed
+            "Stock & Sales Analysis" report layout. One merged table (medicine
+            + company together), no by-medicine/by-company toggle. */}
         <TabsContent value="stockStatement" className="mt-4">
           <Card>
             <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <div>
                 <CardTitle className="text-base">Stock Statement</CardTitle>
                 <p className="mt-1 text-xs text-muted-foreground">
-                  {stockStatementView === "company" ? "For each company/brand" : "For each medicine"}: stock at the start of this period, what came in, what sold, and what&apos;s left now — Opening + Purchased − Sold = Closing. Opening stock is estimated from your recorded history and floors at 0. Closing Value is at cost (purchase price), not MRP.
+                  For each medicine: stock at the start of this period, what came in, what went out, and what&apos;s left now — Opening + Receipt − Issue = Closing. Opening stock is estimated from your recorded history and floors at 0. Value columns are at cost (purchase price), not MRP, except Issue Value which is what was billed. Dump Qty is stock written off as damaged, expired, or lost.
                 </p>
               </div>
-              <div className="flex items-center gap-2 shrink-0">
-                <Select value={stockStatementView} onValueChange={(v) => v && setStockStatementView(v as typeof stockStatementView)}>
-                  <SelectTrigger className="w-[150px]"><SelectValue /></SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="medicine">By Medicine</SelectItem>
-                    <SelectItem value="company">By Company</SelectItem>
-                  </SelectContent>
-                </Select>
-                <Button variant="outline" size="sm" onClick={() => downloadCSV("stockStatement")} className="h-8 gap-2 justify-center">
-                  <Download className="w-3.5 h-3.5" /> Export CSV
-                </Button>
-              </div>
+              <Button variant="outline" size="sm" onClick={() => downloadCSV("stockStatement")} className="h-8 gap-2 justify-center shrink-0">
+                <Download className="w-3.5 h-3.5" /> Export CSV
+              </Button>
             </CardHeader>
             <CardContent className="px-0">
-              {(stockStatementView === "company" ? stockStatementByCompany : stockStatement).length > 0 ? (
+              {stockStatement.length > 0 ? (
                 <Table>
                   <TableHeader>
                     <TableRow>
-                      <TableHead>{stockStatementView === "company" ? "Company" : "Medicine"}</TableHead>
-                      <TableHead className="text-right">Opening</TableHead>
-                      <TableHead className="text-right">Purchased</TableHead>
-                      <TableHead className="text-right">Sold</TableHead>
-                      <TableHead className="text-right">Closing</TableHead>
-                      <TableHead className="text-right">Sale Value</TableHead>
-                      <TableHead className="text-right">Closing Value</TableHead>
+                      <TableHead rowSpan={2} className="align-bottom">Medicine</TableHead>
+                      <TableHead rowSpan={2} className="align-bottom">Company</TableHead>
+                      <TableHead colSpan={2} className="text-center border-l border-border">Opening</TableHead>
+                      <TableHead colSpan={2} className="text-center border-l border-border">Receipt</TableHead>
+                      <TableHead colSpan={2} className="text-center border-l border-border">Issue</TableHead>
+                      <TableHead colSpan={2} className="text-center border-l border-border">Closing</TableHead>
+                      <TableHead rowSpan={2} className="text-right align-bottom border-l border-border">Dump</TableHead>
+                    </TableRow>
+                    <TableRow>
+                      <TableHead className="text-right border-l border-border">Qty</TableHead>
+                      <TableHead className="text-right">Value</TableHead>
+                      <TableHead className="text-right border-l border-border">Qty</TableHead>
+                      <TableHead className="text-right">Value</TableHead>
+                      <TableHead className="text-right border-l border-border">Qty</TableHead>
+                      <TableHead className="text-right">Value</TableHead>
+                      <TableHead className="text-right border-l border-border">Qty</TableHead>
+                      <TableHead className="text-right">Value</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {(stockStatementView === "company" ? stockStatementByCompany : stockStatement).map((row) => (
+                    {stockStatement.map((row) => (
                       <TableRow key={row.name}>
                         <TableCell className="font-medium">{row.name}</TableCell>
-                        <TableCell className="text-right text-muted-foreground">{row.openingQty}</TableCell>
-                        <TableCell className="text-right text-muted-foreground">{row.purchasedQty > 0 ? `+${row.purchasedQty}` : "—"}</TableCell>
-                        <TableCell className="text-right text-warning font-medium">
-                          {row.soldQty > 0 ? `−${row.soldQty}` : "—"}
-                          {row.soldFreeQty > 0 ? <span className="ml-1 text-xs font-normal">({row.soldFreeQty} free)</span> : null}
+                        <TableCell className="text-muted-foreground">{row.company}</TableCell>
+                        <TableCell className="text-right text-muted-foreground border-l border-border">{row.openingQty}</TableCell>
+                        <TableCell className="text-right text-muted-foreground">{formatCurrency(row.openingValue)}</TableCell>
+                        <TableCell className="text-right text-muted-foreground border-l border-border">{row.receiptQty > 0 ? `+${row.receiptQty}` : "—"}</TableCell>
+                        <TableCell className="text-right text-muted-foreground">{row.receiptValue > 0 ? formatCurrency(row.receiptValue) : "—"}</TableCell>
+                        <TableCell className="text-right text-warning font-medium border-l border-border">
+                          {row.issueQty > 0 ? `−${row.issueQty}` : "—"}
+                          {row.issueFreeQty > 0 ? <span className="ml-1 text-xs font-normal">({row.issueFreeQty} free)</span> : null}
                         </TableCell>
-                        <TableCell className="text-right font-semibold">{row.closingQty}</TableCell>
-                        <TableCell className="text-right">{formatCurrency(row.soldValue)}</TableCell>
+                        <TableCell className="text-right">{formatCurrency(row.issueValue)}</TableCell>
+                        <TableCell className="text-right font-semibold border-l border-border">{row.closingQty}</TableCell>
                         <TableCell className="text-right font-semibold">{formatCurrency(row.closingValue)}</TableCell>
+                        <TableCell className="text-right border-l border-border">
+                          {row.dumpQty > 0 ? <span className="text-destructive font-medium">{row.dumpQty}</span> : "—"}
+                        </TableCell>
                       </TableRow>
                     ))}
                   </TableBody>
@@ -896,6 +909,7 @@ export function ReportsClient({
                       <TableHead>{t("medicine")}</TableHead>
                       <TableHead>{t("stock")}</TableHead>
                       <TableHead>{t("reorderLevel")}</TableHead>
+                      <TableHead>Sales pace</TableHead>
                       <TableHead>Last Stockist</TableHead>
                       <TableHead className="text-right">Action</TableHead>
                     </TableRow>
@@ -910,6 +924,31 @@ export function ReportsClient({
                           </Badge>
                         </TableCell>
                         <TableCell>{row.reorder_level}</TableCell>
+                        <TableCell>
+                          {row.unitsPerWeek ? (
+                            <div className="flex flex-col">
+                              <span className="text-sm">
+                                ~{row.unitsPerWeek} {row.unit_label}/wk
+                              </span>
+                              {row.daysOfStockLeft !== null ? (
+                                <span
+                                  className={cn(
+                                    "text-xs font-medium",
+                                    row.daysOfStockLeft <= 7
+                                      ? "text-destructive"
+                                      : row.daysOfStockLeft <= 14
+                                        ? "text-warning"
+                                        : "text-muted-foreground",
+                                  )}
+                                >
+                                  {row.daysOfStockLeft} days left
+                                </span>
+                              ) : null}
+                            </div>
+                          ) : (
+                            <span className="text-xs text-muted-foreground">No recent sales</span>
+                          )}
+                        </TableCell>
                         <TableCell className="text-muted-foreground">{row.lastSupplierName ?? "—"}</TableCell>
                         <TableCell className="text-right">
                           <Link

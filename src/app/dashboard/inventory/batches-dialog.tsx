@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
 import {
   Dialog,
@@ -44,27 +44,41 @@ export function BatchesDialog({
 }) {
   const t = useTranslations("Inventory");
   const [batches, setBatches] = useState<Batch[] | null>(null);
-  const [loading, setLoading] = useState(false);
   const [internalOpen, setInternalOpen] = useState(false);
   const open = controlledOpen ?? internalOpen;
+  const setOpen = setControlledOpen ?? setInternalOpen;
 
-  async function handleOpenChange(nextOpen: boolean) {
-    (setControlledOpen ?? setInternalOpen)(nextOpen);
-    if (!nextOpen) {
-      // Force a refetch next open — quantities may have changed since.
-      setBatches(null);
-      return;
-    }
-    if (batches) return;
-    setLoading(true);
+  // Fetch-on-open must live in an effect watching `open`, not in the Dialog's
+  // onOpenChange callback — that callback only fires for interactions Base UI
+  // itself initiates (Escape, backdrop click, an internal trigger). When this
+  // dialog is opened externally (a row-actions dropdown flipping the `open`
+  // prop), onOpenChange never fires, so a fetch placed there never runs.
+  useEffect(() => {
+    if (!open) return;
+    let cancelled = false;
     const supabase = createClient();
-    const { data } = await supabase
+    supabase
       .from("medicine_batches")
       .select("id, batch_no, expiry_date, quantity_on_hand")
       .eq("medicine_id", medicineId)
-      .order("expiry_date");
-    setBatches(data ?? []);
-    setLoading(false);
+      .order("expiry_date")
+      .then(({ data }) => {
+        if (!cancelled) setBatches(data ?? []);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [open, medicineId]);
+
+  // Derived, not stored: loading is exactly "dialog open, fetch not back yet."
+  const loading = open && batches === null;
+
+  function handleOpenChange(nextOpen: boolean) {
+    setOpen(nextOpen);
+    if (!nextOpen) {
+      // Force a refetch next open — quantities may have changed since.
+      setBatches(null);
+    }
   }
 
   const today = new Date();

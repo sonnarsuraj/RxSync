@@ -2,6 +2,7 @@
 
 import { useActionState, useState } from "react";
 import { useTranslations } from "next-intl";
+import { AlertTriangle } from "lucide-react";
 import { useAutoClose } from "@/hooks/use-auto-close";
 import {
   Dialog,
@@ -16,7 +17,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { recordSupplierPayment, type SupplierPaymentFormState } from "@/lib/actions/suppliers";
-import { formatCurrency } from "@/lib/utils";
+import { cn, formatCurrency } from "@/lib/utils";
 
 const initialState: SupplierPaymentFormState = {};
 
@@ -32,13 +33,28 @@ export function RecordSupplierPaymentDialog({
   const t = useTranslations("Suppliers");
   const tCommon = useTranslations("Common");
   const [open, setOpen] = useState(false);
+  const [amount, setAmount] = useState("");
   const action = recordSupplierPayment.bind(null, supplierId);
   const [state, formAction, pending] = useActionState(action, initialState);
 
-  useAutoClose(state, () => setOpen(false));
+  useAutoClose(state, () => {
+    setOpen(false);
+    setAmount("");
+  });
+
+  const balance = currentBalance ?? 0;
+  const enteredAmount = Number(amount) || 0;
+  const hasNoDues = balance <= 0;
+  const overpaying = balance > 0 && enteredAmount > balance;
 
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        setOpen(next);
+        if (!next) setAmount("");
+      }}
+    >
       <DialogTrigger render={trigger} />
       <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
         <form key={open ? "open" : "closed"} action={formAction} className="flex flex-col gap-4">
@@ -48,9 +64,30 @@ export function RecordSupplierPaymentDialog({
           </DialogHeader>
 
           {typeof currentBalance === "number" ? (
-            <div className="rounded-lg border border-border bg-muted/40 px-3 py-2 text-sm">
-              <span className="text-muted-foreground">{t("outstandingBalance")}: </span>
-              <span className="font-semibold">{formatCurrency(currentBalance)}</span>
+            <div
+              className={cn(
+                "rounded-lg border px-3 py-2 text-sm",
+                balance > 0 ? "border-warning/30 bg-warning/10" : "border-success/30 bg-success/10",
+              )}
+            >
+              <p>
+                <span className="text-muted-foreground">{t("outstandingBalance")}: </span>
+                <span className="font-semibold">{formatCurrency(balance)}</span>
+              </p>
+              <p className="mt-0.5 text-xs text-muted-foreground">
+                {balance > 0
+                  ? t("dueBalanceNote")
+                  : balance < 0
+                    ? t("advanceBalanceNote", { amount: formatCurrency(Math.abs(balance)) })
+                    : t("settledBalanceNote")}
+              </p>
+            </div>
+          ) : null}
+
+          {hasNoDues ? (
+            <div className="flex items-start gap-2 rounded-lg border border-warning/30 bg-warning/10 px-3 py-2 text-xs text-warning">
+              <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+              <span>{t("noDuesWarning")}</span>
             </div>
           ) : null}
 
@@ -59,14 +96,26 @@ export function RecordSupplierPaymentDialog({
             <Input
               id="amount"
               name="amount"
-              defaultValue={""}
+              value={amount}
+              onChange={(e) => setAmount(e.target.value)}
               type="number"
               inputMode="decimal"
               min="0.01"
               step="0.01"
               required
             />
+            {!hasNoDues && overpaying ? (
+              <p className="text-xs text-warning">
+                {t("overpaymentWarning", { amount: formatCurrency(enteredAmount - balance) })}
+              </p>
+            ) : null}
+            {enteredAmount > 0 ? (
+              <p className="text-xs text-muted-foreground">
+                {t("newBalancePreview", { amount: formatCurrency(balance - enteredAmount) })}
+              </p>
+            ) : null}
           </div>
+
           <div className="flex flex-col gap-2">
             <Label htmlFor="note">{t("note")}</Label>
             <Input id="note" name="note" defaultValue={""} autoComplete="off" />

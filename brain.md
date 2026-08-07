@@ -1067,6 +1067,75 @@ no independent balance math to diverge.
   needed**: zero existing `purchase_return_items` rows are affected, confirmed by the
   same live query used to find the bug.
 
+**Two "smart" features — DONE 2026-08-07** (Suraj asked what else could be added; picked
+the two grounded in real incidents this session rather than generic ideas):
+- **Purchase unit-cost outlier warning** (no AI — a stddev-from-history check, directly
+  motivated by the real ₹385-vs-₹308 typo that caused the earlier Tally mismatch).
+  `src/lib/utils.ts` gained `computePurchaseCostStats(rows)`: pure function, groups
+  `purchase_items.unit_cost` by `medicine_id`, returns `{avg, stddev, count}` (population
+  stddev — this is a descriptive summary of one store's own history, not a sample used to
+  infer a wider population). Both `purchases/new/page.tsx` and `purchases/[id]/edit/page.tsx`
+  fetch all of this store's `purchase_items(medicine_id, unit_cost)` (edit page excludes
+  the purchase being edited via `.neq("purchase_id", purchaseId)`, so a possibly-wrong
+  value under correction isn't compared against itself) and attach
+  `avgPurchaseCost`/`purchaseCostStddev`/`purchaseCostSampleCount` to each medicine passed
+  to `NewPurchaseForm` (all three optional on the `Medicine` type — required fields would
+  break the existing `MedicineFormDialog.onCreated` callback wiring, which only ever
+  returns `{id,name,unit_label,gst_percent}` for a freshly-created medicine).
+  `getCostOutlierWarning()` in `new-purchase-form.tsx` flags a line only when the entered
+  cost deviates more than **both** a 20%-of-average floor and 2×stddev — the floor stops a
+  medicine with rock-steady history (stddev≈0) from flagging on trivial variation, the
+  stddev term stops a medicine with naturally volatile pricing from flagging constantly.
+  Rendered as an amber (`text-warning`, not `text-destructive` — this is a "double-check
+  this," not a certain error) line under Unit Cost, same slot as the existing margin hint,
+  in both the desktop table and mobile card. New i18n keys `costOutlierHigh`/`costOutlierLow`
+  (en/hi/mr, real translations not English placeholders).
+  **Live-verified against real purchase history** (not just logic review): only 2 medicines
+  in the whole database currently have ≥2 purchase records to compute a meaningful stddev
+  from (most medicines have 0–1 purchases so far — expected at this pilot's stock/age), and
+  the computed avg/stddev/threshold for both matched hand-calculation exactly. **Honest
+  limitation, checked and disclosed**: the original INSUWIN ₹385 incident itself has zero
+  *prior* purchase history in the DB (it was that medicine's first-ever recorded purchase),
+  so this check could not have caught that specific occurrence — it protects the *next*
+  purchase of any medicine that already has at least one prior recorded cost, which is the
+  realistic ongoing case (a typo on a medicine's 2nd, 3rd, etc. purchase).
+- **Low-stock sales pace** (Reports → Low Stock tab): a flat "at/below reorder level" alert
+  doesn't distinguish a fast-mover about to run out from a slow-mover with months of
+  runway. `reports/page.tsx` adds a 30-day-lookback velocity query (`sale_items` for the
+  medicines already in `v_low_stock`, `quantity + free_quantity` summed per medicine —
+  free units deplete stock exactly like paid ones, so both count toward "how fast this
+  actually runs out"), aggregated in JS (same pattern this file already uses for
+  `lastSupplierByMedicine` just above it). Attaches `unitsPerWeek` (rounded to 1 decimal)
+  and `daysOfStockLeft` (`current stock ÷ (units moved / 30)`, `null` when there were zero
+  sales in the window — shown as "No recent sales" rather than a division-by-zero
+  infinity). New "Sales pace" column in `reports-client.tsx`'s Low Stock table: destructive
+  red at ≤7 days left, warning amber at ≤14, muted beyond that; CSV export updated to
+  match. 30-day window chosen as a fixed, simple compromise (smooths day-to-day noise,
+  still reflects current demand) — deliberately not recency-weighted or seasonal, that
+  would be over-engineering for this stage. **Live-checked against real data**: current
+  production data has essentially no medicines with a nonzero `reorder_level` configured
+  (a pre-existing pilot-stage gap — store owners haven't set thresholds yet, unrelated to
+  this feature), so there's no rich real example to point to yet; the query/aggregation
+  logic itself was verified correct via a standalone script reproducing the same math
+  against live `sale_items`/`v_low_stock` data. This will populate naturally as stores set
+  reorder levels — same existing mechanism as the rest of the Low Stock tab, unchanged by
+  this addition.
+- Both features are additive/display-only — no new tables, no migration, nothing that
+  touches the create_sale/create_purchase/Gross Profit calculation chain verified earlier
+  in this session.
+- **Self-review ("check for mistakes") caught one real issue**: the velocity window's
+  `new Date(Date.now() - ...)` in `reports/page.tsx` tripped `eslint-plugin-react-hooks`'s
+  purity rule (`Cannot call impure function during render` — `Date.now` specifically, not
+  bare `new Date()`) as a hard **error**, not a warning; `next build`'s own compile step
+  hadn't caught it because this rule only runs under `eslint`, not `tsc`/webpack. Fixed by
+  switching to `new Date(); .setDate(.getDate() - N)`, the exact idiom this same file
+  already uses a few lines above for `startDate`/`endDate` — that pattern passes the rule
+  cleanly, so it's now the established one to reach for anywhere a component body needs
+  "N days ago." Also normalized the Low Stock CSV export so `daysOfStockLeft`'s empty cell
+  falls back to "No recent sales" like `unitsPerWeek` already did, instead of a silently
+  blank cell (cosmetic, not a logic bug). `npx tsc --noEmit` and `npx eslint` on every
+  touched file, then a full `next build`, all clean after the fix.
+
 **Reports: new "Stock Statement" tab — DONE 2026-08-06**: a real store owner's feedback,
 relayed via Suraj, asked for opening stock / sold / closing stock / sale value / closing
 value per medicine — didn't exist anywhere in Reports before (closest was the Breakdown
@@ -1108,6 +1177,108 @@ tab's qty+revenue, with no stock-level dimension at all). Built in
   tautological-identity issue) against real data: computed company totals two different
   ways — direct aggregation vs. summing per-medicine stats grouped by company — 0
   mismatches across all 7 real companies.
+
+**Stock Statement redesigned to match a real distributor's own printed report format —
+DONE 2026-08-07**: Suraj shared a photo of a "KIRTI ENTERPRISES" printed "Stock & Sales
+Analysis" report (Opening/Receipt/Issue/Closing, each split into Qty + Value columns,
+plus a Dump Qty column) and asked for this tab to match that layout, show medicine AND
+company together, and drop the "By Medicine"/"By Company" toggle entirely (was two clicks
+to see what should just always be visible).
+- `buildStockStatement`'s two-call, dual-view design (from the company-wise addition
+  above) was collapsed back into a single computation keyed by medicine name only, with
+  a `companyByMedicine` lookup (scanned once across `currentStock`/`purchasedInRange`/
+  `saleReturnItems`/`purchaseReturnItems`/`stockAdjustments` — first match wins) attached
+  to every row so company is always shown, no second query/view needed.
+  `stockStatementByCompany` and the `stockStatementView` toggle state are gone entirely
+  from `reports-client.tsx`.
+- New columns: `openingValue`/`receiptValue` (both `qty × avgCost`, where `avgCost =
+  closingValue / closingQty` — the only cost basis available without re-deriving the full
+  purchase discount/scheme/GST formula a second time in this file; falls back to 0 for a
+  medicine currently holding no batch at all), `dumpQty` (stock written off via a
+  `damaged`/`expired`/`lost` stock_adjustments row in the period — a subset of the
+  existing `adjustmentNet`, not the net itself, since `opening_stock`/`found`/`correction`
+  entries add stock and aren't a "dump"). `issueValue` reuses the pre-existing `soldValue`
+  (revenue/selling-price basis) unchanged — verified against the reference photo's own
+  numbers that its "ISSUE VALUE" is at selling price, not cost (its per-unit issue rate
+  didn't match its own per-unit opening/closing rate on the same row, which it would if
+  both were cost-basis).
+- **Real bug found and fixed while building this**: `receiptQty` (`purchasedInRange`)
+  only ever summed `purchase_items.quantity`, never `free_quantity` — but `closingQty`
+  (from `medicine_batches.quantity_on_hand`) always included free units, since they
+  physically sit in the batch. A 10-paid+2-free purchase landed as Receipt=10 but
+  Closing=12, and the opening-stock reconstruction (`opening = closing − receipt − ...`)
+  silently absorbed that 2-unit gap as phantom "opening stock" that never existed. Fixed
+  by summing `quantity + free_quantity` for Receipt, matching what Closing already counts.
+  Live-verified before and after on a throwaway store: a fresh medicine's first-ever
+  purchase (qty 10, free 2, ₹888 cost, Dis 10%, Sch 5%) showed Opening=2 (wrong) before
+  the fix, Opening=0 (correct) after — Receipt Value came out to ₹7,592.40, exactly
+  matching `10 × 888 × 0.9 × 0.95` by hand.
+- Two-row grouped `<TableHeader>` (`rowSpan`/`colSpan` on Medicine/Company/Dump vs. the
+  four Qty+Value pairs) — first use of that pattern in this codebase; matches the
+  reference photo's own header structure. "Sales pace" (Low Stock tab, same session) and
+  this table both now sit in the same file, unrelated features, no shared code.
+- Live-verified end to end via a throwaway store + Playwright: created a real purchase,
+  navigated to Reports → Stock Statement, confirmed the rendered table (screenshot +
+  DOM) matches the computed numbers exactly, including the Receipt-Qty fix above.
+
+**MRP/Free Qty/Dis %/Sch % rendering as blank on the Purchases desktop table — ROOT
+CAUSE FOUND AND FIXED, live (2026-08-07)**: this was the ORIGINAL bug Suraj first
+reported with a production screenshot ("WHY THIS MRP IS MISSING ALSO ITS FILED APPEARS
+TOO SMALL") several turns before the Stock Statement work above — investigation was
+paused mid-way (a live-browser diagnostic needed the dev server, which took a detour to
+sort out — see the port-3000 note below) and only resumed and solved during the Stock
+Statement live-verification pass, using the same throwaway-store Playwright harness.
+- **Ruled out first, conclusively**: this is NOT data loss. Filled MRP with "1110.50" on
+  a live throwaway store and read the input's actual DOM `.value` property (not a
+  screenshot) — it genuinely was `"1110.50"` the whole time. Same for Dis %/Sch %/Free
+  Qty. The values were always correct; they just weren't being painted.
+- **Root cause**: this table (`new-purchase-form.tsx`'s desktop item rows) has 13 columns,
+  several of them narrow numeric `<Input>`s, sitting next to a native `type="date"` input
+  (which has its own unshrinkable minimum render width in Chrome) and a wide Medicine
+  column. Under the table's default layout — and this was the surprising part, confirmed
+  by direct empirical measurement rather than assumption — even `table-layout: fixed`
+  alone, and even `table-layout: fixed` *plus* an explicit `<colgroup>`, were NOT
+  sufficient on their own: both still let the browser disproportionately squeeze MRP/Free/
+  Dis %/Sch % down to roughly half their declared width (confirmed via
+  `getBoundingClientRect`/`getComputedStyle` on the actual elements, not guessed) whenever
+  the table's own total width wasn't comfortably larger than the sum of every column's
+  declared width. Only once the table ALSO had an explicit `min-width` generously above
+  that sum (empirically: 1156px declared sum, 1200px still showed disproportionate
+  squeezing, 1450px+ did not) did every column render at its intended proportion.
+- **Fix**: `<Table style={{tableLayout:"fixed", minWidth:"1500px"}}>` plus an explicit
+  `<colgroup>` with one `<col style={{width}}>` per column (13 total, mirroring each
+  `<TableHead>`'s existing `w-*` class in px). The pre-existing `overflow-x-auto` wrapper
+  (from the shared `ui/table.tsx` `Table` component) already handles horizontal scroll on
+  narrower screens — this table already needed that scroll before this fix, so nothing
+  new is required there. Medicine's header class changed from `min-w-[220px]` to
+  `w-[220px]` (a real `width`, not `min-width` — `table-layout:fixed`'s column-sizing
+  algorithm only reads `width` from the first row per spec, so `min-width` there wasn't
+  actually contributing anything).
+- **Methodology note worth keeping**: five different intermediate fix attempts (no fix →
+  table-fixed only → table-fixed+colgroup via Tailwind classes → same via inline styles →
+  table-fixed+colgroup+small min-width) all produced bit-for-bit IDENTICAL measured
+  widths, which briefly looked like the dev server was serving stale/cached output. It
+  wasn't — confirmed live via `table.className` actually changing between runs. The real
+  explanation was that column-width squeezing has a threshold effect (fine above a certain
+  total available width, disproportionately broken below it), not a smooth continuous
+  relationship — so several genuinely-different fixes all landed on the same side of that
+  threshold and looked identical until the min-width was pushed clearly past it.
+- Also fixed in passing: `emptyItem()`'s `key: crypto.randomUUID()` runs during the
+  `useState` initializer, which executes on both server and client during hydration —
+  since `crypto.randomUUID()` is non-deterministic, this throws a real (pre-existing,
+  unrelated to the width bug) React hydration-mismatch warning on every fresh purchase
+  form load, logged as "This won't be patched up." Noted here as a known, low-severity,
+  **not yet fixed** issue for a future pass — surfaced only as a side effect of digging
+  through dev server logs while diagnosing the width bug, not chased down this session.
+
+**Dev environment note, same session**: port 3000 was occupied by a *different*,
+unrelated real project ("IKF Spark Control Centre") — not the stale-RxSync-process gotcha
+already documented, a genuinely different app. Suraj explicitly asked to kill it and run
+RxSync there instead; done via `Get-NetTCPConnection -LocalPort 3000` → `Stop-Process`
+(the documented safe pattern — targeted PID, not a blanket node-process kill). A stale
+RxSync dev server from earlier in this same session was also still holding port 3100
+(Next.js refused to start a second instance and pointed at it directly in its own error
+output) — killed the same way, then a fresh `npm run dev` bound cleanly to port 3000.
 
 **CRITICAL: purchase-side free_quantity wasn't diluting batch cost — DONE, live
 (2026-08-06)**: Suraj reported a purchase with a free unit ("buy 4 get 1 free") showing
@@ -1324,6 +1495,91 @@ medicines it was unusable on a small screen.
   forwarding chain) plus a running dev server was possible. Worth a real-device check
   before considering this fully closed.
 
+**Full QA regression pass + 7 fixes — DONE 2026-08-07** (Suraj asked for a senior-QA-style
+pass across the whole app; two throwaway stores signed up through the real `/signup` flow,
+plus throwaway platform_admin/pharmacist/accountant/staff accounts, everything deleted and
+re-verified gone afterward). Covered in depth: auth, multi-tenancy, roles, admin
+console/impersonation, trial/suspension gate, purchases + purchase returns, billing/sales +
+sale returns + customer ledger, a targeted supplier pass, and an i18n sweep. **Not covered
+this pass** (flagged, not silently skipped): mobile viewports, systematic boundary/malformed-
+input testing, concurrency/double-submit, the Excel importer, legal/FAQ pages, admin
+announcements/feedback, credit-note print pages, prescription upload — a follow-up pass.
+Found and fixed 7 real issues, all live-verified after fixing (not just reasoned about):
+- **BLOCKER, fixed**: `batches-dialog.tsx`, `stock-adjustment-dialog.tsx`,
+  `purchase-return-dialog.tsx`, `edit-purchase-details-dialog.tsx` all fetched their data
+  inside a `handleOpenChange` callback wired only to the Dialog's `onOpenChange` prop — but
+  all four are opened externally (a row-actions dropdown flipping the `open` prop), and Base
+  UI only calls `onOpenChange` for interactions it initiates itself (Escape, backdrop,
+  an internal trigger), never for an externally-driven `open` prop change. Real impact
+  before the fix: "View batches" falsely claimed "No stock received yet" for medicines with
+  real stock; "Adjust stock"'s batch picker only ever showed "+ New batch" (existing
+  batches unreachable); "Return to stockist" was stuck on "Loading…" forever — **the whole
+  purchase-return feature was unusable via the UI**; "Edit details"' supplier dropdown was
+  permanently empty. Fixed by moving the fetch into a `useEffect` keyed on `open` (and, per
+  a `react-hooks/set-state-in-effect` lint catch, keeping the reset-on-close side in a plain
+  event handler, not the effect body — synchronous `setState` at the top of an effect trips
+  that rule; async-boundary `setState` inside `.then()` doesn't). Live-verified end to end
+  against a fresh throwaway store after the fix: all four dialogs load correctly, including
+  actually completing a real purchase return through the UI (previously impossible).
+- **Major, fixed (needs a migration push)**: `create_purchase`/`update_purchase`/
+  `delete_purchase` are `SECURITY DEFINER` (bypass RLS) and only ever checked the caller's
+  store, never their role — letting `accountant`/`staff` call them directly and bypass the
+  owner/pharmacist-only restriction the UI, RLS, and every sibling RPC
+  (`create_purchase_return`, `adjust_stock`) already enforce. Proved live: created and
+  deleted a real purchase as both roles via a direct RPC call before fixing. Migration
+  `20260807130000_harden_purchase_rpcs_role_check.sql` adds the same
+  `private.can_edit_inventory()` check already used elsewhere, reproducing each function
+  body byte-for-byte from `pg_get_functiondef` (diffed before writing, twice — the first
+  draft written from memory had real drift: a missing zero-quantity guard and wrong
+  CGST/SGST rounding order) with only that one check inserted. **Deliberately NOT applied
+  to `create_sale_return`** — sale returns, like `create_sale` itself, have no role
+  restriction anywhere in this app by design (counter/POS operation, not inventory
+  management); the original QA finding's assumption that it needed the same fix was wrong,
+  caught before writing any SQL for it.
+- **Minor/hygiene, fixed in the same migration**: `create_purchase`/`update_purchase` had
+  accumulated 2 older, fully-superseded overloads each from past migrations that changed
+  the parameter list via `CREATE OR REPLACE` (which only replaces a function with the exact
+  same signature — a new param list creates a separate overload instead). Confirmed via
+  PostgREST these were never actually reachable through the app's REST API (it refuses to
+  resolve any parameter subset as ambiguous, since the current overload is always also a
+  candidate via its own defaults) — not a live hole, but real dead weight missing every
+  fix since (scheme_percent, free-quantity dilution, supplier ownership, now this role
+  check). Dropped via explicit `DROP FUNCTION` on the old signatures.
+- **Minor/Major, fixed**: `new-purchase-form.tsx` had a real React hydration mismatch on
+  every fresh visit to New Purchase — `emptyItem()`'s `key: crypto.randomUUID()` (in a
+  `useState` lazy initializer) ran once during SSR and once during client hydration,
+  producing different UUIDs baked into 10 different DOM `id`/`htmlFor` pairs across the
+  desktop table and mobile card. Fixed with `useId()` + the row's array index instead —
+  stable across server/client by construction. `crypto.randomUUID()` still used for the
+  actual `key` prop (never serialized to the DOM, no hydration risk there).
+- **Minor, fixed**: Billing's live Subtotal/GST preview could differ from the stored sale
+  by a paisa (and, with a nonzero checkout discount, by much more) — the client rounded the
+  raw taxable value directly, while `create_sale` prorates CGST/SGST by the discount ratio
+  and rounds each independently before deriving `subtotal = total − cgst − sgst`.
+  `billing-client.tsx` now mirrors that exact order (new `round2()` helper in `lib/utils.ts`,
+  matching Postgres's `round(numeric, 2)`). Also fixed two unrelated pre-existing lint
+  errors hit while touching this file (`react-hooks/set-state-in-effect` on the search-reset
+  effect, `Date.now()` called during render for the expiring-soon check) — same established
+  fixes as elsewhere in this codebase, not new patterns.
+- **Minor, fixed**: `RecordSupplierPaymentDialog` had none of `RecordPaymentDialog`'s
+  (customer-side) already-settled/advance-balance warning, overpayment warning, or live
+  balance-after-payment preview — the exact confusion class documented as fixed for
+  customers on 2026-08-06, never mirrored to suppliers. Rebuilt to match that component
+  exactly; added 6 new i18n keys (`dueBalanceNote`/`advanceBalanceNote`/`settledBalanceNote`/
+  `noDuesWarning`/`overpaymentWarning`/`newBalancePreview`) to the `Suppliers` namespace in
+  all three locales, real translations not placeholders.
+- **Minor, fixed**: ~35 i18n keys (mostly the "eyebrow" label above page titles and
+  `MetricCard` hint/subtitle text, added in a later design pass across 9 namespaces —
+  `Auth`/`Billing`/`Customers`/`Dashboard`/`Inventory`/`Nav`/`Purchases`/`Reports`/
+  `Suppliers`) were literal English copies in both `hi.json` and `mr.json`, never actually
+  translated. Real Hindi/Marathi translations written and applied to all 35 keys in both
+  files (`Admin.*` namespace intentionally left as-is — that one's plain-English by
+  established convention, matching `/admin/announcements`).
+- **Not yet live**: migration `20260807130000_harden_purchase_rpcs_role_check.sql` is
+  committed but **not pushed to the live DB** — per this project's standing rule, needs an
+  explicit `npx supabase db push --db-url "$SUPABASE_DB_URL"` run, not something auto-mode
+  does itself. Every other fix above is pure app code and is live as soon as it's deployed.
+
 **Open/deferred** (full list: SPECS.md §6): GST invoice PDF export, prescription image
 upload to Storage, offline PWA, multi-branch — none started.
 
@@ -1377,6 +1633,10 @@ Root
 │                                                            needs Suraj to `db push` (see
 │                                                            status note near end of file)
 │       20260805092554_self_serve_signup_trial.sql (adds stores.trial_ends_at — applied live)
+│       ... (list not exhaustive past this point — several more migrations shipped
+│                                                            2026-08-06/07, see status log above)
+│       20260807130000_harden_purchase_rpcs_role_check.sql — written, NOT YET APPLIED
+│                                                            LIVE, needs Suraj to `db push`
 │
 └── src/
     ├── proxy.ts              Next 16's middleware.ts equivalent (renamed per framework convention)

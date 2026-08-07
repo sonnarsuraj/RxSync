@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
 import { useTranslations } from "next-intl";
 import { toast } from "sonner";
 import {
@@ -66,7 +66,30 @@ export function StockAdjustmentDialog({
   const [error, setError] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
 
-  async function handleOpenChange(nextOpen: boolean) {
+  // Fetch-on-open must live in an effect watching `open`, not in the
+  // Dialog's onOpenChange callback — that callback only fires for
+  // interactions Base UI itself initiates (Escape, backdrop click, an
+  // internal trigger). This dialog is opened externally (a row-actions
+  // dropdown flipping the `open` prop), so onOpenChange never fires and a
+  // fetch placed there never runs.
+  useEffect(() => {
+    if (!open) return;
+    let cancelled = false;
+    const supabase = createClient();
+    supabase
+      .from("medicine_batches")
+      .select("id, batch_no, expiry_date, quantity_on_hand")
+      .eq("medicine_id", medicineId)
+      .order("expiry_date")
+      .then(({ data }) => {
+        if (!cancelled) setBatches(data ?? []);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [open, medicineId]);
+
+  function handleOpenChange(nextOpen: boolean) {
     setOpen(nextOpen);
     if (!nextOpen) {
       setBatchId("");
@@ -82,16 +105,7 @@ export function StockAdjustmentDialog({
       // Force a refetch next open — quantities may have changed since
       // (e.g. this same adjustment, or a sale/purchase elsewhere).
       setBatches(null);
-      return;
     }
-    if (batches) return;
-    const supabase = createClient();
-    const { data } = await supabase
-      .from("medicine_batches")
-      .select("id, batch_no, expiry_date, quantity_on_hand")
-      .eq("medicine_id", medicineId)
-      .order("expiry_date");
-    setBatches(data ?? []);
   }
 
   function handleDirectionChange(next: "add" | "remove") {

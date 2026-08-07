@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { toast } from "sonner";
@@ -42,7 +42,49 @@ export function PurchaseReturnDialog({
   const [error, setError] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
 
-  async function handleOpenChange(nextOpen: boolean) {
+  // Fetch-on-open must live in an effect watching `open`, not in the
+  // Dialog's onOpenChange callback — that callback only fires for
+  // interactions Base UI itself initiates (Escape, backdrop click, an
+  // internal trigger). This dialog is opened externally (a row-actions
+  // dropdown flipping the `open` prop), so onOpenChange never fires and a
+  // fetch placed there never runs.
+  useEffect(() => {
+    if (!open) return;
+    let cancelled = false;
+    const supabase = createClient();
+    (async () => {
+      const { data: purchaseItems } = await supabase
+        .from("purchase_items")
+        .select("id, quantity, free_quantity, medicines(name)")
+        .eq("purchase_id", purchaseId)
+        .returns<{ id: number; quantity: number; free_quantity: number; medicines: { name: string } | null }[]>();
+
+      const ids = (purchaseItems ?? []).map((i) => i.id);
+      const { data: returnedRows } = await supabase
+        .from("purchase_return_items")
+        .select("purchase_item_id, quantity")
+        .in("purchase_item_id", ids.length > 0 ? ids : [-1]);
+
+      const returnedByItem = new Map<number, number>();
+      for (const row of returnedRows ?? []) {
+        returnedByItem.set(row.purchase_item_id, (returnedByItem.get(row.purchase_item_id) ?? 0) + row.quantity);
+      }
+
+      if (cancelled) return;
+      setItems(
+        (purchaseItems ?? []).map((item) => ({
+          purchaseItemId: item.id,
+          medicineName: item.medicines?.name ?? "—",
+          returnable: item.quantity + item.free_quantity - (returnedByItem.get(item.id) ?? 0),
+        })),
+      );
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [open, purchaseId]);
+
+  function handleOpenChange(nextOpen: boolean) {
     onOpenChange(nextOpen);
     if (!nextOpen) {
       setQuantities({});
@@ -50,34 +92,7 @@ export function PurchaseReturnDialog({
       setError(null);
       // Force a refetch next open — returnable quantities may have changed.
       setItems(null);
-      return;
     }
-    if (items) return;
-    const supabase = createClient();
-    const { data: purchaseItems } = await supabase
-      .from("purchase_items")
-      .select("id, quantity, free_quantity, medicines(name)")
-      .eq("purchase_id", purchaseId)
-      .returns<{ id: number; quantity: number; free_quantity: number; medicines: { name: string } | null }[]>();
-
-    const ids = (purchaseItems ?? []).map((i) => i.id);
-    const { data: returnedRows } = await supabase
-      .from("purchase_return_items")
-      .select("purchase_item_id, quantity")
-      .in("purchase_item_id", ids.length > 0 ? ids : [-1]);
-
-    const returnedByItem = new Map<number, number>();
-    for (const row of returnedRows ?? []) {
-      returnedByItem.set(row.purchase_item_id, (returnedByItem.get(row.purchase_item_id) ?? 0) + row.quantity);
-    }
-
-    setItems(
-      (purchaseItems ?? []).map((item) => ({
-        purchaseItemId: item.id,
-        medicineName: item.medicines?.name ?? "—",
-        returnable: item.quantity + item.free_quantity - (returnedByItem.get(item.id) ?? 0),
-      })),
-    );
   }
 
   const returnableItems = (items ?? []).filter((item) => item.returnable > 0);

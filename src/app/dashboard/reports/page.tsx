@@ -56,7 +56,7 @@ export default async function ReportsPage(props: {
   // name on each so the tab can be grouped either way without a second round
   // of queries.
   let currentStockQuery = supabase.from("medicine_batches").select("quantity_on_hand, purchase_price, medicines(name, company)");
-  let purchasedInRangeQuery = supabase.from("purchase_items").select("quantity, medicines(name, company), purchases!inner(purchase_date, store_id)").gte("purchases.purchase_date", startDateStr).lte("purchases.purchase_date", endDateStr);
+  let purchasedInRangeQuery = supabase.from("purchase_items").select("quantity, free_quantity, medicines(name, company), purchases!inner(purchase_date, store_id)").gte("purchases.purchase_date", startDateStr).lte("purchases.purchase_date", endDateStr);
   let saleReturnItemsQuery = supabase.from("sale_return_items").select("quantity, medicines(name, company), sale_returns!inner(return_date, store_id)").gte("sale_returns.return_date", startDateISO).lte("sale_returns.return_date", endDateISO);
   let purchaseReturnItemsQuery = supabase.from("purchase_return_items").select("quantity, medicines(name, company), purchase_returns!inner(return_date, store_id)").gte("purchase_returns.return_date", startDateISO).lte("purchase_returns.return_date", endDateISO);
 
@@ -124,7 +124,7 @@ export default async function ReportsPage(props: {
       { id: number; quantity_delta: number; reason: string; note: string | null; created_at: string; medicines: { name: string; company: string | null } | null }[]
     >(),
     currentStockQuery.returns<{ quantity_on_hand: number; purchase_price: number; medicines: { name: string; company: string | null } | null }[]>(),
-    purchasedInRangeQuery.returns<{ quantity: number; medicines: { name: string; company: string | null } | null }[]>(),
+    purchasedInRangeQuery.returns<{ quantity: number; free_quantity: number; medicines: { name: string; company: string | null } | null }[]>(),
     saleReturnItemsQuery.returns<{ quantity: number; medicines: { name: string; company: string | null } | null }[]>(),
     purchaseReturnItemsQuery.returns<{ quantity: number; medicines: { name: string; company: string | null } | null }[]>(),
   ]);
@@ -161,11 +161,52 @@ export default async function ReportsPage(props: {
       }
     }
   }
-  const lowStockWithSupplier = (lowStock ?? []).map((row) => ({
-    ...row,
-    lastSupplierId: lastSupplierByMedicine.get(row.medicine_id)?.supplierId ?? null,
-    lastSupplierName: lastSupplierByMedicine.get(row.medicine_id)?.supplierName ?? null,
-  }));
+  // Sales velocity per low-stock medicine, so "reorder now" comes with a
+  // sense of urgency instead of just a bare threshold — a medicine selling
+  // 20/week with 10 left is a different situation than one selling 1/week.
+  // Fixed 30-day lookback: long enough to smooth out day-to-day noise, short
+  // enough to reflect current demand rather than months-old buying patterns.
+  const VELOCITY_WINDOW_DAYS = 30;
+  const velocityWindowStart = new Date();
+  velocityWindowStart.setDate(velocityWindowStart.getDate() - VELOCITY_WINDOW_DAYS);
+  const velocityWindowStartISO = velocityWindowStart.toISOString();
+  const unitsMovedByMedicine = new Map<number, number>();
+  if (lowStockMedicineIds.length > 0) {
+    let velocityQuery = supabase
+      .from("sale_items")
+      .select("medicine_id, quantity, free_quantity, sales!inner(sale_date, status, store_id)")
+      .in("medicine_id", lowStockMedicineIds)
+      .eq("sales.status", "completed")
+      .gte("sales.sale_date", velocityWindowStartISO);
+
+    if (storeId) {
+      velocityQuery = velocityQuery.eq("sales.store_id", storeId);
+    }
+
+    const { data: recentSaleItems } = await velocityQuery.returns<
+      { medicine_id: number; quantity: number; free_quantity: number }[]
+    >();
+    for (const row of recentSaleItems ?? []) {
+      unitsMovedByMedicine.set(
+        row.medicine_id,
+        (unitsMovedByMedicine.get(row.medicine_id) ?? 0) + row.quantity + row.free_quantity,
+      );
+    }
+  }
+
+  const lowStockWithSupplier = (lowStock ?? []).map((row) => {
+    const unitsMoved = unitsMovedByMedicine.get(row.medicine_id) ?? 0;
+    const unitsPerWeek = unitsMoved > 0 ? Math.round((unitsMoved / VELOCITY_WINDOW_DAYS) * 7 * 10) / 10 : null;
+    const daysOfStockLeft =
+      unitsMoved > 0 ? Math.round(row.total_quantity_on_hand / (unitsMoved / VELOCITY_WINDOW_DAYS)) : null;
+    return {
+      ...row,
+      lastSupplierId: lastSupplierByMedicine.get(row.medicine_id)?.supplierId ?? null,
+      lastSupplierName: lastSupplierByMedicine.get(row.medicine_id)?.supplierName ?? null,
+      unitsPerWeek,
+      daysOfStockLeft,
+    };
+  });
 
   type DailyMetric = {
     date: string;
@@ -398,73 +439,109 @@ export default async function ReportsPage(props: {
   // Stock Statement: opening stock isn't stored anywhere (only the live
   // current quantity is), so it's reconstructed by taking current stock and
   // reversing every movement type that happened during the selected period.
-  // current = opening + purchased + adjustmentsNet + saleReturns - sold - purchaseReturns
-  // => opening = current - purchased - adjustmentsNet - saleReturns + sold + purchaseReturns
+  // current = opening + received + adjustmentsNet + saleReturns - issued - purchaseReturns
+  // => opening = current - received - adjustmentsNet - saleReturns + issued + purchaseReturns
   //
-  // Built twice — once keyed by medicine name, once by company — sharing the
-  // same row-construction logic below, so "by medicine" and "by company"
-  // views can never silently disagree about the underlying movement data.
+  // Redesigned 2026-08-07 to match a real distributor's own printed "Stock &
+  // Sales Analysis" format (Suraj shared a photo): Opening/Receipt/Issue/
+  // Closing, each split into Qty + Value, plus a Dump Qty column — one
+  // merged table keyed by medicine with company shown alongside, no more
+  // separate "by company" view/toggle (was two clicks to see what's now
+  // always visible in one place).
   type MedicineRef = { name: string; company: string | null } | null;
   const sumByKey = <T extends { medicines: MedicineRef }>(
     rows: T[],
-    keyFn: (m: { name: string; company: string | null }) => string,
     valueFn: (row: T) => number,
   ) => {
     const map = new Map<string, number>();
     for (const row of rows) {
       if (!row.medicines) continue;
-      const key = keyFn(row.medicines);
-      map.set(key, (map.get(key) ?? 0) + valueFn(row));
+      map.set(row.medicines.name, (map.get(row.medicines.name) ?? 0) + valueFn(row));
     }
     return map;
   };
 
-  const buildStockStatement = (
-    keyFn: (m: { name: string; company: string | null }) => string,
-    soldMap: Map<string, { qty: number; freeQty: number; revenue: number }>,
-  ) => {
-    const currentQty = sumByKey(currentStock ?? [], keyFn, (r) => r.quantity_on_hand);
-    const currentValue = sumByKey(currentStock ?? [], keyFn, (r) => r.quantity_on_hand * r.purchase_price);
-    const purchasedQty = sumByKey(purchasedInRange ?? [], keyFn, (r) => r.quantity);
-    const saleReturnQty = sumByKey(saleReturnItems ?? [], keyFn, (r) => r.quantity);
-    const purchaseReturnQty = sumByKey(purchaseReturnItems ?? [], keyFn, (r) => r.quantity);
-    const adjustmentNet = sumByKey(stockAdjustments ?? [], keyFn, (r) => r.quantity_delta);
+  // Every medicine's company, scanned from whichever source has it — mainly
+  // currentStock (medicine_batches), since virtually every medicine with any
+  // in-period activity already has at least one batch row (even at 0 qty).
+  const companyByMedicine = new Map<string, string>();
+  for (const sourceRows of [currentStock, purchasedInRange, saleReturnItems, purchaseReturnItems, stockAdjustments]) {
+    for (const row of sourceRows ?? []) {
+      if (row.medicines && !companyByMedicine.has(row.medicines.name)) {
+        companyByMedicine.set(row.medicines.name, row.medicines.company ?? "Unspecified");
+      }
+    }
+  }
 
-    const allKeys = new Set<string>([
-      ...currentQty.keys(), ...purchasedQty.keys(), ...soldMap.keys(),
-      ...saleReturnQty.keys(), ...purchaseReturnQty.keys(), ...adjustmentNet.keys(),
-    ]);
+  const currentQty = sumByKey(currentStock ?? [], (r) => r.quantity_on_hand);
+  const currentValue = sumByKey(currentStock ?? [], (r) => r.quantity_on_hand * r.purchase_price);
+  // Includes free_quantity — a "buy 10 get 2 free" purchase physically adds
+  // 12 units to the batch, and Closing/Opening reconstruction below treats
+  // the batch's real quantity_on_hand as ground truth, so Receipt has to
+  // count the same units Closing does or the opening-stock reconstruction
+  // silently invents phantom "opening stock" equal to the free units.
+  const receiptQtyMap = sumByKey(purchasedInRange ?? [], (r) => r.quantity + r.free_quantity);
+  const saleReturnQtyMap = sumByKey(saleReturnItems ?? [], (r) => r.quantity);
+  const purchaseReturnQtyMap = sumByKey(purchaseReturnItems ?? [], (r) => r.quantity);
+  const adjustmentNetMap = sumByKey(stockAdjustments ?? [], (r) => r.quantity_delta);
+  // "Dump" = stock written off as damaged/expired/lost within the period —
+  // a subset of adjustments, not the net (opening-stock/found/correction
+  // entries add stock and aren't a dump). quantity_delta is negative for a
+  // removal, so negate it to report a positive dumped quantity.
+  const dumpQtyMap = sumByKey(
+    (stockAdjustments ?? []).filter((r) => r.reason === "damaged" || r.reason === "expired" || r.reason === "lost"),
+    (r) => -r.quantity_delta,
+  );
 
-    return Array.from(allKeys).map((name) => {
+  const allStockStatementKeys = new Set<string>([
+    ...currentQty.keys(), ...receiptQtyMap.keys(), ...byProduct.keys(),
+    ...saleReturnQtyMap.keys(), ...purchaseReturnQtyMap.keys(), ...adjustmentNetMap.keys(),
+  ]);
+
+  const stockStatement = Array.from(allStockStatementKeys)
+    .map((name) => {
       const closingQty = currentQty.get(name) ?? 0;
-      const purchasedQtyVal = purchasedQty.get(name) ?? 0;
-      const soldQty = soldMap.get(name)?.qty ?? 0; // paid + free units that left the shelf
-      const soldFreeQty = soldMap.get(name)?.freeQty ?? 0;
-      const soldValue = soldMap.get(name)?.revenue ?? 0; // paid-only, free = ₹0 billed
-      const saleReturnQtyVal = saleReturnQty.get(name) ?? 0;
-      const purchaseReturnQtyVal = purchaseReturnQty.get(name) ?? 0;
-      const adjustmentNetVal = adjustmentNet.get(name) ?? 0;
+      const receiptQty = receiptQtyMap.get(name) ?? 0;
+      const issueQty = byProduct.get(name)?.qty ?? 0; // paid + free units that left the shelf
+      const issueFreeQty = byProduct.get(name)?.freeQty ?? 0;
+      const issueValue = byProduct.get(name)?.revenue ?? 0; // paid-only, free = ₹0 billed
+      const saleReturnQty = saleReturnQtyMap.get(name) ?? 0;
+      const purchaseReturnQty = purchaseReturnQtyMap.get(name) ?? 0;
+      const adjustmentNet = adjustmentNetMap.get(name) ?? 0;
       // Reconstructed, not stored — can come out negative for stock whose
       // real history predates what the store's movement records cover (e.g.
       // stock that existed before this store started using RxSync). Physical
       // stock can't be negative, so floor it at 0 for display rather than
       // show a number that would look like a bug to the store owner.
-      const openingQty = Math.max(0, closingQty - purchasedQtyVal - adjustmentNetVal - saleReturnQtyVal + soldQty + purchaseReturnQtyVal);
+      const openingQty = Math.max(0, closingQty - receiptQty - adjustmentNet - saleReturnQty + issueQty + purchaseReturnQty);
       const closingValue = currentValue.get(name) ?? 0;
+      // Average cost per unit, derived from current closing stock's own
+      // value — the only cost basis available without re-deriving the full
+      // purchase discount/scheme/GST formula a second time in this file.
+      // Falls back to 0 for a medicine currently holding no batch at all (an
+      // edge case; its opening/receipt VALUE can't be estimated this way,
+      // though its quantities are still exact).
+      const avgCost = closingQty > 0 ? closingValue / closingQty : 0;
 
-      return { name, openingQty, purchasedQty: purchasedQtyVal, soldQty, soldFreeQty, closingQty, soldValue, closingValue };
-    });
-  };
-
-  const stockStatement = buildStockStatement((m) => m.name, byProduct)
-    // Skip medicines with zero activity and zero stock on both ends — no
+      return {
+        name,
+        company: companyByMedicine.get(name) ?? "Unspecified",
+        openingQty,
+        openingValue: openingQty * avgCost,
+        receiptQty,
+        receiptValue: receiptQty * avgCost,
+        issueQty,
+        issueFreeQty,
+        issueValue,
+        closingQty,
+        closingValue,
+        dumpQty: dumpQtyMap.get(name) ?? 0,
+      };
+    })
+    // Skip medicines with zero activity and zero stock across the board — no
     // point listing every untouched catalog item on every report.
-    .filter((row) => row.openingQty !== 0 || row.purchasedQty !== 0 || row.soldQty !== 0 || row.closingQty !== 0)
-    .sort((a, b) => b.soldValue - a.soldValue);
-
-  const stockStatementByCompany = buildStockStatement((m) => m.company ?? "Unspecified", byCompany)
-    .filter((row) => row.openingQty !== 0 || row.purchasedQty !== 0 || row.soldQty !== 0 || row.closingQty !== 0)
-    .sort((a, b) => b.soldValue - a.soldValue);
+    .filter((row) => row.openingQty !== 0 || row.receiptQty !== 0 || row.issueQty !== 0 || row.closingQty !== 0 || row.dumpQty !== 0)
+    .sort((a, b) => b.issueValue - a.issueValue);
 
   return (
     <div className="mx-auto flex w-full max-w-[1500px] flex-col gap-6">
@@ -485,7 +562,6 @@ export default async function ReportsPage(props: {
         creditNotes={creditNotes}
         stockIssues={stockIssues}
         stockStatement={stockStatement}
-        stockStatementByCompany={stockStatementByCompany}
         companyDetails={companyDetails}
         fromParam={fromParam}
         toParam={toParam}

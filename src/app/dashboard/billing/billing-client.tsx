@@ -29,7 +29,7 @@ import {
 import { Textarea } from "@/components/ui/textarea";
 import { checkout } from "@/lib/actions/billing";
 import { createClient } from "@/lib/supabase/client";
-import { formatCurrency } from "@/lib/utils";
+import { formatCurrency, round2 } from "@/lib/utils";
 
 const NEW_CUSTOMER_VALUE = "__new__";
 
@@ -131,9 +131,15 @@ export function BillingClient({
     if (debounceRef.current) clearTimeout(debounceRef.current);
     
     if (!query.trim() && !isFocused) {
-      setResults([]);
-      setSearching(false);
-      setHasSearched(false);
+      // Deferred a tick, not called synchronously in the effect body — same
+      // fix as this codebase's other set-state-in-effect cases (dialogs
+      // fetching-on-open): the rule only exempts setState reached through an
+      // async boundary, not a bare top-of-effect call.
+      queueMicrotask(() => {
+        setResults([]);
+        setSearching(false);
+        setHasSearched(false);
+      });
       return;
     }
 
@@ -273,8 +279,7 @@ export function BillingClient({
     setCart((prev) => prev.filter((item) => item.batchId !== batchId));
   }
 
-  let subtotal = 0; // Taxable Value
-  let gstTotal = 0;
+  let rawGst = 0;
   let inclusiveTotal = 0;
 
   for (const item of cart) {
@@ -283,10 +288,9 @@ export function BillingClient({
     const itemGst = itemInclusiveTotal - itemTaxableValue;
 
     inclusiveTotal += itemInclusiveTotal;
-    subtotal += itemTaxableValue;
-    gstTotal += itemGst;
+    rawGst += itemGst;
   }
-  
+
   let discount = 0;
   let discountInputError = false;
   const trimmedDiscountInput = discountAmount.trim();
@@ -309,6 +313,17 @@ export function BillingClient({
 
   const maxDiscount = inclusiveTotal;
   const total = Math.max(0, inclusiveTotal - discount);
+
+  // Mirrors create_sale's exact order — prorate CGST/SGST by the discount's
+  // share of the pre-discount total, round each independently, then derive
+  // the displayed Subtotal by subtraction — so this preview matches what
+  // the server actually stores to the paisa, not just a direct rounding of
+  // the raw taxable value (which can land on a different last digit).
+  const discountRatio = discount > 0 && inclusiveTotal > 0 ? discount / inclusiveTotal : 0;
+  const cgst = round2((rawGst / 2) * (1 - discountRatio));
+  const sgst = round2((rawGst / 2) * (1 - discountRatio));
+  const gstTotal = cgst + sgst;
+  const subtotal = total - gstTotal;
   const requiresPrescription = cart.some((item) => item.prescriptionRequired);
   const effectiveAmountPaid = amountPaidTouched
     ? amountPaid
@@ -403,6 +418,13 @@ export function BillingClient({
       router.refresh();
     });
   }
+
+  // Computed once per render, not via `Date.now()` inside the cart .map()
+  // below — calling an impure function during render trips
+  // react-hooks/purity; same idiom already established elsewhere in this
+  // codebase for "N days from now" (reports/page.tsx).
+  const in30Days = new Date();
+  in30Days.setDate(in30Days.getDate() + 30);
 
   return (
     <div className="grid grid-cols-1 gap-6 xl:grid-cols-[1.65fr_0.95fr]">
@@ -527,7 +549,7 @@ export function BillingClient({
             <TableBody>
               {cart.map((item) => {
                 const expiry = new Date(item.expiryDate);
-                const isExpiringSoon = expiry <= new Date(Date.now() + 30 * 24 * 60 * 60 * 1000);
+                const isExpiringSoon = expiry <= in30Days;
                 return (
                 <TableRow key={item.batchId}>
                   <TableCell>

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { toast } from "sonner";
@@ -46,14 +46,27 @@ export function EditPurchaseDetailsDialog({
   const [purchaseDateValue, setPurchaseDateValue] = useState(purchaseDate.slice(0, 10));
   const [pending, setPending] = useState(false);
 
-  async function handleOpenChange(nextOpen: boolean) {
-    onOpenChange(nextOpen);
-    if (nextOpen && !suppliers) {
-      const supabase = createClient();
-      const { data } = await supabase.from("suppliers").select("id, name").order("name");
-      setSuppliers(data ?? []);
-    }
-  }
+  // Fetch-on-open must live in an effect watching `open`, not in the
+  // Dialog's onOpenChange callback — that callback only fires for
+  // interactions Base UI itself initiates (Escape, backdrop click, an
+  // internal trigger). This dialog is opened externally (a row-actions
+  // dropdown flipping the `open` prop), so onOpenChange never fires and a
+  // fetch placed there never runs.
+  useEffect(() => {
+    if (!open || suppliers) return;
+    let cancelled = false;
+    const supabase = createClient();
+    supabase
+      .from("suppliers")
+      .select("id, name")
+      .order("name")
+      .then(({ data }) => {
+        if (!cancelled) setSuppliers(data ?? []);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [open, suppliers]);
 
   async function handleSave() {
     if (!selectedSupplierId) {
@@ -78,7 +91,7 @@ export function EditPurchaseDetailsDialog({
   }
 
   return (
-    <Dialog open={open} onOpenChange={handleOpenChange}>
+    <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
           <DialogTitle>{t("editDetailsTitle")}</DialogTitle>

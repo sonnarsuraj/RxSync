@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useId, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { Plus, Trash2 } from "lucide-react";
@@ -40,7 +40,19 @@ const NEW_SUPPLIER_VALUE = "__new__";
 const GST_SLABS = ["0", "5", "18"];
 
 type Supplier = { id: number; name: string };
-type Medicine = { id: number; name: string; unit_label: string; gst_percent: number };
+type Medicine = {
+  id: number;
+  name: string;
+  unit_label: string;
+  gst_percent: number;
+  // This store's own purchase history for the medicine — undefined/null for
+  // a brand-new medicine or one never purchased before. Used to flag a line
+  // whose unit cost looks like a data-entry typo (see costOutlier below);
+  // never blocks saving, just a "double-check this" hint.
+  avgPurchaseCost?: number | null;
+  purchaseCostStddev?: number | null;
+  purchaseCostSampleCount?: number;
+};
 
 type LineItem = {
   key: string;
@@ -69,6 +81,32 @@ function emptyItem(): LineItem {
     schemePercent: "",
     unitCost: "",
     gstPercent: "",
+  };
+}
+
+// Flags a likely data-entry typo: the entered unit cost sits well outside
+// what this store has historically paid for the same medicine. Real price
+// changes happen too (inflation, a new stockist), so this deliberately
+// requires a wide deviation before speaking up — at least 20% away from the
+// historical average, or 2 standard deviations for medicines with enough
+// purchase history to have a meaningful spread — never a hard block, just a
+// "double-check this" hint next to the field.
+function getCostOutlierWarning(
+  medicine: Medicine | undefined,
+  costNum: number,
+): { percent: number; direction: "higher" | "lower"; avg: number } | null {
+  if (!medicine || !medicine.avgPurchaseCost || !medicine.purchaseCostSampleCount || costNum <= 0) {
+    return null;
+  }
+  const avg = medicine.avgPurchaseCost;
+  const stddev = medicine.purchaseCostStddev ?? 0;
+  const threshold = Math.max(2 * stddev, 0.2 * avg);
+  const deviation = Math.abs(costNum - avg);
+  if (deviation <= threshold) return null;
+  return {
+    percent: Math.round((deviation / avg) * 100),
+    direction: costNum > avg ? "higher" : "lower",
+    avg,
   };
 }
 
@@ -104,6 +142,10 @@ export function NewPurchaseForm({
   const t = useTranslations("Purchases");
   const tCommon = useTranslations("Common");
   const router = useRouter();
+  // Stable across server render and client hydration, unlike the line items'
+  // own `key` (crypto.randomUUID()) — used only for DOM ids below, never for
+  // React's own key prop, which doesn't need to match between the two passes.
+  const formId = useId();
   const [supplierId, setSupplierId] = useState(editingPurchase?.supplierId ?? initialSupplierId ?? "");
   const [invoiceNumber, setInvoiceNumber] = useState(editingPurchase?.invoiceNumber ?? "");
   const [purchaseDate, setPurchaseDate] = useState(
@@ -364,11 +406,46 @@ export function NewPurchaseForm({
               (a real store owner asked for this explicitly), so a pharmacist
               transcribing from a paper bill can scan column-for-column. */}
           <div className="hidden overflow-hidden rounded-lg border border-border md:block">
-            <Table>
+            {/* Live-verified bug (reported as "MRP is missing / field too
+                small"): with this table's default table-layout (`auto`), and
+                even under `table-layout: fixed` alone, this many narrow
+                numeric columns competing for space next to a wide Medicine
+                column and a native type="date" input (which has its own
+                unshrinkable minimum render width) made the browser squeeze
+                MRP/Free/Dis %/Sch % far below their declared width — down to
+                a sliver too narrow to paint their own value at all, even
+                though the underlying input DOM value was always correct
+                (confirmed live: MRP's real .value was "1110.50" the whole
+                time — a pure paint bug, no data was ever lost). Neither
+                table-fixed nor an explicit <colgroup> alone fixed it — empirically,
+                both only stopped *disproportionately* squeezing certain
+                columns once the table also had enough total min-width to
+                render every column at its full declared size without any
+                columns needing to shrink at all. 1500px comfortably covers
+                the ~1156px sum of every column below; the existing
+                overflow-x-auto wrapper (from the shared Table component)
+                already handles horizontal scroll on narrower screens — this
+                table already required that scroll before this fix too. */}
+            <Table style={{ tableLayout: "fixed", minWidth: "1500px" }}>
+              <colgroup>
+                <col style={{ width: "32px" }} />
+                <col style={{ width: "220px" }} />
+                <col style={{ width: "112px" }} />
+                <col style={{ width: "144px" }} />
+                <col style={{ width: "80px" }} />
+                <col style={{ width: "80px" }} />
+                <col style={{ width: "64px" }} />
+                <col style={{ width: "64px" }} />
+                <col style={{ width: "64px" }} />
+                <col style={{ width: "64px" }} />
+                <col style={{ width: "96px" }} />
+                <col style={{ width: "96px" }} />
+                <col style={{ width: "40px" }} />
+              </colgroup>
               <TableHeader>
                 <TableRow>
                   <TableHead className="w-8">#</TableHead>
-                  <TableHead className="min-w-[220px]">{t("medicine")}</TableHead>
+                  <TableHead className="w-[220px]">{t("medicine")}</TableHead>
                   <TableHead className="w-28">{t("batchNo")}</TableHead>
                   <TableHead className="w-36">{t("expiryDate")}</TableHead>
                   <TableHead className="w-20">MRP</TableHead>
@@ -389,6 +466,10 @@ export function NewPurchaseForm({
                   const hasMargin = mrpNum > 0 && unitCostNum > 0;
                   const isNegativeMargin = hasMargin && unitCostNum > mrpNum;
                   const marginPercent = hasMargin ? Math.round(((mrpNum - unitCostNum) / mrpNum) * 1000) / 10 : null;
+                  const costOutlier = getCostOutlierWarning(
+                    medicineList.find((m) => String(m.id) === item.medicineId),
+                    unitCostNum,
+                  );
                   // Gross amount (rate × qty), matching how distributor invoices
                   // themselves display the line "Amount" column — Dis %/Sch % are
                   // real discounts, but they're applied in the invoice's own total/
@@ -401,7 +482,7 @@ export function NewPurchaseForm({
                       <TableCell className="p-2 text-muted-foreground">{index + 1}</TableCell>
                       <TableCell className="p-2">
                         <SearchableMedicineSelect
-                          id={`${item.key}-medicine-table`}
+                          id={`${formId}-${index}-medicine-table`}
                           medicines={medicineList}
                           value={item.medicineId}
                           onValueChange={(value) => {
@@ -540,6 +621,14 @@ export function NewPurchaseForm({
                             {isNegativeMargin ? t("purchaseRateAboveMrp") : t("marginHint", { percent: marginPercent ?? 0 })}
                           </p>
                         ) : null}
+                        {costOutlier ? (
+                          <p className="mt-0.5 text-[10px] font-medium text-warning">
+                            {t(costOutlier.direction === "higher" ? "costOutlierHigh" : "costOutlierLow", {
+                              percent: costOutlier.percent,
+                              avg: formatCurrency(costOutlier.avg),
+                            })}
+                          </p>
+                        ) : null}
                       </TableCell>
                       <TableCell className="p-2 text-right font-medium whitespace-nowrap">
                         {formatCurrency(lineTotal)}
@@ -566,15 +655,15 @@ export function NewPurchaseForm({
           {/* Mobile: the table above gets cramped below md, so line items
               fall back to one stacked card per item instead. */}
           <div className="flex flex-col gap-3 md:hidden">
-          {items.map((item) => (
+          {items.map((item, index) => (
             <div
               key={item.key}
               className="grid grid-cols-1 items-end gap-3 rounded-lg border border-border bg-muted/40 p-3 sm:grid-cols-2"
             >
               <div className="flex flex-col gap-1 sm:col-span-2">
-                <Label htmlFor={`${item.key}-medicine`} className="text-xs">{t("medicine")}</Label>
+                <Label htmlFor={`${formId}-${index}-medicine`} className="text-xs">{t("medicine")}</Label>
                 <SearchableMedicineSelect
-                  id={`${item.key}-medicine`}
+                  id={`${formId}-${index}-medicine`}
                   medicines={medicineList}
                   value={item.medicineId}
                   onValueChange={(value) => {
@@ -606,9 +695,9 @@ export function NewPurchaseForm({
               </div>
 
               <div className="flex flex-col gap-1">
-                <Label htmlFor={`${item.key}-batchNo`} className="text-xs">{t("batchNo")}</Label>
+                <Label htmlFor={`${formId}-${index}-batchNo`} className="text-xs">{t("batchNo")}</Label>
                 <Input
-                  id={`${item.key}-batchNo`}
+                  id={`${formId}-${index}-batchNo`}
                   autoComplete="off"
                   value={item.batchNo}
                   onChange={(event) => updateItem(item.key, { batchNo: event.target.value })}
@@ -616,9 +705,9 @@ export function NewPurchaseForm({
               </div>
 
               <div className="flex flex-col gap-1">
-                <Label htmlFor={`${item.key}-expiryDate`} className="text-xs">{t("expiryDate")}</Label>
+                <Label htmlFor={`${formId}-${index}-expiryDate`} className="text-xs">{t("expiryDate")}</Label>
                 <Input
-                  id={`${item.key}-expiryDate`}
+                  id={`${formId}-${index}-expiryDate`}
                   type="date"
                   min={editingPurchase ? undefined : getLocalToday()}
                   value={item.expiryDate}
@@ -628,9 +717,9 @@ export function NewPurchaseForm({
               </div>
 
               <div className="flex flex-col gap-1">
-                <Label htmlFor={`${item.key}-mrp`} className="text-xs">MRP</Label>
+                <Label htmlFor={`${formId}-${index}-mrp`} className="text-xs">MRP</Label>
                 <Input
-                  id={`${item.key}-mrp`}
+                  id={`${formId}-${index}-mrp`}
                   type="number"
                   min="0"
                   step="0.01"
@@ -640,12 +729,12 @@ export function NewPurchaseForm({
               </div>
 
               <div className="flex flex-col gap-1">
-                <Label htmlFor={`${item.key}-gstPercent`} className="text-xs">GST %</Label>
+                <Label htmlFor={`${formId}-${index}-gstPercent`} className="text-xs">GST %</Label>
                 <Select
                   value={item.gstPercent}
                   onValueChange={(value) => updateItem(item.key, { gstPercent: value ?? "" })}
                 >
-                  <SelectTrigger id={`${item.key}-gstPercent`}>
+                  <SelectTrigger id={`${formId}-${index}-gstPercent`}>
                     <SelectValue placeholder="GST %">
                       {(value: string | null) => (value ? `${value}%` : "GST %")}
                     </SelectValue>
@@ -662,7 +751,7 @@ export function NewPurchaseForm({
 
               <div className="flex flex-col gap-1">
                 <div className="flex items-center justify-between gap-1">
-                  <Label htmlFor={`${item.key}-quantity`} className="text-xs">{t("quantity")}</Label>
+                  <Label htmlFor={`${formId}-${index}-quantity`} className="text-xs">{t("quantity")}</Label>
                   {getMedicineUnitLabel(item.medicineId) ? (
                     <span className="truncate text-[10px] text-muted-foreground">
                       {getMedicineUnitLabel(item.medicineId)}
@@ -670,7 +759,7 @@ export function NewPurchaseForm({
                   ) : null}
                 </div>
                 <Input
-                  id={`${item.key}-quantity`}
+                  id={`${formId}-${index}-quantity`}
                   type="number"
                   min="1"
                   step="1"
@@ -681,9 +770,9 @@ export function NewPurchaseForm({
               </div>
 
               <div className="flex flex-col gap-1">
-                <Label htmlFor={`${item.key}-freeQuantity`} className="text-xs">Free Qty</Label>
+                <Label htmlFor={`${formId}-${index}-freeQuantity`} className="text-xs">Free Qty</Label>
                 <Input
-                  id={`${item.key}-freeQuantity`}
+                  id={`${formId}-${index}-freeQuantity`}
                   type="number"
                   min="0"
                   step="1"
@@ -694,9 +783,9 @@ export function NewPurchaseForm({
               </div>
 
               <div className="flex flex-col gap-1">
-                <Label htmlFor={`${item.key}-discountPercent`} className="text-xs">Dis %</Label>
+                <Label htmlFor={`${formId}-${index}-discountPercent`} className="text-xs">Dis %</Label>
                 <Input
-                  id={`${item.key}-discountPercent`}
+                  id={`${formId}-${index}-discountPercent`}
                   type="number"
                   min="0"
                   max="100"
@@ -707,9 +796,9 @@ export function NewPurchaseForm({
               </div>
 
               <div className="flex flex-col gap-1">
-                <Label htmlFor={`${item.key}-schemePercent`} className="text-xs">Sch %</Label>
+                <Label htmlFor={`${formId}-${index}-schemePercent`} className="text-xs">Sch %</Label>
                 <Input
-                  id={`${item.key}-schemePercent`}
+                  id={`${formId}-${index}-schemePercent`}
                   type="number"
                   min="0"
                   max="100"
@@ -721,9 +810,9 @@ export function NewPurchaseForm({
 
               <div className="flex items-end gap-2">
                 <div className="flex flex-1 flex-col gap-1">
-                  <Label htmlFor={`${item.key}-unitCost`} className="text-xs">{t("unitCost")}</Label>
+                  <Label htmlFor={`${formId}-${index}-unitCost`} className="text-xs">{t("unitCost")}</Label>
                   <Input
-                    id={`${item.key}-unitCost`}
+                    id={`${formId}-${index}-unitCost`}
                     type="number"
                     min="0.01"
                     inputMode="decimal"
@@ -753,6 +842,22 @@ export function NewPurchaseForm({
                 return (
                   <p className={`sm:col-span-2 text-xs ${isNegative ? "text-destructive" : "text-muted-foreground"}`}>
                     {isNegative ? t("purchaseRateAboveMrp") : t("marginHint", { percent })}
+                  </p>
+                );
+              })()}
+
+              {(() => {
+                const costOutlier = getCostOutlierWarning(
+                  medicineList.find((m) => String(m.id) === item.medicineId),
+                  Number(item.unitCost),
+                );
+                if (!costOutlier) return null;
+                return (
+                  <p className="sm:col-span-2 text-xs font-medium text-warning">
+                    {t(costOutlier.direction === "higher" ? "costOutlierHigh" : "costOutlierLow", {
+                      percent: costOutlier.percent,
+                      avg: formatCurrency(costOutlier.avg),
+                    })}
                   </p>
                 );
               })()}

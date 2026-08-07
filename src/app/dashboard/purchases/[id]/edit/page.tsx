@@ -4,6 +4,7 @@ import { NewPurchaseForm, type EditingPurchase } from "../../new-purchase-form";
 import { PageIntro } from "@/components/page-intro";
 import { getCurrentProfile, canEditInventory } from "@/lib/auth/get-profile";
 import { createClient } from "@/lib/supabase/server";
+import { computePurchaseCostStats } from "@/lib/utils";
 
 export default async function EditPurchasePage({
   params,
@@ -19,7 +20,7 @@ export default async function EditPurchasePage({
   }
 
   const supabase = await createClient();
-  const [{ data: suppliers }, { data: medicines }, { data: purchase }, { data: items }] =
+  const [{ data: suppliers }, { data: medicines }, { data: purchase }, { data: items }, { data: purchaseCostHistory }] =
     await Promise.all([
       supabase.from("suppliers").select("id, name").order("name"),
       supabase
@@ -50,9 +51,23 @@ export default async function EditPurchasePage({
             medicine_batches: { batch_no: string; expiry_date: string } | null;
           }[]
         >(),
+      // Excludes this purchase's own lines so editing a possibly-wrong cost
+      // doesn't get compared against itself.
+      supabase.from("purchase_items").select("medicine_id, unit_cost").neq("purchase_id", purchaseId),
     ]);
 
   if (!purchase) notFound();
+
+  const purchaseCostStats = computePurchaseCostStats(purchaseCostHistory ?? []);
+  const medicinesWithCostStats = (medicines ?? []).map((medicine) => {
+    const stats = purchaseCostStats.get(medicine.id);
+    return {
+      ...medicine,
+      avgPurchaseCost: stats?.avg ?? null,
+      purchaseCostStddev: stats?.stddev ?? null,
+      purchaseCostSampleCount: stats?.count ?? 0,
+    };
+  });
 
   const editingPurchase: EditingPurchase = {
     id: purchase.id,
@@ -82,7 +97,7 @@ export default async function EditPurchasePage({
       <div className="rounded-lg border border-border bg-card p-4 sm:p-6">
         <NewPurchaseForm
           suppliers={suppliers ?? []}
-          medicines={medicines ?? []}
+          medicines={medicinesWithCostStats}
           editingPurchase={editingPurchase}
         />
       </div>
