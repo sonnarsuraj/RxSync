@@ -932,6 +932,141 @@ applied elsewhere in the app** — scoped to where it was actually reported; the
 `showErrorToast()` helper is there to reuse the next time this surfaces in another
 module, not a signal to go retrofit every catch block preemptively.
 
+**Feedback: "Send feedback" and "My feedback" merged into one profile-menu entry — DONE
+2026-08-07** (Suraj: two separate items for essentially one feature was one too many).
+`UserNav`'s dropdown now has a single `{t("myFeedback")}` item (`ListChecks` icon) that
+routes to `/dashboard/feedback` — the old `MessageSquarePlus`-icon "Send feedback" item
+and its own `feedbackOpen` state + inline `<FeedbackDialog>` instance are gone from
+`user-nav.tsx` entirely (also let the component drop its now-pointless outer fragment
+wrapper, back to returning the bare `<DropdownMenu>`). Submitting is still exactly the
+same `FeedbackDialog` component, just relocated: new `src/app/dashboard/feedback/
+send-feedback-button.tsx` (client, self-contained open-state, same trigger-button pattern
+as `RecordPaymentDialog`/`CustomerFormDialog`) sits in the My Feedback page's header next
+to the subtitle, reusing `Feedback.dialogTitle` ("Send feedback") as its label rather than
+adding a new key. Net effect: one entry point → history + reply status + a "Send
+feedback" button right there, instead of two disconnected menu items. `Common.
+sendFeedback` is now an orphaned i18n key (grepped — zero remaining references) but
+left in place; removing unused message keys isn't worth the edit risk for a change this
+size.
+
+**Purchase entry form: hybrid invoice-table layout — DONE 2026-08-07** (a real store
+owner, relayed via Suraj with a photo of a distributor's paper invoice — running MARG
+ERP9+ per its footer — asked for the purchase line-items to look like that dense,
+familiar spreadsheet layout instead of RxSync's stacked-card-per-item form). Discussed
+the tradeoff first rather than implementing straight away: ~10 fields per line (medicine,
+batch, expiry, MRP, GST%, qty, free qty, dis%, sch%, unit cost) is a lot of columns to
+survive a narrow screen. Landed on a hybrid, confirmed by the user: a dense `<Table>`
+(desktop/tablet, `md:` and up) with one row per line item — # | Medicine | Batch No. |
+Expiry | MRP | GST % | Quantity | Free | Dis % | Sch % | Unit Cost | Line Total | delete
+— column order deliberately close to the paper invoice's own SN|...|MRP|RATE|DIS|SCH|GST|
+AMOUNT, skipping MFG/HSN/PACK since those aren't purchase-line inputs in this schema (
+they're medicine-catalog fields). Below `md`, falls back to the original stacked-card
+layout unchanged — both live in the same `.map()`-twice pattern in `new-purchase-form.tsx`
+(shared `items` state/`updateItem`/`removeItem`, just two different JSX renderings), so
+both desktop and mobile inputs exist in the DOM simultaneously with one CSS-hidden — a
+deliberate, harmless tradeoff (correctly excluded from tab order by `display:none`) rather
+than a real bug. Margin/negative-margin hint moved from a full-width row under the card to
+a small line directly under the Unit Cost cell. This same form component is shared by both
+`/dashboard/purchases/new` and the `/edit` route, so one change covers both.
+**Self-review caught a real type error**: `marginPercent` was typed `number | null`
+(only computed when `hasMargin`), but is passed straight into `t("marginHint", {percent})`
+— next-intl's interpolation type doesn't accept `null`, only `number`. Only ever actually
+read when `hasMargin` is true (so never really null at that point), but TS can't narrow
+across that boundary — fixed with `marginPercent ?? 0` at the call site.
+**Live-verified twice**: once by Suraj directly on a real purchase record (id 42) — traced
+his own screen's numbers by hand (5 × ₹544 × 0.9 discount = ₹2,448 line total, ÷1.05 GST =
+₹2,331.43 subtotal, all matching exactly) — and once via a from-scratch throwaway test
+store + Playwright. The Playwright pass is worth remembering as a cautionary tale about
+verification methodology, not just the feature: two rounds of automated filling produced
+what looked like a real bug (Quantity showing 0, several fields blank, ₹0.00 totals) —
+but it was **the test script's own bug**, not the app's: guessing which positional
+`inputs.nth(i)` corresponded to which column (the GST% `<Select>` doesn't count as an
+`<input>`, silently shifting every later index by one) and then "confirming" that guess by
+reading back the same wrong index, which only proves fill-then-read is self-consistent,
+never that the index means what you think. Switched to selecting by each field's actual
+`aria-label` (present in the real code) and the exact same values computed perfectly
+correctly. Lesson for next time: a positional-index Playwright fill against a form this
+dense is not trustworthy verification on its own — use `get_by_label`/`aria-label`, or
+read back a value through a *different, independent* signal (like a computed total) before
+concluding a discrepancy is real.
+
+**Purchase form: Line Total now shows gross (rate × qty), matching the paper invoice's own
+"AMOUNT" column — DONE 2026-08-07**: Suraj relayed a formal spec doc (from the same real
+store owner as the hybrid-table request above) proposing to fix this by adding new per-line
+DB columns (gross/discount/scheme/GST/net/final amount) plus a configurable "Purchase
+Calculation Mode" toggle so the app could support two different distributor billing
+conventions. Verified the core complaint first against the actual paper invoice numbers
+already on file (Ayush Enterprises CR000841, row 1: Rate ₹888 × Qty 10 → "AMOUNT" ₹8,880,
+i.e. gross) — confirmed true, RxSync's old client math (`qty × unitCost × (1-discount%)`
+= ₹7,992 for the same inputs) didn't match. But re-read `create_purchase`/`update_purchase`
+(migration `20260806170000`) before touching schema: the server **already** compounds
+`discount_percent` × `scheme_percent` correctly for the real subtotal/GST/total and for
+`medicine_batches.purchase_price`, and that migration's own comment records it was verified
+against this exact invoice's grand total already. The paper invoice isn't actually using
+two different conventions — it shows gross per-line while computing GST/total on the
+net (discounted) value in its own summary, which is exactly what RxSync's server already
+does. So the spec's proposed schema columns + configurable mode were **not implemented** —
+unnecessary complexity that would've touched the Gross Profit/COGS chain verified earlier
+this session, to solve a problem that was only ever a client display mismatch. Scoped down
+to two pure display/preview fixes in `new-purchase-form.tsx`:
+- Desktop table's `lineTotal` and the mobile card's line-total display changed from
+  `qty × unitCost × (1 - discount/100)` to plain gross `qty × unitCost`, matching the
+  invoice's own AMOUNT column. Discount/scheme still apply to the real total, just no
+  longer subtracted from the per-line figure shown per item — same as the paper invoice.
+- **Separately found while re-reading the footer total-preview loop**: it was missing
+  `scheme_percent` entirely (only ever multiplied by `1 - discount/100`), so the client-
+  side Subtotal/GST/Total preview (what "Amount Paid" defaults from, and what the
+  outstanding-balance warning is based on) silently disagreed with what the server RPC
+  would actually compute and store whenever a line had `Sch % > 0` — a real bug, not
+  part of the original complaint. Fixed by adding the `scheme` variable and multiplying
+  both the GST-inclusive and GST-exclusive branches by `(1 - scheme/100)` too, exactly
+  mirroring the server formula.
+- Margin-hint calculation (`Margin: X% of MRP`, compares MRP against raw `unitCost`, not
+  net of discount/scheme) deliberately left unchanged — out of scope, not something the
+  user flagged, and not proven wrong.
+- Build verified clean (`next build`, TS + all 30 routes) after both fixes.
+
+**Follow-up audit same day — "check again in detail for this kind of logical issue"**:
+Suraj asked to sweep the whole app for the same bug class (client/server math or
+sibling-RPC math silently diverging). Systematically diffed every client-side total/
+preview computation against its server RPC, and every RPC that shares a calculation
+convention with another: `billing-client.tsx` vs `create_sale` (harden migration
+`20260803160000`) — matches exactly, no `scheme_percent` on the sales side at all so
+that gap class can't occur there. `purchase-return-dialog.tsx` and
+`return-items-dialog.tsx` (sale returns) — neither computes a refund/credit preview
+client-side at all, both just send quantities and let the server decide, so no
+client/server divergence is possible there by construction. Gross Profit and Reports —
+both read `medicine_batches.purchase_price` (already netted for discount+scheme
+server-side) rather than re-deriving it, so they inherit correctness automatically.
+`edit-purchase-details-dialog.tsx` — confirmed metadata-only, no line-item math.
+`record-supplier-payment-dialog.tsx`/`record-payment-dialog.tsx` — plain amount forms,
+no independent balance math to diverge.
+- **Found one real, confirmed bug**: `create_purchase_return`'s credit-amount formula
+  was never updated when `20260806170000` made `scheme_percent` reduce the purchase
+  total/cost basis — it still only applied `discount_percent`
+  (`v_orig_quantity * v_unit_cost * (1 - v_discount_percent/100)`), so returning a line
+  with `Sch % > 0` would credit the supplier's payable for more than was actually paid
+  on that line. **Verified live before fixing**: queried `purchase_items` directly —
+  exactly one row in the entire database has ever used a nonzero `scheme_percent` (the
+  Ayush Enterprises CR000841 line), and zero `purchase_return_items` exist against it,
+  so this was a confirmed code gap, not an active data corruption. Hand-verified the
+  size of the miss against that real row (qty 5, unit_cost ₹385, Dis% 10, Sch% 16.67,
+  GST-inclusive): a full-line return would have over-credited the supplier by ₹288.81 —
+  a real amount, not rounding noise.
+- Fix: migration `20260807120000_purchase_return_credit_includes_scheme_percent.sql`,
+  pushed live (`supabase db push --db-url`, not linked — this environment has no
+  `SUPABASE_ACCESS_TOKEN` for `supabase link`, so pushes here go via the direct
+  Postgres connection string in `.env`'s `SUPABASE_DB_URL`). Reproduces
+  `create_purchase_return` in full (this project's established convention for touching
+  this function), inserting `* (1 - (v_scheme_percent / 100))` after every existing
+  `* (1 - (v_discount_percent / 100))` and adding `v_scheme_percent` to both the
+  `declare` block and the `select ... into` that reads the purchase line — exact same
+  pattern `20260806170000` used for `create_purchase`/`update_purchase`.
+  `create_sale_return` was deliberately left untouched — `sale_items` has no
+  `scheme_percent` column, this gap is structurally purchase-only. **No backfill
+  needed**: zero existing `purchase_return_items` rows are affected, confirmed by the
+  same live query used to find the bug.
+
 **Reports: new "Stock Statement" tab — DONE 2026-08-06**: a real store owner's feedback,
 relayed via Suraj, asked for opening stock / sold / closing stock / sale value / closing
 value per medicine — didn't exist anywhere in Reports before (closest was the Breakdown
