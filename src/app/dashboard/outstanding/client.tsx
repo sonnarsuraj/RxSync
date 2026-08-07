@@ -45,7 +45,7 @@ export function OutstandingClient({
                 <TableRow>
                   <TableHead>Name</TableHead>
                   <TableHead className="text-right">Outstanding</TableHead>
-                  <TableHead className="text-right">Share</TableHead>
+                  <TableHead className="text-right">Action</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
