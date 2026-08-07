@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { ChevronDownIcon, SearchIcon } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Input } from "@/components/ui/input";
@@ -40,9 +40,17 @@ export function SearchableMedicineSelect({
 
   const selected = medicines.find((m) => String(m.id) === value);
   const normalizedQuery = query.trim().toLowerCase();
-  const filtered = normalizedQuery
-    ? medicines.filter((m) => m.name.toLowerCase().includes(normalizedQuery))
-    : medicines;
+  // Memoized (not gated on `open`) so a purchase with many line items doesn't
+  // re-filter every closed dropdown's full medicine list on every keystroke
+  // elsewhere in the form — React skips recompute when neither the catalog
+  // nor this dropdown's own query changed. Deliberately NOT forced to `[]`
+  // while closed: that would flash "No medicines found" during the popup's
+  // own closing animation, right after a real selection.
+  const filtered = useMemo(() => {
+    return normalizedQuery
+      ? medicines.filter((m) => m.name.toLowerCase().includes(normalizedQuery))
+      : medicines;
+  }, [medicines, normalizedQuery]);
 
   useEffect(() => {
     if (open) {
@@ -92,6 +100,8 @@ export function SearchableMedicineSelect({
             onChange={(e) => setQuery(e.target.value)}
             onKeyDown={handleSearchKeyDown}
             placeholder={searchPlaceholder}
+            aria-label={searchPlaceholder}
+            autoComplete="off"
             className="h-7 border-0 bg-transparent p-0 shadow-none focus-visible:ring-0"
           />
         </div>
