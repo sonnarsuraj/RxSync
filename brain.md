@@ -1097,9 +1097,33 @@ medicines it was unusable on a small screen.
   `src/components/ui/popover.tsx`, same `data-slot`/`cn()` convention as the other
   `components/ui/*` primitives) containing an autofocused search `Input` pinned at
   top and a client-side-filtered (case-insensitive substring on name), height-capped
-  (`max-h-[min(60vh,320px)]`) scrollable list. Takes an optional `extraOption` (used
-  for the existing "Add new medicine" special row) so callers don't need Select's
-  sentinel-value pattern reimplemented.
+  scrollable list. Takes an optional `extraOption` (used for the existing "Add new
+  medicine" special row) so callers don't need Select's sentinel-value pattern
+  reimplemented.
+- **Follow-up fix same day, after a deeper re-audit prompted by Suraj**: the popup's
+  height was originally capped with a static `max-h-[min(60vh,320px)]` on the inner
+  list only — the outer popup (search bar + list) never consulted Base UI's actual
+  computed available space, so on a short viewport (or with the mobile keyboard eating
+  half the screen) it could still overflow past the viewport edge, defeating the whole
+  point of the fix. Corrected to `max-h-[min(var(--available-height),22rem)]` on the
+  outer `PopoverContent` itself (flex column, search bar `shrink-0`, list
+  `flex-1 overflow-y-auto`) — the same `--available-height` CSS var Base UI's
+  positioner already exposes and that `SelectContent` already relies on for the exact
+  same reason. Confirmed by reading Base UI's `useAnchorPositioning` source (shared
+  across Select/Menu/Popover/Combobox/Tooltip) that this variable is set identically
+  everywhere, so the fix is on solid ground even without a live-browser test.
+- Same re-audit also traced every consumer: `item.medicineId` only feeds
+  `getMedicineUnitLabel`, submit validation, and the initial `gstPercent` prefill —
+  never the subtotal/GST/total calculation loop directly, which only reads
+  `quantity`/`unitCost`/`discountPercent`/`gstPercent` off `LineItem` state
+  independent of which UI component produced the `onValueChange` call. So the Select→
+  SearchableMedicineSelect swap structurally cannot have touched any purchase-total
+  math. Also confirmed no other page has a duplicate medicine-picker pattern needing
+  the same fix (`purchase-return-dialog.tsx`/stock adjustment both operate on an
+  already-known medicine, no search/select involved) and that the pre-existing
+  "deactivated medicine shows as blank placeholder on the edit-purchase page" quirk
+  (medicines query there is `.eq("is_active", true)`) is unchanged from the old
+  `Select`-based version, not a regression.
 - Wired into `new-purchase-form.tsx`'s per-line medicine picker, replacing the old
   `Select`/`SelectContent`/`SelectItem` block. **`edit-purchase-details-dialog.tsx`
   turned out not to need this fix** — despite an earlier assumption it shared the
