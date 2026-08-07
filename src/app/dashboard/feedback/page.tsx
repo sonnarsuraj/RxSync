@@ -7,6 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { getCurrentProfile } from "@/lib/auth/get-profile";
 import { getMyStoreFeedback, type MyFeedbackRow } from "@/lib/actions/feedback";
 import { FeedbackAttachmentLink } from "./attachment-link";
+import { SendFeedbackButton } from "./send-feedback-button";
 
 const TYPE_ICON: Record<MyFeedbackRow["type"], React.ElementType> = {
   bug: Bug,
@@ -36,7 +37,10 @@ export default async function MyFeedbackPage() {
   return (
     <div className="mx-auto flex w-full max-w-3xl flex-col gap-3.5">
       <h1 className="sr-only">{t("myFeedbackTitle")}</h1>
-      <p className="text-sm text-muted-foreground">{t("myFeedbackSubtitle")}</p>
+      <div className="flex items-center justify-between gap-3">
+        <p className="text-sm text-muted-foreground">{t("myFeedbackSubtitle")}</p>
+        <SendFeedbackButton storeId={profile.store_id} />
+      </div>
 
       {feedback.length === 0 ? (
         <Card>

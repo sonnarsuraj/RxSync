@@ -2,9 +2,9 @@
 
 import { useState } from "react";
 import { useTranslations } from "next-intl";
-import { toast } from "sonner";
 import { Paperclip, Loader2 } from "lucide-react";
 import { getFeedbackAttachmentUrl } from "@/lib/actions/feedback";
+import { showErrorToast } from "@/lib/stale-deploy-error";
 
 /**
  * Fetches a signed URL on click rather than on mount for every card — a
@@ -29,7 +29,7 @@ export function FeedbackAttachmentLink({
       const url = await getFeedbackAttachmentUrl(feedbackId, which);
       window.open(url, "_blank", "noopener,noreferrer");
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : t("errorAttachmentLoad"));
+      showErrorToast(e, t("errorAttachmentLoad"));
     } finally {
       setLoading(false);
     }

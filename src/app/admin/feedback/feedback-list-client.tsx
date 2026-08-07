@@ -28,6 +28,7 @@ import { Separator } from "@/components/ui/separator";
 import { cn } from "@/lib/utils";
 import { createClient } from "@/lib/supabase/client";
 import { updateFeedback, getFeedbackAttachmentUrl } from "@/lib/actions/feedback";
+import { showErrorToast } from "@/lib/stale-deploy-error";
 
 const REPLY_ACCEPTED_TYPES = [
   "image/png", "image/jpeg", "image/webp", "image/gif",
@@ -189,8 +190,8 @@ function FeedbackDetail({ feedback, onSaved }: { feedback: FeedbackRow; onSaved:
       .then((url) => {
         if (!cancelled) setAttachmentUrl(url);
       })
-      .catch(() => {
-        if (!cancelled) toast.error("Could not load the attachment.");
+      .catch((e) => {
+        if (!cancelled) showErrorToast(e, "Could not load the attachment.");
       })
       .finally(() => {
         if (!cancelled) setAttachmentLoading(false);
@@ -207,8 +208,8 @@ function FeedbackDetail({ feedback, onSaved }: { feedback: FeedbackRow; onSaved:
       .then((url) => {
         if (!cancelled) setReplyAttachmentUrl(url);
       })
-      .catch(() => {
-        if (!cancelled) toast.error("Could not load the reply attachment.");
+      .catch((e) => {
+        if (!cancelled) showErrorToast(e, "Could not load the reply attachment.");
       })
       .finally(() => {
         if (!cancelled) setReplyAttachmentLoading(false);
@@ -259,7 +260,7 @@ function FeedbackDetail({ feedback, onSaved }: { feedback: FeedbackRow; onSaved:
         toast.success("Feedback updated.");
         onSaved();
       } catch (e) {
-        toast.error(e instanceof Error ? e.message : "Could not update feedback.");
+        showErrorToast(e, "Could not update feedback.");
       }
     });
   }

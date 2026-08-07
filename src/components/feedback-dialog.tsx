@@ -21,6 +21,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { cn } from "@/lib/utils";
 import { createClient } from "@/lib/supabase/client";
 import { createFeedback, type CreateFeedbackInput } from "@/lib/actions/feedback";
+import { showErrorToast } from "@/lib/stale-deploy-error";
 
 const MAX_FILE_BYTES = 45 * 1024 * 1024;
 const ACCEPTED_TYPES = [
@@ -134,7 +135,7 @@ export function FeedbackDialog({
         handleOpenChange(false);
         reset();
       } catch (e) {
-        toast.error(e instanceof Error ? e.message : t("errorSubmitFailed"));
+        showErrorToast(e, t("errorSubmitFailed"));
       }
     });
   }
