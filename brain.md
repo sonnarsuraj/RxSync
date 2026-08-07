@@ -878,9 +878,13 @@ an audit Suraj explicitly asked for. Flagged to him directly as a one-off, not a
 standing practice — future migrations go back to requiring explicit confirmation first.
 
 **Feedback: store users can view their own attachment; admin replies can include a file
-— migration written 2026-08-07, awaiting push approval** (Suraj: users should be able
-to see their submitted screenshot; admin should be able to attach a file — image or PDF
-— to a reply too). Two related fixes:
+— DONE, live 2026-08-07** (Suraj: users should be able to see their submitted screenshot;
+admin should be able to attach a file — image or PDF — to a reply too). Migration
+`20260807100000_feedback_reply_attachment_and_user_view.sql` pushed via `npx supabase db
+push` (Suraj approved after the code was reviewed) and verified directly against the live
+DB, not just the CLI's own "up to date" message (which is worth distrusting on its own —
+confirmed by querying `feedback.reply_attachment_path` on a real row and generating a real
+signed URL for a real uploaded file, both succeeded). Two related fixes:
 - **Store users viewing their own attachment was never an RLS gap** —
   `feedback_attachments_select` already let a same-store user read their own folder;
   only `getFeedbackAttachmentUrl()` was hard-coded `platform_admin`-only. Redesigned its
@@ -904,6 +908,29 @@ to see their submitted screenshot; admin should be able to attach a file — ima
   (`feedback-list-client.tsx`) gained upload/remove UI next to "Message to store";
   `updateFeedback()` now takes two more optional params and preserves the existing
   reply attachment when neither a new file nor explicit removal is present on save.
+
+**Gotcha: stale-client-after-deploy now handled gracefully across the feedback module —
+DONE 2026-08-07**. Suraj hit "Server Action ... was not found on the server" clicking
+Save in the admin feedback Sheet, plus "Could not load attachment" on the same ticket,
+right after the reply-attachment feature above shipped. Root-caused with evidence, not
+guesswork: `git log` showed the shipping commit at 11:33, the browser clock read 13:12 —
+a tab open since before that deploy still references the *previous* build's Server Action
+IDs, which stop existing the moment a new build deploys (they're content-hashed per
+build). Confirmed it wasn't a real data/permissions bug by directly querying the live DB
+(the ticket's `status`/`store_message` were untouched — the save never reached the
+server) and generating a real signed URL server-side for the exact attachment path (
+succeeded) — the feature was never broken, that one tab's bundle was just out of date.
+This will recur on *every* future deploy for anyone with a tab open, so fixed it at the
+UX layer rather than telling Suraj to just refresh this once: new `src/lib/stale-deploy-
+error.ts` — `isStaleDeployError()` matches the Next.js error text, `showErrorToast()` is
+a drop-in replacement for `toast.error(e.message)` that shows a plain "please refresh"
+message with a one-click Refresh button (`window.location.reload()`) for this specific
+error class, and falls back to the normal error message for anything else. Wired into
+every feedback-module catch block: admin Sheet's save + both attachment-preview effects,
+the store's `attachment-link.tsx`, and the submission `feedback-dialog.tsx`. **Not yet
+applied elsewhere in the app** — scoped to where it was actually reported; the same
+`showErrorToast()` helper is there to reuse the next time this surfaces in another
+module, not a signal to go retrofit every catch block preemptively.
 
 **Reports: new "Stock Statement" tab — DONE 2026-08-06**: a real store owner's feedback,
 relayed via Suraj, asked for opening stock / sold / closing stock / sale value / closing
@@ -1124,6 +1151,22 @@ medicines it was unusable on a small screen.
   "deactivated medicine shows as blank placeholder on the edit-purchase page" quirk
   (medicines query there is `.eq("is_active", true)`) is unchanged from the old
   `Select`-based version, not a regression.
+- **Third pass** (Suraj asked to check "again in more detail"): added
+  `autoComplete="off"` + `aria-label` to the search input (matches the rest of this
+  form's freeform inputs; placeholder alone isn't a reliable accessible name), and
+  memoized the client-side filter on `[medicines, normalizedQuery]` so re-rendering one
+  line item (e.g. typing in its Batch No) doesn't re-filter every *other* line item's
+  full catalog too. First attempt at that memo gated it on `open` (skip filtering
+  entirely while closed) — caught before shipping that this flashes "No medicines
+  found" during the popup's own ~100ms closing animation, since our `open` state (and
+  therefore `filtered`) flips before Base UI's exit animation finishes. Reverted to a
+  plain dependency-based memo instead, which gets the same practical benefit without
+  ever forcing the list empty while still visible. Deliberately did **not** add
+  `role="listbox"`/`role="option"` — that ARIA pattern implies arrow-key roving
+  navigation, which isn't implemented (items are plain Tab-navigable buttons); adding
+  the roles without the matching keyboard behavior would be a bigger accessibility lie
+  than not adding them. Known, disclosed limitation: keyboard/screen-reader users Tab
+  through results one at a time rather than arrow-keying, unlike native `Select`.
 - Wired into `new-purchase-form.tsx`'s per-line medicine picker, replacing the old
   `Select`/`SelectContent`/`SelectItem` block. **`edit-purchase-details-dialog.tsx`
   turned out not to need this fix** — despite an earlier assumption it shared the
