@@ -546,10 +546,10 @@
     "errorSaveFailed": "जतन करता आले नाही. कृपया पुन्हा प्रयत्न करा.",
     "eyebrow": "ग्राहक लेजर",
     "detailEyebrow": "ग्राहक खाते",
-    "detailSubtitle": "Review identity, balance, and credit activity in one place.",
+    "detailSubtitle": "ओळख, शिल्लक आणि उधार व्यवहार एकाच ठिकाणी पहा.",
     "metricCustomersHint": "काउंटरवर प्रत्येक नियमित ग्राहकाची प्रोफाइल उपलब्ध.",
-    "metricCreditHint": "Outstanding credit that needs follow-up.",
-    "metricCreditCustomersHint": "Customers currently carrying a running balance.",
+    "metricCreditHint": "पाठपुरावा आवश्यक असलेली थकीत उधार.",
+    "metricCreditCustomersHint": "ज्या ग्राहकांची सुरू असलेली उधार शिल्लक आहे.",
     "noNote": "टीप नाही"
   },
   "Billing": {

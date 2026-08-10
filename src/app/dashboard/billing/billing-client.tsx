@@ -283,8 +283,18 @@ export function BillingClient({
   let inclusiveTotal = 0;
 
   for (const item of cart) {
-    const itemInclusiveTotal = item.quantity * item.unitPrice * (1 - item.discountPercent / 100);
-    const itemTaxableValue = itemInclusiveTotal / (1 + item.gstPercent / 100);
+    // create_sale declares v_line_total_inclusive/v_line_taxable_value/
+    // v_line_gst as numeric(12,2) — Postgres rounds each to 2dp ON
+    // ASSIGNMENT, per line, before they're ever summed. Rounding only the
+    // final total (as this loop used to) skips that per-line step and can
+    // land on a different last digit for a multi-item cart with mixed GST
+    // rates. v_total/v_subtotal are also numeric(12,2), but summing
+    // already-2dp values never produces a 3rd decimal, so no further
+    // rounding is needed for inclusiveTotal itself — only the two
+    // intermediate per-line values need it before the subtraction that
+    // derives itemGst.
+    const itemInclusiveTotal = round2(item.quantity * item.unitPrice * (1 - item.discountPercent / 100));
+    const itemTaxableValue = round2(itemInclusiveTotal / (1 + item.gstPercent / 100));
     const itemGst = itemInclusiveTotal - itemTaxableValue;
 
     inclusiveTotal += itemInclusiveTotal;
@@ -312,18 +322,24 @@ export function BillingClient({
   }
 
   const maxDiscount = inclusiveTotal;
-  const total = Math.max(0, inclusiveTotal - discount);
+  const total = round2(Math.max(0, inclusiveTotal - discount));
 
   // Mirrors create_sale's exact order — prorate CGST/SGST by the discount's
   // share of the pre-discount total, round each independently, then derive
   // the displayed Subtotal by subtraction — so this preview matches what
   // the server actually stores to the paisa, not just a direct rounding of
   // the raw taxable value (which can land on a different last digit).
-  const discountRatio = discount > 0 && inclusiveTotal > 0 ? discount / inclusiveTotal : 0;
-  const cgst = round2((rawGst / 2) * (1 - discountRatio));
-  const sgst = round2((rawGst / 2) * (1 - discountRatio));
+  // Clamped to 1 — create_sale itself never computes a ratio above 1 (its
+  // own guard rejects discount > total before the ratio is ever derived),
+  // but the live preview re-renders on every keystroke, including while a
+  // discount larger than the cart is still being typed and before Checkout
+  // (which does enforce the same limit) is clickable.
+  const discountRatio = discount > 0 && inclusiveTotal > 0 ? Math.min(discount / inclusiveTotal, 1) : 0;
+  const halfGst = round2((rawGst / 2) * (1 - discountRatio));
+  const cgst = halfGst;
+  const sgst = halfGst;
   const gstTotal = cgst + sgst;
-  const subtotal = total - gstTotal;
+  const subtotal = round2(total - gstTotal);
   const requiresPrescription = cart.some((item) => item.prescriptionRequired);
   const effectiveAmountPaid = amountPaidTouched
     ? amountPaid

@@ -546,10 +546,10 @@
     "errorSaveFailed": "सेव नहीं हो सका। कृपया फिर से प्रयास करें।",
     "eyebrow": "ग्राहक लेजर",
     "detailEyebrow": "ग्राहक खाता",
-    "detailSubtitle": "Review identity, balance, and credit activity in one place.",
+    "detailSubtitle": "पहचान, शेष राशि और उधार गतिविधि एक ही जगह देखें।",
     "metricCustomersHint": "काउंटर पर हर नियमित ग्राहक की प्रोफ़ाइल उपलब्ध।",
-    "metricCreditHint": "Outstanding credit that needs follow-up.",
-    "metricCreditCustomersHint": "Customers currently carrying a running balance.",
+    "metricCreditHint": "बकाया उधार जिस पर फॉलो-अप ज़रूरी है।",
+    "metricCreditCustomersHint": "वे ग्राहक जिनका उधार बैलेंस चल रहा है।",
     "noNote": "कोई नोट नहीं"
   },
   "Billing": {

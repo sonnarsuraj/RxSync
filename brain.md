@@ -1580,6 +1580,67 @@ Found and fixed 7 real issues, all live-verified after fixing (not just reasoned
   explicit `npx supabase db push --db-url "$SUPABASE_DB_URL"` run, not something auto-mode
   does itself. Every other fix above is pure app code and is live as soon as it's deployed.
 
+**Self-review of the QA-fix commit — DONE same day (2026-08-07)**: asked to "check for
+mistakes" on the pass above; ran a multi-angle automated review (10 parallel finder agents
+— simplification, reuse, efficiency, conventions, correctness/language-pitfalls, removed-
+behavior, cross-file contracts, altitude/architecture) against commit `89bccaf`, then
+independently verified the credible findings before touching anything. Found and fixed 4
+real bugs, all introduced by that same commit:
+- **The billing GST-rounding fix (`round2`/`billing-client.tsx`) was itself incomplete.**
+  `create_sale` declares `v_line_total_inclusive`/`v_line_taxable_value`/`v_line_gst` as
+  `numeric(12,2)` — Postgres rounds each to 2dp **per line**, on assignment, before they're
+  ever summed. The client mirror only rounded the final total, skipping that per-line step;
+  a multi-item cart with mixed GST rates could still land on a different last digit than
+  what `create_sale` actually stores — reproduced directly (a 2-item cart at 12%/5% GST
+  gave cgst/sgst 0.13/0.13 client-side vs. the server's real 0.14/0.14). Fixed by rounding
+  each line's inclusive/taxable value before accumulating. Separately, `round2` itself had
+  two float bugs: `Math.round` rounds negative `.5` values toward zero instead of away from
+  it (wrong direction vs. Postgres), and IEEE754 doubles can't exactly represent most
+  base-10 fractions (a `*`/`/` chain that should land on e.g. `19.635` is often actually
+  stored as `19.634999999999998`), which can miss the exact tie Postgres's real decimal
+  `numeric` type rounds correctly. Fixed by splitting out the sign and pre-cleaning through
+  `toFixed(8)` before the tie-break. **Verified via a 20,000-case fuzz test in Node,
+  comparing this exact formula against a faithful line-by-line port of `create_sale`'s SQL
+  — 0 mismatches** (up from ~11% mismatching before the `toFixed(8)` fix). Also clamped the
+  live discount-ratio preview to 1 (the server's own guard blocks a >100%-of-total discount
+  before Checkout, but the un-submitted live preview had no equivalent clamp and could
+  transiently show negative CGST/SGST while such a value was being typed).
+- **`RecordSupplierPaymentDialog`'s Cancel button didn't reset the amount field** — it
+  called `setOpen(false)` directly instead of going through the same handler that resets
+  `amount`, so canceling (vs. submitting, Escape, or backdrop-click) left a stale typed
+  amount pre-filled next time the dialog reopened on the same page. **This turned out to be
+  a pre-existing bug in the original `RecordPaymentDialog` (customers) too** — copied
+  faithfully when this session built the supplier-side dialog to match it. Fixed both,
+  consistently, with a shared named `handleOpenChange` the Cancel button now calls too.
+- **3 more Customers-namespace i18n keys** (`detailSubtitle`, `metricCreditHint`,
+  `metricCreditCustomersHint`) were also untranslated English in `hi.json`/`mr.json`, missed
+  by the original fix's exact-string-match-against-current-`en.json` heuristic — their
+  Hindi/Marathi values were stale copies of an *older* English draft (before `en.json` was
+  edited to say "Udhaar" instead of "credit"), so they didn't byte-for-byte match current
+  `en.json` and evaded that check. Translated properly; re-swept both files afterward with
+  a stricter check (any value with zero Devanagari characters at all, regardless of exact
+  match) — zero remaining gaps outside `Admin.*`.
+- Also applied two cheap, confirmed-safe simplifications flagged by the same review:
+  `cgst`/`sgst` in `billing-client.tsx` were computed via two textually-identical
+  expressions (deduped to one `halfGst` computation); the overpayment-warning guard in both
+  payment dialogs (`!hasNoDues && overpaying`) was redundant since `overpaying` can only be
+  true when `!hasNoDues` already holds.
+- **Checked, not changed**: `import-medicines-dialog.tsx` has the identical
+  fetch-inside-`onOpenChange` shape the four dialogs above were fixed for, but it's
+  currently only ever invoked with an internal `trigger` (not externally-controlled
+  `open`/`onOpenChange`), so Base UI's own trigger click correctly fires `onOpenChange` —
+  dormant, not live-broken. Flagged for whoever next changes how that dialog is invoked.
+  Also flagged but not acted on (architecture suggestions, not bugs, out of scope for a
+  same-day fix pass): the 4 dialog fetch-on-open effects and the 3 purchase RPCs' role-check
+  preamble are each hand-duplicated rather than extracted into a shared `useFetchOnOpen`
+  hook / Postgres helper — real duplication, but no `useFetchOnOpen`-shaped precedent
+  existed to follow before this session, and extracting one now carries its own risk with
+  no one available to review it same-day.
+- All verified with `tsc --noEmit`, `eslint` (0 errors on every touched file), a full
+  `next build`, and a live Playwright re-check of the corrected billing math against a
+  fresh throwaway store (client preview ₹3.80/₹0.20/₹4.00 matched the DB-stored
+  subtotal/GST/total exactly).
+
 **Open/deferred** (full list: SPECS.md §6): GST invoice PDF export, prescription image
 upload to Storage, offline PWA, multi-branch — none started.
 

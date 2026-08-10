@@ -47,14 +47,13 @@ export function RecordSupplierPaymentDialog({
   const hasNoDues = balance <= 0;
   const overpaying = balance > 0 && enteredAmount > balance;
 
+  function handleOpenChange(next: boolean) {
+    setOpen(next);
+    if (!next) setAmount("");
+  }
+
   return (
-    <Dialog
-      open={open}
-      onOpenChange={(next) => {
-        setOpen(next);
-        if (!next) setAmount("");
-      }}
-    >
+    <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogTrigger render={trigger} />
       <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
         <form key={open ? "open" : "closed"} action={formAction} className="flex flex-col gap-4">
@@ -104,7 +103,7 @@ export function RecordSupplierPaymentDialog({
               step="0.01"
               required
             />
-            {!hasNoDues && overpaying ? (
+            {overpaying ? (
               <p className="text-xs text-warning">
                 {t("overpaymentWarning", { amount: formatCurrency(enteredAmount - balance) })}
               </p>
@@ -128,7 +127,7 @@ export function RecordSupplierPaymentDialog({
           ) : null}
 
           <DialogFooter>
-            <Button type="button" variant="outline" onClick={() => setOpen(false)}>
+            <Button type="button" variant="outline" onClick={() => handleOpenChange(false)}>
               {tCommon("cancel")}
             </Button>
             <Button type="submit" disabled={pending}>
