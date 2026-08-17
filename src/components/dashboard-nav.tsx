@@ -113,33 +113,18 @@ export function DashboardNav({
   const [open, setOpen] = useState(false);
   const [isCollapsed, setIsCollapsed] = useState(false);
   const [quickPayment, setQuickPayment] = useState<QuickPaymentKind | null>(null);
-  const [expandedSections, setExpandedSections] = useState<Record<string, boolean>>(() => ({
-    customers: isLinkActive(pathname, "/dashboard/customers"),
-    suppliers: isLinkActive(pathname, "/dashboard/suppliers"),
-  }));
+  // Only records *explicit* user toggles — whether a section shows open is
+  // computed at render time as `override ?? isLinkActive(...)` wherever it's
+  // read, so a section is open by default while its route is active and
+  // stays however the user last set it if they've touched the toggle,
+  // without needing an effect to keep it in sync with `pathname` on every
+  // navigation.
+  const [expandedOverrides, setExpandedOverrides] = useState<Record<string, boolean>>({});
 
   useEffect(() => {
     const saved = localStorage.getItem("sidebar-collapsed");
     if (saved === "true") setIsCollapsed(true);
   }, []);
-
-  // Auto-open a section when navigating into it, without collapsing one the
-  // user opened manually elsewhere.
-  useEffect(() => {
-    setExpandedSections((prev) => {
-      const next = { ...prev };
-      let changed = false;
-      if (isLinkActive(pathname, "/dashboard/customers") && !prev.customers) {
-        next.customers = true;
-        changed = true;
-      }
-      if (isLinkActive(pathname, "/dashboard/suppliers") && !prev.suppliers) {
-        next.suppliers = true;
-        changed = true;
-      }
-      return changed ? next : prev;
-    });
-  }, [pathname]);
 
   function toggleCollapse() {
     const nextState = !isCollapsed;
@@ -194,12 +179,12 @@ export function DashboardNav({
                 const children = getChildrenFor(link.key, canRecordSupplierPayment, t);
 
                 if (children) {
-                  const isOpen = expandedSections[link.key] ?? false;
+                  const isOpen = expandedOverrides[link.key] ?? isActive;
                   return (
                     <Collapsible
                       key={link.href}
                       open={isOpen}
-                      onOpenChange={(next) => setExpandedSections((prev) => ({ ...prev, [link.key]: next }))}
+                      onOpenChange={(next) => setExpandedOverrides((prev) => ({ ...prev, [link.key]: next }))}
                     >
                       <CollapsibleTrigger
                         render={
@@ -304,18 +289,19 @@ export function DashboardNav({
         )}
       >
         <div className="relative flex items-center gap-2.5 px-2 pb-4">
-          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#14532d] font-heading text-xs font-black text-white mx-auto sm:mx-0 relative shadow-xs">
-            Rx<span className="h-1.5 w-1.5 rounded-full bg-[#84cc16] absolute top-1 right-1"></span>
-          </div>
-          {!isCollapsed && (
+          {!isCollapsed ? (
             <div className="min-w-0 flex-1">
-              <p className="font-heading text-base font-black leading-tight tracking-tight text-[#14532d]">
+              <p className="font-heading text-xl font-black leading-tight tracking-tight text-[#14532d]">
                 Rx<span className="text-[#84cc16]">Sync</span>
               </p>
               {storeName ? (
-                <p className="truncate text-[10.5px] text-muted-foreground">{storeName}</p>
+                <p className="truncate text-[10.5px] text-muted-foreground mt-0.5">{storeName}</p>
               ) : null}
             </div>
+          ) : (
+            <p className="font-heading text-base font-black leading-tight tracking-tight text-[#14532d] mx-auto">
+              Rx<span className="text-[#84cc16]">S</span>
+            </p>
           )}
 
           <button
@@ -373,12 +359,12 @@ export function DashboardNav({
             }
 
             if (children) {
-              const isOpen = expandedSections[link.key] ?? false;
+              const isOpen = expandedOverrides[link.key] ?? isActive;
               return (
                 <Collapsible
                   key={link.href}
                   open={isOpen}
-                  onOpenChange={(next) => setExpandedSections((prev) => ({ ...prev, [link.key]: next }))}
+                  onOpenChange={(next) => setExpandedOverrides((prev) => ({ ...prev, [link.key]: next }))}
                 >
                   <CollapsibleTrigger
                     render={

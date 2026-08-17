@@ -275,7 +275,7 @@ taxable 1000 + CGST/SGST 90 each = total 1180) plus the two schema-only fields �
 new tabs to the existing `Tabs`-based `reports-client.tsx`/`reports/page.tsx` (no schema
 changes — pure queries over existing/Phase-1-4 tables, so no new migration): **Breakdown**
 (Product/Company/Area-wise sales + Stockist-wise purchases, one tab with a view-selector rather
-than 4 separate tabs — smarter than literally matching the request's phrasing);  **Official Brand Logo & Favicon (2026-08-17)**: Set official brand logo to **Wordmark 5: Forest & Lime Fresh** (`Rx` in Forest Green `#14532d` + `Sync` in Lime Fresh `#84cc16` + `SMART STORE ANALYTICS` tagline). Updated browser favicons (`src/app/icon.svg`, `public/icon.svg`), sidebar navigation headers (`dashboard-nav.tsx`), and main public logo vectors (`public/logo.svg`).
+than 4 separate tabs — smarter than literally matching the request's phrasing);  **Official Brand Logo & Pure Typography (2026-08-17)**: Removed top/side icon box badge per user directive and applied pure typography **Wordmark 5: Forest & Lime Fresh** (`Rx` in Forest Green `#14532d` + `Sync` in Lime Fresh `#84cc16` + `SMART STORE ANALYTICS` tagline) across login, signup, and dashboard navigation.
 
 **Gross Profit** (daily/monthly/yearly, revenue-excl-GST minus cost from `medicine_batches.purchase_price`
 — an approximation, noted in the UI, since true FEFO historical cost isn't tracked per sale.

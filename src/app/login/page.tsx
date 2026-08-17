@@ -17,10 +17,7 @@ export default async function LoginPage({
         <LanguageSwitcher />
       </div>
       <div className="flex w-full max-w-[400px] flex-col gap-5">
-        <div className="flex flex-col items-center gap-2.5 text-center">
-          <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-[#14532d] font-heading text-lg font-black text-white relative shadow-xs">
-            Rx<span className="h-2 w-2 rounded-full bg-[#84cc16] absolute top-1.5 right-1.5"></span>
-          </div>
+        <div className="flex flex-col items-center gap-1.5 text-center">
           <p className="font-heading text-3xl font-black tracking-tight text-[#14532d]">
             Rx<span className="text-[#84cc16]">Sync</span>
           </p>
