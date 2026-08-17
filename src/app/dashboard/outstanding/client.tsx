@@ -4,7 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { formatCurrency } from "@/lib/utils";
 import { MetricCard } from "@/components/metric-card";
 import { WhatsAppShareButton } from "@/components/whatsapp-share-button";
@@ -87,6 +87,15 @@ export function OutstandingClient({
                       </TableRow>
                     ))}
               </TableBody>
+              <TableFooter>
+                <TableRow className="font-semibold bg-muted/50 border-t-2 border-border">
+                  <TableCell className="font-bold">Total Outstanding</TableCell>
+                  <TableCell className="text-right font-bold text-warning">
+                    {formatCurrency(outstandingView === "party" ? totalOutstandingParty : totalOutstandingStockist)}
+                  </TableCell>
+                  <TableCell />
+                </TableRow>
+              </TableFooter>
             </Table>
           ) : (
             <div className="px-6 pb-6 text-sm text-muted-foreground">Nothing outstanding.</div>

@@ -7,7 +7,7 @@ import { Download, Users, Truck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
@@ -302,6 +302,13 @@ export function DailyCollectionClient({
                       </TableRow>
                     ))}
                   </TableBody>
+                  <TableFooter>
+                    <TableRow className="font-semibold bg-muted/50 border-t-2 border-border">
+                      <TableCell colSpan={4} className="font-bold">Total</TableCell>
+                      <TableCell className="text-right font-bold">{formatCurrency(customerActivity.reduce((s, r) => s + r.amount, 0))}</TableCell>
+                      <TableCell />
+                    </TableRow>
+                  </TableFooter>
                 </Table>
               ) : (
                 <div className="px-6 pb-6 text-sm text-muted-foreground">No customer activity for this period.</div>
@@ -366,6 +373,13 @@ export function DailyCollectionClient({
                       </TableRow>
                     ))}
                   </TableBody>
+                  <TableFooter>
+                    <TableRow className="font-semibold bg-muted/50 border-t-2 border-border">
+                      <TableCell colSpan={3} className="font-bold">Total Supplier Payments</TableCell>
+                      <TableCell className="text-right font-bold text-warning">{formatCurrency(supplierPayments.reduce((s, r) => s + r.amount, 0))}</TableCell>
+                      <TableCell />
+                    </TableRow>
+                  </TableFooter>
                 </Table>
               ) : (
                 <div className="px-6 pb-6 text-sm text-muted-foreground">No supplier payments for this period.</div>

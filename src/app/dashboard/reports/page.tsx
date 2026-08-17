@@ -133,20 +133,45 @@ export default async function ReportsPage(props: {
   // offer a one-click "Reorder from X" action instead of just a bare alert.
   const lowStockMedicineIds = (lowStock ?? []).map((row) => row.medicine_id);
   const lastSupplierByMedicine = new Map<number, { supplierId: number; supplierName: string }>();
+  // Sales velocity per low-stock medicine, so "reorder now" comes with a
+  // sense of urgency instead of just a bare threshold — a medicine selling
+  // 20/week with 10 left is a different situation than one selling 1/week.
+  // Fixed 30-day lookback: long enough to smooth out day-to-day noise, short
+  // enough to reflect current demand rather than months-old buying patterns.
+  const VELOCITY_WINDOW_DAYS = 30;
+  const velocityWindowStart = new Date();
+  velocityWindowStart.setDate(velocityWindowStart.getDate() - VELOCITY_WINDOW_DAYS);
+  const velocityWindowStartISO = velocityWindowStart.toISOString();
+  const unitsMovedByMedicine = new Map<number, number>();
+
   if (lowStockMedicineIds.length > 0) {
     let recentPurchaseItemsQuery = supabase
       .from("purchase_items")
       .select("medicine_id, purchases!inner(purchase_date, supplier_id, suppliers(name))")
       .in("medicine_id", lowStockMedicineIds);
-
     if (storeId) {
       recentPurchaseItemsQuery = recentPurchaseItemsQuery.eq("purchases.store_id", storeId);
     }
 
-    const { data: recentPurchaseItems } = await recentPurchaseItemsQuery
-      .returns<
+    let velocityQuery = supabase
+      .from("sale_items")
+      .select("medicine_id, quantity, free_quantity, sales!inner(sale_date, status, store_id)")
+      .in("medicine_id", lowStockMedicineIds)
+      .eq("sales.status", "completed")
+      .gte("sales.sale_date", velocityWindowStartISO);
+    if (storeId) {
+      velocityQuery = velocityQuery.eq("sales.store_id", storeId);
+    }
+
+    // Independent of each other — fire both together instead of paying two
+    // sequential round-trips after the main batch above already resolved.
+    const [{ data: recentPurchaseItems }, { data: recentSaleItems }] = await Promise.all([
+      recentPurchaseItemsQuery.returns<
         { medicine_id: number; purchases: { purchase_date: string; supplier_id: number; suppliers: { name: string } | null } }[]
-      >();
+      >(),
+      velocityQuery.returns<{ medicine_id: number; quantity: number; free_quantity: number }[]>(),
+    ]);
+
     // Reduce to the most recent purchase per medicine in JS rather than
     // relying on DB-level ordering across an embedded/joined table.
     const latestDateByMedicine = new Map<number, string>();
@@ -160,32 +185,6 @@ export default async function ReportsPage(props: {
         });
       }
     }
-  }
-  // Sales velocity per low-stock medicine, so "reorder now" comes with a
-  // sense of urgency instead of just a bare threshold — a medicine selling
-  // 20/week with 10 left is a different situation than one selling 1/week.
-  // Fixed 30-day lookback: long enough to smooth out day-to-day noise, short
-  // enough to reflect current demand rather than months-old buying patterns.
-  const VELOCITY_WINDOW_DAYS = 30;
-  const velocityWindowStart = new Date();
-  velocityWindowStart.setDate(velocityWindowStart.getDate() - VELOCITY_WINDOW_DAYS);
-  const velocityWindowStartISO = velocityWindowStart.toISOString();
-  const unitsMovedByMedicine = new Map<number, number>();
-  if (lowStockMedicineIds.length > 0) {
-    let velocityQuery = supabase
-      .from("sale_items")
-      .select("medicine_id, quantity, free_quantity, sales!inner(sale_date, status, store_id)")
-      .in("medicine_id", lowStockMedicineIds)
-      .eq("sales.status", "completed")
-      .gte("sales.sale_date", velocityWindowStartISO);
-
-    if (storeId) {
-      velocityQuery = velocityQuery.eq("sales.store_id", storeId);
-    }
-
-    const { data: recentSaleItems } = await velocityQuery.returns<
-      { medicine_id: number; quantity: number; free_quantity: number }[]
-    >();
     for (const row of recentSaleItems ?? []) {
       unitsMovedByMedicine.set(
         row.medicine_id,

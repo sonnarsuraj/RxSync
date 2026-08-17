@@ -16,7 +16,7 @@ import {
 import { createClient } from "@/lib/supabase/server";
 import { cn, formatCurrency, formatDateTime, formatOptionalText } from "@/lib/utils";
 import { WhatsAppShareButton } from "@/components/whatsapp-share-button";
-import { Printer } from "lucide-react";
+import { InvoiceShareDialog } from "@/components/invoice-share-dialog";
 
 type SaleWithItems = {
   id: number;
@@ -297,21 +297,14 @@ export default async function CustomerDetailPage({
                           </TableCell>
                           <TableCell className="text-right">
                             <div className="flex items-center justify-end gap-1">
-                              <WhatsAppShareButton
-                                size="icon-sm"
-                                label=""
-                                defaultPhone={customer.phone}
-                                message={`Hello ${customer.name},\nHere are your bill details:\nBill #${row.billNo}, ${formatDateTime(row.timestamp)}\nItems: ${row.items}\nTotal: ${formatCurrency(row.billTotal)} (${row.paymentMode})\nThank you for shopping with us!`}
+                              <InvoiceShareDialog
+                                saleId={row.saleId}
+                                billNo={row.billNo}
+                                customerName={customer.name}
+                                customerPhone={customer.phone}
+                                total={row.billTotal}
+                                saleDateLabel={formatDateTime(row.timestamp)}
                               />
-                              <a
-                                href={`/dashboard/sales/${row.saleId}/invoice`}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="inline-flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-primary transition-colors"
-                                title="Print Invoice"
-                              >
-                                <Printer className="h-4 w-4" />
-                              </a>
                             </div>
                           </TableCell>
                         </TableRow>

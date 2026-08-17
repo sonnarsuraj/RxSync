@@ -31,11 +31,20 @@ export default async function DashboardLayout({
   }
 
   const supabase = await createClient();
-  const { data: store } = await supabase
-    .from("stores")
-    .select("name, is_active, subscription_status, trial_ends_at")
-    .eq("id", profile.store_id)
-    .single();
+  // These two queries don't depend on each other — fire both at once instead
+  // of paying two sequential round-trips on every single dashboard navigation.
+  const [{ data: store }, { data: announcementsData }] = await Promise.all([
+    supabase
+      .from("stores")
+      .select("name, is_active, subscription_status, trial_ends_at")
+      .eq("id", profile.store_id)
+      .single(),
+    supabase
+      .from("platform_announcements")
+      .select("id, title, message, type")
+      .eq("is_active", true)
+      .order("created_at", { ascending: false }),
+  ]);
 
   if (!store && !isImpersonating) {
     redirect(accessBlockRedirectPath("suspended"));
@@ -50,12 +59,6 @@ export default async function DashboardLayout({
       redirect(accessBlockRedirectPath(blockReason));
     }
   }
-
-  const { data: announcementsData } = await supabase
-    .from("platform_announcements")
-    .select("id, title, message, type")
-    .eq("is_active", true)
-    .order("created_at", { ascending: false });
 
   const announcements = announcementsData || [];
 

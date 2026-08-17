@@ -8,7 +8,7 @@ const supabaseWsOrigin = supabaseOrigin.replace(/^http/, "ws");
 
 const isDev = process.env.NODE_ENV !== "production";
 
-const csp = [
+const baseCspRules = [
   "default-src 'self'",
   // 'unsafe-eval' is only needed in dev (React's dev-mode debugging/HMR uses
   // eval()); production builds never need it, so keep prod strictly without it.
@@ -17,15 +17,35 @@ const csp = [
   `img-src 'self' data: blob: ${supabaseOrigin}`,
   "font-src 'self'",
   `connect-src 'self' ${supabaseOrigin} ${supabaseWsOrigin}`,
-  "frame-ancestors 'none'",
   "base-uri 'self'",
   "form-action 'self'",
   "object-src 'none'",
-].join("; ");
+];
+
+const csp = [...baseCspRules, "frame-ancestors 'none'"].join("; ");
 
 const securityHeaders = [
   { key: "Content-Security-Policy", value: csp },
   { key: "X-Frame-Options", value: "DENY" },
+  { key: "X-Content-Type-Options", value: "nosniff" },
+  { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+  { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
+  { key: "Strict-Transport-Security", value: "max-age=63072000; includeSubDomains; preload" },
+];
+
+// The invoice page needs to be frameable by RxSync's own JS: the "Share as
+// PDF on WhatsApp" flow (invoice-pdf.ts) snapshots this exact page from an
+// off-screen same-origin iframe to build the PDF, reusing its layout instead
+// of duplicating it. The blanket `frame-ancestors 'none'` / `X-Frame-Options:
+// DENY` above silently blocks ANY iframe load of ANY route, including from
+// our own code — the iframe just sits on about:blank forever with no error,
+// which is what caused the "Invoice content did not render" bug. Scoped to
+// 'self' (same-origin only), not fully open — a third-party site still can't
+// frame this page, only RxSync's own pages can.
+const frameableCsp = [...baseCspRules, "frame-ancestors 'self'"].join("; ");
+const invoiceFrameHeaders = [
+  { key: "Content-Security-Policy", value: frameableCsp },
+  { key: "X-Frame-Options", value: "SAMEORIGIN" },
   { key: "X-Content-Type-Options", value: "nosniff" },
   { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
   { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
@@ -38,6 +58,13 @@ const nextConfig: NextConfig = {
       {
         source: "/:path*",
         headers: securityHeaders,
+      },
+      // Must come after the general rule above — Next.js applies header sets
+      // in array order, and a later entry's value wins over an earlier one
+      // for the same header key on a matching path.
+      {
+        source: "/dashboard/sales/:id/invoice",
+        headers: invoiceFrameHeaders,
       },
     ];
   },

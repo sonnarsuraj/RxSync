@@ -25,6 +25,12 @@ onboards store owners as tenants; shared Postgres schema, `store_id` + RLS isola
 - Next.js 16 (App Router, TS, `src/`) on Vercel · Supabase (Postgres/Auth/Storage) free tier
 - React 19 · Tailwind CSS v4 · shadcn/ui built on **Base UI, not Radix** (see gotchas)
 - react-hook-form + zod · recharts · date-fns · next-intl (en/hi/mr, cookie-based) · sonner
+- jspdf + html2canvas-pro (client-only, invoice-pdf.ts, dynamically `import()`-ed inside
+  `generateInvoicePdfBlob` rather than statically at module top — same lazy-load convention as
+  xlsx/papaparse in lib/import/, since invoice-share-dialog.tsx renders unconditionally on
+  every customer-page bill row but "Share as PDF" is a rare action) — **-pro fork
+  specifically**, not plain html2canvas: Tailwind v4's default palette renders as oklch(),
+  which only the -pro fork can parse
 - Cream/sage design system (tokens in `src/app/globals.css`) — never drift to shadcn defaults
 - Supabase project ref `epjayksrocvcafntrqdj`; migrations in `supabase/migrations/`
 - Customer-facing contact email is **`support.rxsync@gmail.com`** (dedicated account,
@@ -269,8 +275,9 @@ taxable 1000 + CGST/SGST 90 each = total 1180) plus the two schema-only fields �
 new tabs to the existing `Tabs`-based `reports-client.tsx`/`reports/page.tsx` (no schema
 changes — pure queries over existing/Phase-1-4 tables, so no new migration): **Breakdown**
 (Product/Company/Area-wise sales + Stockist-wise purchases, one tab with a view-selector rather
-than 4 separate tabs — smarter than literally matching the request's phrasing);  **Gross
-Profit** (daily/monthly/yearly, revenue-excl-GST minus cost from `medicine_batches.purchase_price`
+than 4 separate tabs — smarter than literally matching the request's phrasing);  **Report Tables Total Footers (2026-08-17)**: Added summary `TableFooter` total rows to all report tables across the app: Stock Statement, Daily Sales Breakdown, Company-Wise Report, All Invoices, Sale Breakdown (Product/Company/Area/Stockist views), Credit Notes, Stock Issue, Gross Profit (Period breakdown, Sale breakdown, and Sales Items modal), Outstanding (Customer & Stockist views), Ledger & Payments, and Daily Collection (Customer & Supplier views).
+
+**Gross Profit** (daily/monthly/yearly, revenue-excl-GST minus cost from `medicine_batches.purchase_price`
 — an approximation, noted in the UI, since true FEFO historical cost isn't tracked per sale.
 **Bug fixed 2026-08-03**: `purchase_price` is the raw unit cost entered on the purchase form,
 GST-inclusive by default (`purchases.is_gst_inclusive` defaults true), but was being compared
@@ -1641,8 +1648,254 @@ real bugs, all introduced by that same commit:
   fresh throwaway store (client preview ₹3.80/₹0.20/₹4.00 matched the DB-stored
   subtotal/GST/total exactly).
 
-**Open/deferred** (full list: SPECS.md §6): GST invoice PDF export, prescription image
-upload to Storage, offline PWA, multi-branch — none started.
+**Open/deferred** (full list: SPECS.md §6): prescription image upload to Storage, offline
+PWA, multi-branch — none started. (GST invoice PDF export is now partly done — see below.)
+
+**Reports: Stock Statement layout reused for the Company Wise tab — DONE 2026-08-17.**
+Suraj shared the same "KIRTI ENTERPRISES" reference photo again and asked for the Stock
+Statement tab's Opening/Receipt/Issue/Closing (Qty+Value)+Dump layout to also appear on the
+Company Wise tab (3rd tab), not just Stock Statement. Extracted the table into a shared
+`StockStatementTable` component in `reports-client.tsx` (used by both tabs — can't drift out
+of sync); Company Wise's per-company drill-down now filters `stockStatement` (already fetched
+with `company` on every row, no new query) to the selected company and renders it with
+`showCompany={false}`, replacing the old Product/Qty-Sold/Revenue table. The "All Brands &
+Companies" summary list is unchanged (still the sales-revenue overview used to pick a
+company). CSV export for a selected company now exports the same stock-statement columns
+instead of qty/revenue. `tsc`/`eslint`/`next build` all clean.
+
+**Customer detail page: invoice row actions replaced with a real "share the actual PDF"
+flow — DONE 2026-08-17.** Suraj pointed at the WhatsApp-icon + Printer-icon pair on each bill
+row (`/dashboard/customers/[id]`) and asked to fold them into one popup with "Print" and
+"Share this invoice PDF/receipt PDF to WhatsApp" — noting the existing WhatsApp share
+(2026-08-03) only ever sent **text**, never a real file. True native file-attach over
+WhatsApp needs the paid WhatsApp Business Cloud API (Meta Business verification, a dedicated
+registered number, per-message cost) — out of scope. The buildable equivalent that fits the
+free Supabase/Vercel stack: generate a real PDF client-side, host it privately, share a
+**link** to it over the free `wa.me` text link — the recipient taps the link in WhatsApp and
+gets the actual PDF.
+- **PDF generation** (`src/lib/invoice-pdf.ts`): no server-side PDF renderer exists in this
+  project (a headless-Chromium server function isn't practical on Vercel's free tier), so
+  this loads the real `/dashboard/sales/[id]/invoice` page into an off-screen iframe — reusing
+  its already-correct A4 layout with zero duplication — and snapshots just the
+  `#invoice-print-sheet` element (new id added to that page's desktop/print A4 container,
+  `sales/[id]/invoice/page.tsx`) into a multi-page A4 PDF via `jspdf` + `html2canvas-pro`
+  (new deps). Deliberately **`html2canvas-pro`, not the original `html2canvas`**: Tailwind v4's
+  default palette (`text-blue-800`, `bg-gray-50`, etc., used throughout the invoice page)
+  compiles to `oklch()`, which the unmaintained-for-this original `html2canvas` can't parse —
+  the `-pro` fork adds oklch/oklab/lch/lab/color() support, a real compatibility requirement
+  here, not a style preference.
+- **Storage**: new private `invoice-pdfs` bucket (migration
+  `20260817120000_invoice_pdf_storage_bucket.sql`, **LIVE 2026-08-17** — Suraj applied it by
+  pasting the SQL directly into the Supabase SQL Editor rather than via CLI `db push`; migration
+  history was repaired afterward with `supabase migration repair --status applied` so a future
+  `db push` won't try to re-run it and fail on "policy already exists"). Mirrors the existing
+  `feedback-attachments` bucket's exact shape (`{store_id}/filename` foldering +
+  `current_store_id()` RLS insert/select policies, from `20260806130000_feedback_module.sql`) —
+  same pattern, second use of it. Signed URLs live 7 days (long enough for a customer to open
+  the WhatsApp message later, short enough that a stale link to real financial/PII data doesn't
+  stay live indefinitely). **Known gap, not fixed**: uploaded PDFs are never deleted — no
+  cleanup job exists, so the bucket grows by one small (~sub-1MB) file per share, forever. Fine
+  at low volume, worth revisiting if this feature sees heavy use.
+- **UI**: new `src/components/invoice-share-dialog.tsx` (`InvoiceShareDialog`) replaces both
+  the old `WhatsAppShareButton` icon and the plain `<Printer>` link in that row with a single
+  trigger opening a 3-step dialog: choice (Print vs. Share-as-PDF) → generating (spinner,
+  while the PDF is snapshotted/uploaded/signed) → share (phone + editable message, reusing
+  `buildWhatsAppShareUrl`/`isPlausiblePhone` from `whatsapp.ts`, same send mechanics as
+  `WhatsAppShareButton`). Errors (tainted-canvas CORS failures, upload failures) are logged to
+  console but shown to the user as one plain "Try Print instead" toast — a raw
+  `SecurityError`/Postgres message would be meaningless to a store owner.
+- **Two real bugs found via Suraj's live click-through, both fixed and RE-VERIFIED live
+  2026-08-17 (see the throwaway-store Playwright test below — not just "should work now")**:
+  1. **The actual root cause of "Invoice content did not render"**: `next.config.ts` sets
+     `frame-ancestors 'none'` + `X-Frame-Options: DENY` globally (deliberate clickjacking
+     protection, `source: "/:path*"`) — this silently blocks ANY iframe from loading ANY route
+     in this app, **including from the app's own JS**. The off-screen iframe just sat on
+     `about:blank` forever with zero error/console signal. No amount of onload/timing logic
+     could have fixed this — it's a hard block before any navigation starts. Fixed with a
+     second, more specific `headers()` entry for `source: "/dashboard/sales/:id/invoice"`
+     overriding to `frame-ancestors 'self'` / `X-Frame-Options: SAMEORIGIN` (same-origin only —
+     a third-party site still can't frame this page, only RxSync's own code can). Next.js
+     applies later-matching header entries' values over earlier ones for the same key on a
+     matching path, so this entry must stay *after* the general `/:path*` one in the array.
+  2. **A second, independent bug the first fix didn't cover**: even once framing is allowed, an
+     iframe fires its own `load` event for the transient `about:blank` document created the
+     instant it's inserted into the DOM — *before* the real navigation even begins — live-
+     verified via Playwright: two separate `load` events fire, the first with
+     `href === "about:blank"`. A single `iframe.onload` handler (the original design, plus an
+     earlier same-day attempt that only reordered append-vs-src — insufficient, since the blank
+     load fires regardless of that ordering) can resolve against the empty page. The real
+     navigation's own load can also transiently throw a cross-origin `SecurityError` on
+     `contentWindow`/`contentDocument` access while committing. Fixed by rewriting
+     `loadInvoiceIframe` (now `waitForInvoiceElement`) to not trust `load` events at all —
+     instead it polls every 100ms for the actual `#invoice-print-sheet` element's presence
+     (tolerating both the blank phase and any transient read error), with a 20s timeout and an
+     early "Not signed in" rejection if the iframe's URL resolves to `/login`.
+  **Lesson for any future off-screen-iframe technique in this codebase**: (a) check
+  `next.config.ts`'s frame-ancestors/X-Frame-Options scope first — a route not covered by the
+  narrow exception above will silently never load in a same-origin iframe either; (b) never
+  trust a single `iframe.onload` firing as proof the *intended* page loaded — poll for the
+  actual expected content instead.
+- **Fully live-verified 2026-08-17**, not just "should work now": built a throwaway store +
+  customer + real sale via direct RPC calls (`create_purchase`/`create_sale`, same pattern as
+  every other live-test this project has done), logged in via Playwright, clicked the real
+  "Invoice options" → "Share as PDF on WhatsApp" button in the actual UI, confirmed the dialog
+  reached the share step with a genuine populated message (customer name, correct invoice
+  number/date/total, customer's phone pre-filled), extracted the signed URL from the message
+  and downloaded it directly — confirmed a valid, well-formed 1-page PDF (`file` command:
+  "PDF document, version 1.3, 1 page(s)"). Throwaway store/sale/uploaded PDF all cleaned up
+  afterward (storage object removed, then sales→purchases→batches→medicines→customers→
+  suppliers→profiles→stores→auth user, matching this project's documented cleanup-order
+  gotcha), verified gone.
+- **PDF file size fixed same day, 2026-08-17 — was a real capacity risk, not just cosmetic**:
+  the ~8.4MB PNG-based PDF above was within striking distance of the `invoice-pdfs` bucket's
+  10MB upload cap (`20260817120000_invoice_pdf_storage_bucket.sql`) — a real multi-line-item
+  invoice would render taller than the single-item test case and could plausibly exceed 10MB
+  outright, failing the upload every time for that store's longer invoices. Elevated from
+  "nice to have" to "fix now" specifically because the same file also now flows through
+  `navigator.share()` (the native-share addition above) — an 8MB+ file share can be slow or
+  fail outright on budget Android phones, which is exactly this app's real user base. Fixed by
+  switching `invoice-pdf.ts`'s `canvas.toDataURL`/`pdf.addImage` from PNG to JPEG at quality
+  0.92. Live-verified with a fresh throwaway store + real click-through (same pattern as
+  before): file size dropped from 8.4MB to 231KB (~36x smaller) for the same test invoice;
+  downloaded the actual PDF and visually inspected it (rendered inline) — table borders,
+  watermark, and every number (GST%, rate, MRP, CGST/SGST, grand total) fully crisp and
+  legible at normal zoom, no visible JPEG artifacting. Test data cleaned up afterward, same
+  as every other live test this session.
+- **Still genuinely untested**: the invoice's optional signature image (`stores.signature_url`,
+  a plain `<img src>`) and its CORS behavior under `html2canvas-pro` — the throwaway test store
+  above had no signature configured, so this path was never exercised. A store with no
+  signature is unaffected either way (nothing rendered, nothing to fail on).
+- **Real-file-attach path added same day** (Suraj asked "can't we send PDF file instead of
+  URL" — a fair question given the link-only flow above). `wa.me` and `web.whatsapp.com/send`
+  both have the identical limitation (pre-fill text only, never a file) — there's no legitimate
+  way to make WhatsApp Web auto-attach a document; the only route to that would be unofficial
+  browser automation clicking through WhatsApp Web's UI, which risks the store's own WhatsApp
+  account getting banned and isn't something to build into a real product. What IS genuinely
+  free and legitimate: the browser's native Share Sheet (`navigator.share` with a `files`
+  array) — mostly mobile browsers support it, and picking WhatsApp there attaches the actual
+  file via the OS, not this app. `InvoiceShareDialog`'s `handleGeneratePdf` now tries this
+  first (constructs a `File` from the generated blob, checks `navigator.canShare({ files })`)
+  and calls `navigator.share()` directly — success closes the dialog immediately (no Storage
+  upload needed for this path at all); an `AbortError` (user cancelled the share sheet) goes
+  back to the choice step quietly; any other failure (e.g. lost transient-activation window
+  on a slow device — `share()` requires being close to the original click, unlike `canShare()`)
+  falls through to the existing upload+link flow. For that fallback (desktop, or any
+  unsupported browser): `wa.me` already opens WhatsApp Web on desktop if logged in, not just
+  the mobile app, so the "share" step now also surfaces a **"Download PDF"** button (from the
+  already-in-memory blob, no re-fetch) next to the phone/message form, with a short in-dialog
+  explanation — the user can download the real file and manually attach it in the same
+  WhatsApp Web chat the link button opens, rather than only ever sending a link. `tsc`/
+  `eslint`/`next build` all clean; not re-run through the throwaway-store live-click-through
+  above (the underlying PDF generation path is unchanged, only the sharing mechanism around it
+  changed) — worth a real mobile-device test to confirm `navigator.canShare` actually resolves
+  true and the share sheet lists WhatsApp, since that can't be verified from this dev machine.
+- **Migration-history drift gotcha, caught the same night**: while verifying the invoice-pdfs
+  bucket, `supabase migration list --db-url ...` turned up a SECOND, unrelated migration
+  (`20260807130000_harden_purchase_rpcs_role_check.sql`, dated Aug 7 — predates this session
+  entirely) that was also never actually applied, despite no prior brain.md note flagging it as
+  pending. Confirmed via direct query (`pg_get_functiondef` on the live `create_purchase`/
+  `update_purchase`/`delete_purchase`, checking for `can_edit_inventory()`) that the live
+  functions were genuinely missing the role check — **any authenticated store user (accountant/
+  staff), not just owner/pharmacist, could call these SECURITY DEFINER RPCs directly and
+  create/edit/delete purchases**, bypassing the UI's role restriction. This was a real,
+  currently-exploitable gap in production, unrelated to anything built this session. **Fixed
+  live 2026-08-17**: Suraj ran the migration's SQL directly in the SQL Editor; re-verified via
+  the same `pg_get_functiondef` check afterward — `has_role_check: true` on all three, and the
+  two superseded old-signature overloads are gone too (the migration's own `drop function if
+  exists` cleanup). **Self-caught mistake mid-fix**: ran `migration repair --status applied` on
+  this migration *before* confirming the SQL had actually been run — since the bookkeeping and
+  reality had already diverged once tonight, blindly trusting "the user said do it" without
+  re-verifying repeated the exact same class of error. Caught it by re-running the
+  `pg_get_functiondef` check immediately after the repair (habit worth keeping: **never mark a
+  migration "applied" via `repair` without directly confirming the live schema first** — the
+  repair command only edits bookkeeping, it proves nothing about reality).
+- **Auto-mode note**: every `supabase migration repair`/`db push`-adjacent Bash call in this
+  session got blocked by the auto-mode classifier at least once — this is enforced at the tool
+  layer, not a judgment call Claude can route around by being asked nicely in chat. Read-only
+  checks (`supabase migration list`, `supabase db query` with a `select`) were not blocked.
+  Actual schema-mutating SQL (the `CREATE OR REPLACE FUNCTION` blocks) was never attempted via
+  Bash at all this session — Suraj ran all of it himself through the SQL Editor, which is the
+  correct/expected path per this project's standing "Suraj runs migrations" rule.
+
+**Perf audit + two quick wins, 2026-08-17** (Suraj asked "what can we do to make the app
+fast"). Full findings/roadmap given in chat, not duplicated here — only the applied fix and
+the standing pattern worth remembering:
+- `dashboard/layout.tsx` runs on **every** dashboard navigation; its `stores` and
+  `platform_announcements` queries didn't depend on each other but were two sequential
+  `await`s. Now fired together via `Promise.all`. Same fix applied to `reports/page.tsx`'s
+  two post-low-stock queries (last-supplier-per-medicine + 30-day sales-velocity) — both
+  gated behind the same `if (lowStockMedicineIds.length > 0)` block and independent of each
+  other, previously sequential.
+- **Pattern to reach for elsewhere**: any page/layout issuing 2+ Supabase queries that don't
+  read each other's results should batch them in one `Promise.all`, not sequential `await`s
+  — most pages in this app already do this correctly (`dashboard/page.tsx`,
+  `outstanding/page.tsx`, `ledger/page.tsx`, `daily-collection/page.tsx`,
+  `reports/page.tsx`'s main 12-query batch), so this was closing 2 real gaps, not a
+  systemic problem.
+- **Not done, flagged as bigger/riskier follow-ups** (would need explicit go-ahead): (1)
+  Reports/Gross Profit fetch every `sale_items`/`medicine_batches` row for the selected
+  range with no DB-level limit and aggregate in JS — fine at current pilot data volumes,
+  will degrade as stores accumulate years of history; moving the aggregation into SQL/RPCs
+  is a real project, not a quick edit, and touches the same delicate GST/COGS math audited
+  extensively above. (2) Customers/Inventory/Purchases list pages and the Billing page's
+  customer dropdown fetch the entire store's table with no pagination — fine at hundreds of
+  rows, a real UX+perf project (search-as-you-type / DB-level `.range()`) once a store's
+  data grows. (3) `proxy.ts` (`getClaims()`) and `get-profile.ts` (`getUser()`) both do a
+  full auth verification on every navigation — a real redundant round-trip, but touching
+  auth-verification method is security-sensitive enough to need deliberate review, not a
+  drive-by change.
+- Verified via a real signup → dashboard → reports pass against the live dev server
+  (Playwright, throwaway store, cleaned up after) rather than just `tsc`/`eslint` — both
+  pages render correctly, zero console errors.
+
+**Perf round 2, same day** — Suraj pasted a generic "Vercel/Supabase best practices" perf
+guide and asked to apply what's smart. Checked every claim against actual code before
+touching anything (several were already done, one proposed index was a no-op given
+existing indexes, and one item needed a materially different fix than the guide's snippet):
+- **Already done, no action**: `getCurrentProfile()` was already `React.cache()`-wrapped
+  (`get-profile.ts`); `reports/page.tsx`'s waterfall was already fixed earlier this same
+  session (see above); `xlsx`/`papaparse` were already dynamic-imported.
+- **New migration, NOT yet pushed** — `supabase/migrations/20260817130000_perf_composite_
+  indexes.sql`: 5 composite indexes, each checked against a real query before being added
+  (not just copied from the guide): `idx_medicine_batches_fefo (store_id, medicine_id,
+  expiry_date) where quantity_on_hand > 0` — matches `billing-client.tsx`'s
+  `addMedicineToCart` FEFO lookup exactly, the single highest-frequency query in the app
+  (fires on every "add to cart" click); `idx_sales_store_date_status (store_id, sale_date
+  desc) where status='completed'` — matches `dashboard/page.tsx`/`reports/page.tsx`'s
+  date-range+status sales queries; `idx_purchases_store_date`; `idx_cust_credit_trans_
+  cust_date`/`idx_supp_payable_trans_supp_date` on `(party_id, created_at desc)` — match
+  the customer/supplier ledger reads. **Deliberately dropped** the guide's proposed
+  `sale_items(sale_id, medicine_id)` composite — grepped every real `sale_items` query and
+  none filter both columns together (always one or the other), so the existing single-
+  column indexes already cover it; the composite would've been pure write-overhead.
+  **Needs Suraj to run `npx supabase db push`** — per standing rule, auto-mode doesn't push
+  migrations itself.
+- **`gross-profit/client.tsx`**: `profitRows`/`breakdownRows` (the two sortable tables) were
+  re-sorting on every render, including unrelated ones (e.g. every keystroke in the custom
+  date-range inputs). Wrapped both in `useMemo` keyed on the actual sort inputs. Low impact
+  at current data volumes, but free and mechanical.
+- **`lib/invoice-pdf.ts`**: `jspdf`/`html2canvas-pro` were statically imported at module
+  top-level. This module is pulled in by `invoice-share-dialog.tsx`, which
+  `customers/[id]/page.tsx` renders per-bill (unconditional whenever a customer has any
+  bills — the normal case) — so both libraries were shipping in that page's JS on every
+  visit, even though "Share as PDF" is a rare action relative to just viewing a customer.
+  Switched to a `Promise.all([import("jspdf"), import("html2canvas-pro")])` inside
+  `generateInvoicePdfBlob()` itself, matching the same lazy-import convention already used
+  for `xlsx`/`papaparse`. **Note**: this file had more on-disk content than earlier reads in
+  this same session showed (a JPEG-conversion pass, part of an in-flight "Share as PDF on
+  WhatsApp" feature already uncommitted before this session started, unrelated to perf work)
+  — re-read the full file immediately before editing to avoid clobbering it; only the two
+  import lines and the top of `generateInvoicePdfBlob` were touched.
+- Considered and skipped: dynamic-importing `ImportMedicinesDialog` itself (Inventory page)
+  — its actually-heavy dependencies (`xlsx`/`papaparse`) are already lazy internally, and
+  the dialog's own UI code is comparatively light, so wrapping the whole dialog in
+  `next/dynamic` (which would also need a client-wrapper boundary, since `inventory/
+  page.tsx` is a server component) wasn't judged worth the churn for the payoff.
+- Verified live: signup → Gross Profit (interacted with both sort-field dropdowns and the
+  direction toggle, no crash) → Customers (created a real customer, opened their detail
+  page — exercises the `invoice-pdf.ts` import chain even without generating a PDF) →
+  zero console errors throughout. Throwaway stores cleaned up after (cascade-deleted
+  correctly including the test customer row).
 
 ## Full Project Structure
 Tracked files only (`git ls-files`), excluding `node_modules/`, `public/`,
@@ -1749,7 +2002,10 @@ Root
     │   │   sales-trend-chart.tsx, searchable-medicine-select.tsx (generic search+scroll
     │   │   combobox for large client-loaded lists, used by purchases' medicine picker),
     │   │   sign-out-button.tsx, theme-provider.tsx, user-nav.tsx, whatsapp-share-button.tsx
-    │   │   (shared wa.me share dialog — phone + editable message, used across reports/details)
+    │   │   (shared wa.me share dialog — phone + editable message, used across reports/details),
+    │   │   invoice-share-dialog.tsx (customer bill rows: Print vs. Share-actual-PDF-on-
+    │   │   WhatsApp popup — DONE 2026-08-17, see status note; generates+uploads a PDF then
+    │   │   reuses whatsapp.ts's send mechanics, distinct from the text-only whatsapp-share-button)
     │   └── ui/                shadcn/Base UI primitives (rethemed): alert(-dialog), avatar,
     │                          badge, button, card, checkbox, dialog, dropdown-menu, input,
     │                          label, popover, select, separator, sheet, skeleton, sonner,
@@ -1771,6 +2027,9 @@ Root
     │   │                        in actions/medicines.ts)
     │   ├── whatsapp.ts           normalizeIndianPhone, buildWhatsAppShareUrl — shared by
     │   │                        whatsapp-share-button.tsx, no server/client boundary issue
+    │   ├── invoice-pdf.ts        generateInvoicePdfBlob(saleId) — client-only, snapshots the
+    │   │                        real invoice page (off-screen iframe) into a PDF via jspdf +
+    │   │                        html2canvas-pro; used only by invoice-share-dialog.tsx
     │
     ├── hooks/                   use-auto-close.ts
     └── i18n/                    config.ts, request.ts

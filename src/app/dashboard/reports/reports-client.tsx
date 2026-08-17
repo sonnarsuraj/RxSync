@@ -11,6 +11,7 @@ import {
   Table,
   TableBody,
   TableCell,
+  TableFooter,
   TableHead,
   TableHeader,
   TableRow,
@@ -88,6 +89,95 @@ function downloadRows(filename: string, headers: string[], rows: (string | numbe
   link.click();
   document.body.removeChild(link);
   URL.revokeObjectURL(url);
+}
+
+// Opening -> Receipt -> Issue -> Closing, qty + value each, plus Dump qty —
+// mirrors a real distributor's own printed "Stock & Sales Analysis" report
+// layout. Shared by the Stock Statement tab (all medicines) and the Company
+// Wise tab's drill-down (medicines scoped to one company), so both can never
+// silently drift out of sync in layout.
+function StockStatementTable({ rows, showCompany = true }: { rows: StockStatementRow[]; showCompany?: boolean }) {
+  if (rows.length === 0) {
+    return <div className="px-6 pb-6 text-sm text-muted-foreground">No stock activity for this period.</div>;
+  }
+
+  const totalOpeningQty = rows.reduce((sum, r) => sum + r.openingQty, 0);
+  const totalOpeningValue = rows.reduce((sum, r) => sum + r.openingValue, 0);
+  const totalReceiptQty = rows.reduce((sum, r) => sum + r.receiptQty, 0);
+  const totalReceiptValue = rows.reduce((sum, r) => sum + r.receiptValue, 0);
+  const totalIssueQty = rows.reduce((sum, r) => sum + r.issueQty, 0);
+  const totalIssueFreeQty = rows.reduce((sum, r) => sum + r.issueFreeQty, 0);
+  const totalIssueValue = rows.reduce((sum, r) => sum + r.issueValue, 0);
+  const totalClosingQty = rows.reduce((sum, r) => sum + r.closingQty, 0);
+  const totalClosingValue = rows.reduce((sum, r) => sum + r.closingValue, 0);
+  const totalDumpQty = rows.reduce((sum, r) => sum + r.dumpQty, 0);
+
+  return (
+    <Table>
+      <TableHeader>
+        <TableRow>
+          <TableHead rowSpan={2} className="align-bottom">Medicine</TableHead>
+          {showCompany && <TableHead rowSpan={2} className="align-bottom">Company</TableHead>}
+          <TableHead colSpan={2} className="text-center border-l border-border">Opening</TableHead>
+          <TableHead colSpan={2} className="text-center border-l border-border">Receipt</TableHead>
+          <TableHead colSpan={2} className="text-center border-l border-border">Issue</TableHead>
+          <TableHead colSpan={2} className="text-center border-l border-border">Closing</TableHead>
+          <TableHead rowSpan={2} className="text-right align-bottom border-l border-border">Dump</TableHead>
+        </TableRow>
+        <TableRow>
+          <TableHead className="text-right border-l border-border">Qty</TableHead>
+          <TableHead className="text-right">Value</TableHead>
+          <TableHead className="text-right border-l border-border">Qty</TableHead>
+          <TableHead className="text-right">Value</TableHead>
+          <TableHead className="text-right border-l border-border">Qty</TableHead>
+          <TableHead className="text-right">Value</TableHead>
+          <TableHead className="text-right border-l border-border">Qty</TableHead>
+          <TableHead className="text-right">Value</TableHead>
+        </TableRow>
+      </TableHeader>
+      <TableBody>
+        {rows.map((row) => (
+          <TableRow key={row.name}>
+            <TableCell className="font-medium">{row.name}</TableCell>
+            {showCompany && <TableCell className="text-muted-foreground">{row.company}</TableCell>}
+            <TableCell className="text-right text-muted-foreground border-l border-border">{row.openingQty}</TableCell>
+            <TableCell className="text-right text-muted-foreground">{formatCurrency(row.openingValue)}</TableCell>
+            <TableCell className="text-right text-muted-foreground border-l border-border">{row.receiptQty > 0 ? `+${row.receiptQty}` : "—"}</TableCell>
+            <TableCell className="text-right text-muted-foreground">{row.receiptValue > 0 ? formatCurrency(row.receiptValue) : "—"}</TableCell>
+            <TableCell className="text-right text-warning font-medium border-l border-border">
+              {row.issueQty > 0 ? `−${row.issueQty}` : "—"}
+              {row.issueFreeQty > 0 ? <span className="ml-1 text-xs font-normal">({row.issueFreeQty} free)</span> : null}
+            </TableCell>
+            <TableCell className="text-right">{formatCurrency(row.issueValue)}</TableCell>
+            <TableCell className="text-right font-semibold border-l border-border">{row.closingQty}</TableCell>
+            <TableCell className="text-right font-semibold">{formatCurrency(row.closingValue)}</TableCell>
+            <TableCell className="text-right border-l border-border">
+              {row.dumpQty > 0 ? <span className="text-destructive font-medium">{row.dumpQty}</span> : "—"}
+            </TableCell>
+          </TableRow>
+        ))}
+      </TableBody>
+      <TableFooter>
+        <TableRow className="font-semibold bg-muted/50 border-t-2 border-border">
+          <TableCell colSpan={showCompany ? 2 : 1} className="font-bold">Total</TableCell>
+          <TableCell className="text-right font-bold border-l border-border">{totalOpeningQty}</TableCell>
+          <TableCell className="text-right font-bold">{formatCurrency(totalOpeningValue)}</TableCell>
+          <TableCell className="text-right font-bold border-l border-border">{totalReceiptQty > 0 ? `+${totalReceiptQty}` : "—"}</TableCell>
+          <TableCell className="text-right font-bold">{totalReceiptValue > 0 ? formatCurrency(totalReceiptValue) : "—"}</TableCell>
+          <TableCell className="text-right font-bold border-l border-border">
+            {totalIssueQty > 0 ? `−${totalIssueQty}` : "—"}
+            {totalIssueFreeQty > 0 ? <span className="ml-1 text-xs font-normal">({totalIssueFreeQty} free)</span> : null}
+          </TableCell>
+          <TableCell className="text-right font-bold">{formatCurrency(totalIssueValue)}</TableCell>
+          <TableCell className="text-right font-bold border-l border-border">{totalClosingQty}</TableCell>
+          <TableCell className="text-right font-bold">{formatCurrency(totalClosingValue)}</TableCell>
+          <TableCell className="text-right font-bold border-l border-border">
+            {totalDumpQty > 0 ? <span className="text-destructive font-bold">{totalDumpQty}</span> : "—"}
+          </TableCell>
+        </TableRow>
+      </TableFooter>
+    </Table>
+  );
 }
 
 export function ReportsClient({
@@ -229,6 +319,17 @@ export function ReportsClient({
       stockStatement.forEach((row) => {
         csvContent += `"${row.name}","${row.company}","${row.openingQty}","${row.openingValue.toFixed(2)}","${row.receiptQty}","${row.receiptValue.toFixed(2)}","${row.issueQty}","${row.issueFreeQty}","${row.issueValue.toFixed(2)}","${row.closingQty}","${row.closingValue.toFixed(2)}","${row.dumpQty}"\n`;
       });
+      const tOpQty = stockStatement.reduce((sum, r) => sum + r.openingQty, 0);
+      const tOpVal = stockStatement.reduce((sum, r) => sum + r.openingValue, 0);
+      const tRecQty = stockStatement.reduce((sum, r) => sum + r.receiptQty, 0);
+      const tRecVal = stockStatement.reduce((sum, r) => sum + r.receiptValue, 0);
+      const tIssQty = stockStatement.reduce((sum, r) => sum + r.issueQty, 0);
+      const tIssFree = stockStatement.reduce((sum, r) => sum + r.issueFreeQty, 0);
+      const tIssVal = stockStatement.reduce((sum, r) => sum + r.issueValue, 0);
+      const tCloQty = stockStatement.reduce((sum, r) => sum + r.closingQty, 0);
+      const tCloVal = stockStatement.reduce((sum, r) => sum + r.closingValue, 0);
+      const tDumpQty = stockStatement.reduce((sum, r) => sum + r.dumpQty, 0);
+      csvContent += `"TOTAL","","${tOpQty}","${tOpVal.toFixed(2)}","${tRecQty}","${tRecVal.toFixed(2)}","${tIssQty}","${tIssFree}","${tIssVal.toFixed(2)}","${tCloQty}","${tCloVal.toFixed(2)}","${tDumpQty}"\n`;
     }
 
     const encodedUri = encodeURI(csvContent);
@@ -403,6 +504,25 @@ export function ReportsClient({
                     </TableRow>
                   )}
                 </TableBody>
+                {salesData.length > 0 && (
+                  <TableFooter>
+                    <TableRow className="font-semibold bg-muted/50 border-t-2 border-border">
+                      <TableCell className="font-bold">Total</TableCell>
+                      <TableCell className="text-right font-bold">{salesData.reduce((s, r) => s + (r.orderCount ?? 0), 0)}</TableCell>
+                      <TableCell className="text-right font-bold">
+                        {(() => {
+                          const totOrders = salesData.reduce((s, r) => s + (r.orderCount ?? 0), 0);
+                          const totRev = salesData.reduce((s, r) => s + r.total, 0);
+                          return totOrders > 0 ? formatCurrency(totRev / totOrders) : formatCurrency(0);
+                        })()}
+                      </TableCell>
+                      <TableCell className="text-right font-bold">{formatCurrency(salesData.reduce((s, r) => s + (r.cashTotal ?? 0), 0))}</TableCell>
+                      <TableCell className="text-right font-bold">{formatCurrency(salesData.reduce((s, r) => s + (r.upiTotal ?? 0) + (r.cardTotal ?? 0), 0))}</TableCell>
+                      <TableCell className="text-right font-bold text-warning">{formatCurrency(salesData.reduce((s, r) => s + (r.creditTotal ?? 0), 0))}</TableCell>
+                      <TableCell className="text-right font-bold">{formatCurrency(salesData.reduce((s, r) => s + r.total, 0))}</TableCell>
+                    </TableRow>
+                  </TableFooter>
+                )}
               </Table>
             </CardContent>
           </Card>
@@ -445,10 +565,11 @@ export function ReportsClient({
                     } else {
                       const comp = companyDetails.find((c) => c.company === selectedCompany);
                       if (comp) {
+                        const compStockRows = stockStatement.filter((r) => r.company === selectedCompany);
                         downloadRows(
-                          `rxsync_brand_${comp.company.replace(/\s+/g, "_")}_report.csv`,
-                          ["Product Name", "Quantity Sold", "Of Which Free", "Revenue"],
-                          comp.products.map((p) => [p.name, p.quantity, p.freeQuantity, p.revenue.toFixed(2)])
+                          `rxsync_brand_${comp.company.replace(/\s+/g, "_")}_stock_statement.csv`,
+                          ["Medicine", "Opening Qty", "Opening Value", "Receipt Qty", "Receipt Value", "Issue Qty", "Of Which Free", "Issue Value", "Closing Qty", "Closing Value", "Dump Qty"],
+                          compStockRows.map((r) => [r.name, r.openingQty, r.openingValue.toFixed(2), r.receiptQty, r.receiptValue.toFixed(2), r.issueQty, r.issueFreeQty, r.issueValue.toFixed(2), r.closingQty, r.closingValue.toFixed(2), r.dumpQty])
                         );
                       }
                     }
@@ -507,6 +628,23 @@ export function ReportsClient({
                         </TableRow>
                       )}
                     </TableBody>
+                    {companyDetails.length > 0 && (
+                      <TableFooter>
+                        <TableRow className="font-semibold bg-muted/50 border-t-2 border-border">
+                          <TableCell className="font-bold">Total</TableCell>
+                          <TableCell className="text-right font-bold">
+                            {companyDetails.reduce((s, c) => s + c.totalQuantity, 0)}
+                            {companyDetails.reduce((s, c) => s + c.totalFreeQuantity, 0) > 0 ? (
+                              <span className="ml-1 text-xs text-warning font-normal">
+                                (+{companyDetails.reduce((s, c) => s + c.totalFreeQuantity, 0)} free)
+                              </span>
+                            ) : null}
+                          </TableCell>
+                          <TableCell className="text-right font-bold">{formatCurrency(companyDetails.reduce((s, c) => s + c.totalRevenue, 0))}</TableCell>
+                          <TableCell />
+                        </TableRow>
+                      </TableFooter>
+                    )}
                   </Table>
                 </div>
               ) : (
@@ -519,7 +657,7 @@ export function ReportsClient({
                         <div>
                           <h3 className="font-semibold text-lg">{activeComp.company}</h3>
                           <p className="text-xs text-muted-foreground">
-                            Performance breakdown for products under this brand
+                            Opening, Receipt, Issue and Closing stock — quantity and value — for every product under this brand, plus stock written off (Dump).
                           </p>
                         </div>
                         <div className="flex items-center gap-6">
@@ -542,29 +680,7 @@ export function ReportsClient({
                         </div>
                       </div>
 
-                      <Table>
-                        <TableHeader>
-                          <TableRow>
-                            <TableHead>Product Name</TableHead>
-                            <TableHead className="text-right">Quantity Sold</TableHead>
-                            <TableHead className="text-right">Total Revenue</TableHead>
-                          </TableRow>
-                        </TableHeader>
-                        <TableBody>
-                          {activeComp.products.map((p) => (
-                            <TableRow key={p.name}>
-                              <TableCell className="font-medium">{p.name}</TableCell>
-                              <TableCell className="text-right">
-                                {p.quantity}
-                                {p.freeQuantity > 0 ? <span className="ml-1 text-xs text-warning">(+{p.freeQuantity} free)</span> : null}
-                              </TableCell>
-                              <TableCell className="text-right font-semibold">
-                                {formatCurrency(p.revenue)}
-                              </TableCell>
-                            </TableRow>
-                          ))}
-                        </TableBody>
-                      </Table>
+                      <StockStatementTable rows={stockStatement.filter((r) => r.company === activeComp.company)} showCompany={false} />
                     </div>
                   );
                 })()
@@ -620,6 +736,15 @@ export function ReportsClient({
                     </TableRow>
                   )}
                 </TableBody>
+                {(invoices ?? []).length > 0 && (
+                  <TableFooter>
+                    <TableRow className="font-semibold bg-muted/50 border-t-2 border-border">
+                      <TableCell colSpan={4} className="font-bold">Total</TableCell>
+                      <TableCell className="text-right font-bold">{formatCurrency((invoices ?? []).reduce((s, r) => s + r.total, 0))}</TableCell>
+                      <TableCell />
+                    </TableRow>
+                  </TableFooter>
+                )}
               </Table>
             </CardContent>
           </Card>
@@ -682,6 +807,13 @@ export function ReportsClient({
                         </TableRow>
                       ))}
                     </TableBody>
+                    <TableFooter>
+                      <TableRow className="font-semibold bg-muted/50 border-t-2 border-border">
+                        <TableCell className="font-bold">Total</TableCell>
+                        <TableCell className="text-right font-bold">{stockistBreakdown.reduce((s, r) => s + r.count, 0)}</TableCell>
+                        <TableCell className="text-right font-bold">{formatCurrency(stockistBreakdown.reduce((s, r) => s + r.total, 0))}</TableCell>
+                      </TableRow>
+                    </TableFooter>
                   </Table>
                 ) : (
                   <div className="px-6 pb-6 text-sm text-muted-foreground">No purchases for this period.</div>
@@ -707,6 +839,20 @@ export function ReportsClient({
                       </TableRow>
                     ))}
                   </TableBody>
+                  <TableFooter>
+                    <TableRow className="font-semibold bg-muted/50 border-t-2 border-border">
+                      <TableCell className="font-bold">Total</TableCell>
+                      <TableCell className="text-right font-bold">
+                        {breakdownRows.reduce((s, r) => s + r.quantity, 0)}
+                        {breakdownRows.reduce((s, r) => s + r.freeQuantity, 0) > 0 ? (
+                          <span className="ml-1 text-xs text-warning font-normal">
+                            (+{breakdownRows.reduce((s, r) => s + r.freeQuantity, 0)} free)
+                          </span>
+                        ) : null}
+                      </TableCell>
+                      <TableCell className="text-right font-bold">{formatCurrency(breakdownRows.reduce((s, r) => s + r.revenue, 0))}</TableCell>
+                    </TableRow>
+                  </TableFooter>
                 </Table>
               ) : (
                 <div className="px-6 pb-6 text-sm text-muted-foreground">No sales data for this period.</div>
@@ -775,6 +921,13 @@ export function ReportsClient({
                       </TableRow>
                     ))}
                   </TableBody>
+                  <TableFooter>
+                    <TableRow className="font-semibold bg-muted/50 border-t-2 border-border">
+                      <TableCell colSpan={4} className="font-bold">Total</TableCell>
+                      <TableCell className="text-right font-bold">{formatCurrency(returnRows.reduce((s, r) => s + r.amount, 0))}</TableCell>
+                      <TableCell />
+                    </TableRow>
+                  </TableFooter>
                 </Table>
               ) : (
                 <div className="px-6 pb-6 text-sm text-muted-foreground">No returns recorded for this period.</div>
@@ -814,6 +967,17 @@ export function ReportsClient({
                       </TableRow>
                     ))}
                   </TableBody>
+                  <TableFooter>
+                    <TableRow className="font-semibold bg-muted/50 border-t-2 border-border">
+                      <TableCell colSpan={4} className="font-bold">Net Change</TableCell>
+                      <TableCell className={cn("text-right font-bold", stockIssues.reduce((s, r) => s + r.quantityDelta, 0) > 0 ? "text-success" : "text-destructive")}>
+                        {(() => {
+                          const tot = stockIssues.reduce((s, r) => s + r.quantityDelta, 0);
+                          return (tot > 0 ? "+" : "") + tot;
+                        })()}
+                      </TableCell>
+                    </TableRow>
+                  </TableFooter>
                 </Table>
               ) : (
                 <div className="px-6 pb-6 text-sm text-muted-foreground">No stock adjustments for this period.</div>
@@ -840,55 +1004,7 @@ export function ReportsClient({
               </Button>
             </CardHeader>
             <CardContent className="px-0">
-              {stockStatement.length > 0 ? (
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead rowSpan={2} className="align-bottom">Medicine</TableHead>
-                      <TableHead rowSpan={2} className="align-bottom">Company</TableHead>
-                      <TableHead colSpan={2} className="text-center border-l border-border">Opening</TableHead>
-                      <TableHead colSpan={2} className="text-center border-l border-border">Receipt</TableHead>
-                      <TableHead colSpan={2} className="text-center border-l border-border">Issue</TableHead>
-                      <TableHead colSpan={2} className="text-center border-l border-border">Closing</TableHead>
-                      <TableHead rowSpan={2} className="text-right align-bottom border-l border-border">Dump</TableHead>
-                    </TableRow>
-                    <TableRow>
-                      <TableHead className="text-right border-l border-border">Qty</TableHead>
-                      <TableHead className="text-right">Value</TableHead>
-                      <TableHead className="text-right border-l border-border">Qty</TableHead>
-                      <TableHead className="text-right">Value</TableHead>
-                      <TableHead className="text-right border-l border-border">Qty</TableHead>
-                      <TableHead className="text-right">Value</TableHead>
-                      <TableHead className="text-right border-l border-border">Qty</TableHead>
-                      <TableHead className="text-right">Value</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {stockStatement.map((row) => (
-                      <TableRow key={row.name}>
-                        <TableCell className="font-medium">{row.name}</TableCell>
-                        <TableCell className="text-muted-foreground">{row.company}</TableCell>
-                        <TableCell className="text-right text-muted-foreground border-l border-border">{row.openingQty}</TableCell>
-                        <TableCell className="text-right text-muted-foreground">{formatCurrency(row.openingValue)}</TableCell>
-                        <TableCell className="text-right text-muted-foreground border-l border-border">{row.receiptQty > 0 ? `+${row.receiptQty}` : "—"}</TableCell>
-                        <TableCell className="text-right text-muted-foreground">{row.receiptValue > 0 ? formatCurrency(row.receiptValue) : "—"}</TableCell>
-                        <TableCell className="text-right text-warning font-medium border-l border-border">
-                          {row.issueQty > 0 ? `−${row.issueQty}` : "—"}
-                          {row.issueFreeQty > 0 ? <span className="ml-1 text-xs font-normal">({row.issueFreeQty} free)</span> : null}
-                        </TableCell>
-                        <TableCell className="text-right">{formatCurrency(row.issueValue)}</TableCell>
-                        <TableCell className="text-right font-semibold border-l border-border">{row.closingQty}</TableCell>
-                        <TableCell className="text-right font-semibold">{formatCurrency(row.closingValue)}</TableCell>
-                        <TableCell className="text-right border-l border-border">
-                          {row.dumpQty > 0 ? <span className="text-destructive font-medium">{row.dumpQty}</span> : "—"}
-                        </TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              ) : (
-                <div className="px-6 pb-6 text-sm text-muted-foreground">No stock activity for this period.</div>
-              )}
+              <StockStatementTable rows={stockStatement} />
             </CardContent>
           </Card>
         </TabsContent>

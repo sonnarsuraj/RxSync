@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -176,6 +176,17 @@ export function LedgerClient({
                       </TableRow>
                     ))}
                   </TableBody>
+                  <TableFooter>
+                    <TableRow className="font-semibold bg-muted/50 border-t-2 border-border">
+                      <TableCell colSpan={4} className="font-bold">Net Total</TableCell>
+                      <TableCell className={cn("text-right font-bold", ledgerRows.reduce((s, r) => s + r.amount, 0) > 0 ? "text-warning" : "text-success")}>
+                        {(() => {
+                          const tot = ledgerRows.reduce((s, r) => s + r.amount, 0);
+                          return `${tot > 0 ? "+" : "−"}${formatCurrency(Math.abs(tot))}`;
+                        })()}
+                      </TableCell>
+                    </TableRow>
+                  </TableFooter>
                 </Table>
               ) : (
                 <div className="px-6 pb-6 text-sm text-muted-foreground">No ledger activity for this period.</div>
@@ -221,6 +232,14 @@ export function LedgerClient({
                       </TableRow>
                     ))}
                   </TableBody>
+                  <TableFooter>
+                    <TableRow className="font-semibold bg-muted/50 border-t-2 border-border">
+                      <TableCell colSpan={3} className="font-bold">Total Payments</TableCell>
+                      <TableCell className="text-right font-bold">
+                        {formatCurrency(paymentRows.reduce((s, r) => s + Math.abs(r.amount), 0))}
+                      </TableCell>
+                    </TableRow>
+                  </TableFooter>
                 </Table>
               ) : (
                 <div className="px-6 pb-6 text-sm text-muted-foreground">No payments recorded for this period.</div>

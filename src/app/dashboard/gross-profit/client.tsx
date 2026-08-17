@@ -1,11 +1,11 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -78,32 +78,40 @@ export function GrossProfitClient({
   const [showCustomDates, setShowCustomDates] = useState(Boolean(fromParam && toParam));
 
   const profitRowsRaw = profitView === "daily" ? grossProfit.daily : profitView === "monthly" ? grossProfit.monthly : grossProfit.yearly;
-  const profitRowsWithMargin = profitRowsRaw.map((row) => ({
-    ...row,
-    margin: row.revenue > 0 ? (row.profit / row.revenue) * 100 : 0,
-  }));
-  // Base comparator is always ascending (oldest/smallest first); the direction
-  // multiplier flips it for "desc" — so "desc" consistently means "biggest or
-  // newest first" across every field, including period.
-  const profitSortMultiplier = profitSortDir === "asc" ? 1 : -1;
-  const profitRows = [...profitRowsWithMargin].sort((a, b) => {
-    const base =
-      profitSortField === "period"
-        ? a.period < b.period ? -1 : a.period > b.period ? 1 : 0
-        : a[profitSortField] - b[profitSortField];
-    return base * profitSortMultiplier;
-  });
+  // Re-sorting on every render (including unrelated ones, like a keystroke in
+  // the custom-date inputs below) is wasted work once these arrays cover a
+  // full year/all-time range — memoized so it only reruns when the inputs
+  // that actually affect the result change.
+  const profitRows = useMemo(() => {
+    const profitRowsWithMargin = profitRowsRaw.map((row) => ({
+      ...row,
+      margin: row.revenue > 0 ? (row.profit / row.revenue) * 100 : 0,
+    }));
+    // Base comparator is always ascending (oldest/smallest first); the
+    // direction multiplier flips it for "desc" — so "desc" consistently
+    // means "biggest or newest first" across every field, including period.
+    const profitSortMultiplier = profitSortDir === "asc" ? 1 : -1;
+    return profitRowsWithMargin.sort((a, b) => {
+      const base =
+        profitSortField === "period"
+          ? a.period < b.period ? -1 : a.period > b.period ? 1 : 0
+          : a[profitSortField] - b[profitSortField];
+      return base * profitSortMultiplier;
+    });
+  }, [profitRowsRaw, profitSortField, profitSortDir]);
 
   const breakdownRowsRaw =
     breakdownView === "product" ? productBreakdown : breakdownView === "company" ? companyBreakdown : areaBreakdown;
-  const breakdownSortMultiplier = breakdownSortDir === "asc" ? 1 : -1;
-  const breakdownRows = [...breakdownRowsRaw].sort((a, b) => {
-    const base =
-      breakdownSortField === "name"
-        ? a.name < b.name ? -1 : a.name > b.name ? 1 : 0
-        : a[breakdownSortField] - b[breakdownSortField];
-    return base * breakdownSortMultiplier;
-  });
+  const breakdownRows = useMemo(() => {
+    const breakdownSortMultiplier = breakdownSortDir === "asc" ? 1 : -1;
+    return [...breakdownRowsRaw].sort((a, b) => {
+      const base =
+        breakdownSortField === "name"
+          ? a.name < b.name ? -1 : a.name > b.name ? 1 : 0
+          : a[breakdownSortField] - b[breakdownSortField];
+      return base * breakdownSortMultiplier;
+    });
+  }, [breakdownRowsRaw, breakdownSortField, breakdownSortDir]);
 
   const handleRangeChange = (val: string | null) => {
     if (!val) return;
@@ -288,6 +296,29 @@ export function GrossProfitClient({
                   );
                 })}
               </TableBody>
+              <TableFooter>
+                <TableRow className="font-semibold bg-muted/50 border-t-2 border-border">
+                  <TableCell className="font-bold">Total</TableCell>
+                  <TableCell className="text-right font-bold">{formatCurrency(profitRows.reduce((s, r) => s + r.revenue, 0))}</TableCell>
+                  <TableCell className="text-right font-bold text-muted-foreground">{formatCurrency(profitRows.reduce((s, r) => s + r.cost, 0))}</TableCell>
+                  <TableCell className={cn("text-right font-bold text-base", profitRows.reduce((s, r) => s + r.profit, 0) < 0 ? "text-destructive" : "text-success")}>
+                    {formatCurrency(profitRows.reduce((s, r) => s + r.profit, 0))}
+                  </TableCell>
+                  <TableCell className="text-right font-bold">
+                    {(() => {
+                      const totRev = profitRows.reduce((s, r) => s + r.revenue, 0);
+                      const totProf = profitRows.reduce((s, r) => s + r.profit, 0);
+                      const m = totRev > 0 ? (totProf / totRev) * 100 : 0;
+                      return (
+                        <Badge variant={m >= 0 ? "success" : "destructive"}>
+                          {m.toFixed(1)}%
+                        </Badge>
+                      );
+                    })()}
+                  </TableCell>
+                  <TableCell />
+                </TableRow>
+              </TableFooter>
             </Table>
           ) : (
             <div className="px-6 pb-6 text-sm text-muted-foreground">No sales data for this period.</div>
@@ -351,6 +382,20 @@ export function GrossProfitClient({
                   </TableRow>
                 ))}
               </TableBody>
+              <TableFooter>
+                <TableRow className="font-semibold bg-muted/50 border-t-2 border-border">
+                  <TableCell className="font-bold">Total</TableCell>
+                  <TableCell className="text-right font-bold">
+                    {breakdownRows.reduce((s, r) => s + r.quantity, 0)}
+                    {breakdownRows.reduce((s, r) => s + r.freeQuantity, 0) > 0 ? (
+                      <span className="ml-1 text-xs text-warning font-normal">
+                        (+{breakdownRows.reduce((s, r) => s + r.freeQuantity, 0)} free)
+                      </span>
+                    ) : null}
+                  </TableCell>
+                  <TableCell className="text-right font-bold">{formatCurrency(breakdownRows.reduce((s, r) => s + r.revenue, 0))}</TableCell>
+                </TableRow>
+              </TableFooter>
             </Table>
           ) : (
             <div className="px-6 pb-6 text-sm text-muted-foreground">No sales data for this period.</div>
@@ -491,6 +536,24 @@ export function GrossProfitClient({
                       </TableRow>
                     )}
                   </TableBody>
+                  <TableFooter>
+                    <TableRow className="font-semibold bg-muted/50 border-t-2 border-border text-xs">
+                      <TableCell colSpan={3} className="font-bold">Total</TableCell>
+                      <TableCell className="text-right font-bold">
+                        {selectedPeriodRow.items.reduce((s, i) => s + i.quantity, 0)}
+                        {selectedPeriodRow.items.reduce((s, i) => s + i.freeQuantity, 0) > 0 ? (
+                          <span className="ml-1 text-warning">
+                            +{selectedPeriodRow.items.reduce((s, i) => s + i.freeQuantity, 0)} free
+                          </span>
+                        ) : null}
+                      </TableCell>
+                      <TableCell className="text-right font-bold">{formatCurrency(selectedPeriodRow.items.reduce((s, i) => s + i.revenue, 0))}</TableCell>
+                      <TableCell className="text-right font-bold text-muted-foreground">{formatCurrency(selectedPeriodRow.items.reduce((s, i) => s + i.cost, 0))}</TableCell>
+                      <TableCell className={cn("text-right font-bold", selectedPeriodRow.items.reduce((s, i) => s + i.profit, 0) < 0 ? "text-destructive" : "text-success")}>
+                        {formatCurrency(selectedPeriodRow.items.reduce((s, i) => s + i.profit, 0))}
+                      </TableCell>
+                    </TableRow>
+                  </TableFooter>
                 </Table>
               </div>
             </div>

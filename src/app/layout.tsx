@@ -30,7 +30,7 @@ export default async function RootLayout({
       suppressHydrationWarning
       className={`h-full font-sans ${bricolage.variable}`}
     >
-      <body className="min-h-full flex flex-col">
+      <body className="min-h-full flex flex-col" suppressHydrationWarning>
         <ThemeProvider>
           <NextIntlClientProvider>
             {children}
