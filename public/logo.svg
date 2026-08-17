@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 140" width="100%" height="100%">
+  <!-- Official RxSync Brand Logo: Wordmark 5 Forest & Lime Fresh -->
+  <text x="20" y="80" font-family="system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-weight="900" font-size="76" fill="#14532d" letter-spacing="-2">Rx<tspan fill="#84cc16">Sync</tspan></text>
+  <!-- Subtext Tagline -->
+  <text x="22" y="112" font-family="system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-weight="700" font-size="15" fill="#64748b" letter-spacing="4">SMART STORE ANALYTICS</text>
+</svg>

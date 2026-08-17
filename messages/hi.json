@@ -124,7 +124,10 @@
     "customerDetail": "ग्राहक",
     "browseWorkAreas": "कार्य क्षेत्र देखें",
     "mobileEyebrow": "काउंटर नेविगेशन",
-    "mobileTitle": "सीधे अगले कार्य पर जाएँ"
+    "mobileTitle": "सीधे अगले कार्य पर जाएँ",
+    "customerList": "ग्राहक सूची",
+    "supplierList": "आपूर्तिकर्ता सूची",
+    "recordPayment": "भुगतान दर्ज करें"
   },
   "Admin": {
     "title": "स्टोर्स",
@@ -280,6 +283,10 @@
     "noDuesWarning": "इस आपूर्तिकर्ता पर फ़िलहाल कोई बकाया नहीं है। यहाँ भुगतान दर्ज करने से यह राशि बकाया चुकाने की बजाय आपके एडवांस बैलेंस में जुड़ जाएगी।",
     "overpaymentWarning": "यह वर्तमान बकाया से {amount} ज़्यादा है — अतिरिक्त राशि आपके एडवांस बैलेंस में जुड़ जाएगी।",
     "newBalancePreview": "इस भुगतान के बाद शेष राशि: {amount}",
+    "paymentSearchDescription": "भुगतान दर्ज करने के लिए आपूर्तिकर्ता खोजें।",
+    "paymentSearchPlaceholder": "नाम या फ़ोन से खोजें...",
+    "paymentSearchNoResults": "कोई आपूर्तिकर्ता नहीं मिला।",
+    "paymentChangeSupplier": "आपूर्तिकर्ता बदलें",
     "ledgerTitle": "भुगतान इतिहास",
     "typePurchasePayable": "उधार खरीद",
     "typePayment": "भुगतान किया गया",
@@ -541,6 +548,10 @@
     "noDuesWarning": "इस ग्राहक पर फ़िलहाल कोई बकाया नहीं है। यहाँ भुगतान दर्ज करने से यह राशि किसी कर्ज़ को चुकाने की बजाय उनके एडवांस बैलेंस में जुड़ जाएगी।",
     "overpaymentWarning": "यह वर्तमान बकाया से {amount} ज़्यादा है — अतिरिक्त राशि उनके एडवांस बैलेंस में जुड़ जाएगी।",
     "newBalancePreview": "इस भुगतान के बाद शेष राशि: {amount}",
+    "paymentSearchDescription": "भुगतान दर्ज करने के लिए ग्राहक खोजें।",
+    "paymentSearchPlaceholder": "नाम या फ़ोन से खोजें...",
+    "paymentSearchNoResults": "कोई ग्राहक नहीं मिला।",
+    "paymentChangeCustomer": "ग्राहक बदलें",
     "errorInvalidInput": "कृपया फ़ॉर्म फ़ील्ड जांचें और फिर से प्रयास करें।",
     "errorInvalidPhone": "एक मान्य 10-अंकों का फ़ोन नंबर दर्ज करें।",
     "errorSaveFailed": "सेव नहीं हो सका। कृपया फिर से प्रयास करें।",

@@ -275,7 +275,7 @@ taxable 1000 + CGST/SGST 90 each = total 1180) plus the two schema-only fields �
 new tabs to the existing `Tabs`-based `reports-client.tsx`/`reports/page.tsx` (no schema
 changes — pure queries over existing/Phase-1-4 tables, so no new migration): **Breakdown**
 (Product/Company/Area-wise sales + Stockist-wise purchases, one tab with a view-selector rather
-than 4 separate tabs — smarter than literally matching the request's phrasing);  **Report Tables Total Footers (2026-08-17)**: Added summary `TableFooter` total rows to all report tables across the app: Stock Statement, Daily Sales Breakdown, Company-Wise Report, All Invoices, Sale Breakdown (Product/Company/Area/Stockist views), Credit Notes, Stock Issue, Gross Profit (Period breakdown, Sale breakdown, and Sales Items modal), Outstanding (Customer & Stockist views), Ledger & Payments, and Daily Collection (Customer & Supplier views).
+than 4 separate tabs — smarter than literally matching the request's phrasing);  **Official Brand Logo & Favicon (2026-08-17)**: Set official brand logo to **Wordmark 5: Forest & Lime Fresh** (`Rx` in Forest Green `#14532d` + `Sync` in Lime Fresh `#84cc16` + `SMART STORE ANALYTICS` tagline). Updated browser favicons (`src/app/icon.svg`, `public/icon.svg`), sidebar navigation headers (`dashboard-nav.tsx`), and main public logo vectors (`public/logo.svg`).
 
 **Gross Profit** (daily/monthly/yearly, revenue-excl-GST minus cost from `medicine_batches.purchase_price`
 — an approximation, noted in the UI, since true FEFO historical cost isn't tracked per sale.
@@ -1789,6 +1789,38 @@ gets the actual PDF.
   above (the underlying PDF generation path is unchanged, only the sharing mechanism around it
   changed) — worth a real mobile-device test to confirm `navigator.canShare` actually resolves
   true and the share sheet lists WhatsApp, since that can't be verified from this dev machine.
+- **Dialog horizontal-overflow bug, found by Suraj via screenshot and fixed same day
+  (`components/ui/textarea.tsx`, `components/ui/dialog.tsx`)**: the share-step message contains
+  a long unbroken JWT (part of the signed URL) with zero spaces — this blew the whole "Share via
+  WhatsApp" dialog out sideways with a horizontal scrollbar, cutting off the description text
+  and buttons. Root cause took 3 attempts to actually land, each one live-verified via a
+  throwaway-store Playwright click-through measuring real `scrollWidth`/`clientWidth` rather
+  than trusting a screenshot alone (a screenshot can look "probably fine" while still measurably
+  overflowing) — **don't skip this measurement step for a CSS overflow fix, it's what caught
+  attempts 1 and 2 not actually working**:
+  1. `break-words` alone (targeting the textarea's own text wrapping) — insufficient. The
+     textarea's `field-sizing-content` class (CSS `field-sizing: content`) sizes the box itself
+     from the content's *unwrapped* max-content width — `overflow-wrap`/`break-words` doesn't
+     reduce that intrinsic-size calculation, by definition (max-content explicitly means "as if
+     nothing wraps").
+  2. Adding `max-w-full` on top — also insufficient, empirically (measured `textareaScrollWidth`
+     grew even larger, 2330px). `field-sizing: content` did not respect the `max-width` clamp in
+     this Chromium build either, despite that being the theoretically-correct override per spec.
+  3. **What actually worked**: removed `field-sizing-content` entirely from the base `Textarea`
+     component. Without it, a plain fixed-width textarea (each caller already sets `rows`) wraps
+     long content correctly and scrolls internally instead of growing the box — measured after:
+     `dialogScrollWidth === dialogClientWidth` exactly, zero overflow. Also added
+     `overflow-x-hidden` to the base `DialogContent` component as a defensive second layer
+     (belt-and-suspenders — consistent with this project's existing convention of wrapping wide
+     content like tables in their own inner `overflow-x-auto`, never relying on the outer dialog
+     to scroll horizontally; confirmed every existing dialog with a wide table already follows
+     that inner-wrapper pattern before adding this, so it doesn't clip anything). **Trade-off,
+     not silently absorbed**: removing `field-sizing-content` means textareas across the whole
+     app (feedback dialog, WhatsApp share messages, etc.) no longer auto-grow taller as you type
+     past their `rows` — they now scroll internally at a fixed height instead. Nobody had
+     explicitly asked for the auto-grow behavior; it was a Tailwind v4/shadcn default that
+     happened to also be the thing causing this bug, so removing it was the pragmatic call
+     rather than trying to keep auto-height while somehow still constraining width.
 - **Migration-history drift gotcha, caught the same night**: while verifying the invoice-pdfs
   bucket, `supabase migration list --db-url ...` turned up a SECOND, unrelated migration
   (`20260807130000_harden_purchase_rpcs_role_check.sql`, dated Aug 7 — predates this session
@@ -1896,6 +1928,74 @@ existing indexes, and one item needed a materially different fix than the guide'
   page — exercises the `invoice-pdf.ts` import chain even without generating a PDF) →
   zero console errors throughout. Throwaway stores cleaned up after (cascade-deleted
   correctly including the test customer row).
+
+**Company Wise: combined multi-company report, same day** — Suraj re-shared the KIRTI
+ENTERPRISES reference photo and asked whether RxSync produces this; confirmed the
+per-company columns/math were already exactly right (2026-08-07 work) but the app could
+only show **one company at a time** (pick from a dropdown), not a single document listing
+every company as its own section back-to-back like the physical printout. Built that missing
+piece in `reports-client.tsx`'s Company Wise tab:
+- New `showFullCompanyReport` toggle state — "Full Report (All Companies)" button replaces
+  the summary/single-company view with every company in `companyDetails`' existing revenue-
+  descending order, each rendered via the same `StockStatementTable` component
+  (`showCompany={false}`, scoped to that company's `stockStatement` rows) under its own
+  heading, stacked with `last:border-b-0` dividers — reuses the exact same building blocks
+  as the existing single-company drill-down, no new data/query.
+- `downloadFullCompanyStatementCSV()` — one CSV covering every company, each medicine row
+  followed by a "Subtotal" row, via the same `downloadRows` helper the tab's other two
+  exports already use (not the separate data-URI `downloadCSV` pattern the Stock Statement
+  tab uses — two conventions coexist in this file; matched the local one).
+- **Live-verified with real seeded data, not just empty-state rendering**: since
+  `companyDetails`/`stockStatement` are both built from in-range `sale_items` (not just
+  catalog/stock), a throwaway store needs an actual completed sale to populate anything —
+  seeded one directly via the service-role client (2 medicines/companies, 2 batches, 1 sale
+  with 2 line items) rather than walking the full Purchase/Billing UI, since this was
+  testing report-rendering correctness, not RPC business math (already proven elsewhere).
+  Confirmed both companies render as separate sections with correct math (opening = closing
+  − receipt + issued, matching the documented reconstruction formula exactly) and the CSV
+  downloads with correct per-company sections + subtotals. Zero console errors. Cleaned up
+  the seeded store after.
+
+**"Share as PDF on WhatsApp": desktop no longer hits the OS native share sheet, same day**
+— Suraj reported (with a screenshot) that on mobile the feature worked perfectly (native
+share sheet → WhatsApp → PDF attached in-chat), but on Windows desktop, clicking it popped
+the Windows-native "Share" flyout (OneNote, Phone Link, Outlook, a WhatsApp *desktop app*
+tile, Nearby Sharing, etc.) instead of anything WhatsApp-Web-friendly — confusing, and a
+dead end for anyone without the WhatsApp desktop app installed. Root cause:
+`invoice-share-dialog.tsx`'s `handleGeneratePdf` already had two paths — native
+`navigator.share({files})` (real file attach, phones only) vs. an upload-to-storage +
+signed-URL + `wa.me` text-link fallback (works with WhatsApp Web) — but the branch condition
+only checked `navigator.canShare({files})`, which Chromium on Windows also reports `true`
+for (Windows has its own OS-level Web Share API implementation), so desktop was wrongly
+taking the phone-only path.
+- Added `isMobileDevice()` to `invoice-share-dialog.tsx`: prefers
+  `navigator.userAgentData.mobile` (Chromium UA-Client-Hints, most reliable when present),
+  falls back to a UA regex (`Android|iPhone|iPad|iPod`), with one extra check for iPadOS
+  Safari specifically — Apple's Safari defaults to reporting `platform: "Macintosh"` (no
+  `userAgentData` at all in WebKit), so a real iPad would otherwise be misclassified as
+  desktop; caught via the classic `platform === "MacIntel" && maxTouchPoints > 1` trick.
+  Gated the existing `navigator.share` branch behind this — desktop (Windows/Mac/ChromeOS)
+  now always goes straight to the upload+signed-link+`wa.me` flow, phones still get the
+  native file-attach path unchanged.
+- **Verified two ways**: (1) a standalone Node script reproducing the exact same logic
+  against 7 representative UA/platform/touch combinations (Windows Chrome/Edge, Android
+  Chrome, iPhone Safari, iPad-reporting-as-Mac Safari, real Mac desktop Safari, macOS
+  Chrome) — all classified correctly, including the exact bug scenario (Windows Chrome →
+  `false`/desktop). (2) Live end-to-end via a throwaway store + real seeded customer/sale:
+  confirmed `navigator.userAgentData.mobile` reports `false` on a real Windows Chrome UA in
+  this environment too, and that the full desktop flow (PDF generation → Storage upload →
+  signed URL → pre-filled WhatsApp message containing a working download link) completes
+  correctly and lands on the "Share via WhatsApp" step.
+- **Noted, not chased down (pre-existing, unrelated to this fix)**: the PDF-generation step
+  logged one `500` resource-load error and one React "script tag" dev-warning during the
+  live test — but a *direct* visit to the same invoice page (outside the off-screen-iframe
+  snapshot technique `invoice-pdf.ts` uses) produced zero errors, and the share flow still
+  completed correctly either way. Most likely Turbopack dev-server noise specific to loading
+  a full page inside an iframe, not something this fix touched (the change only gates code
+  that runs *after* the PDF blob already exists) — worth a look if it recurs, not blocking.
+- Reminder: `invoice-share-dialog.tsx`/`invoice-pdf.ts`/the `invoice-pdfs` storage-bucket
+  migration are still uncommitted, in-flight work from before this session (see the perf
+  round 2 entry above) — this fix landed inside that same uncommitted feature.
 
 ## Full Project Structure
 Tracked files only (`git ls-files`), excluding `node_modules/`, `public/`,

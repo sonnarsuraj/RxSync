@@ -15,6 +15,13 @@ const bricolage = Bricolage_Grotesque({
 export const metadata: Metadata = {
   title: "RxSync — Pharmacy Management",
   description: "Inventory, billing, and store management for pharmacies.",
+  icons: {
+    icon: [
+      { url: "/icon.svg", type: "image/svg+xml" },
+      { url: "/favicon.ico" },
+    ],
+    apple: "/icon.svg",
+  },
 };
 
 export default async function RootLayout({

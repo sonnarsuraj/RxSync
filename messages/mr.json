@@ -124,7 +124,10 @@
     "customerDetail": "ग्राहक",
     "browseWorkAreas": "कार्यक्षेत्रे पहा",
     "mobileEyebrow": "काउंटर नेव्हिगेशन",
-    "mobileTitle": "थेट पुढील कामावर जा"
+    "mobileTitle": "थेट पुढील कामावर जा",
+    "customerList": "ग्राहक यादी",
+    "supplierList": "पुरवठादार यादी",
+    "recordPayment": "पेमेंट नोंदवा"
   },
   "Admin": {
     "title": "स्टोअर्स",
@@ -280,6 +283,10 @@
     "noDuesWarning": "या पुरवठादाराकडे सध्या कोणतीही थकबाकी नाही. इथे पेमेंट नोंदवल्यास ती रक्कम थकबाकी फेडण्याऐवजी तुमच्या आगाऊ शिल्लकीत जमा होईल.",
     "overpaymentWarning": "ही रक्कम सध्याच्या थकबाकीपेक्षा {amount} जास्त आहे — अतिरिक्त रक्कम तुमच्या आगाऊ शिल्लकीत जमा होईल.",
     "newBalancePreview": "या पेमेंटनंतरची शिल्लक: {amount}",
+    "paymentSearchDescription": "पेमेंट नोंदवण्यासाठी पुरवठादार शोधा.",
+    "paymentSearchPlaceholder": "नाव किंवा फोनने शोधा...",
+    "paymentSearchNoResults": "कोणताही पुरवठादार सापडला नाही.",
+    "paymentChangeSupplier": "पुरवठादार बदला",
     "ledgerTitle": "पेमेंट इतिहास",
     "typePurchasePayable": "उधार खरेदी",
     "typePayment": "पेमेंट केले",
@@ -541,6 +548,10 @@
     "noDuesWarning": "या ग्राहकाकडे सध्या कोणतीही थकबाकी नाही. इथे पेमेंट नोंदवल्यास ती रक्कम थकबाकी फेडण्याऐवजी त्यांच्या आगाऊ शिल्लकीत जमा होईल.",
     "overpaymentWarning": "ही रक्कम सध्याच्या थकबाकीपेक्षा {amount} जास्त आहे — अतिरिक्त रक्कम त्यांच्या आगाऊ शिल्लकीत जमा होईल.",
     "newBalancePreview": "या पेमेंटनंतरची शिल्लक: {amount}",
+    "paymentSearchDescription": "पेमेंट नोंदवण्यासाठी ग्राहक शोधा.",
+    "paymentSearchPlaceholder": "नाव किंवा फोनने शोधा...",
+    "paymentSearchNoResults": "कोणताही ग्राहक सापडला नाही.",
+    "paymentChangeCustomer": "ग्राहक बदला",
     "errorInvalidInput": "कृपया फॉर्म फील्ड तपासा आणि पुन्हा प्रयत्न करा.",
     "errorInvalidPhone": "वैध 10-अंकी फोन नंबर टाका.",
     "errorSaveFailed": "जतन करता आले नाही. कृपया पुन्हा प्रयत्न करा.",

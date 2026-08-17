@@ -3,6 +3,7 @@
 import { z } from "zod";
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
+import { getCurrentProfile } from "@/lib/auth/get-profile";
 import { phoneSchema, firstZodErrorCode } from "@/lib/validators";
 
 const customerSchema = z.object({
@@ -147,4 +148,34 @@ export async function recordPayment(
   revalidatePath("/dashboard/customers");
   revalidatePath(`/dashboard/customers/${customerId}`);
   return { success: true };
+}
+
+export type CustomerPaymentOption = {
+  id: number;
+  name: string;
+  phone: string | null;
+  balance: number;
+};
+
+// Feeds the nav's quick-payment search dialog. Explicit store_id filter
+// (not RLS-only) — see the equivalent gotcha already worked around in
+// customers/page.tsx: without it, an impersonating platform_admin would see
+// every store's customers mixed together.
+export async function getCustomersForPayment(): Promise<CustomerPaymentOption[]> {
+  const profile = await getCurrentProfile();
+  if (!profile?.store_id) return [];
+
+  const supabase = await createClient();
+  const { data } = await supabase
+    .from("customers")
+    .select("id, name, phone, credit_balance")
+    .eq("store_id", profile.store_id)
+    .order("name");
+
+  return (data ?? []).map((c) => ({
+    id: c.id,
+    name: c.name,
+    phone: c.phone,
+    balance: c.credit_balance,
+  }));
 }

@@ -233,10 +233,22 @@ export function ReportsClient({
   const [creditNoteView, setCreditNoteView] = useState<"sale" | "purchase">("sale");
   const [selectedCompany, setSelectedCompany] = useState<string>("all");
   const [companySearch, setCompanySearch] = useState<string>("");
+  const [showFullCompanyReport, setShowFullCompanyReport] = useState(false);
 
   const [fromDate, setFromDate] = useState(fromParam ?? "");
   const [toDate, setToDate] = useState(toParam ?? "");
   const [showCustomDates, setShowCustomDates] = useState(Boolean(fromParam && toParam));
+
+  const uniqueCompaniesFromStock = Array.from(
+    new Set(stockStatement.map((r) => r.company))
+  ).filter(Boolean).sort();
+
+  const allSelectableCompanies = Array.from(
+    new Set([
+      ...(companyDetails ?? []).map((c) => c.company),
+      ...uniqueCompaniesFromStock,
+    ])
+  ).filter(Boolean).sort();
 
   const VALID_TABS = ["sales", "invoices", "companyWise", "breakdown", "creditNotes", "stockIssue", "stockStatement", "lowStock", "expiring"];
   const tabParam = searchParams.get("tab");
@@ -339,6 +351,32 @@ export function ReportsClient({
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
+  };
+
+  // One combined export/on-screen report: every company as its own section
+  // (name + subtotal row), stacked in the same revenue-descending order as
+  // the summary table — mirrors a real distributor's printed "Stock & Sales
+  // Analysis" report, which lists every brand one after another in a single
+  // document rather than requiring the company-at-a-time drill-down above.
+  const downloadFullCompanyStatementCSV = () => {
+    const headers = ["Company", "Medicine", "Opening Qty", "Opening Value", "Receipt Qty", "Receipt Value", "Issue Qty", "Of Which Free", "Issue Value", "Closing Qty", "Closing Value", "Dump Qty"];
+    const rows: (string | number)[][] = [];
+    companyDetails.forEach((c) => {
+      const compRows = stockStatement.filter((r) => r.company === c.company);
+      if (compRows.length === 0) return;
+      compRows.forEach((r) => {
+        rows.push([c.company, r.name, r.openingQty, r.openingValue.toFixed(2), r.receiptQty, r.receiptValue.toFixed(2), r.issueQty, r.issueFreeQty, r.issueValue.toFixed(2), r.closingQty, r.closingValue.toFixed(2), r.dumpQty]);
+      });
+      rows.push([
+        c.company, "Subtotal",
+        compRows.reduce((s, r) => s + r.openingQty, 0), compRows.reduce((s, r) => s + r.openingValue, 0).toFixed(2),
+        compRows.reduce((s, r) => s + r.receiptQty, 0), compRows.reduce((s, r) => s + r.receiptValue, 0).toFixed(2),
+        compRows.reduce((s, r) => s + r.issueQty, 0), compRows.reduce((s, r) => s + r.issueFreeQty, 0), compRows.reduce((s, r) => s + r.issueValue, 0).toFixed(2),
+        compRows.reduce((s, r) => s + r.closingQty, 0), compRows.reduce((s, r) => s + r.closingValue, 0).toFixed(2),
+        compRows.reduce((s, r) => s + r.dumpQty, 0),
+      ]);
+    });
+    downloadRows(`rxsync_stock_statement_all_companies_${new Date().toISOString().slice(0, 10)}.csv`, headers, rows);
   };
 
   const breakdownRows =
@@ -530,57 +568,99 @@ export function ReportsClient({
         {/* Company / Brand Wise Report */}
         <TabsContent value="companyWise" className="mt-4 flex flex-col gap-4">
           <Card>
-            <CardHeader className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between border-b pb-4">
-              <div>
+            <CardHeader className="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between border-b pb-4">
+              <div className="shrink min-w-0">
                 <CardTitle className="text-base font-semibold">Company / Brand Wise Report</CardTitle>
                 <p className="text-xs text-muted-foreground mt-1">
                   Analyze sales performance and product metrics specifically by brand or manufacturing company.
                 </p>
               </div>
-              <div className="flex items-center gap-3 flex-wrap">
-                <Select value={selectedCompany} onValueChange={(val) => setSelectedCompany(val || "all")}>
-                  <SelectTrigger className="w-[220px] bg-background">
-                    <SelectValue placeholder="Select Brand / Company" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="all">All Brands & Companies</SelectItem>
-                    {companyDetails.map((c) => (
-                      <SelectItem key={c.company} value={c.company}>
-                        {c.company}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className="h-9 gap-2"
-                  onClick={() => {
-                    if (selectedCompany === "all") {
-                      downloadRows(
-                        `rxsync_company_wise_${new Date().toISOString().slice(0, 10)}.csv`,
-                        ["Company", "Total Quantity Sold", "Of Which Free", "Total Revenue"],
-                        companyDetails.map((c) => [c.company, c.totalQuantity, c.totalFreeQuantity, c.totalRevenue.toFixed(2)])
-                      );
-                    } else {
-                      const comp = companyDetails.find((c) => c.company === selectedCompany);
-                      if (comp) {
-                        const compStockRows = stockStatement.filter((r) => r.company === selectedCompany);
+              <div className="flex items-center gap-2 flex-wrap sm:flex-nowrap overflow-x-auto shrink-0 pb-1 sm:pb-0">
+                {!showFullCompanyReport && (
+                  <Select value={selectedCompany} onValueChange={(val) => setSelectedCompany(val || "all")}>
+                    <SelectTrigger className="w-[170px] h-9 text-xs bg-background shrink-0">
+                      <SelectValue placeholder="Select Brand" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="all">All Brands & Companies</SelectItem>
+                      {allSelectableCompanies.map((compName) => (
+                        <SelectItem key={compName} value={compName}>
+                          {compName}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                )}
+                {!showFullCompanyReport && (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="h-9 text-xs gap-1.5 shrink-0 whitespace-nowrap"
+                    onClick={() => {
+                      if (selectedCompany === "all") {
                         downloadRows(
-                          `rxsync_brand_${comp.company.replace(/\s+/g, "_")}_stock_statement.csv`,
-                          ["Medicine", "Opening Qty", "Opening Value", "Receipt Qty", "Receipt Value", "Issue Qty", "Of Which Free", "Issue Value", "Closing Qty", "Closing Value", "Dump Qty"],
-                          compStockRows.map((r) => [r.name, r.openingQty, r.openingValue.toFixed(2), r.receiptQty, r.receiptValue.toFixed(2), r.issueQty, r.issueFreeQty, r.issueValue.toFixed(2), r.closingQty, r.closingValue.toFixed(2), r.dumpQty])
+                          `rxsync_company_wise_${new Date().toISOString().slice(0, 10)}.csv`,
+                          ["Company", "Total Quantity Sold", "Of Which Free", "Total Revenue"],
+                          companyDetails.map((c) => [c.company, c.totalQuantity, c.totalFreeQuantity, c.totalRevenue.toFixed(2)])
                         );
+                      } else {
+                        const comp = companyDetails.find((c) => c.company === selectedCompany);
+                        if (comp) {
+                          const compStockRows = stockStatement.filter((r) => r.company === selectedCompany);
+                          downloadRows(
+                            `rxsync_brand_${comp.company.replace(/\s+/g, "_")}_stock_statement.csv`,
+                            ["Medicine", "Opening Qty", "Opening Value", "Receipt Qty", "Receipt Value", "Issue Qty", "Of Which Free", "Issue Value", "Closing Qty", "Closing Value", "Dump Qty"],
+                            compStockRows.map((r) => [r.name, r.openingQty, r.openingValue.toFixed(2), r.receiptQty, r.receiptValue.toFixed(2), r.issueQty, r.issueFreeQty, r.issueValue.toFixed(2), r.closingQty, r.closingValue.toFixed(2), r.dumpQty])
+                          );
+                        }
                       }
-                    }
-                  }}
+                    }}
+                  >
+                    <Download className="w-3.5 h-3.5" /> Export Report
+                  </Button>
+                )}
+                <Button
+                  variant={showFullCompanyReport ? "default" : "outline"}
+                  size="sm"
+                  className="h-9 text-xs gap-1.5 print:hidden shrink-0 whitespace-nowrap"
+                  onClick={() => setShowFullCompanyReport((v) => !v)}
                 >
-                  <Download className="w-3.5 h-3.5" /> Export Report
+                  <ClipboardList className="w-3.5 h-3.5" />
+                  {showFullCompanyReport ? "Back to Summary" : "Full Report (All Companies)"}
+                </Button>
+                <Button variant="outline" size="sm" className="h-9 text-xs gap-1.5 print:hidden shrink-0 whitespace-nowrap" onClick={downloadFullCompanyStatementCSV}>
+                  <Download className="w-3.5 h-3.5" /> Export Full Statement
                 </Button>
               </div>
             </CardHeader>
             <CardContent className="pt-4">
-              {selectedCompany === "all" ? (
+              {showFullCompanyReport ? (
+                <div className="flex flex-col gap-8">
+                  {allSelectableCompanies.map((compName) => {
+                    const compRows = stockStatement.filter((r) => r.company === compName);
+                    if (compRows.length === 0) return null;
+                    const salesComp = companyDetails?.find((c) => c.company === compName);
+                    const totalQty = salesComp ? salesComp.totalQuantity : compRows.reduce((s, r) => s + r.issueQty, 0);
+                    const totalFree = salesComp ? salesComp.totalFreeQuantity : compRows.reduce((s, r) => s + r.issueFreeQty, 0);
+                    const totalRev = salesComp ? salesComp.totalRevenue : compRows.reduce((s, r) => s + r.issueValue, 0);
+                    return (
+                      <div key={compName} className="flex flex-col gap-3 border-b pb-8 last:border-b-0 last:pb-0">
+                        <div className="flex items-center justify-between flex-wrap gap-2">
+                          <h3 className="font-semibold text-base">{compName}</h3>
+                          <span className="text-sm text-muted-foreground">
+                            {totalQty}
+                            {totalFree > 0 ? ` (+${totalFree} free)` : ""} sold · {formatCurrency(totalRev)}
+                          </span>
+                        </div>
+                        <StockStatementTable rows={compRows} showCompany={false} />
+                      </div>
+                    );
+                  })}
+                  {allSelectableCompanies.length === 0 && (
+                    <div className="text-center text-sm text-muted-foreground py-6">No company sales or stock data for this period</div>
+                  )}
+                </div>
+              ) : selectedCompany === "all" ? (
                 <div className="flex flex-col gap-4">
                   <Input
                     type="search"
@@ -649,8 +729,14 @@ export function ReportsClient({
                 </div>
               ) : (
                 (() => {
-                  const activeComp = companyDetails.find((c) => c.company === selectedCompany);
-                  if (!activeComp) return null;
+                  const salesComp = companyDetails?.find((c) => c.company === selectedCompany);
+                  const compRows = stockStatement.filter((r) => r.company === selectedCompany);
+                  const activeComp = salesComp ?? {
+                    company: selectedCompany,
+                    totalQuantity: compRows.reduce((s, r) => s + r.issueQty, 0),
+                    totalFreeQuantity: compRows.reduce((s, r) => s + r.issueFreeQty, 0),
+                    totalRevenue: compRows.reduce((s, r) => s + r.issueValue, 0),
+                  };
                   return (
                     <div className="flex flex-col gap-6">
                       <div className="flex items-center justify-between bg-muted/40 p-4 rounded-lg border flex-wrap gap-4">

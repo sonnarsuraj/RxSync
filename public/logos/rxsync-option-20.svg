@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 180" width="100%" height="100%">
+  <defs>
+    <linearGradient id="g20" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#22c55e"/>
+      <stop offset="100%" stop-color="#0a170f"/>
+    </linearGradient>
+    <filter id="s20" x="-10%" y="-10%" width="120%" height="120%">
+      <feDropShadow dx="0" dy="8" stdDeviation="12" flood-color="#0a170f" flood-opacity="0.25"/>
+    </filter>
+  </defs>
+
+  <!-- Logo Icon Container -->
+  <g filter="url(#s20)">
+    <rect x="20" y="20" width="140" height="140" rx="40" fill="url(#g20)"/>
+    <rect x="26" y="26" width="128" height="128" rx="34" fill="none" stroke="#15803d" stroke-width="4" stroke-opacity="0.3"/>
+    
+    <!-- Central Pill & Cross Symbol -->
+    <g transform="translate(90, 90) rotate(-25)">
+      <rect x="-42" y="-18" width="84" height="36" rx="18" fill="#ffffff"/>
+      <path d="M 0 -18 H 42 C 51.9 -18 60 -9.9 60 0 C 60 9.9 51.9 18 42 18 H 0 Z" fill="#15803d"/>
+      <line x1="0" y1="-18" x2="0" y2="18" stroke="#0a170f" stroke-width="4"/>
+    </g>
+  </g>
+
+  <!-- RxSync Brand Text -->
+  <g transform="translate(190, 112)">
+    <text font-family="system-ui, -apple-system, sans-serif" font-weight="900" font-size="78" fill="#1b3824" letter-spacing="-2">Rx<tspan fill="#15803d">Sync</tspan></text>
+    <text x="5" y="32" font-family="system-ui, -apple-system, sans-serif" font-weight="700" font-size="16" fill="#64748b" letter-spacing="4">SIMPLE & FAST POS</text>
+  </g>
+</svg>

@@ -124,7 +124,10 @@
     "customerDetail": "Customer",
     "browseWorkAreas": "Browse work areas",
     "mobileEyebrow": "Counter navigation",
-    "mobileTitle": "Jump straight to the next task"
+    "mobileTitle": "Jump straight to the next task",
+    "customerList": "Customer List",
+    "supplierList": "Supplier List",
+    "recordPayment": "Record Payment"
   },
   "Admin": {
     "title": "Stores",
@@ -280,6 +283,10 @@
     "noDuesWarning": "You currently have no outstanding dues with this supplier. Recording a payment here adds to your advance balance instead of settling a debt.",
     "overpaymentWarning": "This is {amount} more than what's currently due — the extra amount will be added to your advance balance.",
     "newBalancePreview": "Balance after this payment: {amount}",
+    "paymentSearchDescription": "Find the supplier to record a payment for.",
+    "paymentSearchPlaceholder": "Search by name or phone...",
+    "paymentSearchNoResults": "No suppliers found.",
+    "paymentChangeSupplier": "Change supplier",
     "ledgerTitle": "Payment history",
     "typePurchasePayable": "Purchase on credit",
     "typePayment": "Payment made",
@@ -548,6 +555,10 @@
     "noDuesWarning": "This customer currently has no outstanding dues. Recording a payment here adds to their advance balance instead of settling a debt.",
     "overpaymentWarning": "This is {amount} more than what's currently due — the extra amount will be added to their advance balance.",
     "newBalancePreview": "Balance after this payment: {amount}",
+    "paymentSearchDescription": "Find the customer to record a payment for.",
+    "paymentSearchPlaceholder": "Search by name or phone...",
+    "paymentSearchNoResults": "No customers found.",
+    "paymentChangeCustomer": "Change customer",
     "errorInvalidInput": "Please check the form fields and try again.",
     "errorInvalidPhone": "Enter a valid 10-digit phone number.",
     "errorSaveFailed": "Could not save. Please try again."

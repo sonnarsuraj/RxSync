@@ -3,6 +3,7 @@
 import { z } from "zod";
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
+import { getCurrentProfile } from "@/lib/auth/get-profile";
 import { phoneSchema, gstinSchema, firstZodErrorCode } from "@/lib/validators";
 
 const supplierSchema = z.object({
@@ -167,4 +168,34 @@ export async function recordSupplierPayment(
   revalidatePath("/dashboard/suppliers");
   revalidatePath(`/dashboard/suppliers/${supplierId}`);
   return { success: true };
+}
+
+export type SupplierPaymentOption = {
+  id: number;
+  name: string;
+  phone: string | null;
+  balance: number;
+};
+
+// Feeds the nav's quick-payment search dialog. Explicit store_id filter
+// (not RLS-only) — see the equivalent gotcha already worked around in
+// suppliers/page.tsx: without it, an impersonating platform_admin would see
+// every store's suppliers mixed together.
+export async function getSuppliersForPayment(): Promise<SupplierPaymentOption[]> {
+  const profile = await getCurrentProfile();
+  if (!profile?.store_id) return [];
+
+  const supabase = await createClient();
+  const { data } = await supabase
+    .from("suppliers")
+    .select("id, name, phone, payable_balance")
+    .eq("store_id", profile.store_id)
+    .order("name");
+
+  return (data ?? []).map((s) => ({
+    id: s.id,
+    name: s.name,
+    phone: s.phone,
+    balance: s.payable_balance,
+  }));
 }

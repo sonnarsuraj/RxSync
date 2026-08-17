@@ -17,6 +17,7 @@ import {
   LogOut,
   ChevronLeft,
   ChevronRight,
+  ChevronDown,
   TrendingUp,
   Wallet,
   BookOpen,
@@ -28,7 +29,16 @@ import {
   SheetContent,
   SheetTrigger,
 } from "@/components/ui/sheet";
+import { Collapsible, CollapsibleTrigger, CollapsiblePanel } from "@/components/ui/collapsible";
+import {
+  DropdownMenu,
+  DropdownMenuTrigger,
+  DropdownMenuContent,
+  DropdownMenuItem,
+} from "@/components/ui/dropdown-menu";
 import { signOut } from "@/lib/actions/auth";
+import { QuickRecordPaymentDialog } from "@/app/dashboard/customers/quick-record-payment-dialog";
+import { QuickRecordSupplierPaymentDialog } from "@/app/dashboard/suppliers/quick-record-supplier-payment-dialog";
 
 const links = [
   { href: "/dashboard", key: "dashboard" as const, icon: LayoutDashboard },
@@ -44,6 +54,12 @@ const links = [
   { href: "/dashboard/ledger", key: "ledger" as const, icon: BookOpen },
 ];
 
+type QuickPaymentKind = "customers" | "suppliers";
+
+type NavChild =
+  | { kind: "link"; href: string; label: string }
+  | { kind: "action"; quickPayment: QuickPaymentKind; label: string };
+
 function isLinkActive(pathname: string, href: string) {
   return href === "/dashboard" ? pathname === "/dashboard" : pathname.startsWith(href);
 }
@@ -52,25 +68,78 @@ function getInitial(name?: string) {
   return (name?.trim()?.[0] ?? "?").toUpperCase();
 }
 
+// Only Customers/Suppliers expand today — a plain function keyed on `link.key`
+// is simpler than generalizing the whole `links` array's shape for two
+// entries. Suppliers collapses back to a single plain link (no expand, no
+// payment shortcut) when the caller can't record supplier payments, mirroring
+// the same canEditInventory gate suppliers/page.tsx already enforces on its
+// own row-level "Record Payment" button — the nav shortcut must not grant a
+// capability that doesn't exist elsewhere in the app.
+function getChildrenFor(
+  key: string,
+  canRecordSupplierPayment: boolean,
+  t: ReturnType<typeof useTranslations>,
+): NavChild[] | null {
+  if (key === "customers") {
+    return [
+      { kind: "link", href: "/dashboard/customers", label: t("customerList") },
+      { kind: "action", quickPayment: "customers", label: t("recordPayment") },
+    ];
+  }
+  if (key === "suppliers") {
+    if (!canRecordSupplierPayment) return null;
+    return [
+      { kind: "link", href: "/dashboard/suppliers", label: t("supplierList") },
+      { kind: "action", quickPayment: "suppliers", label: t("recordPayment") },
+    ];
+  }
+  return null;
+}
+
 export function DashboardNav({
   storeName,
   userName,
   roleLabel,
+  canRecordSupplierPayment,
 }: {
   storeName?: string;
   userName?: string;
   roleLabel?: string;
+  canRecordSupplierPayment: boolean;
 }) {
   const t = useTranslations("Nav");
   const tCommon = useTranslations("Common");
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
   const [isCollapsed, setIsCollapsed] = useState(false);
+  const [quickPayment, setQuickPayment] = useState<QuickPaymentKind | null>(null);
+  const [expandedSections, setExpandedSections] = useState<Record<string, boolean>>(() => ({
+    customers: isLinkActive(pathname, "/dashboard/customers"),
+    suppliers: isLinkActive(pathname, "/dashboard/suppliers"),
+  }));
 
   useEffect(() => {
     const saved = localStorage.getItem("sidebar-collapsed");
     if (saved === "true") setIsCollapsed(true);
   }, []);
+
+  // Auto-open a section when navigating into it, without collapsing one the
+  // user opened manually elsewhere.
+  useEffect(() => {
+    setExpandedSections((prev) => {
+      const next = { ...prev };
+      let changed = false;
+      if (isLinkActive(pathname, "/dashboard/customers") && !prev.customers) {
+        next.customers = true;
+        changed = true;
+      }
+      if (isLinkActive(pathname, "/dashboard/suppliers") && !prev.suppliers) {
+        next.suppliers = true;
+        changed = true;
+      }
+      return changed ? next : prev;
+    });
+  }, [pathname]);
 
   function toggleCollapse() {
     const nextState = !isCollapsed;
@@ -122,6 +191,68 @@ export function DashboardNav({
               {links.slice(3).map((link) => {
                 const isActive = isLinkActive(pathname, link.href);
                 const Icon = link.icon;
+                const children = getChildrenFor(link.key, canRecordSupplierPayment, t);
+
+                if (children) {
+                  const isOpen = expandedSections[link.key] ?? false;
+                  return (
+                    <Collapsible
+                      key={link.href}
+                      open={isOpen}
+                      onOpenChange={(next) => setExpandedSections((prev) => ({ ...prev, [link.key]: next }))}
+                    >
+                      <CollapsibleTrigger
+                        render={
+                          <button
+                            type="button"
+                            className={cn(
+                              "flex w-full items-center justify-between gap-3 rounded-lg px-3 py-3 text-sm font-semibold transition-colors active:scale-95",
+                              isActive ? "bg-primary text-primary-foreground" : "text-foreground hover:bg-muted"
+                            )}
+                          />
+                        }
+                      >
+                        <span className="flex items-center gap-3">
+                          <Icon className="h-5 w-5" />
+                          {t(link.key)}
+                        </span>
+                        <ChevronDown className={cn("h-4 w-4 shrink-0 transition-transform", isOpen && "rotate-180")} />
+                      </CollapsibleTrigger>
+                      <CollapsiblePanel className="flex flex-col gap-0.5 overflow-hidden pl-8">
+                        {children.map((child) =>
+                          child.kind === "link" ? (
+                            <Link
+                              key={child.href}
+                              href={child.href}
+                              onClick={() => setOpen(false)}
+                              className={cn(
+                                "rounded-lg px-3 py-2.5 text-sm font-medium transition-colors active:scale-95",
+                                isLinkActive(pathname, child.href)
+                                  ? "text-primary"
+                                  : "text-muted-foreground hover:bg-muted"
+                              )}
+                            >
+                              {child.label}
+                            </Link>
+                          ) : (
+                            <button
+                              key={child.quickPayment}
+                              type="button"
+                              onClick={() => {
+                                setQuickPayment(child.quickPayment);
+                                setOpen(false);
+                              }}
+                              className="rounded-lg px-3 py-2.5 text-left text-sm font-medium text-muted-foreground transition-colors hover:bg-muted active:scale-95"
+                            >
+                              {child.label}
+                            </button>
+                          )
+                        )}
+                      </CollapsiblePanel>
+                    </Collapsible>
+                  );
+                }
+
                 return (
                   <Link
                     key={link.href}
@@ -166,25 +297,27 @@ export function DashboardNav({
       </div>
 
       {/* Desktop Sidebar */}
-      <nav 
+      <nav
         className={cn(
           "hidden sm:flex h-screen shrink-0 sticky top-0 flex-col overflow-y-auto border-r border-sidebar-border bg-sidebar py-4 text-sidebar-foreground transition-all duration-300",
           isCollapsed ? "w-16 px-2 text-center" : "w-52 px-3"
         )}
       >
         <div className="relative flex items-center gap-2.5 px-2 pb-4">
-          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary font-heading text-sm font-bold text-primary-foreground mx-auto sm:mx-0">
-            Rx
+          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#14532d] font-heading text-xs font-black text-white mx-auto sm:mx-0 relative shadow-xs">
+            Rx<span className="h-1.5 w-1.5 rounded-full bg-[#84cc16] absolute top-1 right-1"></span>
           </div>
           {!isCollapsed && (
             <div className="min-w-0 flex-1">
-              <p className="font-heading text-base font-bold leading-tight">{tCommon("appName")}</p>
+              <p className="font-heading text-base font-black leading-tight tracking-tight text-[#14532d]">
+                Rx<span className="text-[#84cc16]">Sync</span>
+              </p>
               {storeName ? (
                 <p className="truncate text-[10.5px] text-muted-foreground">{storeName}</p>
               ) : null}
             </div>
           )}
-          
+
           <button
             onClick={toggleCollapse}
             className={cn(
@@ -201,6 +334,102 @@ export function DashboardNav({
           {links.map((link) => {
             const isActive = isLinkActive(pathname, link.href);
             const Icon = link.icon;
+            const children = getChildrenFor(link.key, canRecordSupplierPayment, t);
+
+            if (children && isCollapsed) {
+              return (
+                <DropdownMenu key={link.href}>
+                  <DropdownMenuTrigger
+                    render={
+                      <button
+                        type="button"
+                        title={t(link.key)}
+                        className={cn(
+                          "flex items-center justify-center rounded-lg py-2 px-0 font-medium transition-colors",
+                          isActive
+                            ? "bg-primary text-primary-foreground font-semibold"
+                            : "text-muted-foreground hover:bg-sidebar-accent hover:text-foreground"
+                        )}
+                      />
+                    }
+                  >
+                    <Icon className="h-4 w-4 shrink-0" />
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent side="right" align="start">
+                    {children.map((child) =>
+                      child.kind === "link" ? (
+                        <DropdownMenuItem key={child.href} render={<Link href={child.href} />}>
+                          {child.label}
+                        </DropdownMenuItem>
+                      ) : (
+                        <DropdownMenuItem key={child.quickPayment} onClick={() => setQuickPayment(child.quickPayment)}>
+                          {child.label}
+                        </DropdownMenuItem>
+                      )
+                    )}
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              );
+            }
+
+            if (children) {
+              const isOpen = expandedSections[link.key] ?? false;
+              return (
+                <Collapsible
+                  key={link.href}
+                  open={isOpen}
+                  onOpenChange={(next) => setExpandedSections((prev) => ({ ...prev, [link.key]: next }))}
+                >
+                  <CollapsibleTrigger
+                    render={
+                      <button
+                        type="button"
+                        className={cn(
+                          "flex w-full items-center justify-between gap-2.5 rounded-lg px-3 py-2 font-medium transition-colors",
+                          isActive
+                            ? "bg-primary text-primary-foreground font-semibold"
+                            : "text-muted-foreground hover:bg-sidebar-accent hover:text-foreground"
+                        )}
+                      />
+                    }
+                  >
+                    <span className="flex items-center gap-2.5">
+                      <Icon className="h-4 w-4 shrink-0" />
+                      {t(link.key)}
+                    </span>
+                    <ChevronDown className={cn("h-3.5 w-3.5 shrink-0 transition-transform", isOpen && "rotate-180")} />
+                  </CollapsibleTrigger>
+                  <CollapsiblePanel className="flex flex-col gap-0.5 overflow-hidden pl-8">
+                    {children.map((child) =>
+                      child.kind === "link" ? (
+                        <Link
+                          key={child.href}
+                          href={child.href}
+                          className={cn(
+                            "rounded-lg px-3 py-1.5 transition-colors",
+                            isLinkActive(pathname, child.href)
+                              ? "text-primary font-semibold"
+                              : "text-muted-foreground hover:text-foreground"
+                          )}
+                        >
+                          {child.label}
+                        </Link>
+                      ) : (
+                        <button
+                          key={child.quickPayment}
+                          type="button"
+                          onClick={() => setQuickPayment(child.quickPayment)}
+                          className="rounded-lg px-3 py-1.5 text-left text-muted-foreground transition-colors hover:text-foreground"
+                        >
+                          {child.label}
+                        </button>
+                      )
+                    )}
+                  </CollapsiblePanel>
+                </Collapsible>
+              );
+            }
+
             return (
               <Link
                 key={link.href}
@@ -260,6 +489,15 @@ export function DashboardNav({
           </button>
         </div>
       </nav>
+
+      <QuickRecordPaymentDialog
+        open={quickPayment === "customers"}
+        onOpenChange={(o) => setQuickPayment(o ? "customers" : null)}
+      />
+      <QuickRecordSupplierPaymentDialog
+        open={quickPayment === "suppliers"}
+        onOpenChange={(o) => setQuickPayment(o ? "suppliers" : null)}
+      />
     </>
   );
 }

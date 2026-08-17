@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="100%" height="100%">
+  <defs>
+    <linearGradient id="opt2-bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#2d5237"/>
+      <stop offset="100%" stop-color="#193321"/>
+    </linearGradient>
+    <linearGradient id="opt2-green" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#4ade80"/>
+      <stop offset="100%" stop-color="#16a34a"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Background Squircle -->
+  <rect width="512" height="512" rx="128" fill="url(#opt2-bg)"/>
+
+  <!-- Sync Circular Arrows Ring -->
+  <path d="M 256 90 C 347.67 90 422 164.33 422 256 C 422 290 411.5 321.5 393.5 347.5 L 360 324 C 373.5 304 382 281 382 256 C 382 186.4 325.6 130 256 130 C 235 130 215 135 197.5 144 L 216 176 H 120 V 80 L 153.5 113.5 C 183 98.5 218.5 90 256 90 Z" fill="url(#opt2-green)" opacity="0.9"/>
+  <path d="M 256 422 C 164.33 422 90 347.67 90 256 C 90 222 100.5 190.5 118.5 164.5 L 152 188 C 138.5 208 130 231 130 256 C 130 325.6 186.4 382 256 382 C 277 382 297 377 314.5 368 L 296 336 H 392 V 432 L 358.5 398.5 C 329 413.5 293.5 422 256 422 Z" fill="#ffffff" opacity="0.9"/>
+
+  <!-- Center Medical Cross -->
+  <rect x="216" y="160" width="80" height="192" rx="20" fill="#ffffff"/>
+  <rect x="160" y="216" width="192" height="80" rx="20" fill="#ffffff"/>
+</svg>

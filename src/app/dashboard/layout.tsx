@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation";
-import { getCurrentProfile } from "@/lib/auth/get-profile";
+import { getCurrentProfile, canEditInventory } from "@/lib/auth/get-profile";
 import { getAccountAccessBlock, accessBlockRedirectPath } from "@/lib/auth/account-access";
 import { createClient } from "@/lib/supabase/server";
 import { AppHeader } from "@/components/app-header";
@@ -69,6 +69,7 @@ export default async function DashboardLayout({
           storeName={store?.name}
           userName={profile.full_name}
           roleLabel={profile.role.replace(/_/g, " ")}
+          canRecordSupplierPayment={canEditInventory(profile.role)}
         />
       </div>
       <div className="flex flex-1 flex-col overflow-hidden">

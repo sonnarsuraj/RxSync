@@ -28,6 +28,28 @@ type Step = "choice" | "generating" | "share";
 // stay live indefinitely.
 const SIGNED_URL_TTL_SECONDS = 60 * 60 * 24 * 7;
 
+// Windows/macOS Chromium browsers report navigator.canShare({files}) === true
+// too — Chrome on Windows has its own OS-level "Share" flyout (Mail, OneNote,
+// Phone Link, Nearby Sharing, a WhatsApp *desktop app* tile only if that app
+// is installed, etc.), which is a confusing dead end for a store owner who
+// just uses WhatsApp Web in the browser and doesn't have the desktop app
+// installed. The native file-share sheet is only actually a good outcome on
+// phones (Android/iOS), where picking WhatsApp attaches the real file
+// in-chat — so it's gated to those, and every other device (including
+// Windows/Mac/ChromeOS/tablets) goes straight to the upload+signed-link
+// flow below, which opens WhatsApp Web with the chat pre-filled instead.
+function isMobileDevice(): boolean {
+  if (typeof navigator === "undefined") return false;
+  const uaData = (navigator as { userAgentData?: { mobile?: boolean } }).userAgentData;
+  if (uaData && typeof uaData.mobile === "boolean") return uaData.mobile;
+  if (/Android|iPhone|iPad|iPod/i.test(navigator.userAgent)) return true;
+  // iPadOS Safari reports its platform as "Macintosh" by default (Apple's
+  // "Request Desktop Website" behavior since iPadOS 13, and userAgentData
+  // doesn't exist in Safari at all) — the standard way to still catch a real
+  // iPad is touch support on a "Mac" platform, since an actual Mac has none.
+  return navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1;
+}
+
 export function InvoiceShareDialog({
   saleId,
   billNo,
@@ -71,16 +93,15 @@ export function InvoiceShareDialog({
       const blob = await generateInvoicePdfBlob(saleId);
       setPdfBlob(blob);
 
-      // Prefer handing the OS the real PDF file directly — mainly mobile
-      // browsers support this (the native "Share to..." sheet), and picking
-      // WhatsApp there attaches the actual file, not a link. wa.me's
-      // click-to-chat link can only ever pre-fill text; native file
-      // attachment otherwise needs the paid WhatsApp Business Cloud API.
-      // Falls through to the upload+link flow below on any browser/device
-      // that can't do this (most desktops today), or if the user just
-      // cancels the native share sheet without picking anything.
+      // Prefer handing the OS the real PDF file directly on phones — the
+      // native "Share to..." sheet there attaches the actual file into the
+      // WhatsApp chat, not just a link. wa.me's click-to-chat link can only
+      // ever pre-fill text; native file attachment otherwise needs the paid
+      // WhatsApp Business Cloud API. Desktop browsers skip this entirely
+      // (see isMobileDevice's comment) and fall straight through to the
+      // upload+link flow below, which works with WhatsApp Web.
       const file = new File([blob], `Invoice-${billNo}.pdf`, { type: "application/pdf" });
-      if (typeof navigator.share === "function" && typeof navigator.canShare === "function" && navigator.canShare({ files: [file] })) {
+      if (isMobileDevice() && typeof navigator.share === "function" && typeof navigator.canShare === "function" && navigator.canShare({ files: [file] })) {
         try {
           await navigator.share({
             files: [file],
