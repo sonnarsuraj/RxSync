@@ -3,9 +3,10 @@
 import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { Plus } from "lucide-react";
+import { Plus, Sparkles } from "lucide-react";
 import { toast } from "sonner";
 import { CustomerFormDialog } from "@/app/dashboard/customers/customer-form-dialog";
+import { SubstituteFinderDialog, type SubstituteMedicine } from "./substitute-finder-dialog";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -38,12 +39,14 @@ type Customer = { id: number; name: string; phone: string | null };
 type SearchResult = {
   id: number;
   name: string;
+  generic_name?: string | null;
+  company?: string | null;
   unit_label: string;
   selling_price: number;
   gst_percent: number;
   prescription_required: boolean;
   barcode: string | null;
-  medicine_batches?: { quantity_on_hand: number; expiry_date: string }[] | null;
+  medicine_batches?: { id?: number; batch_no?: string; quantity_on_hand: number; expiry_date: string; mrp?: number | null }[] | null;
 };
 
 type CartItem = {
@@ -105,6 +108,9 @@ export function BillingClient({
   const [customerId, setCustomerId] = useState<string>("");
   const [customerList, setCustomerList] = useState(customers);
   const [addCustomerOpen, setAddCustomerOpen] = useState(false);
+  const [substituteOpen, setSubstituteOpen] = useState(false);
+  const [substituteInitialSalt, setSubstituteInitialSalt] = useState("");
+  const [substituteOriginalName, setSubstituteOriginalName] = useState("");
   const [discountAmount, setDiscountAmount] = useState("0");
   const [paymentMode, setPaymentMode] = useState<"cash" | "card" | "upi" | "credit">(
     "cash",
@@ -131,10 +137,6 @@ export function BillingClient({
     if (debounceRef.current) clearTimeout(debounceRef.current);
     
     if (!query.trim() && !isFocused) {
-      // Deferred a tick, not called synchronously in the effect body — same
-      // fix as this codebase's other set-state-in-effect cases (dialogs
-      // fetching-on-open): the rule only exempts setState reached through an
-      // async boundary, not a bare top-of-effect call.
       queueMicrotask(() => {
         setResults([]);
         setSearching(false);
@@ -149,7 +151,7 @@ export function BillingClient({
       
       let queryBuilder = supabase
         .from("medicines")
-        .select("id, name, unit_label, selling_price, gst_percent, prescription_required, barcode, medicine_batches(quantity_on_hand, expiry_date)")
+        .select("id, name, generic_name, company, unit_label, selling_price, gst_percent, prescription_required, barcode, medicine_batches(id, batch_no, quantity_on_hand, expiry_date, mrp)")
         .eq("is_active", true);
 
       if (storeId) {
@@ -157,7 +159,7 @@ export function BillingClient({
       }
 
       if (searchTerm) {
-        queryBuilder = queryBuilder.or(`name.ilike.%${searchTerm}%,barcode.ilike.%${searchTerm}%`).limit(8);
+        queryBuilder = queryBuilder.or(`name.ilike.%${searchTerm}%,barcode.ilike.%${searchTerm}%,generic_name.ilike.%${searchTerm}%`).limit(10);
       } else {
         queryBuilder = queryBuilder.order("name", { ascending: true }).limit(20);
       }
@@ -188,6 +190,12 @@ export function BillingClient({
         e.preventDefault();
         document.getElementById("search-input")?.focus();
       }
+      if (e.key === "F4") {
+        e.preventDefault();
+        setSubstituteInitialSalt("");
+        setSubstituteOriginalName("");
+        setSubstituteOpen(true);
+      }
       if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) {
         e.preventDefault();
         const checkoutBtn = document.getElementById("checkout-btn");
@@ -200,7 +208,7 @@ export function BillingClient({
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, []);
 
-  async function addMedicineToCart(medicine: SearchResult) {
+  async function addMedicineToCart(medicine: SearchResult | SubstituteMedicine) {
     const todayStr = new Date().toISOString().slice(0, 10);
     const { data: batch, error } = await supabase
       .from("medicine_batches")
@@ -445,7 +453,7 @@ export function BillingClient({
   return (
     <div className="grid grid-cols-1 gap-6 xl:grid-cols-[1.65fr_0.95fr]">
       <div className="rounded-lg border border-border bg-card text-card-foreground flex flex-col gap-4 p-4 sm:p-5">
-        <div className="flex flex-col gap-2 sm:flex-row">
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
           <div className="relative flex-1">
             <Input
               id="search-input"
@@ -512,15 +520,43 @@ export function BillingClient({
                               </span>
                             )}
                           </div>
+                          {medicine.generic_name && (
+                            <span className="text-[11px] text-muted-foreground line-clamp-1">
+                              🧬 {medicine.generic_name}
+                            </span>
+                          )}
                           <div className="flex items-center gap-2 text-xs">
                             {availableStock > 0 ? (
                               <span className="font-medium text-emerald-600 dark:text-emerald-400">
                                 {availableStock} {medicine.unit_label || "units"} in stock
                               </span>
                             ) : (
-                              <span className="font-medium text-destructive">
-                                Out of stock
-                              </span>
+                              <div className="flex items-center gap-2 flex-wrap">
+                                <span className="font-medium text-destructive">
+                                  Out of stock
+                                </span>
+                                <span
+                                  role="button"
+                                  tabIndex={0}
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    setSubstituteInitialSalt(medicine.generic_name || "");
+                                    setSubstituteOriginalName(medicine.name);
+                                    setSubstituteOpen(true);
+                                  }}
+                                  onKeyDown={(e) => {
+                                    if (e.key === "Enter" || e.key === " ") {
+                                      e.stopPropagation();
+                                      setSubstituteInitialSalt(medicine.generic_name || "");
+                                      setSubstituteOriginalName(medicine.name);
+                                      setSubstituteOpen(true);
+                                    }
+                                  }}
+                                  className="inline-flex items-center gap-1 rounded bg-primary/10 px-2 py-0.5 text-[11px] font-medium text-primary hover:bg-primary/20 transition-colors"
+                                >
+                                  <Sparkles className="w-3 h-3" /> Find Substitutes (पर्यायी)
+                                </span>
+                              </div>
                             )}
                             {medicine.barcode && (
                               <span className="text-muted-foreground font-mono text-[11px]">
@@ -541,6 +577,22 @@ export function BillingClient({
               </div>
             ) : null}
           </div>
+
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => {
+              setSubstituteInitialSalt("");
+              setSubstituteOriginalName("");
+              setSubstituteOpen(true);
+            }}
+            className="h-11 px-3 text-xs gap-1.5 shrink-0 bg-primary/5 border-primary/25 hover:bg-primary/10 text-primary font-medium"
+            title="Find same-salt substitutes for any medicine (F4)"
+          >
+            <Sparkles className="w-3.5 h-3.5" />
+            <span className="hidden sm:inline">Salt Substitutes</span>
+            <kbd className="ml-1 rounded border border-primary/30 px-1 py-0.5 text-[10px] font-mono">F4</kbd>
+          </Button>
         </div>
         <p id="billing-search-help" className="text-xs text-muted-foreground">
           {t("searchHelp")}
@@ -810,6 +862,29 @@ export function BillingClient({
           >
             {isPending ? t("processing") : t("completeSale")}
           </Button>
+
+          <div className="flex items-center justify-center gap-2.5 pt-1 text-[11px] text-muted-foreground flex-wrap">
+            <span className="flex items-center gap-1">
+              <kbd className="rounded border border-border bg-muted px-1.5 py-0.5 font-mono text-[10px]">
+                /
+              </kbd>
+              Search
+            </span>
+            <span>•</span>
+            <span className="flex items-center gap-1">
+              <kbd className="rounded border border-border bg-muted px-1.5 py-0.5 font-mono text-[10px]">
+                F4
+              </kbd>
+              Substitutes
+            </span>
+            <span>•</span>
+            <span className="flex items-center gap-1">
+              <kbd className="rounded border border-border bg-muted px-1.5 py-0.5 font-mono text-[10px]">
+                Ctrl+Enter
+              </kbd>
+              Checkout
+            </span>
+          </div>
         </CardContent>
       </Card>
 
@@ -819,6 +894,14 @@ export function BillingClient({
         onCreated={handleCustomerCreated}
       />
 
+      <SubstituteFinderDialog
+        open={substituteOpen}
+        onOpenChange={setSubstituteOpen}
+        storeId={storeId}
+        initialSalt={substituteInitialSalt}
+        originalMedicineName={substituteOriginalName}
+        onSelectSubstitute={(medicine) => addMedicineToCart(medicine)}
+      />
     </div>
   );
 }

@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Download, Users, Truck } from "lucide-react";
+import { Download, Users, Truck, ReceiptText } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -39,6 +39,16 @@ type SupplierPaymentRow = {
   amount: number;
 };
 
+type ExpenseRow = {
+  id: number;
+  time: string;
+  title: string;
+  category: string;
+  paymentMode: string;
+  note: string | null;
+  amount: number;
+};
+
 function downloadRows(filename: string, headers: string[], rows: (string | number)[][]) {
   const lines = [headers, ...rows].map((row) =>
     row.map((cell) => `"${String(cell).replace(/"/g, '""')}"`).join(","),
@@ -61,6 +71,7 @@ export function DailyCollectionClient({
   summary,
   customerActivity,
   supplierPayments,
+  expenses = [],
 }: {
   days: number;
   fromParam?: string;
@@ -73,10 +84,13 @@ export function DailyCollectionClient({
     creditCollectedTotal: number;
     totalCollected: number;
     supplierPaidTotal: number;
+    expensesTotal?: number;
+    cashExpensesTotal?: number;
     netCashFlow: number;
   };
   customerActivity: CustomerActivityRow[];
   supplierPayments: SupplierPaymentRow[];
+  expenses?: ExpenseRow[];
 }) {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -122,6 +136,7 @@ export function DailyCollectionClient({
     `  UPI/Card: ${formatCurrency(summary.upiTotal + summary.cardTotal)}`,
     `  Credit Repayments: ${formatCurrency(summary.creditCollectedTotal)}`,
     `Paid to Suppliers: ${formatCurrency(summary.supplierPaidTotal)}`,
+    `Store Expenses: ${formatCurrency(summary.expensesTotal || 0)} (Cash: ${formatCurrency(summary.cashExpensesTotal || 0)})`,
     `Net Cash Flow: ${formatCurrency(summary.netCashFlow)}`,
     `Credit/Udhaar Given: ${formatCurrency(summary.creditSalesTotal)}`,
   ].join("\n");
@@ -175,27 +190,46 @@ export function DailyCollectionClient({
         <MetricCard label="Total Collected" value={formatCurrency(summary.totalCollected)} tone="success" hint={periodLabel} />
         <MetricCard label="Paid to Suppliers" value={formatCurrency(summary.supplierPaidTotal)} tone="warning" hint={periodLabel} />
         <MetricCard
+          label="Store Expenses (दुकान खर्च)"
+          value={formatCurrency(summary.expensesTotal || 0)}
+          tone="warning"
+          hint={`Cash: ${formatCurrency(summary.cashExpensesTotal || 0)}`}
+        />
+        <MetricCard
           label="Net Cash Flow"
           value={formatCurrency(summary.netCashFlow)}
           tone={summary.netCashFlow < 0 ? "warning" : "success"}
-          hint="Collected minus paid to suppliers"
+          hint="Collected − (Suppliers + Expenses)"
         />
-        <MetricCard label="Credit / Udhaar Given" value={formatCurrency(summary.creditSalesTotal)} hint="Sold on credit, not yet collected" />
       </div>
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-        <MetricCard label="Cash" value={formatCurrency(summary.cashTotal)} hint="Collected at counter" />
-        <MetricCard label="UPI / Card" value={formatCurrency(summary.upiTotal + summary.cardTotal)} hint="Collected at counter" />
-        <MetricCard label="Credit Repayments" value={formatCurrency(summary.creditCollectedTotal)} hint="Udhaar collected" />
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <MetricCard label="Counter Cash Inflow" value={formatCurrency(summary.cashTotal)} hint="From cash sales" />
+        <MetricCard
+          label="Cash Outflow (Expenses)"
+          value={formatCurrency(summary.cashExpensesTotal || 0)}
+          hint="Paid from drawer"
+          tone={summary.cashExpensesTotal && summary.cashExpensesTotal > 0 ? "warning" : "default"}
+        />
+        <MetricCard
+          label="Net Drawer Cash (गल्ला शिल्लक)"
+          value={formatCurrency(summary.cashTotal - (summary.cashExpensesTotal || 0))}
+          hint="Expected in physical cash drawer"
+          tone="success"
+        />
+        <MetricCard label="UPI & Card Online" value={formatCurrency(summary.upiTotal + summary.cardTotal)} hint="Bank credited" />
       </div>
 
       <Tabs defaultValue="customers" className="w-full">
         <TabsList className="flex w-full overflow-x-auto flex-nowrap justify-start h-auto p-1 gap-1 sm:w-fit shrink-0">
           <TabsTrigger value="customers" className="flex items-center gap-2 shrink-0 whitespace-nowrap">
-            <Users className="w-4 h-4" /> Customer Collections
+            <Users className="w-4 h-4" /> Customer Collections ({customerActivity.length})
           </TabsTrigger>
           <TabsTrigger value="suppliers" className="flex items-center gap-2 shrink-0 whitespace-nowrap">
-            <Truck className="w-4 h-4" /> Supplier Payments
+            <Truck className="w-4 h-4" /> Supplier Payments ({supplierPayments.length})
+          </TabsTrigger>
+          <TabsTrigger value="expenses" className="flex items-center gap-2 shrink-0 whitespace-nowrap">
+            <ReceiptText className="w-4 h-4" /> Store Expenses ({expenses.length})
           </TabsTrigger>
         </TabsList>
 
@@ -383,6 +417,89 @@ export function DailyCollectionClient({
                 </Table>
               ) : (
                 <div className="px-6 pb-6 text-sm text-muted-foreground">No supplier payments for this period.</div>
+              )}
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        <TabsContent value="expenses" className="mt-4">
+          <Card>
+            <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <div>
+                <CardTitle className="text-base font-semibold">Store Expenses Paid Out (दुकान खर्च)</CardTitle>
+                <p className="text-xs text-muted-foreground mt-0.5">
+                  Operating expenses paid out of counter cash or bank during this period.
+                </p>
+              </div>
+              <div className="flex items-center gap-2">
+                <Button variant="outline" size="sm" render={<Link href="/dashboard/expenses" />} className="h-8 text-xs">
+                  Manage Expenses
+                </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="h-8 gap-2 text-xs"
+                  onClick={() =>
+                    downloadRows(
+                      `rxsync_daily_expenses_${new Date().toISOString().slice(0, 10)}.csv`,
+                      ["Date & Time", "Title / Reason", "Category", "Payment Mode", "Note", "Amount"],
+                      expenses.map((row) => [
+                        formatDateTime(row.time),
+                        row.title,
+                        row.category,
+                        row.paymentMode.toUpperCase(),
+                        row.note || "",
+                        row.amount.toFixed(2),
+                      ]),
+                    )
+                  }
+                >
+                  <Download className="w-3.5 h-3.5" /> Export CSV
+                </Button>
+              </div>
+            </CardHeader>
+            <CardContent className="px-0">
+              {expenses.length > 0 ? (
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Date &amp; Time</TableHead>
+                      <TableHead>Title / Reason</TableHead>
+                      <TableHead>Category</TableHead>
+                      <TableHead>Paid Via</TableHead>
+                      <TableHead>Note</TableHead>
+                      <TableHead className="text-right">Amount</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {expenses.map((row) => (
+                      <TableRow key={row.id}>
+                        <TableCell className="whitespace-nowrap text-muted-foreground">{formatDateTime(row.time)}</TableCell>
+                        <TableCell className="font-medium text-foreground">{row.title}</TableCell>
+                        <TableCell className="capitalize text-muted-foreground">{row.category.replace(/_/g, " ")}</TableCell>
+                        <TableCell>
+                          <Badge variant={row.paymentMode === "cash" ? "secondary" : "default"} className="capitalize text-xs font-medium">
+                            {row.paymentMode}
+                          </Badge>
+                        </TableCell>
+                        <TableCell className="max-w-[200px] truncate text-muted-foreground">{row.note || "—"}</TableCell>
+                        <TableCell className="text-right font-semibold text-rose-600">
+                          {formatCurrency(row.amount)}
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                  <TableFooter>
+                    <TableRow className="font-semibold bg-muted/50 border-t-2 border-border">
+                      <TableCell colSpan={5} className="font-bold">Total Expenses Paid</TableCell>
+                      <TableCell className="text-right font-bold text-rose-600">
+                        {formatCurrency(expenses.reduce((s, r) => s + r.amount, 0))}
+                      </TableCell>
+                    </TableRow>
+                  </TableFooter>
+                </Table>
+              ) : (
+                <div className="px-6 pb-6 text-sm text-muted-foreground">No store expenses recorded for this period.</div>
               )}
             </CardContent>
           </Card>

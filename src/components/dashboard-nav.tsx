@@ -22,6 +22,7 @@ import {
   Wallet,
   BookOpen,
   Banknote,
+  ReceiptText,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import {
@@ -50,6 +51,7 @@ const links = [
   { href: "/dashboard/reports", key: "reports" as const, icon: BarChart3 },
   { href: "/dashboard/daily-collection", key: "dailyCollection" as const, icon: Banknote },
   { href: "/dashboard/gross-profit", key: "grossProfit" as const, icon: TrendingUp },
+  { href: "/dashboard/expenses", key: "expenses" as const, icon: ReceiptText },
   { href: "/dashboard/outstanding", key: "outstanding" as const, icon: Wallet },
   { href: "/dashboard/ledger", key: "ledger" as const, icon: BookOpen },
 ];

@@ -59,6 +59,14 @@ export default async function ReportsPage(props: {
   let purchasedInRangeQuery = supabase.from("purchase_items").select("quantity, free_quantity, medicines(name, company), purchases!inner(purchase_date, store_id)").gte("purchases.purchase_date", startDateStr).lte("purchases.purchase_date", endDateStr);
   let saleReturnItemsQuery = supabase.from("sale_return_items").select("quantity, medicines(name, company), sale_returns!inner(return_date, store_id)").gte("sale_returns.return_date", startDateISO).lte("sale_returns.return_date", endDateISO);
   let purchaseReturnItemsQuery = supabase.from("purchase_return_items").select("quantity, medicines(name, company), purchase_returns!inner(return_date, store_id)").gte("purchase_returns.return_date", startDateISO).lte("purchase_returns.return_date", endDateISO);
+  let scheduleHQuery = supabase
+    .from("sale_items")
+    .select(
+      "id, quantity, free_quantity, unit_price, medicines!inner(id, name, generic_name, company, prescription_required), medicine_batches!inner(batch_no, expiry_date), sales!inner(id, sale_number, sale_date, prescription_note, prescription_image_path, status, store_id, customers(name, phone, address))",
+    )
+    .eq("sales.status", "completed")
+    .gte("sales.sale_date", startDateISO)
+    .lte("sales.sale_date", endDateISO);
 
   if (storeId) {
     lowStockQuery = lowStockQuery.eq("store_id", storeId);
@@ -73,6 +81,7 @@ export default async function ReportsPage(props: {
     purchasedInRangeQuery = purchasedInRangeQuery.eq("purchases.store_id", storeId);
     saleReturnItemsQuery = saleReturnItemsQuery.eq("sale_returns.store_id", storeId);
     purchaseReturnItemsQuery = purchaseReturnItemsQuery.eq("purchase_returns.store_id", storeId);
+    scheduleHQuery = scheduleHQuery.eq("sales.store_id", storeId);
   }
 
   const [
@@ -88,6 +97,8 @@ export default async function ReportsPage(props: {
     { data: purchasedInRange },
     { data: saleReturnItems },
     { data: purchaseReturnItems },
+    { data: scheduleHRaw },
+    { data: storeInfo },
   ] = await Promise.all([
     lowStockQuery,
     expiringQuery,
@@ -127,6 +138,25 @@ export default async function ReportsPage(props: {
     purchasedInRangeQuery.returns<{ quantity: number; free_quantity: number; medicines: { name: string; company: string | null } | null }[]>(),
     saleReturnItemsQuery.returns<{ quantity: number; medicines: { name: string; company: string | null } | null }[]>(),
     purchaseReturnItemsQuery.returns<{ quantity: number; medicines: { name: string; company: string | null } | null }[]>(),
+    scheduleHQuery.returns<
+      {
+        id: number;
+        quantity: number;
+        free_quantity: number;
+        unit_price: number;
+        medicines: { id: number; name: string; generic_name: string | null; company: string | null; prescription_required: boolean } | null;
+        medicine_batches: { batch_no: string; expiry_date: string } | null;
+        sales: {
+          id: number;
+          sale_number: string;
+          sale_date: string;
+          prescription_note: string | null;
+          prescription_image_path: string | null;
+          customers: { name: string; phone: string | null; address: string | null } | null;
+        } | null;
+      }[]
+    >(),
+    storeId ? supabase.from("stores").select("id, name, gstin, address, phone").eq("id", storeId).maybeSingle() : Promise.resolve({ data: null }),
   ]);
 
   // Last-purchased supplier per low-stock medicine, so the Low Stock tab can
@@ -537,10 +567,29 @@ export default async function ReportsPage(props: {
         dumpQty: dumpQtyMap.get(name) ?? 0,
       };
     })
-    // Skip medicines with zero activity and zero stock across the board — no
-    // point listing every untouched catalog item on every report.
-    .filter((row) => row.openingQty !== 0 || row.receiptQty !== 0 || row.issueQty !== 0 || row.closingQty !== 0 || row.dumpQty !== 0)
-    .sort((a, b) => b.issueValue - a.issueValue);
+  const scheduleHRecords = (scheduleHRaw ?? [])
+    .filter((item) => item.medicines?.prescription_required || item.sales?.prescription_note || item.sales?.prescription_image_path)
+    .map((item) => ({
+      id: item.id,
+      saleId: item.sales?.id ?? 0,
+      saleNumber: item.sales?.sale_number ?? "—",
+      saleDate: item.sales?.sale_date ?? "",
+      customerName: item.sales?.customers?.name ?? "Walk-in Patient",
+      customerPhone: item.sales?.customers?.phone ?? null,
+      customerAddress: item.sales?.customers?.address ?? null,
+      medicineName: item.medicines?.name ?? "Unknown Medicine",
+      genericName: item.medicines?.generic_name ?? null,
+      company: item.medicines?.company ?? null,
+      isPrescriptionRequired: Boolean(item.medicines?.prescription_required),
+      batchNo: item.medicine_batches?.batch_no ?? "—",
+      expiryDate: item.medicine_batches?.expiry_date ?? "",
+      quantity: item.quantity,
+      freeQuantity: item.free_quantity,
+      unitPrice: Number(item.unit_price),
+      lineTotal: Number(item.quantity) * Number(item.unit_price),
+      prescriptionNote: item.sales?.prescription_note ?? null,
+      prescriptionImagePath: item.sales?.prescription_image_path ?? null,
+    }));
 
   return (
     <div className="mx-auto flex w-full max-w-[1500px] flex-col gap-6">
@@ -562,6 +611,8 @@ export default async function ReportsPage(props: {
         stockIssues={stockIssues}
         stockStatement={stockStatement}
         companyDetails={companyDetails}
+        scheduleHRecords={scheduleHRecords}
+        storeInfo={storeInfo ?? null}
         fromParam={fromParam}
         toParam={toParam}
       />

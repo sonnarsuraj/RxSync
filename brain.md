@@ -158,6 +158,17 @@ onboards store owners as tenants; shared Postgres schema, `store_id` + RLS isola
   bypasses `onOpenChange` entirely, so the new controlled `amount` input never reset after a
   *successful* submission (only on manual close). Fixed by also clearing `amount` inside the
   `useAutoClose` callback itself, not relying on `onOpenChange` for that path.
+- **Customer Payment Receipt Voucher (जमा पावती) system — DONE 2026-08-17** (Suraj requested
+  a classic Indian ERP / Marg-style receipt voucher format for customer Udhaar payments).
+  `src/app/dashboard/customers/[id]/receipt/[txId]/page.tsx` renders a server-side A4/A5
+  printable receipt voucher showing Store Header, Indian Financial Year Period (`Period : 01-04-YYYY - 31-03-YYYY`),
+  Voucher Type (`Receipt / जमा पावती`), Voucher No (`RCP-YYYYMM-XXXX`), Date & Day name, Ledger Grid
+  with Old Balance, Credit (Received) amount, Closing Balance (Due / Advance / Cleared), Narration,
+  and dual Signatures. Supported client-side via `src/components/payment-receipt-dialog.tsx` and
+  `src/lib/receipt-pdf.ts` (with `next.config.ts` frameable headers exception for same-origin iframe
+  PDF generation). Directly integrated into: (1) `RecordPaymentDialog` & `QuickRecordPaymentDialog`
+  immediately upon recording a payment; (2) every payment row in the Customer detail ledger table
+  (`/dashboard/customers/[id]`).
 - **Gross Profit page color logic was actively misleading, fixed 2026-08-06** (Suraj: "keep
   profit in green and loss in red... still confusing"). Root cause, found by inspecting
   `globals.css`'s actual token values: `--warning` in this theme is a brown/amber
@@ -2070,29 +2081,29 @@ Root
     │   │   └── stores/          page.tsx, impersonate-button.tsx
     │   └── dashboard/        store-scoped app
     │       ├── page.tsx, layout.tsx, announcement-banner.tsx, impersonation-banner.tsx
-    │       ├── billing/         page.tsx, billing-client.tsx
+    │       ├── billing/         page.tsx, billing-client.tsx, substitute-finder-dialog.tsx (F4 Salt/Molecule Substitute Finder)
     │       ├── inventory/       page.tsx, medicine-form-dialog.tsx, medicine-row-actions.tsx,
     │       │                    batches-dialog.tsx, inventory-search.tsx, stock-adjustment-dialog.tsx,
     │       │                    import-medicines-dialog.tsx
     │       ├── purchases/       page.tsx, new-purchase-form.tsx, purchase-row-actions.tsx,
     │       │                    purchase-return-dialog.tsx, new/page.tsx, [id]/edit/page.tsx
     │       ├── customers/       page.tsx, customer-form-dialog.tsx, record-payment-dialog.tsx,
-    │       │                    [id]/page.tsx
+    │       │                    [id]/page.tsx, [id]/receipt/[txId]/page.tsx (Marg/Tally printable payment voucher)
     │       ├── suppliers/       page.tsx, supplier-form-dialog.tsx, supplier-row-actions.tsx,
     │       │                    record-supplier-payment-dialog.tsx, [id]/page.tsx
+    │       ├── expenses/        page.tsx, expenses-client.tsx, expense-form-dialog.tsx, delete-expense-button.tsx (Store Expense Tracker)
     │       ├── sales/           [id]/invoice/page.tsx, [id]/invoice/print-button.tsx,
     │       │                    [id]/invoice/return-items-dialog.tsx
     │       ├── credit-notes/    sale/[id]/page.tsx, purchase/[id]/page.tsx (printable, reuse
     │       │                    the sales invoice's PrintButton, linked from Reports)
     │       ├── reports/         page.tsx, reports-client.tsx (Daily sales, All Invoices,
-    │       │                    Company Wise, Breakdown, Credit Notes, Stock Issue, Low
-    │       │                    Stock, Expiring — the tabs NOT split into their own route)
-    │       ├── gross-profit/    page.tsx, client.tsx (split from reports/ by an external
-    │       │                    refactor, commit 67dd5ce)
+    │       │                    Schedule H/H1 Regulatory Register, Company Wise, Breakdown,
+    │       │                    Credit Notes, Stock Issue, Low Stock, Expiring)
+    │       ├── gross-profit/    page.tsx, client.tsx (includes Operating Expenses & Net Profit math)
     │       ├── outstanding/     page.tsx, client.tsx (split from reports/, same refactor)
     │       ├── ledger/          page.tsx, client.tsx (split from reports/, same refactor —
     │       │                    also holds the generic "Payments Only" party/stockist view)
-    │       ├── daily-collection/ page.tsx, client.tsx — DONE 2026-08-03, see status note
+    │       ├── daily-collection/ page.tsx, client.tsx (includes Cash Outflow from counter expenses & Net Drawer Cash)
     │       └── settings/        page.tsx, profile-form.tsx, password-form.tsx,
     │                            preferences-form.tsx, store-form.tsx
     │
@@ -2113,7 +2124,8 @@ Root
     │
     ├── lib/
     │   ├── actions/            Server Actions — admin(-stores), announcements, auth, billing,
-    │   │                      customers, locale, medicines (incl. bulkImportMedicines),
+    │   │                      customers, expenses (createExpense, updateExpense, deleteExpense),
+    │   │                      locale, medicines (incl. bulkImportMedicines),
     │   │                      purchase-returns, purchases, reports, sale-returns, settings,
     │   │                      signup (public self-serve, distinct from admin-stores'
     │   │                      admin-only createStore), stock-adjustments, stores, suppliers, ui
@@ -2122,9 +2134,7 @@ Root
     │   │                        shaping — pure/sync, safe for client+server), spreadsheet-parser.ts
     │   │                        (exceljs/papaparse file→rows, browser-only)
     │   ├── supabase/            client.ts, server.ts, admin.ts (service-role, admin-only)
-    │   ├── utils.ts, validators.ts (incl. shared medicineSchema — a "use server" file can
-    │   │                        only export async functions, so schema values live here, not
-    │   │                        in actions/medicines.ts)
+    │   ├── utils.ts, validators.ts (incl. shared medicineSchema & expenseSchema)
     │   ├── whatsapp.ts           normalizeIndianPhone, buildWhatsAppShareUrl — shared by
     │   │                        whatsapp-share-button.tsx, no server/client boundary issue
     │   ├── invoice-pdf.ts        generateInvoicePdfBlob(saleId) — client-only, snapshots the

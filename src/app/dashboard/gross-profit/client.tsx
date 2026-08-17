@@ -44,6 +44,8 @@ export function GrossProfitClient({
   companyBreakdown,
   areaBreakdown,
   grossProfit,
+  totalExpenses = 0,
+  netProfit = 0,
   fromParam,
   toParam,
 }: {
@@ -57,6 +59,8 @@ export function GrossProfitClient({
     monthly: PeriodProfitRow[];
     yearly: PeriodProfitRow[];
   };
+  totalExpenses?: number;
+  netProfit?: number;
   fromParam?: string;
   toParam?: string;
 }) {
@@ -186,22 +190,37 @@ export function GrossProfitClient({
         </div>
       </div>
 
-      <div className="flex items-start gap-3 flex-wrap">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
         <MetricCard
-          label="Gross Profit (period)"
+          label="Gross Profit (सकल नफा)"
           value={formatCurrency(grossProfit.total)}
-          hint="Revenue (excl. GST) minus estimated cost of goods sold"
+          hint="Revenue (excl. GST) − COGS"
           tone={grossProfit.total < 0 ? "destructive" : "success"}
-          className="flex-1 min-w-[220px]"
         />
+        <MetricCard
+          label="Store Expenses (दुकान खर्च)"
+          value={formatCurrency(totalExpenses)}
+          hint="Rent, Salaries, Light, Tea, Freight"
+          tone="warning"
+        />
+        <MetricCard
+          label="Net Profit (खरा निव्वळ नफा)"
+          value={formatCurrency(netProfit)}
+          hint="Gross Profit − Operating Expenses"
+          tone={netProfit < 0 ? "destructive" : "success"}
+        />
+      </div>
+
+      <div className="flex items-center justify-end">
         <WhatsAppShareButton
-          label="Share Summary"
+          label="Share P&L Summary"
           message={[
-            "*RxSync — Gross Profit*",
+            "*RxSync — Profit & Loss Summary*",
             fromParam && toParam ? `${fromParam} to ${toParam}` : `Last ${days} days`,
             "",
             `Gross Profit: ${formatCurrency(grossProfit.total)}`,
-            "(Revenue excl. GST minus estimated cost of goods sold)",
+            `Store Expenses: ${formatCurrency(totalExpenses)}`,
+            `Net Profit: ${formatCurrency(netProfit)}`,
           ].join("\n")}
         />
       </div>
