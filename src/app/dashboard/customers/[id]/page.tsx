@@ -17,6 +17,7 @@ import { createClient } from "@/lib/supabase/server";
 import { cn, formatCurrency, formatDateTime, formatOptionalText } from "@/lib/utils";
 import { WhatsAppShareButton } from "@/components/whatsapp-share-button";
 import { InvoiceShareDialog } from "@/components/invoice-share-dialog";
+import { PaymentReceiptDialog } from "@/components/payment-receipt-dialog";
 
 type SaleWithItems = {
   id: number;
@@ -60,6 +61,7 @@ type MergedRow =
   | {
       kind: "payment" | "adjustment";
       key: string;
+      txId: number;
       timestamp: string;
       note: string;
       amount: number;
@@ -152,6 +154,7 @@ export default async function CustomerDetailPage({
     unmergedRows.push({
       kind: tx.type === "adjustment" ? "adjustment" : "payment",
       key: `tx-${tx.id}`,
+      txId: tx.id,
       timestamp: tx.created_at,
       note: tx.note || "",
       amount: tx.amount,
@@ -232,6 +235,8 @@ export default async function CustomerDetailPage({
             />
             <RecordPaymentDialog
               customerId={customer.id}
+              customerName={customer.name}
+              customerPhone={customer.phone}
               currentBalance={customer.credit_balance}
               trigger={<Button className="flex-1 sm:flex-none">{t("recordPayment")}</Button>}
             />
@@ -345,7 +350,22 @@ export default async function CustomerDetailPage({
                         >
                           {formatCurrency(row.balanceAfter)}
                         </TableCell>
-                        <TableCell></TableCell>
+                        <TableCell className="text-right">
+                          {row.kind === "payment" && (
+                            <div className="flex items-center justify-end gap-1">
+                              <PaymentReceiptDialog
+                                customerId={customer.id}
+                                customerName={customer.name}
+                                customerPhone={customer.phone}
+                                transactionId={row.txId}
+                                amount={Math.abs(row.amount)}
+                                date={row.timestamp}
+                                note={row.note}
+                                balanceAfter={row.balanceAfter}
+                              />
+                            </div>
+                          )}
+                        </TableCell>
                       </TableRow>
                     );
                   })}

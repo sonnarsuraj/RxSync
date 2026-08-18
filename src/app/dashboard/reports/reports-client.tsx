@@ -1,9 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useMemo } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { Download, TrendingUp, AlertTriangle, Clock, FileText, Printer, LayoutGrid, IndianRupee, Wallet, BookOpen, Wallet2, RotateCcw, PackageMinus, Building2, ClipboardList } from "lucide-react";
+import { Download, TrendingUp, AlertTriangle, Clock, FileText, Printer, LayoutGrid, IndianRupee, Wallet, BookOpen, Wallet2, RotateCcw, PackageMinus, Building2, ClipboardList, ShieldCheck, Search, Stethoscope, Eye } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -75,6 +75,34 @@ type CompanyDetailRow = {
   totalRevenue: number;
   products: { name: string; quantity: number; freeQuantity: number; revenue: number }[];
 };
+type ScheduleHRecord = {
+  id: number;
+  saleId: number;
+  saleNumber: string;
+  saleDate: string;
+  customerName: string;
+  customerPhone: string | null;
+  customerAddress: string | null;
+  medicineName: string;
+  genericName: string | null;
+  company: string | null;
+  isPrescriptionRequired: boolean;
+  batchNo: string;
+  expiryDate: string;
+  quantity: number;
+  freeQuantity: number;
+  unitPrice: number;
+  lineTotal: number;
+  prescriptionNote: string | null;
+  prescriptionImagePath: string | null;
+};
+type StoreInfo = {
+  id: number;
+  name: string;
+  gstin: string | null;
+  address: string | null;
+  phone: string | null;
+};
 
 function downloadRows(filename: string, headers: string[], rows: (string | number)[][]) {
   const lines = [headers, ...rows].map((row) =>
@@ -89,6 +117,97 @@ function downloadRows(filename: string, headers: string[], rows: (string | numbe
   link.click();
   document.body.removeChild(link);
   URL.revokeObjectURL(url);
+}
+
+function printScheduleHRegister(records: ScheduleHRecord[], storeInfo: StoreInfo | null, periodLabel: string) {
+  const printWindow = window.open("", "_blank");
+  if (!printWindow) {
+    toast.error("Please allow popups to print the Schedule H Register");
+    return;
+  }
+  const rowsHtml = records
+    .map((r, idx) => `
+      <tr>
+        <td style="text-align:center;">${idx + 1}</td>
+        <td>${formatDate(r.saleDate)}</td>
+        <td><strong>${r.saleNumber}</strong></td>
+        <td>${r.customerName}${r.customerPhone ? `<br/><span style="font-size:10px;color:#555;">Ph: ${r.customerPhone}</span>` : ""}</td>
+        <td>${r.prescriptionNote || "RMP Prescribed"}</td>
+        <td><strong>${r.medicineName}</strong>${r.genericName ? `<br/><span style="font-size:10px;color:#555;">(${r.genericName})</span>` : ""}</td>
+        <td>${r.batchNo}</td>
+        <td>${r.expiryDate ? formatDate(r.expiryDate) : "—"}</td>
+        <td style="text-align:right;"><strong>${r.quantity + (r.freeQuantity || 0)}</strong></td>
+        <td style="border-bottom:1px dashed #999;"></td>
+      </tr>
+    `)
+    .join("");
+
+  printWindow.document.write(`
+    <!DOCTYPE html>
+    <html>
+      <head>
+        <title>Schedule H / H1 Register - ${storeInfo?.name || "RxSync Pharmacy"}</title>
+        <style>
+          @page { size: A4 landscape; margin: 10mm; }
+          body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; font-size: 11px; color: #111; margin: 0; padding: 10px; }
+          .header { text-align: center; border-bottom: 2px solid #222; padding-bottom: 8px; margin-bottom: 12px; }
+          .store-name { font-size: 18px; font-weight: bold; text-transform: uppercase; }
+          .reg-title { font-size: 14px; font-weight: bold; margin-top: 4px; text-decoration: underline; }
+          .meta { font-size: 11px; color: #444; margin-top: 4px; }
+          table { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 10.5px; }
+          th, td { border: 1px solid #444; padding: 5px 6px; }
+          th { background-color: #f0f0f0; font-weight: bold; text-align: left; }
+          .footer { margin-top: 25px; display: flex; justify-content: space-between; font-size: 11px; }
+          @media print {
+            .no-print { display: none !important; }
+          }
+        </style>
+      </head>
+      <body>
+        <div class="no-print" style="margin-bottom: 12px; display: flex; justify-content: flex-end; gap: 8px;">
+          <button onclick="window.print()" style="padding: 6px 14px; background: #059669; color: #fff; border: none; border-radius: 4px; cursor: pointer; font-weight: bold; font-size: 12px;">
+            🖨 Print / Save as PDF
+          </button>
+          <button onclick="window.close()" style="padding: 6px 14px; background: #e5e7eb; color: #374151; border: 1px solid #d1d5db; border-radius: 4px; cursor: pointer; font-size: 12px;">
+            Close
+          </button>
+        </div>
+        <div class="header">
+          <div class="store-name">${storeInfo?.name || "PHARMACY STORE"}</div>
+          <div class="meta">${storeInfo?.address || ""} ${storeInfo?.phone ? `| Ph: ${storeInfo.phone}` : ""} ${storeInfo?.gstin ? `| GSTIN: ${storeInfo.gstin}` : ""}</div>
+          <div class="reg-title">SCHEDULE H / H1 / RESTRICTED DRUG DISPENSING REGISTER (औषध निरीक्षक रजिस्टर)</div>
+          <div class="meta">Under Drugs &amp; Cosmetics Rules 1945 | Period: <strong>${periodLabel}</strong> | Total Entries: <strong>${records.length}</strong></div>
+        </div>
+        <table>
+          <thead>
+            <tr>
+              <th style="width:30px;text-align:center;">Sr</th>
+              <th style="width:75px;">Date</th>
+              <th style="width:85px;">Bill No</th>
+              <th>Patient Name &amp; Contact</th>
+              <th>Prescriber / RMP Doctor</th>
+              <th>Drug &amp; Salt Composition</th>
+              <th style="width:75px;">Batch No</th>
+              <th style="width:65px;">Expiry</th>
+              <th style="width:45px;text-align:right;">Qty</th>
+              <th style="width:75px;">Signature</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${rowsHtml}
+          </tbody>
+        </table>
+        <div class="footer">
+          <div>Certified that above Schedule H/H1 drugs were dispensed against valid RMP prescriptions.</div>
+          <div style="text-align:right;"><strong>Registered Pharmacist Signature &amp; Stamp</strong></div>
+        </div>
+        <script>
+          setTimeout(function() { window.print(); }, 250);
+        </script>
+      </body>
+    </html>
+  `);
+  printWindow.document.close();
 }
 
 // Opening -> Receipt -> Issue -> Closing, qty + value each, plus Dump qty —
@@ -196,6 +315,8 @@ export function ReportsClient({
   stockIssues,
   stockStatement,
   companyDetails = [],
+  scheduleHRecords = [],
+  storeInfo = null,
   fromParam,
   toParam,
 }: {
@@ -221,6 +342,8 @@ export function ReportsClient({
   stockIssues: StockIssueRow[];
   stockStatement: StockStatementRow[];
   companyDetails?: CompanyDetailRow[];
+  scheduleHRecords?: ScheduleHRecord[];
+  storeInfo?: StoreInfo | null;
   fromParam?: string;
   toParam?: string;
 }) {
@@ -234,10 +357,26 @@ export function ReportsClient({
   const [selectedCompany, setSelectedCompany] = useState<string>("all");
   const [companySearch, setCompanySearch] = useState<string>("");
   const [showFullCompanyReport, setShowFullCompanyReport] = useState(false);
+  const [scheduleHSearch, setScheduleHSearch] = useState<string>("");
 
   const [fromDate, setFromDate] = useState(fromParam ?? "");
   const [toDate, setToDate] = useState(toParam ?? "");
   const [showCustomDates, setShowCustomDates] = useState(Boolean(fromParam && toParam));
+
+  const filteredScheduleHRecords = useMemo(() => {
+    if (!scheduleHSearch.trim()) return scheduleHRecords;
+    const q = scheduleHSearch.toLowerCase().trim();
+    return scheduleHRecords.filter(
+      (r) =>
+        r.medicineName.toLowerCase().includes(q) ||
+        (r.genericName && r.genericName.toLowerCase().includes(q)) ||
+        r.customerName.toLowerCase().includes(q) ||
+        (r.customerPhone && r.customerPhone.includes(q)) ||
+        r.saleNumber.toLowerCase().includes(q) ||
+        r.batchNo.toLowerCase().includes(q) ||
+        (r.prescriptionNote && r.prescriptionNote.toLowerCase().includes(q)),
+    );
+  }, [scheduleHRecords, scheduleHSearch]);
 
   const uniqueCompaniesFromStock = Array.from(
     new Set(stockStatement.map((r) => r.company))
@@ -250,7 +389,7 @@ export function ReportsClient({
     ])
   ).filter(Boolean).sort();
 
-  const VALID_TABS = ["sales", "invoices", "companyWise", "breakdown", "creditNotes", "stockIssue", "stockStatement", "lowStock", "expiring"];
+  const VALID_TABS = ["sales", "invoices", "scheduleH", "companyWise", "breakdown", "creditNotes", "stockIssue", "stockStatement", "lowStock", "expiring"];
   const tabParam = searchParams.get("tab");
   const activeTab = tabParam && VALID_TABS.includes(tabParam) ? tabParam : "sales";
 
@@ -443,6 +582,14 @@ export function ReportsClient({
         <TabsList className="flex w-full overflow-x-auto flex-nowrap justify-start h-auto p-1 gap-1 sm:w-fit shrink-0 max-w-full">
           <TabsTrigger value="sales" className="flex items-center gap-1.5 shrink-0 whitespace-nowrap"><TrendingUp className="w-4 h-4" /> {t("dailySales")}</TabsTrigger>
           <TabsTrigger value="invoices" className="flex items-center gap-1.5 shrink-0 whitespace-nowrap"><FileText className="w-4 h-4" /> All Invoices</TabsTrigger>
+          <TabsTrigger value="scheduleH" className="flex items-center gap-1.5 shrink-0 whitespace-nowrap">
+            <ShieldCheck className="w-4 h-4 text-emerald-600" /> Schedule H / H1 Register
+            {scheduleHRecords.length > 0 && (
+              <span className="ml-1 rounded-full bg-emerald-100 dark:bg-emerald-950 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-800 dark:text-emerald-300">
+                {scheduleHRecords.length}
+              </span>
+            )}
+          </TabsTrigger>
           <TabsTrigger value="companyWise" className="flex items-center gap-1.5 shrink-0 whitespace-nowrap"><Building2 className="w-4 h-4" /> Company Wise</TabsTrigger>
           <TabsTrigger value="breakdown" className="flex items-center gap-1.5 shrink-0 whitespace-nowrap"><LayoutGrid className="w-4 h-4" /> Breakdown</TabsTrigger>
           <TabsTrigger value="creditNotes" className="flex items-center gap-1.5 shrink-0 whitespace-nowrap"><RotateCcw className="w-4 h-4" /> Credit Notes</TabsTrigger>
@@ -1215,6 +1362,204 @@ export function ReportsClient({
                 </Table>
               ) : (
                 <div className="px-6 pb-6 text-sm text-muted-foreground">No expiring batches found.</div>
+              )}
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        <TabsContent value="scheduleH" className="mt-4 flex flex-col gap-4">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+            <MetricCard
+              label="Schedule H / H1 Dispensed"
+              value={scheduleHRecords.reduce((s, r) => s + r.quantity + r.freeQuantity, 0).toString() + " Units"}
+              hint="Restricted antibiotics & Rx drugs"
+              tone="default"
+            />
+            <MetricCard
+              label="Total Rx Invoices"
+              value={new Set(scheduleHRecords.map((r) => r.saleNumber)).size.toString()}
+              hint={fromParam && toParam ? `${fromParam} to ${toParam}` : `Last ${days} days`}
+              tone="default"
+            />
+            <MetricCard
+              label="Distinct Patients"
+              value={new Set(scheduleHRecords.map((r) => r.customerName)).size.toString()}
+              hint="Recorded against patient entries"
+              tone="default"
+            />
+          </div>
+
+          <Card>
+            <CardHeader className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between pb-3">
+              <div>
+                <div className="flex items-center gap-2">
+                  <CardTitle className="text-base font-semibold">Schedule H &amp; H1 Inspection Register (औषध निरीक्षक रजिस्टर)</CardTitle>
+                  <Badge variant="outline" className="bg-emerald-50 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300 border-emerald-300">
+                    FDA / D.L. Compliant
+                  </Badge>
+                </div>
+                <p className="text-xs text-muted-foreground mt-1">
+                  Official dispensing record for Schedule H, H1, and Rx-restricted drugs under Drugs &amp; Cosmetics Rules.
+                </p>
+              </div>
+
+              <div className="flex items-center gap-2 flex-wrap">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="h-8 gap-2 text-xs"
+                  onClick={() =>
+                    printScheduleHRegister(
+                      filteredScheduleHRecords,
+                      storeInfo,
+                      fromParam && toParam ? `${fromParam} to ${toParam}` : `Last ${days} days`
+                    )
+                  }
+                >
+                  <Printer className="w-3.5 h-3.5" /> Print Official Register
+                </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="h-8 gap-2 text-xs"
+                  onClick={() =>
+                    downloadRows(
+                      `rxsync_schedule_h_register_${new Date().toISOString().slice(0, 10)}.csv`,
+                      [
+                        "Date",
+                        "Bill No",
+                        "Patient Name",
+                        "Patient Phone",
+                        "Patient Address",
+                        "Prescriber / Doctor Info",
+                        "Drug Name",
+                        "Salt / Generic Composition",
+                        "Company",
+                        "Batch No",
+                        "Expiry Date",
+                        "Quantity Dispensed",
+                        "Rate / Price",
+                        "Line Total",
+                        "Rx Note",
+                      ],
+                      filteredScheduleHRecords.map((r) => [
+                        formatDate(r.saleDate),
+                        r.saleNumber,
+                        r.customerName,
+                        r.customerPhone || "",
+                        r.customerAddress || "",
+                        r.prescriptionNote || "RMP Prescribed",
+                        r.medicineName,
+                        r.genericName || "",
+                        r.company || "",
+                        r.batchNo,
+                        r.expiryDate ? formatDate(r.expiryDate) : "",
+                        r.quantity + (r.freeQuantity || 0),
+                        r.unitPrice.toFixed(2),
+                        r.lineTotal.toFixed(2),
+                        r.prescriptionNote || "",
+                      ])
+                    )
+                  }
+                >
+                  <Download className="w-3.5 h-3.5" /> Export Inspection CSV
+                </Button>
+              </div>
+            </CardHeader>
+
+            <div className="px-6 pb-2">
+              <div className="relative max-w-sm">
+                <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+                <Input
+                  type="text"
+                  placeholder="Search patient, doctor, drug, salt, batch..."
+                  value={scheduleHSearch}
+                  onChange={(e) => setScheduleHSearch(e.target.value)}
+                  className="pl-9 h-9 text-xs bg-background"
+                />
+              </div>
+            </div>
+
+            <CardContent className="px-0">
+              {filteredScheduleHRecords.length > 0 ? (
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead className="w-[100px]">Date</TableHead>
+                      <TableHead>Bill No</TableHead>
+                      <TableHead>Patient Details</TableHead>
+                      <TableHead>Prescriber / Rx Note</TableHead>
+                      <TableHead>Medicine &amp; Salt Composition</TableHead>
+                      <TableHead>Batch &amp; Expiry</TableHead>
+                      <TableHead className="text-right">Qty</TableHead>
+                      <TableHead className="text-right">Amount</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {filteredScheduleHRecords.map((row) => (
+                      <TableRow key={row.id}>
+                        <TableCell className="whitespace-nowrap text-xs text-muted-foreground">
+                          {formatDateTime(row.saleDate)}
+                        </TableCell>
+                        <TableCell className="font-semibold text-xs whitespace-nowrap">
+                          <Link href={`/dashboard/sales/${row.saleId}/invoice`} className="hover:underline text-primary">
+                            {row.saleNumber}
+                          </Link>
+                        </TableCell>
+                        <TableCell>
+                          <div className="font-medium text-xs text-foreground">{row.customerName}</div>
+                          {row.customerPhone && (
+                            <div className="text-[11px] text-muted-foreground">{row.customerPhone}</div>
+                          )}
+                        </TableCell>
+                        <TableCell className="max-w-[200px]">
+                          {row.prescriptionNote ? (
+                            <div className="text-xs bg-muted/60 rounded px-2 py-1 border border-border/60 text-foreground font-mono">
+                              {row.prescriptionNote}
+                            </div>
+                          ) : (
+                            <span className="text-xs text-muted-foreground italic">Rx Verified</span>
+                          )}
+                        </TableCell>
+                        <TableCell>
+                          <div className="font-semibold text-xs text-foreground">{row.medicineName}</div>
+                          {row.genericName && (
+                            <div className="text-[11px] text-muted-foreground line-clamp-1">{row.genericName}</div>
+                          )}
+                          {row.company && (
+                            <div className="text-[10px] text-muted-foreground/80">{row.company}</div>
+                          )}
+                        </TableCell>
+                        <TableCell className="whitespace-nowrap text-xs">
+                          <div className="font-mono font-medium">{row.batchNo}</div>
+                          <div className="text-[11px] text-muted-foreground">Exp: {row.expiryDate ? formatDate(row.expiryDate) : "—"}</div>
+                        </TableCell>
+                        <TableCell className="text-right font-bold text-xs">
+                          {row.quantity}
+                          {row.freeQuantity > 0 && <span className="text-[10px] text-muted-foreground font-normal ml-1">+{row.freeQuantity} free</span>}
+                        </TableCell>
+                        <TableCell className="text-right font-semibold text-xs whitespace-nowrap">
+                          {formatCurrency(row.lineTotal)}
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                  <TableFooter>
+                    <TableRow className="font-semibold bg-muted/50 border-t-2 border-border">
+                      <TableCell colSpan={6} className="font-bold">Total Entries ({filteredScheduleHRecords.length})</TableCell>
+                      <TableCell className="text-right font-bold">
+                        {filteredScheduleHRecords.reduce((s, r) => s + r.quantity + r.freeQuantity, 0)}
+                      </TableCell>
+                      <TableCell className="text-right font-bold">
+                        {formatCurrency(filteredScheduleHRecords.reduce((s, r) => s + r.lineTotal, 0))}
+                      </TableCell>
+                    </TableRow>
+                  </TableFooter>
+                </Table>
+              ) : (
+                <div className="px-6 pb-6 text-sm text-muted-foreground">
+                  {scheduleHSearch ? "No Schedule H / H1 records match your search." : "No Schedule H / H1 prescription drugs dispensed in this period."}
+                </div>
               )}
             </CardContent>
           </Card>

@@ -66,6 +66,10 @@ const nextConfig: NextConfig = {
         source: "/dashboard/sales/:id/invoice",
         headers: invoiceFrameHeaders,
       },
+      {
+        source: "/dashboard/customers/:id/receipt/:txId",
+        headers: invoiceFrameHeaders,
+      },
     ];
   },
 };

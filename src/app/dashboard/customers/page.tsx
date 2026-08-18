@@ -120,6 +120,8 @@ export default async function CustomersPage({
                     <TableCell className="text-right whitespace-nowrap">
                       <RecordPaymentDialog
                         customerId={customer.id}
+                        customerName={customer.name}
+                        customerPhone={customer.phone}
                         currentBalance={customer.credit_balance}
                         trigger={
                           <Button variant="outline" size="sm" className="h-8 gap-2">

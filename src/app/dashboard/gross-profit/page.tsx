@@ -193,8 +193,24 @@ export default async function GrossProfitPage(props: {
   const toSortedProfit = (map: Map<string, PeriodProfitData>) =>
     Array.from(map.values()).sort((a, b) => (a.period < b.period ? 1 : -1));
 
+  let expensesQuery = supabase
+    .from("expenses")
+    .select("amount")
+    .gte("expense_date", startDate.toISOString())
+    .lte("expense_date", endDate.toISOString());
+
+  if (profile?.store_id) {
+    expensesQuery = expensesQuery.eq("store_id", profile.store_id);
+  }
+
+  const { data: expensesData } = await expensesQuery.returns<{ amount: number }[]>();
+  const totalExpenses = (expensesData || []).reduce((acc, curr) => acc + Number(curr.amount), 0);
+
+  const grossProfitTotal = totalRevenue - totalCost;
+  const netProfit = grossProfitTotal - totalExpenses;
+
   const grossProfit = {
-    total: totalRevenue - totalCost,
+    total: grossProfitTotal,
     daily: toSortedProfit(profitByDay),
     monthly: toSortedProfit(profitByMonth),
     yearly: toSortedProfit(profitByYear),
@@ -202,7 +218,7 @@ export default async function GrossProfitPage(props: {
 
   return (
     <div className="mx-auto flex w-full max-w-[1500px] flex-col gap-6">
-      <PageIntro title={t("tabGrossProfit")} description="Detailed gross profit analysis based on sales and COGS" />
+      <PageIntro title={t("tabGrossProfit")} description="Detailed gross & net profit analysis based on sales, COGS, and operating expenses" />
 
       <GrossProfitClient
         days={validDays}
@@ -210,6 +226,8 @@ export default async function GrossProfitPage(props: {
         companyBreakdown={companyBreakdown}
         areaBreakdown={areaBreakdown}
         grossProfit={grossProfit}
+        totalExpenses={totalExpenses}
+        netProfit={netProfit}
         fromParam={fromParam}
         toParam={toParam}
       />

@@ -106,7 +106,15 @@ const paymentSchema = z.object({
   note: z.string().trim().optional(),
 });
 
-export type PaymentFormState = { error?: string; success?: boolean; fields?: any };
+export type PaymentFormState = {
+  error?: string;
+  success?: boolean;
+  fields?: any;
+  transactionId?: number;
+  customerId?: number;
+  amount?: number;
+  note?: string;
+};
 
 export async function recordPayment(
   customerId: number,
@@ -134,20 +142,30 @@ export async function recordPayment(
     .single();
   if (!customer) return { error: "saveFailed", fields };
 
-  const { error } = await supabase.from("customer_credit_transactions").insert({
-    store_id: customer.store_id,
-    customer_id: customerId,
-    type: "payment",
-    amount: -parsed.data.amount,
-    note: parsed.data.note || null,
-    created_by: user.id,
-  });
+  const { data: insertedTx, error } = await supabase
+    .from("customer_credit_transactions")
+    .insert({
+      store_id: customer.store_id,
+      customer_id: customerId,
+      type: "payment",
+      amount: -parsed.data.amount,
+      note: parsed.data.note || null,
+      created_by: user.id,
+    })
+    .select("id")
+    .single();
 
-  if (error) return { error: "saveFailed", fields };
+  if (error || !insertedTx) return { error: "saveFailed", fields };
 
   revalidatePath("/dashboard/customers");
   revalidatePath(`/dashboard/customers/${customerId}`);
-  return { success: true };
+  return {
+    success: true,
+    transactionId: insertedTx.id,
+    customerId,
+    amount: parsed.data.amount,
+    note: parsed.data.note || undefined,
+  };
 }
 
 export type CustomerPaymentOption = {

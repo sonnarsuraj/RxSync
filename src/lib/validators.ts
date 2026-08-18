@@ -79,3 +79,29 @@ export const gstinSchema = z
     { message: "invalidGstin" },
   )
   .optional();
+
+export const EXPENSE_CATEGORIES = [
+  "rent",
+  "salary",
+  "electricity",
+  "tea_refreshment",
+  "freight",
+  "packaging",
+  "maintenance",
+  "tax",
+  "other",
+] as const;
+
+export type ExpenseCategory = (typeof EXPENSE_CATEGORIES)[number];
+
+export const expenseSchema = z.object({
+  title: z.string().trim().min(1).max(200),
+  category: z.enum(EXPENSE_CATEGORIES),
+  amount: z.coerce.number().positive(),
+  paymentMode: z.enum(["cash", "upi", "card", "credit"]).default("cash"),
+  expenseDate: z.string().min(1),
+  note: z.string().trim().max(500).optional(),
+});
+
+export type ExpenseInput = z.infer<typeof expenseSchema>;
+

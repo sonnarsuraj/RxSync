@@ -58,13 +58,21 @@ export default async function DailyCollectionPage(props: {
     .lte("created_at", endDateISO)
     .order("created_at", { ascending: false });
 
+  let expensesQuery = supabase
+    .from("expenses")
+    .select("id, title, category, amount, payment_mode, expense_date, note")
+    .gte("expense_date", startDateISO)
+    .lte("expense_date", endDateISO)
+    .order("expense_date", { ascending: false });
+
   if (profile?.store_id) {
     salesQuery = salesQuery.eq("store_id", profile.store_id);
     customerPaymentsQuery = customerPaymentsQuery.eq("store_id", profile.store_id);
     supplierPaymentsQuery = supplierPaymentsQuery.eq("store_id", profile.store_id);
+    expensesQuery = expensesQuery.eq("store_id", profile.store_id);
   }
 
-  const [{ data: sales }, { data: customerPayments }, { data: supplierPayments }] = await Promise.all([
+  const [{ data: sales }, { data: customerPayments }, { data: supplierPayments }, { data: expenses }] = await Promise.all([
     salesQuery.returns<
       {
         id: number;
@@ -81,6 +89,9 @@ export default async function DailyCollectionPage(props: {
     >(),
     supplierPaymentsQuery.returns<
       { id: number; amount: number; note: string | null; created_at: string; supplier_id: number; suppliers: { name: string; phone: string | null } | null }[]
+    >(),
+    expensesQuery.returns<
+      { id: number; title: string; category: string; amount: number; payment_mode: string; expense_date: string; note: string | null }[]
     >(),
   ]);
 
@@ -156,12 +167,26 @@ export default async function DailyCollectionPage(props: {
   }));
   const supplierPaidTotal = supplierPaymentRows.reduce((sum, row) => sum + row.amount, 0);
 
+  const expenseRows = (expenses ?? []).map((row) => ({
+    id: row.id,
+    time: row.expense_date,
+    title: row.title,
+    category: row.category,
+    paymentMode: row.payment_mode,
+    note: row.note,
+    amount: Number(row.amount),
+  }));
+  const expensesTotal = expenseRows.reduce((sum, row) => sum + row.amount, 0);
+  const cashExpensesTotal = expenseRows
+    .filter((r) => r.paymentMode === "cash")
+    .reduce((sum, row) => sum + row.amount, 0);
+
   const totalCollected = cashTotal + upiTotal + cardTotal + creditCollectedTotal;
-  const netCashFlow = totalCollected - supplierPaidTotal;
+  const netCashFlow = totalCollected - supplierPaidTotal - expensesTotal;
 
   return (
     <div className="mx-auto flex w-full max-w-[1500px] flex-col gap-6">
-      <PageIntro title="Daily Collection" description="What was collected from customers today and what was paid out to suppliers" />
+      <PageIntro title="Daily Collection" description="What was collected from customers today and what was paid out to suppliers and expenses" />
 
       <DailyCollectionClient
         days={validDays}
@@ -175,10 +200,13 @@ export default async function DailyCollectionPage(props: {
           creditCollectedTotal,
           totalCollected,
           supplierPaidTotal,
+          expensesTotal,
+          cashExpensesTotal,
           netCashFlow,
         }}
         customerActivity={customerActivity}
         supplierPayments={supplierPaymentRows}
+        expenses={expenseRows}
       />
     </div>
   );
