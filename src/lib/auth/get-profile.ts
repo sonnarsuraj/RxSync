@@ -13,31 +13,36 @@ export type Profile = {
 };
 
 export const getCurrentProfile = cache(async (skipImpersonation = false): Promise<Profile | null> => {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  try {
+    const supabase = await createClient();
+    const {
+      data: { user },
+      error,
+    } = await supabase.auth.getUser();
 
-  if (!user) return null;
+    if (error || !user) return null;
 
-  const { data } = await supabase
-    .from("profiles")
-    .select("id, store_id, role, full_name, phone, is_active")
-    .eq("id", user.id)
-    .single();
+    const { data } = await supabase
+      .from("profiles")
+      .select("id, store_id, role, full_name, phone, is_active")
+      .eq("id", user.id)
+      .single();
 
-  if (data?.role === "platform_admin" && !skipImpersonation) {
-    const cookieStore = await cookies();
-    const impersonated = cookieStore.get("impersonated_store_id")?.value;
-    if (impersonated) {
-      return {
-        ...data,
-        store_id: parseInt(impersonated, 10),
-      };
+    if (data?.role === "platform_admin" && !skipImpersonation) {
+      const cookieStore = await cookies();
+      const impersonated = cookieStore.get("impersonated_store_id")?.value;
+      if (impersonated) {
+        return {
+          ...data,
+          store_id: parseInt(impersonated, 10),
+        };
+      }
     }
-  }
 
-  return data;
+    return data;
+  } catch {
+    return null;
+  }
 });
 
 export function canEditInventory(role: Profile["role"]) {

@@ -35,8 +35,13 @@ export async function proxy(request: NextRequest) {
     },
   );
 
-  const { data } = await supabase.auth.getClaims();
-  const isAuthenticated = Boolean(data?.claims);
+  let isAuthenticated = false;
+  try {
+    const { data, error } = await supabase.auth.getClaims();
+    isAuthenticated = Boolean(!error && data?.claims);
+  } catch {
+    isAuthenticated = false;
+  }
   const { pathname } = request.nextUrl;
   const isAuthOnlyPath = matchesPath(pathname, AUTH_ONLY_PATHS);
   const isAlwaysPublicPath = matchesPath(pathname, ALWAYS_PUBLIC_PATHS);

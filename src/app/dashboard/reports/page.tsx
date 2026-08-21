@@ -308,6 +308,37 @@ export default async function ReportsPage(props: {
     customer_name: sale.customers ? sale.customers.name : null,
   }));
 
+  // Company/brand names are free-typed per medicine, so the same real brand
+  // routinely appears as several raw spellings ("SKM" / "Skm", "HIMALAYA
+  // NUTRA" / "Himalaya Nutravedics") — found live 2026-08-21 while verifying
+  // the Company Wise report against a real store: near-duplicate brands were
+  // fragmenting into separate rows/subtotals instead of one. Resolve every
+  // raw company string to one canonical label per case/whitespace-insensitive
+  // key (same normalization convention as medicines_store_name_key — see
+  // brain.md — punctuation is deliberately left alone, only case/spacing is
+  // folded). Built from every source that carries a medicines.company value,
+  // scanned in the same order companyByMedicine already used below, so both
+  // the sales-side (byCompany/companyDetailMap) and stock-side
+  // (companyByMedicine/stockStatement) grouping resolve to the identical
+  // label for the same real brand — otherwise the Company Wise tab's "Full
+  // Report" (which cross-references the two by company name) silently drops
+  // rows for whichever spelling didn't win.
+  const normalizeCompanyKey = (s: string) => s.trim().toLowerCase().replace(/\s+/g, " ");
+  const companyCanonicalMap = new Map<string, string>();
+  const registerCompanyLabel = (raw: string | null | undefined) => {
+    if (!raw || !raw.trim()) return;
+    const key = normalizeCompanyKey(raw);
+    if (!companyCanonicalMap.has(key)) companyCanonicalMap.set(key, raw.trim());
+  };
+  const resolveCompany = (raw: string | null | undefined): string => {
+    if (!raw || !raw.trim()) return "Unspecified";
+    return companyCanonicalMap.get(normalizeCompanyKey(raw)) ?? raw.trim();
+  };
+  for (const item of saleItemsBreakdown ?? []) registerCompanyLabel(item.medicines?.company);
+  for (const sourceRows of [currentStock, purchasedInRange, saleReturnItems, purchaseReturnItems, stockAdjustments]) {
+    for (const row of sourceRows ?? []) registerCompanyLabel(row.medicines?.company);
+  }
+
   // Product / Company / Area breakdown + Gross Profit, all derived from the
   // same sale_items pull above.
   // qty is total physical units that left the shelf (paid + free) — matches
@@ -349,7 +380,7 @@ export default async function ReportsPage(props: {
     const profit = lineTaxable - costTaxable;
 
     const productName = item.medicines?.name ?? "Unknown";
-    const companyName = item.medicines?.company ?? "Unspecified";
+    const companyName = resolveCompany(item.medicines?.company);
     const areaName = item.sales.customers?.area ?? "Unspecified";
     const totalUnits = item.quantity + item.free_quantity;
 
@@ -497,7 +528,7 @@ export default async function ReportsPage(props: {
   for (const sourceRows of [currentStock, purchasedInRange, saleReturnItems, purchaseReturnItems, stockAdjustments]) {
     for (const row of sourceRows ?? []) {
       if (row.medicines && !companyByMedicine.has(row.medicines.name)) {
-        companyByMedicine.set(row.medicines.name, row.medicines.company ?? "Unspecified");
+        companyByMedicine.set(row.medicines.name, resolveCompany(row.medicines.company));
       }
     }
   }

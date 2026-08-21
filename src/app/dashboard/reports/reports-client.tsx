@@ -19,6 +19,8 @@ import {
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
+import { Switch } from "@/components/ui/switch";
+import { Label } from "@/components/ui/label";
 import { MetricCard } from "@/components/metric-card";
 import { SalesTrendChart } from "@/components/sales-trend-chart";
 import { getDetailedSalesCSV } from "@/lib/actions/reports";
@@ -363,6 +365,12 @@ export function ReportsClient({
   const [toDate, setToDate] = useState(toParam ?? "");
   const [showCustomDates, setShowCustomDates] = useState(Boolean(fromParam && toParam));
 
+  // Mirrors Marg's Stock & Sales Analysis dialog default ("Transaction Only :
+  // Yes") — most stores carry far more catalog items than actually moved in
+  // any given period, so defaulting to "only items with activity" keeps the
+  // report focused instead of drowning real movement in flat opening=closing rows.
+  const [stockStatementTransactionOnly, setStockStatementTransactionOnly] = useState(true);
+
   const filteredScheduleHRecords = useMemo(() => {
     if (!scheduleHSearch.trim()) return scheduleHRecords;
     const q = scheduleHSearch.toLowerCase().trim();
@@ -388,6 +396,18 @@ export function ReportsClient({
       ...uniqueCompaniesFromStock,
     ])
   ).filter(Boolean).sort();
+
+  // "Has activity" = something actually moved this period — not just net
+  // qty change (a purchase + a sale of the same qty nets to zero but is
+  // still real activity), so check the movement columns directly and only
+  // fall back to the opening/closing delta for movement types (e.g. a plain
+  // "correction" adjustment) that don't have their own dedicated column here.
+  const filteredStockStatement = useMemo(() => {
+    if (!stockStatementTransactionOnly) return stockStatement;
+    return stockStatement.filter(
+      (r) => r.receiptQty > 0 || r.issueQty > 0 || r.dumpQty > 0 || r.openingQty !== r.closingQty,
+    );
+  }, [stockStatement, stockStatementTransactionOnly]);
 
   const VALID_TABS = ["sales", "invoices", "scheduleH", "companyWise", "breakdown", "creditNotes", "stockIssue", "stockStatement", "lowStock", "expiring"];
   const tabParam = searchParams.get("tab");
@@ -467,19 +487,19 @@ export function ReportsClient({
       });
     } else if (type === "stockStatement") {
       csvContent += "Medicine,Company,Opening Qty,Opening Value,Receipt Qty,Receipt Value,Issue Qty,Of Which Free,Issue Value,Closing Qty,Closing Value,Dump Qty\n";
-      stockStatement.forEach((row) => {
+      filteredStockStatement.forEach((row) => {
         csvContent += `"${row.name}","${row.company}","${row.openingQty}","${row.openingValue.toFixed(2)}","${row.receiptQty}","${row.receiptValue.toFixed(2)}","${row.issueQty}","${row.issueFreeQty}","${row.issueValue.toFixed(2)}","${row.closingQty}","${row.closingValue.toFixed(2)}","${row.dumpQty}"\n`;
       });
-      const tOpQty = stockStatement.reduce((sum, r) => sum + r.openingQty, 0);
-      const tOpVal = stockStatement.reduce((sum, r) => sum + r.openingValue, 0);
-      const tRecQty = stockStatement.reduce((sum, r) => sum + r.receiptQty, 0);
-      const tRecVal = stockStatement.reduce((sum, r) => sum + r.receiptValue, 0);
-      const tIssQty = stockStatement.reduce((sum, r) => sum + r.issueQty, 0);
-      const tIssFree = stockStatement.reduce((sum, r) => sum + r.issueFreeQty, 0);
-      const tIssVal = stockStatement.reduce((sum, r) => sum + r.issueValue, 0);
-      const tCloQty = stockStatement.reduce((sum, r) => sum + r.closingQty, 0);
-      const tCloVal = stockStatement.reduce((sum, r) => sum + r.closingValue, 0);
-      const tDumpQty = stockStatement.reduce((sum, r) => sum + r.dumpQty, 0);
+      const tOpQty = filteredStockStatement.reduce((sum, r) => sum + r.openingQty, 0);
+      const tOpVal = filteredStockStatement.reduce((sum, r) => sum + r.openingValue, 0);
+      const tRecQty = filteredStockStatement.reduce((sum, r) => sum + r.receiptQty, 0);
+      const tRecVal = filteredStockStatement.reduce((sum, r) => sum + r.receiptValue, 0);
+      const tIssQty = filteredStockStatement.reduce((sum, r) => sum + r.issueQty, 0);
+      const tIssFree = filteredStockStatement.reduce((sum, r) => sum + r.issueFreeQty, 0);
+      const tIssVal = filteredStockStatement.reduce((sum, r) => sum + r.issueValue, 0);
+      const tCloQty = filteredStockStatement.reduce((sum, r) => sum + r.closingQty, 0);
+      const tCloVal = filteredStockStatement.reduce((sum, r) => sum + r.closingValue, 0);
+      const tDumpQty = filteredStockStatement.reduce((sum, r) => sum + r.dumpQty, 0);
       csvContent += `"TOTAL","","${tOpQty}","${tOpVal.toFixed(2)}","${tRecQty}","${tRecVal.toFixed(2)}","${tIssQty}","${tIssFree}","${tIssVal.toFixed(2)}","${tCloQty}","${tCloVal.toFixed(2)}","${tDumpQty}"\n`;
     }
 
@@ -1225,19 +1245,36 @@ export function ReportsClient({
             + company together), no by-medicine/by-company toggle. */}
         <TabsContent value="stockStatement" className="mt-4">
           <Card>
-            <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
               <div>
                 <CardTitle className="text-base">Stock Statement</CardTitle>
                 <p className="mt-1 text-xs text-muted-foreground">
                   For each medicine: stock at the start of this period, what came in, what went out, and what&apos;s left now — Opening + Receipt − Issue = Closing. Opening stock is estimated from your recorded history and floors at 0. Value columns are at cost (purchase price), not MRP, except Issue Value which is what was billed. Dump Qty is stock written off as damaged, expired, or lost.
                 </p>
               </div>
-              <Button variant="outline" size="sm" onClick={() => downloadCSV("stockStatement")} className="h-8 gap-2 justify-center shrink-0">
-                <Download className="w-3.5 h-3.5" /> Export CSV
-              </Button>
+              <div className="flex flex-col items-end gap-2 shrink-0">
+                <Button variant="outline" size="sm" onClick={() => downloadCSV("stockStatement")} className="h-8 gap-2 justify-center">
+                  <Download className="w-3.5 h-3.5" /> Export CSV
+                </Button>
+                <div className="flex items-center gap-2">
+                  <Switch
+                    id="stockStatementTransactionOnly"
+                    checked={stockStatementTransactionOnly}
+                    onCheckedChange={setStockStatementTransactionOnly}
+                  />
+                  <Label htmlFor="stockStatementTransactionOnly" className="cursor-pointer text-xs font-medium text-muted-foreground whitespace-nowrap">
+                    Transaction Only
+                  </Label>
+                </div>
+              </div>
             </CardHeader>
             <CardContent className="px-0">
-              <StockStatementTable rows={stockStatement} />
+              {stockStatementTransactionOnly && filteredStockStatement.length !== stockStatement.length && (
+                <p className="px-6 pb-3 text-xs text-muted-foreground">
+                  Showing {filteredStockStatement.length} of {stockStatement.length} items — {stockStatement.length - filteredStockStatement.length} with no stock movement this period (no purchase, sale, return, adjustment, or dump) are hidden. Turn off &quot;Transaction Only&quot; to see everything.
+                </p>
+              )}
+              <StockStatementTable rows={filteredStockStatement} />
             </CardContent>
           </Card>
         </TabsContent>

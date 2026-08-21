@@ -484,6 +484,36 @@ rule, migrations go live via `npx supabase db push`, which auto-mode doesn't run
 until then, `create_purchase`/`update_purchase` still store the pre-discount cost and old
 batches still carry it too.
 
+**Company-name normalization in Reports, 2026-08-21** (found live-verifying the feedback
+tickets below against real store data): `reports/page.tsx` grouped by the raw
+`medicines.company` string, so a case-only duplicate ("SKM" vs "Skm") fragmented into
+separate rows/subtotals on the Company Wise and Stock Statement tabs. Added
+`resolveCompany()`/`registerCompanyLabel()` (case+whitespace-insensitive, first-seen-wins
+canonical label, same normalization convention as `medicines_store_name_key` — punctuation
+deliberately untouched) built from every source that carries `medicines.company`, used by
+both the sales-side (`byCompany`/`companyDetailMap`) and stock-side (`companyByMedicine`/
+`stockStatement`) grouping so they resolve to the same label — otherwise the Company Wise
+tab's "Full Report" (which cross-references the two by name) would silently drop rows.
+Deliberately does NOT merge genuinely different strings like "HIMALAYA NUTRA" vs "HIMALAYA
+NUTRAVEDICS PVT.LTD" (different words, not a case/whitespace variant) — verified live
+against Avadhut Ayureveda's real data that only the true case-duplicates merge.
+
+**Stock Statement "Transaction Only" toggle, 2026-08-21** (Suraj shared another Marg ERP
+screenshot — this time the "Stock & Sales Analysis" input dialog itself, not the output —
+asking for the date-select option and as many of its other options as make sense for a web
+app). Audited what already existed before adding anything: the Reports page's global From/To
+range already covers Marg's date fields, and the `companyWise` tab's "Full Report (All
+Companies)" view + `downloadFullCompanyStatementCSV` already cover Company Total/Grand Total/
+grouped-by-company printing — so the only genuinely missing, well-scoped option was Marg's
+"Transaction Only" default (`Yes` in the screenshot). Added a `stockStatementTransactionOnly`
+toggle (default on) to the `stockStatement` tab in `reports-client.tsx`, filtering out
+medicines with zero purchase/sale/dump activity in the period (`receiptQty>0 || issueQty>0 ||
+dumpQty>0 || openingQty !== closingQty` — the last clause catches non-dump adjustments, which
+don't have their own dedicated column on `StockStatementRow`) — both the on-screen table and
+its CSV export now respect the toggle. Deliberately skipped as not applicable to a multi-
+tenant web app: local export file paths, "Reorder Formula Sale X", "With Effect %" rate
+simulation, and a "Store" filter (each RxSync login is already scoped to one store/tenant).
+
 **Reports drill-down audit + "quick wins" round, 2026-08-03**: full audit of every report
 page (Reports, Gross Profit, Outstanding, Ledger, Daily Collection, Dashboard) for static
 vs. clickable numbers before doing more work — found Gross Profit already has a real
@@ -2007,6 +2037,64 @@ taking the phone-only path.
 - Reminder: `invoice-share-dialog.tsx`/`invoice-pdf.ts`/the `invoice-pdfs` storage-bucket
   migration are still uncommitted, in-flight work from before this session (see the perf
   round 2 entry above) — this fix landed inside that same uncommitted feature.
+
+**Quick Record Payment — nav-level shortcut for Customers & Suppliers, DONE 2026-08-17.**
+Real store-owner feedback (relayed via Suraj): recording a payment when a customer/supplier
+walks up to pay was too slow — nav to Customers → wait for the full list page → scroll/
+search to find them → click their row's existing "Record Payment" button. Planned via
+`EnterPlanMode` (plan saved at `C:\Users\Suraj S\.claude\plans\rippling-bouncing-hoare.md`),
+then implemented and live-verified. Sidebar "Customers"/"Suppliers" now expand into two
+sub-options each: the existing list page (unchanged) and a new "Record Payment" action that
+opens a dialog directly — search by name/phone, see the balance, enter an amount, done —
+without ever navigating to the list page.
+- **Component extraction**: `src/components/payment-form-fields.tsx` (`PaymentFormFields`)
+  — the balance box/no-dues warning/amount+note fields/footer, verbatim-moved out of both
+  `record-payment-dialog.tsx` and `record-supplier-payment-dialog.tsx`, which are now thin
+  wrappers with unchanged public APIs. One shared `headerExtra` slot added for the new
+  quick-dialogs' "Paying: `<name>` · Change customer" row.
+- **New shared `src/components/party-search-list.tsx`** (`PartySearchList`) — name/phone
+  search over a preloaded array, filtered client-side (same pattern as
+  `searchable-medicine-select.tsx`, a new sibling rather than generalizing that Popover-based
+  one, which is shaped for an inline form field, not an already-open dialog's own step).
+- **New quick dialogs**: `customers/quick-record-payment-dialog.tsx`,
+  `suppliers/quick-record-supplier-payment-dialog.tsx` — search step → selected-party payment
+  step (a small child component keyed by the selected party's id, so "Change customer"
+  always gets a fresh `useActionState`/amount instance, no manual reset code needed).
+- **New server actions**: `getCustomersForPayment()`/`getSuppliersForPayment()`
+  (`lib/actions/customers.ts`/`suppliers.ts`) — explicit `.eq("store_id", ...)` filtering
+  (not RLS-only), matching the existing list pages' own workaround for the still-open
+  impersonating-platform-admin cross-store-leak gap tracked elsewhere in this file.
+- **Real, easy-to-miss role gate**: `suppliers/page.tsx` already hides its row-level "Record
+  Payment" button for non-owner/pharmacist roles via `canEditInventory`; `customers/page.tsx`
+  has no such gate. The new Suppliers nav sub-item inherits the same gate (`dashboard/
+  layout.tsx` now computes `canRecordSupplierPayment={canEditInventory(profile.role)}` and
+  passes it to `DashboardNav`) — for a gated role, Suppliers renders as a plain link (no
+  expand, no payment shortcut) instead of silently granting a capability that doesn't exist
+  anywhere else in the app.
+- **New nav primitive**: `src/components/ui/collapsible.tsx` (Base UI `Collapsible` wrapper,
+  first use of this primitive in the app) for the expanded sidebar + mobile "More" sheet;
+  the existing `DropdownMenu` primitive reused as a `side="right"` flyout for the collapsed
+  icon-only rail (no room for two-line labels at 64px). `DashboardNav` open/close state for
+  "is this section expanded" is *not* synced via a `pathname`-watching effect (that was
+  tried first and correctly flagged by `react-hooks/set-state-in-effect` as the classic
+  anti-pattern) — instead each render computes `override ?? isLinkActive(pathname, href)`,
+  so a section is open-by-default while its route is active and stays however the user last
+  explicitly toggled it, with no effect needed at all.
+- **Live-verified end to end**, not just "should work": a throwaway store + owner + a second
+  `accountant`-role profile + a real customer (₹250 due) + a real supplier (₹600 payable).
+  27/28 automated assertions passed (nav expand/collapse on desktop expanded, desktop
+  collapsed rail flyout, and mobile sheet; both quick-payment dialogs end-to-end for
+  customer and supplier; "Change customer" mid-flow reset; the accountant role gate). The
+  1 failing assertion (a post-click navigation-timing check) was confirmed via an isolated
+  follow-up test to be pure Playwright flakiness, not a real bug — direct navigation, the
+  role gate, and the correct `<a>`-vs-button rendering all independently confirmed correct.
+  **Ground truth over UI assertions**: independently verified the actual money movement
+  directly against the database (not just "dialog closed") — customer credit_balance
+  250→150, supplier payable_balance 600→500, both with correct `type: "payment"` ledger
+  rows — this is what gave real confidence the feature works, since UI-level checks alone
+  had already produced one false negative from render/network timing under a slow night.
+  Test data (2 rounds, including one leftover from an earlier interrupted seed script run
+  this same session) all cleaned up and swept for leftovers afterward.
 
 ## Full Project Structure
 Tracked files only (`git ls-files`), excluding `node_modules/`, `public/`,

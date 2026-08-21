@@ -12,6 +12,24 @@ Full original functional/nonfunctional requirements and AI-assisted build plan: 
 
 Newest first. Each entry: date, decision, why.
 
+### 2026-08-17 — Quick Record Payment: nav-level shortcut for Customers & Suppliers
+
+A real store owner's feedback (relayed via Suraj): recording a payment when a customer or
+supplier walks up to pay was too slow — nav to the full list page, scroll/search to find
+them, then use the existing per-row "Record Payment" button. Decided to add a sidebar
+shortcut rather than speed up the list page itself: "Customers"/"Suppliers" now expand into
+two sub-options each (the unchanged list page, plus a new "Record Payment" action that opens
+a search-then-pay dialog directly, no list-page navigation at all). Chose to extract the
+existing payment form into a shared `PaymentFormFields` component reused by both the old
+per-row dialogs and the new quick dialogs, rather than duplicate the money-math/warning
+logic a third time. Deliberately inherited the existing `canEditInventory` role gate on
+Suppliers' row-level "Record Payment" (owner/pharmacist only) onto the new nav shortcut too
+— the shortcut must not become a way to bypass a restriction that exists everywhere else in
+the app. Planned via `EnterPlanMode` before implementation; live-verified end to end
+(including checking the actual database balance changes, not just that dialogs closed) with
+a throwaway store covering both an owner and an accountant-role profile. Full details:
+brain.md.
+
 ### 2026-08-06 — "Is this secure for production, multiple real shops?" — security audit + hardening pass
 
 Suraj asked directly whether the app is ready for production with multiple real shops, security-wise, then explicitly: "i want app to be more safe and not easy hacked by any one." Rather than just answering, audited the actual security posture (DB + app layer) and shipped what could be fixed with zero cost/tradeoff, leaving the rest as an explicit, honest punch list.
