@@ -2306,6 +2306,103 @@ verified via `git show HEAD -- <file>`, not assumption.
   count with no box/strip breakdown, unlike Billing's own search which now has one — a minor
   cross-component consistency gap, not a bug, and not something built or broken this session.
 
+**GST Government Return Filing export — found seriously broken, then fixed properly, same
+day.** Suraj asked to check whether the "GST Accountant Export & Government Return Filing
+(GST3.2.4)" section (`src/lib/actions/reports.ts` + the GST tab in `reports-client.tsx`,
+both from the unrelated concurrent work landed in the `25214d4` commit, never built or
+reviewed by this session before) actually produces correct, government-ready output. It
+did not — proved with a real transaction through the actual `create_sale` RPC, not just
+code reading, before touching anything:
+- **Every export (CSV b2b/b2c/hsn/gstr3b + the JSON) silently ignored the checkout-level
+  discount** (`sales.discount_amount`, the "Discount (₹ or %)" field on Billing) —
+  re-derived tax figures from raw `sale_items` using only the per-line discount, never
+  applying the SAME proportional CGST/SGST reduction `create_sale` itself applies
+  post-loop. Proof: a real ₹1000 sale with a ₹200 discount showed Taxable ₹952.38/CGST
+  ₹23.81 in the export vs. the invoice's actual ₹761.90/₹19.05 — a ~25% overstatement,
+  not an edge case (checkout discount is a normal, constantly-used field).
+- **B2B/customer-GSTIN detection was broken two different ways** — the CSV checked
+  `customers.gstin`, a column that doesn't exist on `customers` (only `stores` has one,
+  and it wasn't even selected in the query); the JSON instead regex-matched a literal
+  "GSTIN: ..." string out of the customer's free-text address field, which no UI anywhere
+  ever populates. Both always silently produced empty/all-B2C output. **Decision (Suraj,
+  since there's genuinely no way to identify a B2B customer today): treat every sale as
+  B2C** — removed both broken detection paths entirely rather than leaving dead/misleading
+  code, with clear comments on both card copy and code for why, and what adding real B2B
+  support would need (a real `customers.gstin` column + a form field).
+- **No pre-2026-07-16 pricing-era handling** — sales before that date used the old
+  exclusive-GST formula (see the standing-conventions era note way above); this export
+  applied the post-cutover reverse-calc formula unconditionally, same bug class this
+  codebase has been bitten by repeatedly, in brand-new code that skipped the lesson.
+- **The whole feature used the Reports page's generic "last N days" rolling window**,
+  architecturally incompatible with how GSTR-1 actually works: filed for a fixed
+  government tax period (a calendar month, or a quarter under the QRMP scheme most
+  single-store pharmacies default into — confirmed via live web research, not assumed).
+  Worse, the JSON's `fp` (filing period) field was hardcoded to *today's* month/year
+  regardless of what range was selected — a declared-period/invoice-date mismatch that
+  GSTN validates and would likely get a real upload rejected outright, not just produce
+  wrong numbers.
+- **Missing required sections**, confirmed against the official GSTN "Returns Offline
+  Tool" manual (123-page PDF fetched directly from tutorial.gst.gov.in and text-extracted
+  locally via PyMuPDF after WebFetch/poppler both failed on it): B2CL, CDNR/CDNUR, and a
+  Documents Issued (Table 13) summary were all absent. **Important correction caught
+  before implementing wrong**: initially planned to add a CDNUR table for sale returns,
+  then verified via research that CDNUR is *only* for large (>₹2.5L) B2CL/export credit
+  notes — a routine small-value B2CS pharmacy return has no table of its own at all; GSTN
+  convention is to **net it straight into that period's B2CS/HSN aggregate figures**. Built
+  accordingly, not the wrong-but-plausible version.
+- **Fix, implemented in full** (`src/lib/actions/reports.ts`, `reports-client.tsx`):
+  - `computeLineGst`/`computeSaleDiscountRatio`/`computeAdjustedSaleLines` — one shared,
+    era-aware, discount-ratio-aware helper every export branch now reads from, replacing
+    5 separate ad hoc inline recomputations that could no longer independently drift.
+  - `computeReturnLineGst` — derives taxable/GST from `sale_return_items.refund_amount`;
+    confirmed via `create_sale_return`'s own SQL that this figure is always GST-inclusive
+    regardless of era, so no era branch is needed there specifically.
+  - Returns netted into b2c/hsn/gstr3b (CSV) and b2cs/hsn_b2c (JSON) — not a new table.
+  - `FilingPeriod` type + `resolveFilingPeriod()` — Monthly or Quarterly (FY-aligned
+    Apr-Jun/Jul-Sep/Oct-Dec/Jan-Mar, not calendar quarters), computing the real date range
+    and a correct `fp` (quarterly `fp` = the *last* month of the quarter per GSTN
+    convention — verified via research, e.g. Jul-Sep files as "092026").
+  - New period-selector UI in the GST tab's header card (Monthly/Quarterly toggle, native
+    `<input type="month">` or a quarter `<Select>`) — independent of the Reports page's
+    own generic date range, since a real filing needs one exact tax period.
+  - New "Documents Issued Summary" CSV (Table 13, invoice/credit-note counts) — explicitly
+    a plain count, not the government's from/to-serial-number format, since RxSync's
+    invoice numbers reset daily rather than running as one series; said so directly in
+    the UI rather than fabricating a serial range that doesn't reflect reality.
+  - Explicit `store_id` filtering added to all 3 export functions' queries (previously
+    relied purely on RLS, same class of gap the 2026-08-06 impersonation-scoping sweep
+    fixed on 10 other dashboard pages — this file predates that sweep).
+  - Corrected the card copy that overclaimed "doc_issue" was in the JSON (it deliberately
+    isn't — schema uncertainty, see below) and that B2B "includes customer GSTIN" (it's
+    always empty).
+  - **Honest, deliberate scope limit**: did not fabricate a `doc_issue` JSON substructure.
+    The official manual documents the offline tool's UI, not the raw wire-format schema
+    field-by-field (its "Field Details" sections are unextractable table *images*, not
+    text) — a wrong guess here risks the whole upload failing, so Documents Issued stays
+    CSV-only (human/CA-reviewed) rather than risking the strict-schema JSON file.
+- **Found and fixed 2 more real bugs during a live-verification pass**: (1) the quarter
+  `<Select>`'s trigger displayed the raw internal value ("2026-Q2") instead of a label —
+  missed this project's own documented Base UI gotcha (`SelectValue` needs an explicit
+  `(value) => label` formatter, no auto-resolve); (2) Suraj noted (from a real production
+  screenshot) the quarter dropdown only listed past periods — fixed to always start 2
+  quarters *ahead* of the current one and run 16 total back through ~3 years, regenerated
+  fresh from `new Date()` on every render so it needs no future maintenance as real time
+  passes.
+- **Verified extensively, not just logic review** — repeat mistake caught mid-verification
+  and corrected: an early test backdated a sale's `sale_date` to before the era cutover to
+  test old-era math, but the sale had been created by the *current* `create_sale` RPC
+  (which doesn't retroactively change formula based on a later date UPDATE) — produced a
+  false-looking mismatch that was a test-methodology bug, not a code bug (same trap hit
+  once already in the earlier mistake-check pass; caught and corrected faster this time by
+  recognizing the pattern). With correctly-dated live data (a real discounted sale + a real
+  partial return via `create_sale_return`, both through actual RPCs): CSV and JSON both
+  produced exactly the hand-verified figures (₹521.90 taxable / ₹13.05 CGST / ₹13.05 SGST),
+  the August-dated sale was correctly excluded from a July period, monthly `fp` = "072026"
+  and quarterly `fp` = "092026" both correct, and the quarter dropdown fix confirmed live
+  (readable label, future quarters present). `tsc` and `next build` clean across the whole
+  app; `eslint` shows only pre-existing `any`/unused-import debt already present in this
+  file before this session touched it.
+
 ## Full Project Structure
 Tracked files only (`git ls-files`), excluding `node_modules/`, `public/`,
 `New Front end design/`, and the vendored skill reference docs under
