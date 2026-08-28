@@ -3,10 +3,7 @@ import { getTranslations } from "next-intl/server";
 import { createClient } from "@/lib/supabase/server";
 import { getCurrentProfile } from "@/lib/auth/get-profile";
 import { getSubscriptionDisplay } from "@/lib/subscription-status";
-import { ProfileForm } from "./profile-form";
-import { PasswordForm } from "./password-form";
-import { StoreForm } from "./store-form";
-import { PreferencesForm } from "./preferences-form";
+import { SettingsTabs } from "./settings-tabs";
 import { SubscriptionCard } from "./subscription-card";
 
 export default async function SettingsPage() {
@@ -52,15 +49,18 @@ export default async function SettingsPage() {
   }
 
   return (
-    <div className="mx-auto flex w-full max-w-3xl flex-col gap-3.5">
-      <h1 className="sr-only">{t("title")}</h1>
-      <p className="text-sm text-muted-foreground">{t("subtitle")}</p>
+    <div className="mx-auto flex w-full max-w-4xl flex-col gap-6">
+      <div>
+        <h1 className="text-xl font-bold tracking-tight">{t("title")}</h1>
+        <p className="text-xs text-muted-foreground mt-0.5">{t("subtitle")}</p>
+      </div>
 
-      {subscription ? <SubscriptionCard subscription={subscription} /> : null}
-      <ProfileForm fullName={profile.full_name} phone={profile.phone} email={user?.email ?? ""} />
-      <PasswordForm />
-      {store ? <StoreForm store={store} /> : null}
-      <PreferencesForm />
+      <SettingsTabs
+        profile={profile}
+        userEmail={user?.email ?? ""}
+        store={store}
+        subscriptionNode={subscription ? <SubscriptionCard subscription={subscription} /> : null}
+      />
     </div>
   );
 }

@@ -408,7 +408,15 @@ export function BillingClient({
 
   const maxDiscount = inclusiveTotal;
   const total = round2(Math.max(0, inclusiveTotal - discount));
-  totalRef.current = total;
+  // totalRef exists so the Alt+M payment-mode shortcut (registered once in a
+  // keydown effect below) can always read the current total without either
+  // re-registering the listener on every render or going stale — but a ref
+  // must never be written during render itself (React's rules disallow it;
+  // it can also break under concurrent rendering, where a render can run
+  // without ever committing). Mirrored into the ref via an effect instead.
+  useEffect(() => {
+    totalRef.current = total;
+  }, [total]);
 
   // Mirrors create_sale's exact order — prorate CGST/SGST by the discount's
   // share of the pre-discount total, round each independently, then derive

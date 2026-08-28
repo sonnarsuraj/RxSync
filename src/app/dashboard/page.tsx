@@ -272,13 +272,8 @@ export default async function DashboardPage() {
       </div>
 
       <div className="flex flex-wrap gap-3.5">
-        <Card className="min-w-[300px] flex-1 basis-[340px]">
-          <CardHeader className="pb-2">
-            <CardTitle className="text-sm">{t("salesTrendTitle")}</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <SalesTrendChart data={trend} hideCustomDate={true} />
-          </CardContent>
+        <Card className="min-w-[300px] flex-1 basis-[340px] p-4">
+          <SalesTrendChart data={trend} hideCustomDate={true} />
         </Card>
 
         <Card className="min-w-[280px] flex-1 basis-[300px] gap-0 py-1.5">

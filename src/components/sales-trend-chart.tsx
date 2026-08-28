@@ -23,15 +23,19 @@ export function SalesTrendChart({
   data,
   onRangeChange,
   hideCustomDate = false,
+  defaultPreset = "today",
+  showTitle = true,
 }: {
   data: DayPoint[];
   onRangeChange?: (range: { type: string; from?: string; to?: string; days?: number }) => void;
   hideCustomDate?: boolean;
+  defaultPreset?: PresetType;
+  showTitle?: boolean;
 }) {
   const router = useRouter();
   const [hovered, setHovered] = useState<number | null>(null);
   const [mounted, setMounted] = useState(false);
-  const [activePreset, setActivePreset] = useState<PresetType>("week");
+  const [activePreset, setActivePreset] = useState<PresetType>(defaultPreset);
   const [showCustomInput, setShowCustomInput] = useState(false);
   const [customFrom, setCustomFrom] = useState("");
   const [customTo, setCustomTo] = useState("");
@@ -128,6 +132,23 @@ export function SalesTrendChart({
     }
   };
 
+  const getDynamicTitle = () => {
+    switch (activePreset) {
+      case "today":
+        return "Sales, Today";
+      case "3days":
+        return "Sales, Last 3 Days";
+      case "week":
+        return "Sales, Last 7 Days";
+      case "month":
+        return "Sales, Last 30 Days";
+      case "custom":
+        return customFrom && customTo ? `Sales (${customFrom} to ${customTo})` : "Sales Trend";
+      default:
+        return "Sales Trend";
+    }
+  };
+
   const getPresetLabel = () => {
     if (chartData.length > 60) return `${chartData.length} Days Span`;
     switch (activePreset) {
@@ -142,25 +163,23 @@ export function SalesTrendChart({
       case "custom":
         return "Custom Range";
       default:
-        return "Last 7 Days";
+        return "Today";
     }
   };
 
   return (
     <div className="flex flex-col gap-3 w-full">
-      {/* Dynamic Header with Compact Three-Dots Popover Filter */}
-      <div className="flex items-center justify-between text-xs text-muted-foreground px-1">
-        <div className="flex items-center gap-2 font-medium">
-          <span>Peak: <strong className="text-foreground">{formatCurrency(max)}</strong></span>
-          <span>•</span>
-          <span>Total: <strong className="text-primary font-bold">{formatCurrency(totalPeriodRevenue)}</strong></span>
-        </div>
+      {/* Top Header Row with Dynamic Title */}
+      <div className="flex items-center justify-between gap-2 pb-1 border-b border-border/40">
+        {showTitle ? (
+          <h3 className="text-sm font-semibold text-foreground tracking-tight">
+            {getDynamicTitle()}
+          </h3>
+        ) : (
+          <div />
+        )}
 
         <div className="flex items-center gap-1.5">
-          <span className="text-[11px] bg-muted/60 text-muted-foreground px-2 py-0.5 rounded-full font-medium border border-border/50">
-            {getPresetLabel()}
-          </span>
-
           {/* Three Dots Filter Dropdown Menu */}
           <DropdownMenu>
             <DropdownMenuTrigger className="h-7 w-7 rounded-lg hover:bg-muted text-muted-foreground hover:text-foreground cursor-pointer flex items-center justify-center transition-colors">
@@ -227,7 +246,14 @@ export function SalesTrendChart({
         </div>
       </div>
 
-      {/* Inline Custom Date Range Picker (Only rendered if custom dates are allowed) */}
+      {/* Metrics Summary Row */}
+      <div className="flex items-center gap-2 text-xs text-muted-foreground font-medium px-0.5">
+        <span>Peak: <strong className="text-foreground">{formatCurrency(max)}</strong></span>
+        <span>•</span>
+        <span>Total: <strong className="text-primary font-bold">{formatCurrency(totalPeriodRevenue)}</strong></span>
+      </div>
+
+      {/* Inline Custom Date Range Picker */}
       {!hideCustomDate && showCustomInput && (
         <div className="flex items-center gap-2 p-2 bg-muted/40 rounded-xl border border-border/60 text-xs animate-in fade-in duration-200">
           <Input

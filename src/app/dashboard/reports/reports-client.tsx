@@ -23,7 +23,7 @@ import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
 import { MetricCard } from "@/components/metric-card";
 import { SalesTrendChart } from "@/components/sales-trend-chart";
-import { getDetailedSalesCSV } from "@/lib/actions/reports";
+import { getDetailedSalesCSV, getGSTR1JsonExport, getGSTRReportCSV } from "@/lib/actions/reports";
 import { toast } from "sonner";
 import Link from "next/link";
 import { formatCurrency, formatDate, formatDateTime, cn } from "@/lib/utils";
@@ -464,6 +464,49 @@ export function ReportsClient({
       toast.error("Failed to export detailed report");
     } finally {
       setIsExportingDetailed(false);
+    }
+  };
+
+  const [isExportingGSTRJson, setIsExportingGSTRJson] = useState(false);
+  const [isExportingGSTRCSV, setIsExportingGSTRCSV] = useState<string | null>(null);
+
+  const handleExportGSTRJson = async () => {
+    try {
+      setIsExportingGSTRJson(true);
+      const jsonObj = await getGSTR1JsonExport(days);
+      const blob = new Blob([JSON.stringify(jsonObj, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `GSTR1_${new Date().toISOString().slice(0, 10)}.json`;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      toast.success("Official GSTR-1 GST3.2.4 JSON exported successfully!");
+    } catch (err: any) {
+      toast.error("Failed to export GSTR-1 JSON: " + (err?.message || "Error"));
+    } finally {
+      setIsExportingGSTRJson(false);
+    }
+  };
+
+  const handleExportGSTRCSV = async (type: "b2b" | "b2c" | "hsn" | "gstr3b") => {
+    try {
+      setIsExportingGSTRCSV(type);
+      const csvStr = await getGSTRReportCSV(type, days);
+      const blob = new Blob([csvStr], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `GSTR1_${type.toUpperCase()}_${new Date().toISOString().slice(0, 10)}.csv`;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      toast.success(`GSTR-1 ${type.toUpperCase()} CSV exported successfully!`);
+    } catch (err: any) {
+      toast.error("Failed to export CSV: " + (err?.message || "Error"));
+    } finally {
+      setIsExportingGSTRCSV(null);
     }
   };
 
@@ -1155,7 +1198,83 @@ export function ReportsClient({
           </Card>
         </TabsContent>
 
-        <TabsContent value="invoices" className="mt-4">
+        <TabsContent value="invoices" className="mt-4 flex flex-col gap-4">
+          {/* Official GSTR Government Export Panel */}
+          <Card className="border-primary/30 bg-primary/5">
+            <CardHeader className="pb-3">
+              <div className="flex items-center justify-between flex-wrap gap-2">
+                <div>
+                  <CardTitle className="text-base font-bold flex items-center gap-2">
+                    <FileText className="w-4 h-4 text-primary" />
+                    GST Accountant Export &amp; Government Return Filing (GST3.2.4)
+                  </CardTitle>
+                  <p className="text-xs text-muted-foreground mt-0.5">
+                    Export official GSTR-1 JSON for direct upload on <strong className="text-foreground">gst.gov.in</strong> or download B2B, B2C, and HSN summary CSV files for your CA/Accountant.
+                  </p>
+                </div>
+                <Badge variant="default" className="bg-primary text-primary-foreground font-bold">
+                  GST3.2.4 Ready
+                </Badge>
+              </div>
+            </CardHeader>
+            <CardContent className="flex flex-wrap items-center gap-2.5 pt-1">
+              <Button
+                variant="default"
+                size="sm"
+                onClick={handleExportGSTRJson}
+                disabled={isExportingGSTRJson}
+                className="h-9 font-bold gap-2 bg-primary text-primary-foreground hover:bg-primary/90 cursor-pointer"
+              >
+                <Download className="w-4 h-4" />
+                {isExportingGSTRJson ? "Generating JSON..." : "Download Official GSTR-1 JSON (GST3.2.4)"}
+              </Button>
+
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => handleExportGSTRCSV("b2b")}
+                disabled={isExportingGSTRCSV === "b2b"}
+                className="h-9 text-xs gap-1.5 bg-background cursor-pointer"
+              >
+                <Download className="w-3.5 h-3.5" />
+                {isExportingGSTRCSV === "b2b" ? "Exporting..." : "GSTR-1 B2B CSV"}
+              </Button>
+
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => handleExportGSTRCSV("b2c")}
+                disabled={isExportingGSTRCSV === "b2c"}
+                className="h-9 text-xs gap-1.5 bg-background cursor-pointer"
+              >
+                <Download className="w-3.5 h-3.5" />
+                {isExportingGSTRCSV === "b2c" ? "Exporting..." : "GSTR-1 B2C CSV"}
+              </Button>
+
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => handleExportGSTRCSV("hsn")}
+                disabled={isExportingGSTRCSV === "hsn"}
+                className="h-9 text-xs gap-1.5 bg-background cursor-pointer"
+              >
+                <Download className="w-3.5 h-3.5" />
+                {isExportingGSTRCSV === "hsn" ? "Exporting..." : "GSTR-1 HSN Summary CSV"}
+              </Button>
+
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => handleExportGSTRCSV("gstr3b")}
+                disabled={isExportingGSTRCSV === "gstr3b"}
+                className="h-9 text-xs gap-1.5 bg-background cursor-pointer"
+              >
+                <Download className="w-3.5 h-3.5" />
+                {isExportingGSTRCSV === "gstr3b" ? "Exporting..." : "GSTR-3B Tax Summary CSV"}
+              </Button>
+            </CardContent>
+          </Card>
+
           <Card>
             <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between pb-2">
               <CardTitle className="text-base font-semibold">All Invoices</CardTitle>

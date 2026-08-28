@@ -2269,6 +2269,43 @@ CURRENT on-disk state, not what I remembered writing.
   correctly, its own "Export Report" now actually downloads (previously nothing), and
   "Export Full Statement" now includes it alongside a normal sales company. Cleaned up after.
 
+**Second mistake-check pass, same day — everything got committed mid-session.** Suraj asked
+to check for mistakes again. `git status` showed the working tree had gone from "lots
+uncommitted" to fully clean — Suraj committed the whole tree (`25214d4`), bundling this
+session's work together with substantial *unrelated* concurrent work that had been
+happening alongside it the whole time: a new Schedule H/H1 tab, reorganized report nav
+groups, `purchases-client.tsx`/`suppliers-client.tsx` (list-page refactors),
+`billing-shortcuts-dialog.tsx`, a heavily rewritten `sales-trend-chart.tsx`, and
+`lib/actions/reports.ts` (this last one was already in use throughout the session, just not
+yet tracked by git). Confirmed none of that adjacent work references box/strip fields or
+otherwise collides with anything this session touched. Both of the previous pass's fixes
+(fractional-quantity rounding, stock-only-company export) survived the commit intact —
+verified via `git show HEAD -- <file>`, not assumption.
+- **Ran a full `npm run build`, not just `tsc --noEmit`** — per this project's own standing
+  lesson (`tsc` alone has missed real build/runtime breaks twice before). Clean: all 33
+  routes generated, zero errors.
+- **Found and fixed one more real, now-committed bug**: `billing-client.tsx`'s `totalRef`
+  (lets the Alt+M payment-mode-cycle keyboard shortcut, registered once in a keydown effect,
+  always read the live cart total without re-registering the listener every keystroke) was
+  being mutated directly during render (`totalRef.current = total;` in the component body) —
+  a real ESLint `error` (`react-hooks/refs`: "Cannot access refs during render"), not a
+  warning, present since before this session and never actually fixed despite being flagged
+  in the first mistake-check pass as "pre-existing, out of scope." Once the tree was
+  committed, this stopped being someone else's in-flight WIP to leave alone and became a
+  confirmed bug in the shipped codebase — fixed by moving the mutation into
+  `useEffect(() => { totalRef.current = total; }, [total]);`, the standard "ref mirrors a
+  value" pattern. `next build` doesn't run ESLint as a blocking step in this project
+  (confirmed — the build succeeded even with the error still present), so this was never
+  actually breaking deployment, but it's a real React anti-pattern that risks stale reads
+  under concurrent rendering. **Live-verified the fix preserves the actual feature**: seeded
+  a cart, changed quantity from 1 to 3 (total 100→300) *without* touching Amount Paid
+  directly, then pressed Alt+M — Amount Paid correctly updated to 300.00, proving the ref
+  tracks the live total via the effect rather than freezing at whatever it last captured.
+- **Noted, not fixed (out of scope, not a mistake in this session's work)**:
+  `substitute-finder-dialog.tsx` (part of the unrelated concurrent work) shows a flat stock
+  count with no box/strip breakdown, unlike Billing's own search which now has one — a minor
+  cross-component consistency gap, not a bug, and not something built or broken this session.
+
 ## Full Project Structure
 Tracked files only (`git ls-files`), excluding `node_modules/`, `public/`,
 `New Front end design/`, and the vendored skill reference docs under
