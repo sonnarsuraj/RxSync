@@ -27,8 +27,8 @@ export default async function DashboardPage() {
   const now = new Date();
   const startOfToday = new Date(now);
   startOfToday.setHours(0, 0, 0, 0);
-  const sevenDaysAgo = new Date(startOfToday);
-  sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 6);
+  const thirtyDaysAgo = new Date(startOfToday);
+  thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 29);
 
   const storeId = profile?.store_id;
 
@@ -36,7 +36,7 @@ export default async function DashboardPage() {
   let expiringCountQuery = supabase.from("v_expiring_batches").select("*", { count: "exact", head: true }).lte("days_to_expiry", 30);
   let todaySalesQuery = supabase.from("sales").select("total").eq("status", "completed").gte("sale_date", startOfToday.toISOString());
   let creditCustomersQuery = supabase.from("customers").select("credit_balance").gt("credit_balance", 0);
-  let weekSalesQuery = supabase.from("sales").select("sale_date, total").eq("status", "completed").gte("sale_date", sevenDaysAgo.toISOString());
+  let monthSalesQuery = supabase.from("sales").select("sale_date, total").eq("status", "completed").gte("sale_date", thirtyDaysAgo.toISOString());
   let lowStockItemsQuery = supabase.from("v_low_stock").select("medicine_id, name, unit_label, total_quantity_on_hand, reorder_level").order("total_quantity_on_hand").limit(5);
   let expiringItemsQuery = supabase.from("v_expiring_batches").select("batch_id, medicine_name, days_to_expiry").lte("days_to_expiry", 30).order("days_to_expiry").limit(5);
   let recentSalesQuery = supabase.from("sales").select("id, sale_number, sale_date, total, payment_mode, customer_id, customers(name)").order("sale_date", { ascending: false }).limit(5);
@@ -50,7 +50,7 @@ export default async function DashboardPage() {
     expiringCountQuery = expiringCountQuery.eq("store_id", storeId);
     todaySalesQuery = todaySalesQuery.eq("store_id", storeId);
     creditCustomersQuery = creditCustomersQuery.eq("store_id", storeId);
-    weekSalesQuery = weekSalesQuery.eq("store_id", storeId);
+    monthSalesQuery = monthSalesQuery.eq("store_id", storeId);
     lowStockItemsQuery = lowStockItemsQuery.eq("store_id", storeId);
     expiringItemsQuery = expiringItemsQuery.eq("store_id", storeId);
     recentSalesQuery = recentSalesQuery.eq("store_id", storeId);
@@ -65,7 +65,7 @@ export default async function DashboardPage() {
     { count: expiringCount },
     { data: todaySales },
     { data: creditCustomers },
-    { data: weekSales },
+    { data: monthSales },
     { data: lowStockItems },
     { data: expiringItems },
     { data: recentSales },
@@ -78,7 +78,7 @@ export default async function DashboardPage() {
     expiringCountQuery,
     todaySalesQuery,
     creditCustomersQuery,
-    weekSalesQuery,
+    monthSalesQuery,
     lowStockItemsQuery,
     expiringItemsQuery,
     recentSalesQuery.returns<
@@ -104,16 +104,17 @@ export default async function DashboardPage() {
     0,
   );
 
-  const trend = Array.from({ length: 7 }, (_, index) => {
-    const date = new Date(sevenDaysAgo);
+  const trend = Array.from({ length: 30 }, (_, index) => {
+    const date = new Date(thirtyDaysAgo);
     date.setDate(date.getDate() + index);
-    const total = (weekSales ?? [])
-      .filter((sale) => new Date(sale.sale_date).toDateString() === date.toDateString())
+    const dateISO = date.toISOString().slice(0, 10);
+    const total = (monthSales ?? [])
+      .filter((sale) => new Date(sale.sale_date).toISOString().slice(0, 10) === dateISO)
       .reduce((sum, sale) => sum + Number(sale.total), 0);
 
     return {
-      date: date.toDateString(),
-      label: date.toLocaleDateString(undefined, { weekday: "short" }),
+      date: dateISO,
+      label: date.toLocaleDateString("en-US", { month: "short", day: "numeric" }),
       total,
     };
   });
@@ -145,11 +146,29 @@ export default async function DashboardPage() {
           <h1 className="font-heading text-2xl font-bold">{profile?.full_name}</h1>
         </div>
         <div className="flex flex-wrap gap-2">
-          <Button render={<Link href="/dashboard/billing" />} nativeButton={false}>
+          <Button
+            render={<Link href="/dashboard/billing" />}
+            nativeButton={false}
+            title="Open POS Counter to bill medicines, calculate GST, and issue invoices to walk-in or credit customers."
+          >
             + {t("quickActionBilling")}
           </Button>
-          <MedicineFormDialog trigger={<Button variant="outline">{t("quickActionInventory")}</Button>} />
-          <Button variant="outline" render={<Link href="/dashboard/purchases/new" />} nativeButton={false}>
+          <MedicineFormDialog
+            trigger={
+              <Button
+                variant="outline"
+                title="Open dialog to create a new medicine entry with HSN code, GST rate, and reorder levels."
+              >
+                {t("quickActionInventory")}
+              </Button>
+            }
+          />
+          <Button
+            variant="outline"
+            render={<Link href="/dashboard/purchases/new" />}
+            nativeButton={false}
+            title="Log a new inward stock purchase invoice from a distributor/supplier."
+          >
             {t("quickActionPurchase")}
           </Button>
         </div>
@@ -258,7 +277,7 @@ export default async function DashboardPage() {
             <CardTitle className="text-sm">{t("salesTrendTitle")}</CardTitle>
           </CardHeader>
           <CardContent>
-            <SalesTrendChart data={trend} />
+            <SalesTrendChart data={trend} hideCustomDate={true} />
           </CardContent>
         </Card>
 

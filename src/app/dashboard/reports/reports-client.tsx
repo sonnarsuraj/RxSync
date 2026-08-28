@@ -520,14 +520,18 @@ export function ReportsClient({
   const downloadFullCompanyStatementCSV = () => {
     const headers = ["Company", "Medicine", "Opening Qty", "Opening Value", "Receipt Qty", "Receipt Value", "Issue Qty", "Of Which Free", "Issue Value", "Closing Qty", "Closing Value", "Dump Qty"];
     const rows: (string | number)[][] = [];
-    companyDetails.forEach((c) => {
-      const compRows = stockStatement.filter((r) => r.company === c.company);
+    // allSelectableCompanies (sales OR stock-movement activity), not
+    // companyDetails (sales only) — otherwise a company with purchases/
+    // adjustments but zero sales in range would render on-screen in the
+    // Full Report view above but silently drop out of this export.
+    allSelectableCompanies.forEach((compName) => {
+      const compRows = stockStatement.filter((r) => r.company === compName);
       if (compRows.length === 0) return;
       compRows.forEach((r) => {
-        rows.push([c.company, r.name, r.openingQty, r.openingValue.toFixed(2), r.receiptQty, r.receiptValue.toFixed(2), r.issueQty, r.issueFreeQty, r.issueValue.toFixed(2), r.closingQty, r.closingValue.toFixed(2), r.dumpQty]);
+        rows.push([compName, r.name, r.openingQty, r.openingValue.toFixed(2), r.receiptQty, r.receiptValue.toFixed(2), r.issueQty, r.issueFreeQty, r.issueValue.toFixed(2), r.closingQty, r.closingValue.toFixed(2), r.dumpQty]);
       });
       rows.push([
-        c.company, "Subtotal",
+        compName, "Subtotal",
         compRows.reduce((s, r) => s + r.openingQty, 0), compRows.reduce((s, r) => s + r.openingValue, 0).toFixed(2),
         compRows.reduce((s, r) => s + r.receiptQty, 0), compRows.reduce((s, r) => s + r.receiptValue, 0).toFixed(2),
         compRows.reduce((s, r) => s + r.issueQty, 0), compRows.reduce((s, r) => s + r.issueFreeQty, 0), compRows.reduce((s, r) => s + r.issueValue, 0).toFixed(2),
@@ -599,25 +603,204 @@ export function ReportsClient({
       </div>
 
       <Tabs value={activeTab} onValueChange={handleTabChange}>
-        <TabsList className="flex w-full overflow-x-auto flex-nowrap justify-start h-auto p-1 gap-1 sm:w-fit shrink-0 max-w-full">
-          <TabsTrigger value="sales" className="flex items-center gap-1.5 shrink-0 whitespace-nowrap"><TrendingUp className="w-4 h-4" /> {t("dailySales")}</TabsTrigger>
-          <TabsTrigger value="invoices" className="flex items-center gap-1.5 shrink-0 whitespace-nowrap"><FileText className="w-4 h-4" /> All Invoices</TabsTrigger>
-          <TabsTrigger value="scheduleH" className="flex items-center gap-1.5 shrink-0 whitespace-nowrap">
-            <ShieldCheck className="w-4 h-4 text-emerald-600" /> Schedule H / H1 Register
-            {scheduleHRecords.length > 0 && (
-              <span className="ml-1 rounded-full bg-emerald-100 dark:bg-emerald-950 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-800 dark:text-emerald-300">
-                {scheduleHRecords.length}
-              </span>
-            )}
-          </TabsTrigger>
-          <TabsTrigger value="companyWise" className="flex items-center gap-1.5 shrink-0 whitespace-nowrap"><Building2 className="w-4 h-4" /> Company Wise</TabsTrigger>
-          <TabsTrigger value="breakdown" className="flex items-center gap-1.5 shrink-0 whitespace-nowrap"><LayoutGrid className="w-4 h-4" /> Breakdown</TabsTrigger>
-          <TabsTrigger value="creditNotes" className="flex items-center gap-1.5 shrink-0 whitespace-nowrap"><RotateCcw className="w-4 h-4" /> Credit Notes</TabsTrigger>
-          <TabsTrigger value="stockIssue" className="flex items-center gap-1.5 shrink-0 whitespace-nowrap"><PackageMinus className="w-4 h-4" /> Stock Issue</TabsTrigger>
-          <TabsTrigger value="stockStatement" className="flex items-center gap-1.5 shrink-0 whitespace-nowrap"><ClipboardList className="w-4 h-4" /> Stock Statement</TabsTrigger>
-          <TabsTrigger value="lowStock" className="flex items-center gap-1.5 shrink-0 whitespace-nowrap"><AlertTriangle className="w-4 h-4" /> {t("lowStock")}</TabsTrigger>
-          <TabsTrigger value="expiring" className="flex items-center gap-1.5 shrink-0 whitespace-nowrap"><Clock className="w-4 h-4" /> {t("expiring")}</TabsTrigger>
-        </TabsList>
+        {/* 3 Side-by-Side Categorized Report Header Cards */}
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 my-2">
+          {/* Card 1: Sales & Revenue */}
+          <Card className="border border-border/70 shadow-xs rounded-2xl p-4 bg-card">
+            <div className="flex flex-col gap-3">
+              <div className="px-1 text-[11px] font-bold text-primary/80 uppercase tracking-wider flex items-center gap-1.5">
+                <TrendingUp className="w-3.5 h-3.5" />
+                <span>Sales &amp; Revenue</span>
+              </div>
+              <div className="flex flex-col gap-1">
+                <button
+                  type="button"
+                  onClick={() => handleTabChange("sales")}
+                  className={cn(
+                    "flex items-center gap-2.5 px-3.5 py-2 rounded-2xl text-xs font-semibold transition-all cursor-pointer text-left w-full",
+                    activeTab === "sales"
+                      ? "bg-primary text-primary-foreground shadow-xs font-bold"
+                      : "text-muted-foreground hover:bg-muted hover:text-foreground",
+                  )}
+                >
+                  <TrendingUp className="w-4 h-4 shrink-0 opacity-80" />
+                  <span>Daily Sales Trend</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => handleTabChange("invoices")}
+                  className={cn(
+                    "flex items-center gap-2.5 px-3.5 py-2 rounded-2xl text-xs font-semibold transition-all cursor-pointer text-left w-full",
+                    activeTab === "invoices"
+                      ? "bg-primary text-primary-foreground shadow-xs font-bold"
+                      : "text-muted-foreground hover:bg-muted hover:text-foreground",
+                  )}
+                >
+                  <FileText className="w-4 h-4 shrink-0 opacity-80" />
+                  <span>All Invoices &amp; GST</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => handleTabChange("breakdown")}
+                  className={cn(
+                    "flex items-center gap-2.5 px-3.5 py-2 rounded-2xl text-xs font-semibold transition-all cursor-pointer text-left w-full",
+                    activeTab === "breakdown"
+                      ? "bg-primary text-primary-foreground shadow-xs font-bold"
+                      : "text-muted-foreground hover:bg-muted hover:text-foreground",
+                  )}
+                >
+                  <LayoutGrid className="w-4 h-4 shrink-0 opacity-80" />
+                  <span>Sales Breakdown</span>
+                </button>
+              </div>
+            </div>
+          </Card>
+
+          {/* Card 2: Compliance & Audit */}
+          <Card className="border border-border/70 shadow-xs rounded-2xl p-4 bg-card">
+            <div className="flex flex-col gap-3">
+              <div className="px-1 text-[11px] font-bold text-primary/80 uppercase tracking-wider flex items-center gap-1.5">
+                <ShieldCheck className="w-3.5 h-3.5" />
+                <span>Compliance &amp; Audit</span>
+              </div>
+              <div className="flex flex-col gap-1">
+                <button
+                  type="button"
+                  onClick={() => handleTabChange("scheduleH")}
+                  className={cn(
+                    "flex items-center justify-between gap-2 px-3.5 py-2 rounded-2xl text-xs font-semibold transition-all cursor-pointer text-left w-full",
+                    activeTab === "scheduleH"
+                      ? "bg-primary text-primary-foreground shadow-xs font-bold"
+                      : "text-muted-foreground hover:bg-muted hover:text-foreground",
+                  )}
+                >
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <ShieldCheck className="w-4 h-4 shrink-0 opacity-80" />
+                    <span className="truncate">Schedule H/H1</span>
+                  </div>
+                  {scheduleHRecords.length > 0 && (
+                    <Badge variant={activeTab === "scheduleH" ? "secondary" : "outline"} className="text-[10px] px-1.5 py-0 font-bold shrink-0">
+                      {scheduleHRecords.length}
+                    </Badge>
+                  )}
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => handleTabChange("companyWise")}
+                  className={cn(
+                    "flex items-center gap-2.5 px-3.5 py-2 rounded-2xl text-xs font-semibold transition-all cursor-pointer text-left w-full",
+                    activeTab === "companyWise"
+                      ? "bg-primary text-primary-foreground shadow-xs font-bold"
+                      : "text-muted-foreground hover:bg-muted hover:text-foreground",
+                  )}
+                >
+                  <Building2 className="w-4 h-4 shrink-0 opacity-80" />
+                  <span>Company Wise Sales</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => handleTabChange("creditNotes")}
+                  className={cn(
+                    "flex items-center gap-2.5 px-3.5 py-2 rounded-2xl text-xs font-semibold transition-all cursor-pointer text-left w-full",
+                    activeTab === "creditNotes"
+                      ? "bg-primary text-primary-foreground shadow-xs font-bold"
+                      : "text-muted-foreground hover:bg-muted hover:text-foreground",
+                  )}
+                >
+                  <RotateCcw className="w-4 h-4 shrink-0 opacity-80" />
+                  <span>Credit Notes</span>
+                </button>
+              </div>
+            </div>
+          </Card>
+
+          {/* Card 3: Stock & Inventory */}
+          <Card className="border border-border/70 shadow-xs rounded-2xl p-4 bg-card">
+            <div className="flex flex-col gap-3">
+              <div className="px-1 text-[11px] font-bold text-primary/80 uppercase tracking-wider flex items-center gap-1.5">
+                <ClipboardList className="w-3.5 h-3.5" />
+                <span>Stock &amp; Inventory</span>
+              </div>
+              <div className="flex flex-col gap-1">
+                <button
+                  type="button"
+                  onClick={() => handleTabChange("stockStatement")}
+                  className={cn(
+                    "flex items-center gap-2.5 px-3.5 py-2 rounded-2xl text-xs font-semibold transition-all cursor-pointer text-left w-full",
+                    activeTab === "stockStatement"
+                      ? "bg-primary text-primary-foreground shadow-xs font-bold"
+                      : "text-muted-foreground hover:bg-muted hover:text-foreground",
+                  )}
+                >
+                  <ClipboardList className="w-4 h-4 shrink-0 opacity-80" />
+                  <span>Stock Valuation</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => handleTabChange("lowStock")}
+                  className={cn(
+                    "flex items-center justify-between gap-2 px-3.5 py-2 rounded-2xl text-xs font-semibold transition-all cursor-pointer text-left w-full",
+                    activeTab === "lowStock"
+                      ? "bg-primary text-primary-foreground shadow-xs font-bold"
+                      : "text-muted-foreground hover:bg-muted hover:text-foreground",
+                  )}
+                >
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <AlertTriangle className={cn("w-4 h-4 shrink-0", activeTab === "lowStock" ? "text-primary-foreground" : "text-amber-600/80")} />
+                    <span className="truncate">Low Stock</span>
+                  </div>
+                  {lowStock.length > 0 && (
+                    <Badge variant="warning" className="text-[10px] px-1.5 py-0 font-bold shrink-0">
+                      {lowStock.length}
+                    </Badge>
+                  )}
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => handleTabChange("expiring")}
+                  className={cn(
+                    "flex items-center justify-between gap-2 px-3.5 py-2 rounded-2xl text-xs font-semibold transition-all cursor-pointer text-left w-full",
+                    activeTab === "expiring"
+                      ? "bg-primary text-primary-foreground shadow-xs font-bold"
+                      : "text-muted-foreground hover:bg-muted hover:text-foreground",
+                  )}
+                >
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <Clock className={cn("w-4 h-4 shrink-0", activeTab === "expiring" ? "text-primary-foreground" : "text-rose-600/80")} />
+                    <span className="truncate">Expiring Batches</span>
+                  </div>
+                  {expiring.length > 0 && (
+                    <Badge variant="destructive" className="text-[10px] px-1.5 py-0 font-bold shrink-0">
+                      {expiring.length}
+                    </Badge>
+                  )}
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => handleTabChange("stockIssue")}
+                  className={cn(
+                    "flex items-center gap-2.5 px-3.5 py-2 rounded-2xl text-xs font-semibold transition-all cursor-pointer text-left w-full",
+                    activeTab === "stockIssue"
+                      ? "bg-primary text-primary-foreground shadow-xs font-bold"
+                      : "text-muted-foreground hover:bg-muted hover:text-foreground",
+                  )}
+                >
+                  <PackageMinus className="w-4 h-4 shrink-0 opacity-80" />
+                  <span>Stock Discard</span>
+                </button>
+              </div>
+            </div>
+          </Card>
+        </div>
+
+        <TabsList className="hidden" />
 
         <TabsContent value="sales" className="mt-4 flex flex-col gap-4">
           <Card>
@@ -633,7 +816,32 @@ export function ReportsClient({
               </div>
             </CardHeader>
             <CardContent>
-              <SalesTrendChart data={salesData} />
+              <SalesTrendChart
+                data={salesData}
+                onRangeChange={(range) => {
+                  if (range.type === "custom" && range.from && range.to) {
+                    setFromDate(range.from);
+                    setToDate(range.to);
+                    router.push(`/dashboard/reports?from=${range.from}&to=${range.to}&tab=${activeTab}`);
+                  } else if (range.type === "today") {
+                    const today = new Date().toISOString().slice(0, 10);
+                    setFromDate(today);
+                    setToDate(today);
+                    router.push(`/dashboard/reports?from=${today}&to=${today}&tab=${activeTab}`);
+                  } else if (range.type === "yesterday") {
+                    const yest = new Date();
+                    yest.setDate(yest.getDate() - 1);
+                    const yestStr = yest.toISOString().slice(0, 10);
+                    setFromDate(yestStr);
+                    setToDate(yestStr);
+                    router.push(`/dashboard/reports?from=${yestStr}&to=${yestStr}&tab=${activeTab}`);
+                  } else if (range.days) {
+                    setFromDate("");
+                    setToDate("");
+                    router.push(`/dashboard/reports?days=${range.days}&tab=${activeTab}`);
+                  }
+                }}
+              />
             </CardContent>
           </Card>
 
@@ -771,11 +979,16 @@ export function ReportsClient({
                           companyDetails.map((c) => [c.company, c.totalQuantity, c.totalFreeQuantity, c.totalRevenue.toFixed(2)])
                         );
                       } else {
-                        const comp = companyDetails.find((c) => c.company === selectedCompany);
-                        if (comp) {
-                          const compStockRows = stockStatement.filter((r) => r.company === selectedCompany);
+                        // Looked up via stockStatement, not companyDetails
+                        // (sales-only) — selectedCompany can now be a
+                        // stock-only brand (purchases/adjustments but no
+                        // sales in range) since the dropdown above lists
+                        // allSelectableCompanies, and companyDetails.find
+                        // would silently no-op the whole export for one.
+                        const compStockRows = stockStatement.filter((r) => r.company === selectedCompany);
+                        if (compStockRows.length > 0) {
                           downloadRows(
-                            `rxsync_brand_${comp.company.replace(/\s+/g, "_")}_stock_statement.csv`,
+                            `rxsync_brand_${selectedCompany.replace(/\s+/g, "_")}_stock_statement.csv`,
                             ["Medicine", "Opening Qty", "Opening Value", "Receipt Qty", "Receipt Value", "Issue Qty", "Of Which Free", "Issue Value", "Closing Qty", "Closing Value", "Dump Qty"],
                             compStockRows.map((r) => [r.name, r.openingQty, r.openingValue.toFixed(2), r.receiptQty, r.receiptValue.toFixed(2), r.issueQty, r.issueFreeQty, r.issueValue.toFixed(2), r.closingQty, r.closingValue.toFixed(2), r.dumpQty])
                           );

@@ -501,7 +501,13 @@
     "editDetails": "Edit details",
     "editDetailsTitle": "Edit purchase details",
     "editDetailsDescription": "Fixes the invoice number, date, or supplier only — items and stock are untouched, so this works even if some of this purchase's stock has already sold.",
-    "detailsUpdated": "Purchase details updated."
+    "detailsUpdated": "Purchase details updated.",
+    "enterByBox": "Enter by {unit}",
+    "enterByBoxTitle": "Calculate from {unit} price",
+    "boxCount": "Number of {unit}",
+    "boxPrice": "Price per {unit} (₹)",
+    "boxCalcPreview": "= {quantity} {unit} @ {cost} each",
+    "applyBoxCalc": "Fill in quantity & cost"
   },
   "Customers": {
     "title": "Customers",
@@ -617,7 +623,17 @@
     "scanBarcodeDescription": "Point the camera at the medicine's barcode.",
     "scannerError": "Could not read a barcode. Try again or search by name.",
     "cameraUnavailable": "Camera not available. You can search by name instead.",
-    "cameraRequiresHttps": "Camera scanning needs a secure (https) connection. It won't work over a plain http address, such as this computer's network IP opened from your phone. Search by name instead, or use the site's https address."
+    "cameraRequiresHttps": "Camera scanning needs a secure (https) connection. It won't work over a plain http address, such as this computer's network IP opened from your phone. Search by name instead, or use the site's https address.",
+    "shortcutsTitle": "Counter Keyboard Shortcuts",
+    "shortcutsDescription": "Use these hotkeys at the billing desk for ultra-fast checkout.",
+    "keySearch": "Focus Medicine Search",
+    "keySalt": "Salt Substitute Finder",
+    "keyCheckout": "Complete Sale / Checkout",
+    "keyCustomer": "Focus / Select Customer",
+    "keyAddCustomer": "Add New Customer",
+    "keyPaymentMode": "Cycle Payment Mode (Cash/Card/UPI/Udhaar)",
+    "keyEscape": "Clear Search / Close Window",
+    "keyHelp": "Toggle Shortcuts Help"
   },
   "Reports": {
     "tabGrossProfit": "Gross Profit",

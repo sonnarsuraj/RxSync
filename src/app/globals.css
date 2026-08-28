@@ -194,8 +194,12 @@
     box-shadow: 0 2px 0 var(--primary-shadow);
   }
 
-  .btn-tactile:active {
-    box-shadow: 0 0px 0 var(--primary-shadow);
-    transform: translateY(2px);
+  .no-scrollbar {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+  }
+
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
   }
 }

@@ -9,6 +9,7 @@ import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, Table
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
+import { Search } from "lucide-react";
 import { formatCurrency, formatDateTime, cn } from "@/lib/utils";
 import { toast } from "sonner";
 
@@ -52,9 +53,23 @@ export function LedgerClient({
   const [fromDate, setFromDate] = useState(fromParam ?? "");
   const [toDate, setToDate] = useState(toParam ?? "");
   const [showCustomDates, setShowCustomDates] = useState(Boolean(fromParam && toParam));
+  const [search, setSearch] = useState("");
 
   const ledgerRows = ledgerView === "party" ? partyLedger : stockistLedger;
   const paymentRows = paymentsView === "party" ? partyPayments : stockistPayments;
+
+  const matchesSearch = (row: LedgerRow, query: string) => {
+    if (!query.trim()) return true;
+    const q = query.toLowerCase();
+    return (
+      row.partyName.toLowerCase().includes(q) ||
+      row.type.replace("_", " ").toLowerCase().includes(q) ||
+      (row.note ? row.note.toLowerCase().includes(q) : false)
+    );
+  };
+
+  const filteredLedgerRows = ledgerRows.filter((r) => matchesSearch(r, search));
+  const filteredPaymentRows = paymentRows.filter((r) => matchesSearch(r, search));
 
   const handleRangeChange = (val: string | null) => {
     if (!val) return;
@@ -127,6 +142,16 @@ export function LedgerClient({
         </div>
       </div>
 
+      <div className="relative sm:max-w-md">
+        <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+        <Input
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          placeholder="Search by name, type, or note..."
+          className="pl-9"
+        />
+      </div>
+
       <Tabs defaultValue="ledger" className="w-full">
         <div className="flex items-center justify-between flex-wrap gap-4 border-b border-border pb-4">
           <TabsList className="bg-muted">
@@ -148,7 +173,12 @@ export function LedgerClient({
               </Select>
             </CardHeader>
             <CardContent className="px-0">
-              {ledgerRows.length > 0 ? (
+              {search.trim() && (
+                <p className="px-6 pb-3 text-xs text-muted-foreground">
+                  Showing {filteredLedgerRows.length} of {ledgerRows.length} entries matching &quot;{search}&quot;
+                </p>
+              )}
+              {filteredLedgerRows.length > 0 ? (
                 <Table>
                   <TableHeader>
                     <TableRow>
@@ -160,7 +190,7 @@ export function LedgerClient({
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {ledgerRows.map((row) => (
+                    {filteredLedgerRows.map((row) => (
                       <TableRow key={row.id}>
                         <TableCell className="whitespace-nowrap text-muted-foreground">{formatDateTime(row.createdAt)}</TableCell>
                         <TableCell className="font-medium">
@@ -179,9 +209,9 @@ export function LedgerClient({
                   <TableFooter>
                     <TableRow className="font-semibold bg-muted/50 border-t-2 border-border">
                       <TableCell colSpan={4} className="font-bold">Net Total</TableCell>
-                      <TableCell className={cn("text-right font-bold", ledgerRows.reduce((s, r) => s + r.amount, 0) > 0 ? "text-warning" : "text-success")}>
+                      <TableCell className={cn("text-right font-bold", filteredLedgerRows.reduce((s, r) => s + r.amount, 0) > 0 ? "text-warning" : "text-success")}>
                         {(() => {
-                          const tot = ledgerRows.reduce((s, r) => s + r.amount, 0);
+                          const tot = filteredLedgerRows.reduce((s, r) => s + r.amount, 0);
                           return `${tot > 0 ? "+" : "−"}${formatCurrency(Math.abs(tot))}`;
                         })()}
                       </TableCell>
@@ -189,7 +219,9 @@ export function LedgerClient({
                   </TableFooter>
                 </Table>
               ) : (
-                <div className="px-6 pb-6 text-sm text-muted-foreground">No ledger activity for this period.</div>
+                <div className="px-6 pb-6 text-sm text-muted-foreground">
+                  {search.trim() ? "No ledger entries match your search." : "No ledger activity for this period."}
+                </div>
               )}
             </CardContent>
           </Card>
@@ -208,7 +240,12 @@ export function LedgerClient({
               </Select>
             </CardHeader>
             <CardContent className="px-0">
-              {paymentRows.length > 0 ? (
+              {search.trim() && (
+                <p className="px-6 pb-3 text-xs text-muted-foreground">
+                  Showing {filteredPaymentRows.length} of {paymentRows.length} entries matching &quot;{search}&quot;
+                </p>
+              )}
+              {filteredPaymentRows.length > 0 ? (
                 <Table>
                   <TableHeader>
                     <TableRow>
@@ -219,7 +256,7 @@ export function LedgerClient({
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {paymentRows.map((row) => (
+                    {filteredPaymentRows.map((row) => (
                       <TableRow key={row.id}>
                         <TableCell className="whitespace-nowrap text-muted-foreground">{formatDateTime(row.createdAt)}</TableCell>
                         <TableCell className="font-medium">
@@ -236,13 +273,15 @@ export function LedgerClient({
                     <TableRow className="font-semibold bg-muted/50 border-t-2 border-border">
                       <TableCell colSpan={3} className="font-bold">Total Payments</TableCell>
                       <TableCell className="text-right font-bold">
-                        {formatCurrency(paymentRows.reduce((s, r) => s + Math.abs(r.amount), 0))}
+                        {formatCurrency(filteredPaymentRows.reduce((s, r) => s + Math.abs(r.amount), 0))}
                       </TableCell>
                     </TableRow>
                   </TableFooter>
                 </Table>
               ) : (
-                <div className="px-6 pb-6 text-sm text-muted-foreground">No payments recorded for this period.</div>
+                <div className="px-6 pb-6 text-sm text-muted-foreground">
+                  {search.trim() ? "No payments match your search." : "No payments recorded for this period."}
+                </div>
               )}
             </CardContent>
           </Card>

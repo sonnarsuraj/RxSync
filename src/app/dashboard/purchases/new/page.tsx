@@ -23,7 +23,7 @@ export default async function NewPurchasePage({
     supabase.from("suppliers").select("id, name").order("name"),
     supabase
       .from("medicines")
-      .select("id, name, unit_label, gst_percent")
+      .select("id, name, unit_label, gst_percent, secondary_pack_size, secondary_unit_label")
       .eq("is_active", true)
       .order("name"),
     // Every past unit_cost this store has ever paid per medicine, used to

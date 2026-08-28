@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, useRef } from "react";
-import { Search, Sparkles, Check, Plus, PackageCheck, AlertCircle, RefreshCw } from "lucide-react";
+import { Search, Sparkles, Plus, PackageCheck, AlertCircle, RefreshCw } from "lucide-react";
 import {
   Dialog,
   DialogContent,
@@ -87,7 +87,6 @@ export function SubstituteFinderDialog({
   async function searchSubstitutes(query: string, filterInStock: boolean) {
     setLoading(true);
     try {
-      const todayStr = new Date().toISOString().slice(0, 10);
       let queryBuilder = supabase
         .from("medicines")
         .select("id, name, generic_name, company, unit_label, selling_price, gst_percent, prescription_required, barcode, medicine_batches(id, batch_no, quantity_on_hand, expiry_date, mrp)")
@@ -96,13 +95,12 @@ export function SubstituteFinderDialog({
 
       const trimmed = query.trim();
       if (trimmed) {
-        // Search in generic_name first, or name if no match
         queryBuilder = queryBuilder.or(`generic_name.ilike.%${trimmed}%,name.ilike.%${trimmed}%`);
       } else {
         queryBuilder = queryBuilder.order("name", { ascending: true }).limit(25);
       }
 
-      const { data, error } = await queryBuilder.limit(30);
+      const { data, error } = await queryBuilder.limit(35);
       if (error) {
         console.error("Substitute search failed", error);
         toast.error("Failed to search medicine substitutes");
@@ -146,24 +144,29 @@ export function SubstituteFinderDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-3xl max-h-[85vh] flex flex-col p-0 gap-0 overflow-hidden">
-        <DialogHeader className="p-5 pb-3 border-b border-border bg-muted/20">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <div className="p-1.5 rounded-md bg-primary/10 text-primary">
+      <DialogContent className="w-[92vw] max-w-5xl sm:max-w-5xl max-h-[85vh] flex flex-col p-0 gap-0 overflow-hidden border-border/80 shadow-2xl rounded-2xl">
+        <DialogHeader className="p-5 pb-4 border-b border-border/60 bg-muted/20">
+          <div className="flex items-center justify-between gap-4 pr-6">
+            <div className="flex items-center gap-3">
+              <div className="p-2 rounded-xl bg-primary/10 text-primary border border-primary/20 shrink-0">
                 <Sparkles className="w-5 h-5" />
               </div>
               <div>
-                <DialogTitle className="text-base font-semibold">
-                  Generic Salt &amp; Molecule Substitute Finder (पर्यायी औषध शोध)
-                </DialogTitle>
-                <DialogDescription className="text-xs text-muted-foreground mt-0.5">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <DialogTitle className="text-lg font-bold tracking-tight text-foreground">
+                    Salt &amp; Molecule Substitute Finder
+                  </DialogTitle>
+                  <Badge variant="outline" className="text-[11px] font-medium border-primary/30 bg-primary/5 text-primary">
+                    पर्यायी औषध शोध
+                  </Badge>
+                </div>
+                <DialogDescription className="text-xs text-muted-foreground mt-1">
                   {originalMedicineName ? (
                     <>
-                      Finding in-stock substitute brands for: <span className="font-semibold text-foreground">{originalMedicineName}</span>
+                      In-stock same-molecule alternatives for: <span className="font-bold text-foreground">{originalMedicineName}</span>
                     </>
                   ) : (
-                    "Find same-molecule alternate brands with active stock to offer patients."
+                    "Search same-molecule active stock brands to offer patients identical therapeutic options."
                   )}
                 </DialogDescription>
               </div>
@@ -171,16 +174,16 @@ export function SubstituteFinderDialog({
           </div>
         </DialogHeader>
 
-        <div className="p-4 flex flex-col gap-3 border-b border-border bg-background">
-          <div className="flex items-center gap-2">
+        <div className="p-4 bg-background border-b border-border/60 flex flex-col gap-3">
+          <div className="flex items-center gap-3">
             <div className="relative flex-1">
-              <Search className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
+              <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
               <Input
                 type="text"
-                placeholder="Type Salt / Molecule (e.g., Paracetamol 650, Pantoprazole 40, Azithromycin)..."
+                placeholder="Search by Salt, Molecule composition, or Medicine brand name..."
                 value={searchTerm}
                 onChange={(e) => handleSearchChange(e.target.value)}
-                className="pl-9 h-9 text-xs"
+                className="pl-10 h-10 text-sm bg-muted/30 focus-visible:bg-background border-border/80"
                 autoFocus
               />
             </div>
@@ -188,15 +191,15 @@ export function SubstituteFinderDialog({
               variant={inStockOnly ? "default" : "outline"}
               size="sm"
               onClick={() => setInStockOnly(!inStockOnly)}
-              className="h-9 text-xs shrink-0"
+              className="h-10 px-4 text-xs font-semibold shrink-0 gap-1.5"
             >
-              <PackageCheck className="w-3.5 h-3.5 mr-1.5" />
+              <PackageCheck className="w-4 h-4" />
               {inStockOnly ? "In-Stock Only" : "Show All"}
             </Button>
           </div>
 
-          <div className="flex items-center gap-1.5 flex-wrap">
-            <span className="text-[11px] font-medium text-muted-foreground mr-1">Quick Salts:</span>
+          <div className="flex items-center gap-2 overflow-x-auto pb-1 pt-0.5 text-xs">
+            <span className="text-[11px] font-semibold text-muted-foreground shrink-0 uppercase tracking-wider">Quick Search:</span>
             {POPULAR_SALTS.map((salt) => (
               <button
                 key={salt}
@@ -205,7 +208,7 @@ export function SubstituteFinderDialog({
                   setSearchTerm(salt);
                   searchSubstitutes(salt, inStockOnly);
                 }}
-                className="text-[11px] px-2 py-0.5 rounded-full border border-border bg-muted/40 hover:bg-primary/10 hover:border-primary/40 hover:text-primary transition-colors"
+                className="shrink-0 text-xs px-3 py-1 rounded-full border border-border/60 bg-muted/40 hover:bg-primary/10 hover:border-primary/40 hover:text-primary transition-all font-medium"
               >
                 {salt}
               </button>
@@ -213,80 +216,85 @@ export function SubstituteFinderDialog({
           </div>
         </div>
 
-        <div className="flex-1 overflow-y-auto min-h-[260px] p-0">
+        <div className="flex-1 overflow-y-auto min-h-[320px] p-0">
           {loading ? (
-            <div className="flex items-center justify-center p-12 text-sm text-muted-foreground gap-2">
-              <RefreshCw className="w-4 h-4 animate-spin" /> Searching same-molecule brands...
+            <div className="flex flex-col items-center justify-center p-16 text-sm text-muted-foreground gap-2">
+              <RefreshCw className="w-5 h-5 animate-spin text-primary" />
+              <span>Searching same-molecule brands...</span>
             </div>
           ) : displayedResults.length === 0 ? (
-            <div className="flex flex-col items-center justify-center p-12 text-center text-sm text-muted-foreground">
-              <AlertCircle className="w-8 h-8 mb-2 text-muted-foreground/60" />
-              <p className="font-medium text-foreground">No substitute brands found</p>
-              <p className="text-xs mt-1 max-w-sm">
+            <div className="flex flex-col items-center justify-center p-16 text-center text-sm text-muted-foreground">
+              <AlertCircle className="w-9 h-9 mb-2 text-muted-foreground/50" />
+              <p className="font-semibold text-foreground text-base">No substitute brands found</p>
+              <p className="text-xs mt-1 max-w-sm text-muted-foreground">
                 {searchTerm
-                  ? `No matching medicines with active stock found for "${searchTerm}". Try typing just the main molecule name (e.g., "Paracetamol").`
-                  : "Type a salt or brand name in the search bar above."}
+                  ? `No active stock matches for "${searchTerm}". Try typing the core molecule name (e.g. "Paracetamol").`
+                  : "Type a salt or molecule name in the search bar above."}
               </p>
             </div>
           ) : (
             <Table>
               <TableHeader>
-                <TableRow className="bg-muted/40 text-xs">
-                  <TableHead>Brand Name &amp; Company</TableHead>
-                  <TableHead>Salt / Composition</TableHead>
-                  <TableHead className="text-right">Available Stock</TableHead>
-                  <TableHead className="text-right">MRP / Rate</TableHead>
-                  <TableHead className="text-right w-[110px]">Action</TableHead>
+                <TableRow className="bg-muted/40 text-xs hover:bg-muted/40">
+                  <TableHead className="w-[30%] py-3 pl-5 font-semibold text-foreground">BRAND NAME &amp; COMPANY</TableHead>
+                  <TableHead className="w-[35%] py-3 font-semibold text-foreground">SALT / COMPOSITION</TableHead>
+                  <TableHead className="text-right py-3 font-semibold text-foreground">AVAILABLE STOCK</TableHead>
+                  <TableHead className="text-right py-3 font-semibold text-foreground">MRP / PRICE</TableHead>
+                  <TableHead className="text-right py-3 pr-5 font-semibold text-foreground w-[120px]">ACTION</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {displayedResults.map(({ medicine, totalStock, latestBatch }) => (
-                  <TableRow key={medicine.id} className="hover:bg-accent/40">
-                    <TableCell>
-                      <div className="font-semibold text-xs text-foreground flex items-center gap-1.5">
+                  <TableRow key={medicine.id} className="hover:bg-muted/30 transition-colors border-b border-border/40">
+                    <TableCell className="pl-5 py-3.5">
+                      <div className="font-bold text-sm text-foreground flex items-center gap-2">
                         {medicine.name}
                         {medicine.prescription_required && (
-                          <Badge variant="outline" className="text-[9px] px-1 py-0 bg-warning/15 text-warning border-warning/30">
+                          <Badge variant="outline" className="text-[9px] px-1.5 py-0 bg-warning/15 text-warning border-warning/30 font-semibold">
                             Rx
                           </Badge>
                         )}
                       </div>
                       {medicine.company && (
-                        <div className="text-[11px] text-muted-foreground mt-0.5">{medicine.company}</div>
+                        <div className="text-xs text-muted-foreground mt-0.5 font-medium">{medicine.company}</div>
                       )}
                     </TableCell>
-                    <TableCell>
+                    <TableCell className="py-3.5">
                       {medicine.generic_name ? (
-                        <div className="text-xs text-foreground font-medium font-mono">{medicine.generic_name}</div>
+                        <div className="inline-block text-xs font-mono font-medium text-emerald-800 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200/60 dark:border-emerald-800/60 px-2.5 py-1 rounded-md max-w-[320px] truncate" title={medicine.generic_name}>
+                          {medicine.generic_name}
+                        </div>
                       ) : (
                         <span className="text-xs text-muted-foreground italic">—</span>
                       )}
                     </TableCell>
-                    <TableCell className="text-right">
+                    <TableCell className="text-right py-3.5">
                       {totalStock > 0 ? (
-                        <div className="text-xs font-bold text-emerald-600 dark:text-emerald-400">
-                          {totalStock} {medicine.unit_label || "units"}
+                        <div>
+                          <div className="text-xs font-bold text-emerald-600 dark:text-emerald-400">
+                            {totalStock} {medicine.unit_label || "units"}
+                          </div>
                           {latestBatch?.expiry_date && (
-                            <div className="text-[10px] font-normal text-muted-foreground">
+                            <div className="text-[11px] text-muted-foreground font-medium">
                               Exp: {formatDate(latestBatch.expiry_date)}
                             </div>
                           )}
                         </div>
                       ) : (
-                        <span className="text-xs font-medium text-destructive">0 Stock</span>
+                        <Badge variant="destructive" className="text-[10px]">Out of Stock</Badge>
                       )}
                     </TableCell>
-                    <TableCell className="text-right">
-                      <div className="text-xs font-bold text-foreground">
+                    <TableCell className="text-right py-3.5">
+                      <div className="text-sm font-bold text-foreground">
                         {formatCurrency(medicine.selling_price)}
                       </div>
                       {latestBatch?.mrp && latestBatch.mrp !== medicine.selling_price && (
-                        <div className="text-[10px] text-muted-foreground line-through">
+                        <div className="text-[11px] text-muted-foreground line-through">
                           MRP {formatCurrency(latestBatch.mrp)}
                         </div>
                       )}
                     </TableCell>
-                    <TableCell className="text-right">
+                    <TableCell className="text-right pr-5 py-3.5">
                       <Button
                         size="sm"
                         disabled={totalStock === 0}
@@ -295,7 +303,7 @@ export function SubstituteFinderDialog({
                           onOpenChange(false);
                           toast.success(`Added ${medicine.name} (Substitute) to Cart!`);
                         }}
-                        className="h-7 px-2.5 text-xs gap-1 bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs"
+                        className="h-8 px-3 text-xs gap-1.5 font-semibold bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs"
                       >
                         <Plus className="w-3.5 h-3.5" /> Add to Cart
                       </Button>

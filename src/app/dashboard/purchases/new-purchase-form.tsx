@@ -3,7 +3,7 @@
 import { useId, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { Plus, Trash2 } from "lucide-react";
+import { Plus, Trash2, Package } from "lucide-react";
 import { toast } from "sonner";
 import { MedicineFormDialog } from "@/app/dashboard/inventory/medicine-form-dialog";
 import { SupplierFormDialog } from "@/app/dashboard/suppliers/supplier-form-dialog";
@@ -19,6 +19,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { Popover, PopoverTrigger, PopoverContent } from "@/components/ui/popover";
 import { SearchableMedicineSelect } from "@/components/searchable-medicine-select";
 import {
   Table,
@@ -52,7 +53,130 @@ type Medicine = {
   avgPurchaseCost?: number | null;
   purchaseCostStddev?: number | null;
   purchaseCostSampleCount?: number;
+  // Outer-pack metadata (e.g. secondary_pack_size=10, secondary_unit_label=
+  // "strip" on top of a base unit_label of "tablet"). Optional/nullable —
+  // most medicines don't have one configured, and a freshly-created medicine
+  // via the inline "+ Add new medicine" flow never has it yet either (its
+  // onCreated callback only returns {id,name,unit_label,gst_percent}), so
+  // the box calculator below just doesn't offer itself in that case rather
+  // than erroring.
+  secondary_pack_size?: number | null;
+  secondary_unit_label?: string | null;
 };
+
+// A distributor's invoice is usually priced per box/carton, but this app
+// tracks stock and cost in the smallest sellable unit (matches unit_label) —
+// changing that would touch FEFO/sale/purchase RPCs and every report that
+// reads quantity_on_hand. Instead this is a pure UI convenience: type what
+// the invoice actually says (boxes + price per box) and it fills the real
+// Quantity/Unit Cost fields with the equivalent base-unit numbers, exactly
+// as if they'd been typed by hand.
+function BoxCostCalculator({
+  medicine,
+  onApply,
+  t,
+}: {
+  medicine: Medicine | undefined;
+  onApply: (quantity: string, unitCost: string) => void;
+  t: ReturnType<typeof useTranslations>;
+}) {
+  const [open, setOpen] = useState(false);
+  const [boxes, setBoxes] = useState("");
+  const [boxPrice, setBoxPrice] = useState("");
+
+  const packSize = medicine?.secondary_pack_size;
+  const packLabel = medicine?.secondary_unit_label;
+  if (!packSize || packSize <= 0 || !packLabel) return null;
+
+  const boxesNum = Number(boxes) || 0;
+  const boxPriceNum = Number(boxPrice) || 0;
+  // purchase_items.quantity is a DB integer column (check constraint
+  // quantity > 0) and the server-side Zod schema requires z.number().int()
+  // — always round to a whole unit here, even if boxesNum itself is
+  // fractional (e.g. 2.5 strips of 7 tablets), so this can never hand the
+  // Quantity field a value the server will reject.
+  const computedQty = Math.round(boxesNum * packSize);
+  const computedUnitCost = boxesNum > 0 ? boxPriceNum / (boxesNum * packSize) : 0;
+  const canApply = boxesNum > 0 && boxPriceNum > 0 && computedQty > 0;
+
+  const reset = () => {
+    setBoxes("");
+    setBoxPrice("");
+  };
+
+  return (
+    <Popover
+      open={open}
+      onOpenChange={(next) => {
+        setOpen(next);
+        if (!next) reset();
+      }}
+    >
+      <PopoverTrigger
+        render={
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            className="h-6 w-6 shrink-0 text-muted-foreground hover:text-primary"
+            title={t("enterByBox", { unit: packLabel })}
+          />
+        }
+      >
+        <Package className="h-3.5 w-3.5" />
+      </PopoverTrigger>
+      <PopoverContent align="start" className="w-64 p-3">
+        <div className="flex flex-col gap-2.5">
+          <p className="text-xs font-medium">{t("enterByBoxTitle", { unit: packLabel })}</p>
+          <div className="flex flex-col gap-1">
+            <Label className="text-xs">{t("boxCount", { unit: packLabel })}</Label>
+            <Input
+              type="number"
+              min="0"
+              step="1"
+              inputMode="numeric"
+              autoFocus
+              value={boxes}
+              onChange={(event) => setBoxes(event.target.value)}
+            />
+          </div>
+          <div className="flex flex-col gap-1">
+            <Label className="text-xs">{t("boxPrice", { unit: packLabel })}</Label>
+            <Input
+              type="number"
+              min="0"
+              step="0.01"
+              inputMode="decimal"
+              value={boxPrice}
+              onChange={(event) => setBoxPrice(event.target.value)}
+            />
+          </div>
+          {canApply ? (
+            <p className="text-xs text-muted-foreground">
+              {t("boxCalcPreview", {
+                quantity: computedQty,
+                unit: medicine.unit_label,
+                cost: formatCurrency(computedUnitCost),
+              })}
+            </p>
+          ) : null}
+          <Button
+            type="button"
+            size="sm"
+            disabled={!canApply}
+            onClick={() => {
+              onApply(String(computedQty), computedUnitCost.toFixed(2));
+              setOpen(false);
+              reset();
+            }}
+          >
+            {t("applyBoxCalc")}
+          </Button>
+        </div>
+      </PopoverContent>
+    </Popover>
+  );
+}
 
 type LineItem = {
   key: string;
@@ -572,6 +696,11 @@ export function NewPurchaseForm({
                           value={item.quantity}
                           onChange={(event) => updateItem(item.key, { quantity: event.target.value })}
                         />
+                        <BoxCostCalculator
+                          medicine={medicineList.find((m) => String(m.id) === item.medicineId)}
+                          onApply={(quantity, unitCost) => updateItem(item.key, { quantity, unitCost })}
+                          t={t}
+                        />
                       </TableCell>
                       <TableCell className="p-2">
                         <Input
@@ -752,11 +881,18 @@ export function NewPurchaseForm({
               <div className="flex flex-col gap-1">
                 <div className="flex items-center justify-between gap-1">
                   <Label htmlFor={`${formId}-${index}-quantity`} className="text-xs">{t("quantity")}</Label>
-                  {getMedicineUnitLabel(item.medicineId) ? (
-                    <span className="truncate text-[10px] text-muted-foreground">
-                      {getMedicineUnitLabel(item.medicineId)}
-                    </span>
-                  ) : null}
+                  <div className="flex items-center gap-1.5">
+                    {getMedicineUnitLabel(item.medicineId) ? (
+                      <span className="truncate text-[10px] text-muted-foreground">
+                        {getMedicineUnitLabel(item.medicineId)}
+                      </span>
+                    ) : null}
+                    <BoxCostCalculator
+                      medicine={medicineList.find((m) => String(m.id) === item.medicineId)}
+                      onApply={(quantity, unitCost) => updateItem(item.key, { quantity, unitCost })}
+                      t={t}
+                    />
+                  </div>
                 </div>
                 <Input
                   id={`${formId}-${index}-quantity`}

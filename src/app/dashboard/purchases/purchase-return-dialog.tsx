@@ -28,10 +28,16 @@ export function PurchaseReturnDialog({
   purchaseId,
   open,
   onOpenChange,
+  initialQuantity,
 }: {
   purchaseId: number;
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  // Pre-fills one line's return quantity — used by the Reports Expiring tab
+  // to carry an expiring batch's quantity straight into this dialog. Capped
+  // against the item's real `returnable` once items load, since this is a
+  // best-guess link (see reports/page.tsx), not a guaranteed-exact one.
+  initialQuantity?: { purchaseItemId: number; quantity: number };
 }) {
   const t = useTranslations("Purchases");
   const tCommon = useTranslations("Common");
@@ -71,17 +77,27 @@ export function PurchaseReturnDialog({
       }
 
       if (cancelled) return;
-      setItems(
-        (purchaseItems ?? []).map((item) => ({
-          purchaseItemId: item.id,
-          medicineName: item.medicines?.name ?? "—",
-          returnable: item.quantity + item.free_quantity - (returnedByItem.get(item.id) ?? 0),
-        })),
-      );
+      const loadedItems = (purchaseItems ?? []).map((item) => ({
+        purchaseItemId: item.id,
+        medicineName: item.medicines?.name ?? "—",
+        returnable: item.quantity + item.free_quantity - (returnedByItem.get(item.id) ?? 0),
+      }));
+      setItems(loadedItems);
+
+      if (initialQuantity) {
+        const target = loadedItems.find((item) => item.purchaseItemId === initialQuantity.purchaseItemId);
+        if (target && target.returnable > 0) {
+          setQuantities((prev) => ({
+            ...prev,
+            [target.purchaseItemId]: String(Math.min(initialQuantity.quantity, target.returnable)),
+          }));
+        }
+      }
     })();
     return () => {
       cancelled = true;
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- initialQuantity is a fresh object per parent render; keying off purchaseId/open (the actual open-trigger) avoids re-running this fetch on every parent re-render.
   }, [open, purchaseId]);
 
   function handleOpenChange(nextOpen: boolean) {

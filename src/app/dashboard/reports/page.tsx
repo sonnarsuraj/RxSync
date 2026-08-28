@@ -40,7 +40,7 @@ export default async function ReportsPage(props: {
   const storeId = profile?.store_id;
 
   let lowStockQuery = supabase.from("v_low_stock").select("medicine_id, name, unit_label, reorder_level, total_quantity_on_hand").order("total_quantity_on_hand");
-  let expiringQuery = supabase.from("v_expiring_batches").select("batch_id, medicine_name, batch_no, expiry_date, quantity_on_hand, days_to_expiry").lte("days_to_expiry", 90).order("days_to_expiry");
+  let expiringQuery = supabase.from("v_expiring_batches").select("batch_id, medicine_id, medicine_name, batch_no, expiry_date, quantity_on_hand, days_to_expiry").lte("days_to_expiry", 90).order("days_to_expiry");
   let recentSalesQuery = supabase.from("sales").select("id, sale_number, sale_date, total, payment_mode, customers(name)").eq("status", "completed").gte("sale_date", startDateISO).lte("sale_date", endDateISO).order("sale_date", { ascending: false });
   let saleItemsBreakdownQuery = supabase.from("sale_items").select("quantity, free_quantity, unit_price, discount_percent, gst_percent, sales!inner(sale_date, status, customers(area)), medicines(name, company), medicine_batches(purchase_price)").eq("sales.status", "completed").gte("sales.sale_date", startDateISO).lte("sales.sale_date", endDateISO);
   let purchasesInRangeQuery = supabase.from("purchases").select("total, purchase_date, suppliers(name)").gte("purchase_date", startDateStr).lte("purchase_date", endDateStr);
@@ -162,7 +162,12 @@ export default async function ReportsPage(props: {
   // Last-purchased supplier per low-stock medicine, so the Low Stock tab can
   // offer a one-click "Reorder from X" action instead of just a bare alert.
   const lowStockMedicineIds = (lowStock ?? []).map((row) => row.medicine_id);
-  const lastSupplierByMedicine = new Map<number, { supplierId: number; supplierName: string }>();
+  const expiringMedicineIds = (expiring ?? []).map((row) => row.medicine_id);
+  const targetMedicineIds = Array.from(new Set([...lowStockMedicineIds, ...expiringMedicineIds]));
+  const lastSupplierByMedicine = new Map<
+    number,
+    { supplierId: number; supplierName: string; purchaseId: number; purchaseItemId: number }
+  >();
   // Sales velocity per low-stock medicine, so "reorder now" comes with a
   // sense of urgency instead of just a bare threshold — a medicine selling
   // 20/week with 10 left is a different situation than one selling 1/week.
@@ -174,11 +179,15 @@ export default async function ReportsPage(props: {
   const velocityWindowStartISO = velocityWindowStart.toISOString();
   const unitsMovedByMedicine = new Map<number, number>();
 
-  if (lowStockMedicineIds.length > 0) {
+  if (targetMedicineIds.length > 0) {
+    // id/purchase_id are pulled alongside supplier info so the Expiring
+    // tab's "Return (Debit Note)" action can open PurchaseReturnDialog
+    // pre-scoped to this medicine's actual most-recent purchase, instead of
+    // just linking to the supplier's purchase list.
     let recentPurchaseItemsQuery = supabase
       .from("purchase_items")
-      .select("medicine_id, purchases!inner(purchase_date, supplier_id, suppliers(name))")
-      .in("medicine_id", lowStockMedicineIds);
+      .select("id, medicine_id, purchase_id, purchases!inner(purchase_date, supplier_id, suppliers(name))")
+      .in("medicine_id", targetMedicineIds);
     if (storeId) {
       recentPurchaseItemsQuery = recentPurchaseItemsQuery.eq("purchases.store_id", storeId);
     }
@@ -186,7 +195,7 @@ export default async function ReportsPage(props: {
     let velocityQuery = supabase
       .from("sale_items")
       .select("medicine_id, quantity, free_quantity, sales!inner(sale_date, status, store_id)")
-      .in("medicine_id", lowStockMedicineIds)
+      .in("medicine_id", targetMedicineIds)
       .eq("sales.status", "completed")
       .gte("sales.sale_date", velocityWindowStartISO);
     if (storeId) {
@@ -197,7 +206,12 @@ export default async function ReportsPage(props: {
     // sequential round-trips after the main batch above already resolved.
     const [{ data: recentPurchaseItems }, { data: recentSaleItems }] = await Promise.all([
       recentPurchaseItemsQuery.returns<
-        { medicine_id: number; purchases: { purchase_date: string; supplier_id: number; suppliers: { name: string } | null } }[]
+        {
+          id: number;
+          medicine_id: number;
+          purchase_id: number;
+          purchases: { purchase_date: string; supplier_id: number; suppliers: { name: string } | null };
+        }[]
       >(),
       velocityQuery.returns<{ medicine_id: number; quantity: number; free_quantity: number }[]>(),
     ]);
@@ -212,6 +226,8 @@ export default async function ReportsPage(props: {
         lastSupplierByMedicine.set(row.medicine_id, {
           supplierId: row.purchases.supplier_id,
           supplierName: row.purchases.suppliers?.name ?? "Unknown",
+          purchaseId: row.purchase_id,
+          purchaseItemId: row.id,
         });
       }
     }
@@ -236,6 +252,21 @@ export default async function ReportsPage(props: {
       daysOfStockLeft,
     };
   });
+
+  const expiringWithSupplier = (expiring ?? []).map((row) => ({
+    ...row,
+    lastSupplierId: lastSupplierByMedicine.get(row.medicine_id)?.supplierId ?? null,
+    lastSupplierName: lastSupplierByMedicine.get(row.medicine_id)?.supplierName ?? null,
+    // Best-guess link, not a guaranteed exact trace: medicine_batches has no
+    // stored reference back to the purchase that created it (a batch can
+    // also come from a stock adjustment, or be topped up by more than one
+    // purchase). Using this medicine's single most-recent purchase is the
+    // closest approximation without a schema change — PurchaseReturnDialog's
+    // own RPC still validates the real returnable quantity, so a wrong guess
+    // here can under- but never over-return.
+    lastPurchaseId: lastSupplierByMedicine.get(row.medicine_id)?.purchaseId ?? null,
+    lastPurchaseItemId: lastSupplierByMedicine.get(row.medicine_id)?.purchaseItemId ?? null,
+  }));
 
   type DailyMetric = {
     date: string;
@@ -632,7 +663,7 @@ export default async function ReportsPage(props: {
         totalSales={totalSales}
         totalOrders={totalOrders}
         lowStock={lowStockWithSupplier}
-        expiring={expiring ?? []}
+        expiring={expiringWithSupplier}
         invoices={invoices}
         productBreakdown={productBreakdown}
         companyBreakdown={companyBreakdown}

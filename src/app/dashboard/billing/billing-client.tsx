@@ -3,10 +3,12 @@
 import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { Plus, Sparkles } from "lucide-react";
+import { Keyboard, Plus, Sparkles, MessageCircle } from "lucide-react";
 import { toast } from "sonner";
 import { CustomerFormDialog } from "@/app/dashboard/customers/customer-form-dialog";
 import { SubstituteFinderDialog, type SubstituteMedicine } from "./substitute-finder-dialog";
+import { BillingShortcutsDialog } from "./billing-shortcuts-dialog";
+import { buildWhatsAppShareUrl } from "@/lib/whatsapp";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -47,7 +49,30 @@ type SearchResult = {
   prescription_required: boolean;
   barcode: string | null;
   medicine_batches?: { id?: number; batch_no?: string; quantity_on_hand: number; expiry_date: string; mrp?: number | null }[] | null;
+  // Outer-pack metadata (e.g. "10 strip" per box) — set on the medicine
+  // catalog, display-only. When present, stock here is shown as both the
+  // flat base-unit count (still the real number everything else uses) and
+  // its box/strip breakdown, so staff don't have to do the division in
+  // their head while checking shelf stock against a physical carton.
+  secondary_pack_size?: number | null;
+  secondary_unit_label?: string | null;
 };
+
+// e.g. "52 tablet in stock (5 box + 2 tablet)" — only when the medicine has
+// an outer pack size configured and there's enough stock to form at least
+// one full box; otherwise falls back to the plain flat count.
+function formatStockWithPacks(availableStock: number, medicine: SearchResult): string {
+  const packSize = medicine.secondary_pack_size;
+  const packLabel = medicine.secondary_unit_label;
+  const unitLabel = medicine.unit_label || "units";
+  if (!packSize || packSize <= 1 || !packLabel || availableStock < packSize) {
+    return `${availableStock} ${unitLabel} in stock`;
+  }
+  const boxes = Math.floor(availableStock / packSize);
+  const remainder = availableStock % packSize;
+  const breakdown = remainder > 0 ? `${boxes} ${packLabel} + ${remainder} ${unitLabel}` : `${boxes} ${packLabel}`;
+  return `${availableStock} ${unitLabel} in stock (${breakdown})`;
+}
 
 type CartItem = {
   medicineId: number;
@@ -120,6 +145,7 @@ export function BillingClient({
   const [prescriptionNote, setPrescriptionNote] = useState("");
   const [isPending, startTransition] = useTransition();
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const totalRef = useRef(0);
 
   function handleCustomerCreated(customer: { id: number; name: string; phone: string | null }) {
     setCustomerList((prev) => [...prev, customer].sort((a, b) => a.name.localeCompare(b.name)));
@@ -151,7 +177,7 @@ export function BillingClient({
       
       let queryBuilder = supabase
         .from("medicines")
-        .select("id, name, generic_name, company, unit_label, selling_price, gst_percent, prescription_required, barcode, medicine_batches(id, batch_no, quantity_on_hand, expiry_date, mrp)")
+        .select("id, name, generic_name, company, unit_label, selling_price, gst_percent, prescription_required, barcode, secondary_pack_size, secondary_unit_label, medicine_batches(id, batch_no, quantity_on_hand, expiry_date, mrp)")
         .eq("is_active", true);
 
       if (storeId) {
@@ -184,29 +210,80 @@ export function BillingClient({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [query, isFocused]);
 
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
+
   useEffect(() => {
     function handleKeyDown(e: KeyboardEvent) {
-      if (e.key === "/" && e.target !== document.getElementById("search-input") && !(e.target instanceof HTMLInputElement) && !(e.target instanceof HTMLTextAreaElement)) {
+      const activeEl = document.activeElement;
+      const isTyping = activeEl instanceof HTMLInputElement || activeEl instanceof HTMLTextAreaElement;
+
+      // F2 or '/' to focus medicine search input
+      if ((e.key === "F2" || (e.key === "/" && !isTyping)) && activeEl !== document.getElementById("search-input")) {
         e.preventDefault();
         document.getElementById("search-input")?.focus();
       }
+
+      // F4 for Salt Substitute Finder
       if (e.key === "F4") {
         e.preventDefault();
         setSubstituteInitialSalt("");
         setSubstituteOriginalName("");
         setSubstituteOpen(true);
       }
-      if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) {
+
+      // F8 or Ctrl+Enter / Cmd+Enter to complete checkout
+      if (e.key === "F8" || (e.key === "Enter" && (e.ctrlKey || e.metaKey))) {
         e.preventDefault();
         const checkoutBtn = document.getElementById("checkout-btn");
         if (checkoutBtn && !(checkoutBtn as HTMLButtonElement).disabled) {
           checkoutBtn.click();
         }
       }
+
+      // Alt+N for Add New Customer
+      if (e.altKey && (e.key === "n" || e.key === "N")) {
+        e.preventDefault();
+        setAddCustomerOpen(true);
+      }
+
+      // Alt+C to focus customer select
+      if (e.altKey && (e.key === "c" || e.key === "C")) {
+        e.preventDefault();
+        document.getElementById("customer-select-trigger")?.focus();
+      }
+
+      // Alt+M to cycle payment mode (cash -> card -> upi -> credit)
+      if (e.altKey && (e.key === "m" || e.key === "M")) {
+        e.preventDefault();
+        const modes: ("cash" | "card" | "upi" | "credit")[] = ["cash", "card", "upi", "credit"];
+        setPaymentMode((prev) => {
+          const nextIndex = (modes.indexOf(prev) + 1) % modes.length;
+          const nextMode = modes[nextIndex];
+          if (!amountPaidTouched) {
+            setAmountPaid((nextMode === "credit" ? 0 : totalRef.current).toFixed(2));
+          }
+          return nextMode;
+        });
+      }
+
+      // ? for shortcuts help modal
+      if (e.key === "?" && !isTyping) {
+        e.preventDefault();
+        setShortcutsOpen((prev) => !prev);
+      }
+
+      // Escape to clear/blur search
+      if (e.key === "Escape" && activeEl === document.getElementById("search-input")) {
+        (activeEl as HTMLElement).blur();
+        setIsFocused(false);
+        setQuery("");
+        setResults([]);
+      }
     }
+
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, []);
+  }, [amountPaidTouched]);
 
   async function addMedicineToCart(medicine: SearchResult | SubstituteMedicine) {
     const todayStr = new Date().toISOString().slice(0, 10);
@@ -331,6 +408,7 @@ export function BillingClient({
 
   const maxDiscount = inclusiveTotal;
   const total = round2(Math.max(0, inclusiveTotal - discount));
+  totalRef.current = total;
 
   // Mirrors create_sale's exact order — prorate CGST/SGST by the discount's
   // share of the pre-discount total, round each independently, then derive
@@ -426,13 +504,25 @@ export function BillingClient({
         });
       }
 
-      toast.success(t("saleCompleted"), {
-        action: {
-          label: "Print Invoice",
-          onClick: () => window.open(`/dashboard/sales/${result.saleId}/invoice`, "_blank"),
-        },
-        duration: 5000,
-      });
+      const selCustomer = customerList.find((c) => String(c.id) === customerId);
+      if (selCustomer?.phone) {
+        const waMsg = `Hello ${selCustomer.name},\nThank you for your purchase at our pharmacy!\nInvoice Total: ₹${total.toFixed(2)}\nView Invoice: ${typeof window !== "undefined" ? window.location.origin : ""}/dashboard/sales/${result.saleId}/invoice\n\nThank you!`;
+        toast.success(t("saleCompleted"), {
+          action: {
+            label: "WhatsApp Bill",
+            onClick: () => window.open(buildWhatsAppShareUrl(selCustomer.phone!, waMsg), "_blank"),
+          },
+          duration: 8000,
+        });
+      } else {
+        toast.success(t("saleCompleted"), {
+          action: {
+            label: "Print Invoice",
+            onClick: () => window.open(`/dashboard/sales/${result.saleId}/invoice`, "_blank"),
+          },
+          duration: 5000,
+        });
+      }
       setCart([]);
       setCustomerId("");
       setDiscountAmount("0");
@@ -528,7 +618,7 @@ export function BillingClient({
                           <div className="flex items-center gap-2 text-xs">
                             {availableStock > 0 ? (
                               <span className="font-medium text-emerald-600 dark:text-emerald-400">
-                                {availableStock} {medicine.unit_label || "units"} in stock
+                                {formatStockWithPacks(availableStock, medicine)}
                               </span>
                             ) : (
                               <div className="flex items-center gap-2 flex-wrap">
@@ -578,21 +668,33 @@ export function BillingClient({
             ) : null}
           </div>
 
-          <Button
-            type="button"
-            variant="outline"
-            onClick={() => {
-              setSubstituteInitialSalt("");
-              setSubstituteOriginalName("");
-              setSubstituteOpen(true);
-            }}
-            className="h-11 px-3 text-xs gap-1.5 shrink-0 bg-primary/5 border-primary/25 hover:bg-primary/10 text-primary font-medium"
-            title="Find same-salt substitutes for any medicine (F4)"
-          >
-            <Sparkles className="w-3.5 h-3.5" />
-            <span className="hidden sm:inline">Salt Substitutes</span>
-            <kbd className="ml-1 rounded border border-primary/30 px-1 py-0.5 text-[10px] font-mono">F4</kbd>
-          </Button>
+          <div className="flex items-center gap-1.5 shrink-0">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => {
+                setSubstituteInitialSalt("");
+                setSubstituteOriginalName("");
+                setSubstituteOpen(true);
+              }}
+              className="h-11 px-3 text-xs gap-1.5 bg-primary/5 border-primary/25 hover:bg-primary/10 text-primary font-medium"
+              title="Find same-salt substitutes for any medicine (F4)"
+            >
+              <Sparkles className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">Salt Substitutes</span>
+              <kbd className="ml-1 rounded border border-primary/30 px-1 py-0.5 text-[10px] font-mono">F4</kbd>
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setShortcutsOpen(true)}
+              className="h-11 px-2.5 text-xs gap-1.5"
+              title="View POS keyboard shortcuts (?)"
+            >
+              <Keyboard className="w-4 h-4 text-muted-foreground" />
+              <kbd className="rounded border border-border bg-muted px-1.5 py-0.5 font-mono text-[10px] font-semibold text-foreground">?</kbd>
+            </Button>
+          </div>
         </div>
         <p id="billing-search-help" className="text-xs text-muted-foreground">
           {t("searchHelp")}
@@ -729,7 +831,7 @@ export function BillingClient({
                 setCustomerId(value ?? "");
               }}
             >
-              <SelectTrigger className="h-11">
+              <SelectTrigger id="customer-select-trigger" className="h-11">
                 <SelectValue placeholder={t("walkInCustomer")}>
                   {(value: string | null) => {
                     const customer = customerList.find((entry) => String(entry.id) === value);
@@ -878,12 +980,16 @@ export function BillingClient({
               Substitutes
             </span>
             <span>•</span>
-            <span className="flex items-center gap-1">
+            <button
+              type="button"
+              onClick={() => setShortcutsOpen(true)}
+              className="inline-flex items-center gap-1 font-medium text-primary hover:underline"
+            >
               <kbd className="rounded border border-border bg-muted px-1.5 py-0.5 font-mono text-[10px]">
-                Ctrl+Enter
+                ?
               </kbd>
-              Checkout
-            </span>
+              Shortcuts
+            </button>
           </div>
         </CardContent>
       </Card>
@@ -901,6 +1007,11 @@ export function BillingClient({
         initialSalt={substituteInitialSalt}
         originalMedicineName={substituteOriginalName}
         onSelectSubstitute={(medicine) => addMedicineToCart(medicine)}
+      />
+
+      <BillingShortcutsDialog
+        open={shortcutsOpen}
+        onOpenChange={setShortcutsOpen}
       />
     </div>
   );

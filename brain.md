@@ -498,6 +498,97 @@ Deliberately does NOT merge genuinely different strings like "HIMALAYA NUTRA" vs
 NUTRAVEDICS PVT.LTD" (different words, not a case/whitespace variant) — verified live
 against Avadhut Ayureveda's real data that only the true case-duplicates merge.
 
+**Phase 4: GSTR-1 & GSTR-3B Accountant Export Module — DONE, 2026-08-28**: Built standard Indian GST export options in `/dashboard/reports` under the Invoices tab:
+- **GSTR-1 B2B (Registered Buyers)**: Outputs 14-column CSV with GSTIN, Place of Supply (`27-Maharashtra`), Rate, Taxable Value, CGST, SGST for B2B buyers.
+- **GSTR-1 B2C (Retail Sales)**: Summarizes walk-in retail sales grouped by GST tax rate slabs (0%, 5%, 12%, 18%, 28%).
+- **GSTR-1 HSN Summary**: Aggregates quantities, total value, taxable value, CGST, SGST by HSN code and UQC (`STR-STRIPS`, `TAB-TABLETS`, `BOT-BOTTLES`, `BOX-BOXES`, `NOS-NUMBERS`).
+- **GSTR-3B Tax Summary**: Summarizes outward taxable supplies vs nil-rated/exempted supplies for monthly return filing.
+
+**Phase 3: Near-Expiry Supplier Return (Debit Note) Auto-Generation — DONE, 2026-08-28**: Enhanced the Reports Expiring Soon tab (`/dashboard/reports?tab=expiring`) with last-supplier lookups and a 1-click **"Return (Debit Note)"** action per expiring batch row. Stores can now immediately initiate a Supplier Return (Debit Note) pre-filled with the supplier for any batch expiring within 30/60/90 days.
+
+**Phase 2: Direct WhatsApp Invoice & Payment Receipt Sharing — DONE, 2026-08-28**: Integrated 1-click WhatsApp web & mobile link sharing (`https://wa.me/91...`) across checkout completion in `billing-client.tsx`, invoice dialogs in `invoice-share-dialog.tsx`, and payment receipt vouchers in `payment-receipt-dialog.tsx`. Stores can now send instant pre-formatted bill summaries and PDF links directly to customer WhatsApp numbers upon checkout.
+
+**Phase 1: Keyboard-First POS Shortcuts & Speed Controls — DONE, 2026-08-28**: Counter billing staff can now perform 100% mouse-free sales at `/dashboard/billing`. Added hotkeys: `F2` or `/` (focus medicine search box), `F4` (Salt Substitute Finder), `F8` or `Ctrl+Enter`/`Cmd+Enter` (trigger checkout & print invoice), `Alt+C` (focus customer select dropdown), `Alt+N` (open Add New Customer modal), `Alt+M` (cycle payment modes: Cash $\rightarrow$ Card $\rightarrow$ UPI $\rightarrow$ Udhaar), `Esc` (clear/blur search), and `?` or `Shift+?` (toggle Keyboard Shortcuts help dialog). Built `BillingShortcutsDialog` (`src/app/dashboard/billing/billing-shortcuts-dialog.tsx`), updated `billing-client.tsx` (with `totalRef` guard against TDZ hook execution), and added full English, Hindi, and Marathi translations across all three locale JSON files. Verified clean via `tsc --noEmit` and `npm run build`.
+
+**Expiring tab's "Return (Debit Note)" button fixed, 2026-08-28** (found while fact-checking
+an external AI-generated feature-status list against the real codebase — it claimed this as a
+future improvement, but a button already existed; turned out to be a stub that overpromised).
+The button's `href`/`title` claimed "Create Debit Note" but just linked to
+`/dashboard/purchases?supplierId=X` — `purchases/page.tsx` never read that query param, so it
+silently landed on the plain, unfiltered Purchases list. Fixed by reusing the existing
+`PurchaseReturnDialog` (no new component, per explicit instruction to prefer reuse) pre-scoped
+to the medicine's most-recent purchase: `reports/page.tsx`'s `lastSupplierByMedicine` map now
+also carries `purchaseId`/`purchaseItemId` (selected straight off the same `purchase_items`
+query that already computed last-supplier info for Low Stock's "Reorder Now"), threaded onto
+each expiring row as `lastPurchaseId`/`lastPurchaseItemId`. `PurchaseReturnDialog` gained an
+optional `initialQuantity` prop that pre-fills one line's return qty once its own fetch
+resolves, capped to the real `returnable` amount. **Explicitly a best-guess link, not a
+guaranteed-exact one**: `medicine_batches` has no stored reference back to the purchase that
+created it (a batch can also come from a stock adjustment, or be topped up by more than one
+purchase) — using the medicine's single most-recent purchase is the closest approximation
+without a schema change, and the RPC's own server-side validation means a wrong guess can only
+under- or reject an over-return, never actually over-return. When no purchase exists at all
+for a medicine (e.g. stock only ever entered via Stock Adjustment), the button now correctly
+renders as a disabled/neutral span instead of a misleading red link — live-verified against a
+real batch with no purchase behind it (correctly disabled) after fixing. **Happy path also
+live-verified same day**: created a real purchase (via the actual New Purchase form, as the
+store owner) for a fresh test medicine with a batch expiring in 30 days, then confirmed on the
+Expiring tab the button rendered enabled and clicking it opened "Return to stockist" pre-filled
+with quantity 10 against the correct supplier — exactly the intended 1-click flow, not just the
+fallback. Both test medicines (`TEST EXPIRY CHECK MEDICINE`, `TEST HAPPY PATH MEDICINE`) were
+throwaway data on the Avadhut Ayureveda store; the first was cleaned up (stock removed via
+adjustment, medicine deactivated) — the second (`TEST HAPPY PATH MEDICINE`, batch `HP-EXP-01`)
+is still live on that store as of this writing, not yet cleaned up.
+
+**Turbopack dev-server gotcha, found the hard way, 2026-08-28**: after a long session of many
+edits, `/dashboard/reports` (1892-line client component) and `/dashboard/gross-profit` started
+hanging *indefinitely* — not slow, never resolving even after 170s+, confirmed via raw `curl`
+with a real session cookie (rules out browser/Playwright as the cause). `npm run build`
+succeeded fine throughout, and other routes stayed fast, so it wasn't a real code bug — the
+dev server's own log showed `○ Compiling /dashboard/reports ...` and simply never printed a
+completion line, even minutes later. **A full `next dev` process restart did NOT fix it** —
+only deleting `.next` entirely (`rm -rf .next`) before restarting did; the route then compiled
+in ~20-26s (slow but finite) and every subsequent hit was fast. Root cause: a stuck/corrupted
+Turbopack incremental-cache entry, not the code. **Lesson: if a specific route hangs
+indefinitely in dev (not just slow) while `npm run build` passes clean and other routes are
+fine, suspect the Turbopack cache before the code — restart the dev server first, and if that
+alone doesn't help, clear `.next` and restart again before spending more time diagnosing
+"application" bugs that don't actually exist.** This is more likely to recur on this project's
+largest client components (reports-client.tsx, gross-profit/client.tsx) as they keep growing —
+worth remembering before assuming a new hang is a real regression.
+
+**Instant search added across list-heavy pages, 2026-08-28** (Suraj pointed at Expenses'
+search bar — `Search` icon + `Input`, plain client-side `.filter()`, no debounce/URL param —
+and asked for the same "wherever required"). Audited every dashboard page for a text-search
+gap: **Ledger** (`ledger/client.tsx`, one shared box filtering both the Ledger and Payments
+tabs by name/type/note), **Outstanding** (`outstanding/client.tsx`, by party name, footer
+total now reflects the filtered rows), **Daily Collection** (`daily-collection/client.tsx`,
+one box per tab — Customer Collections/Supplier Payments/Store Expenses — CSV export also
+respects the active filter), and three previously-search-less **Reports** tabs (All Invoices,
+Credit Notes, Stock Issue in `reports-client.tsx`). **Suppliers and Purchases had zero search
+before this** despite Customers/Inventory already having it — a real parity gap. Since both
+were plain server components rendering their table inline, extracted new client components
+(`suppliers/suppliers-client.tsx`, `purchases/purchases-client.tsx`) following the
+Expenses/Outstanding pattern (`"use client"`, local `search` state, `.filter()` over the
+props array) rather than the Customers page's server-side debounced-`?q=` pattern — right
+call here since both lists are small, already fetched unbounded with no pagination, so a
+server round-trip would add latency for no benefit. Live-verified every one of these by
+impersonating a real store (Avadhut Ayureveda) rather than trusting the code read: Purchases
+correctly narrowed 17→11 on "ayush", Daily Collection 17→11 on "kishor", Suppliers 2→2 on
+"a". **One real false alarm caught and resolved during this pass**: a first live check of
+the Reports→Invoices search appeared broken (typed "kishor", table stayed unfiltered at 13
+rows) — root-caused to the *test script*, not the code: it chained two page navigations with
+only a 1.5s wait before calling Playwright's `.fill()` on this particular route (Reports does
+several joined Supabase queries server-side, slower to hydrate than the other pages checked),
+so the input's raw DOM value got set before React had attached its controlled-input state.
+An isolated re-test on a fresh page load (typing character-by-character, no prior
+navigation) confirmed the real behavior is correct: "Showing 7 of 13 invoices matching
+kishor", right 7 rows, right total. **Lesson: on this dev server, always give a freshly-
+navigated heavy page (anything with multiple joined queries, like Reports) several seconds
+before scripted interaction, especially if it's not the first page visited in a Playwright
+run** — a `.fill()` immediately after `goto()` can silently write to a pre-hydration DOM
+node. `tsc --noEmit` and a full `npm run build` both clean after all of the above.
+
 **Stock Statement "Transaction Only" toggle, 2026-08-21** (Suraj shared another Marg ERP
 screenshot — this time the "Stock & Sales Analysis" input dialog itself, not the output —
 asking for the date-select option and as many of its other options as make sense for a web
@@ -2096,6 +2187,88 @@ without ever navigating to the list page.
   Test data (2 rounds, including one leftover from an earlier interrupted seed script run
   this same session) all cleaned up and swept for leftovers afterward.
 
+**Box/Strip pack-size conversion — UI convenience layer only, DONE 2026-08-28.** Suraj asked
+whether "Box vs. Strip Dual-Unit Pack Size Conversion" (a feature spec someone gave him) was
+already built. It wasn't — `medicines.secondary_pack_size`/`secondary_unit_label` (from
+Stockist Phase 4) were pure display-only catalog metadata with zero conversion logic
+anywhere, a deliberate deferral documented at the time. Confirmed with the user before
+building: keep `medicine_batches.quantity_on_hand`/`sale_items`/`purchase_items` tracked in
+the base unit everywhere (no schema/RPC change, zero risk to FEFO/sale/purchase math or
+historical stock) — box↔strip conversion is a pure UI layer on top, not a new stock model.
+- **Purchase Entry** (`new-purchase-form.tsx`): new `BoxCostCalculator` — a small package-icon
+  button next to the Quantity field (both desktop table and mobile card), only rendered when
+  the selected medicine has both `secondary_pack_size` and `secondary_unit_label` set. Opens a
+  `Popover` (Base UI, matches this project's existing `render={<Button/>}` composition
+  convention) with "Number of {box unit}" + "Price per {box unit}" inputs, a live preview
+  ("= 50 tablet @ ₹2.00 each"), and an Apply button that fills the real Quantity/Unit Cost
+  fields with the computed base-unit values — same fields a pharmacist would've typed by
+  hand, so `create_purchase`/`update_purchase` needed zero changes. Defined as a **module-level**
+  component (not nested inside `NewPurchaseForm`'s render body) — nesting it would make React
+  remount it (and lose its open/typed state) on every keystroke elsewhere in this large,
+  frequently-re-rendering form.
+- **Billing search** (`billing-client.tsx`): new `formatStockWithPacks()` — when a medicine has
+  a configured box size and available stock ≥ one box, shows both the flat count (still the
+  real number everything else uses) and its breakdown, e.g. "52 tablet in stock (5 strip + 2
+  tablet)"; falls back to the plain flat count otherwise (no box configured, or less than one
+  box in stock). Added `secondary_pack_size`/`secondary_unit_label` to the search query's
+  `select()`.
+- Both pages' medicine queries (`purchases/new/page.tsx`, `purchases/[id]/edit/page.tsx`)
+  updated to also select the two columns. A medicine created inline via the purchase form's
+  "+ Add new medicine" flow won't have them yet (`MedicineFormDialog.onCreated` only returns
+  `{id,name,unit_label,gst_percent}`) — the calculator button just doesn't offer itself for
+  that medicine until the page reloads, same graceful-degradation pattern already used for
+  the cost-outlier-warning stats.
+- New i18n keys (`enterByBox`/`enterByBoxTitle`/`boxCount`/`boxPrice`/`boxCalcPreview`/
+  `applyBoxCalc`) added to all three locale files, real translations not placeholders —
+  verified key-parity across en/hi/mr afterward (all three at 76 keys in `Purchases`, 0 diff).
+- **Live-verified end to end** via a throwaway store (medicine with `secondary_pack_size=10`,
+  `secondary_unit_label="strip"`, a batch at 52 units on hand): the calculator correctly
+  computed 5 strips × ₹100 → Quantity=50, Unit Cost=₹2.00 (exact), and Billing search rendered
+  "52 tablet in stock (5 strip + 2 tablet)" exactly as designed. Both screenshots confirm the
+  UI reads cleanly, not just that the numbers are right.
+- **Recurring, unconfirmed dev-only observation — not fixed, flagged for a future look**: a
+  console `500` resource-load error + a React "script tag" dev-warning appeared during this
+  session's live tests across three unrelated flows (invoice-PDF generation, this feature's
+  purchase-form test, and its billing-search test) — same two messages every time, and the
+  Next.js dev overlay's own issue-count badge consistently read "2", matching them exactly.
+  Since it reproduces identically across completely unrelated pages/features (including ones
+  untouched by any of today's edits), this is very likely a persistent dev-server-only
+  artifact, not a bug in any specific feature — but it was never actually root-caused (the
+  dev overlay's detail panel renders inside a shadow DOM that wasn't pierced to read the real
+  message). Worth a real look if anyone has time, but it hasn't affected a single tested
+  outcome so far — every flow it appeared alongside completed correctly.
+
+**Mistake-check pass on the box/strip feature — 2 real bugs found and fixed, same day.**
+Suraj asked to check for mistakes. Found the file had also been extended by unrelated
+concurrent work since the box/strip feature shipped (a Schedule H/H1 tab, reorganized report
+nav groups, and — most relevantly — `allSelectableCompanies`, a union of sales-companies AND
+stock-movement-companies feeding the Company Wise dropdown/Full Report view) — reviewed the
+CURRENT on-disk state, not what I remembered writing.
+1. **`BoxCostCalculator`'s computed quantity could be fractional.** `Math.round(boxesNum *
+   packSize * 100) / 100` allowed 2 decimal places, but `purchase_items.quantity` is a DB
+   `integer` column and the server Zod schema requires `z.number().int()` — a non-whole
+   "Number of strip" entry (e.g. 2.5 strips of a 7-tablet pack = 17.5) would fill the
+   Quantity field with a value the server would reject outright on save, a confusing dead
+   end. Fixed: `Math.round(boxesNum * packSize)` — always a whole number regardless of
+   fractional box input. Live-verified: 2.5 strips × 7/strip now correctly rounds to 18, not
+   17.5.
+2. **`downloadFullCompanyStatementCSV` and the single-company "Export Report" button both
+   silently dropped/no-op'd for a stock-only company** (one with purchases/adjustments in
+   range but zero sales) — both still keyed off `companyDetails` (sales-only) even though the
+   concurrent edit above had already expanded the *dropdown* and the on-screen *Full Report*
+   view to include such companies via `allSelectableCompanies`. Result: a stock-only company
+   was selectable and viewable, but its own "Export Report" button did literally nothing
+   (silent no-op inside an `if (comp)` guard that was never true), and it was invisibly
+   missing from "Export Full Statement." Fixed both to use `allSelectableCompanies`/direct
+   `stockStatement` lookups instead of `companyDetails.find`/`.forEach`. **Deliberately left
+   alone**: the "all companies" sales-summary table and its own CSV export — those columns
+   (Total Quantity Sold/Total Sales Revenue) are genuinely meaningless for a stock-only
+   company, so staying sales-scoped there is correct, not a gap.
+- Live-verified both fixes against a real seeded store (a stock-only "StockOnly Co" company
+  with a batch but no sale in range): dropdown lists it, drill-down shows its stock
+  correctly, its own "Export Report" now actually downloads (previously nothing), and
+  "Export Full Statement" now includes it alongside a normal sales company. Cleaned up after.
+
 ## Full Project Structure
 Tracked files only (`git ls-files`), excluding `node_modules/`, `public/`,
 `New Front end design/`, and the vendored skill reference docs under
@@ -2173,12 +2346,13 @@ Root
     │       ├── inventory/       page.tsx, medicine-form-dialog.tsx, medicine-row-actions.tsx,
     │       │                    batches-dialog.tsx, inventory-search.tsx, stock-adjustment-dialog.tsx,
     │       │                    import-medicines-dialog.tsx
-    │       ├── purchases/       page.tsx, new-purchase-form.tsx, purchase-row-actions.tsx,
-    │       │                    purchase-return-dialog.tsx, new/page.tsx, [id]/edit/page.tsx
+    │       ├── purchases/       page.tsx, purchases-client.tsx (search), new-purchase-form.tsx,
+    │       │                    purchase-row-actions.tsx, purchase-return-dialog.tsx,
+    │       │                    new/page.tsx, [id]/edit/page.tsx
     │       ├── customers/       page.tsx, customer-form-dialog.tsx, record-payment-dialog.tsx,
     │       │                    [id]/page.tsx, [id]/receipt/[txId]/page.tsx (Marg/Tally printable payment voucher)
-    │       ├── suppliers/       page.tsx, supplier-form-dialog.tsx, supplier-row-actions.tsx,
-    │       │                    record-supplier-payment-dialog.tsx, [id]/page.tsx
+    │       ├── suppliers/       page.tsx, suppliers-client.tsx (search), supplier-form-dialog.tsx,
+    │       │                    supplier-row-actions.tsx, record-supplier-payment-dialog.tsx, [id]/page.tsx
     │       ├── expenses/        page.tsx, expenses-client.tsx, expense-form-dialog.tsx, delete-expense-button.tsx (Store Expense Tracker)
     │       ├── sales/           [id]/invoice/page.tsx, [id]/invoice/print-button.tsx,
     │       │                    [id]/invoice/return-items-dialog.tsx

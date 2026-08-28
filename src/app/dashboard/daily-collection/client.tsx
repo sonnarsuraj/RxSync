@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Download, Users, Truck, ReceiptText } from "lucide-react";
+import { Download, Users, Truck, ReceiptText, Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -98,6 +98,36 @@ export function DailyCollectionClient({
   const [fromDate, setFromDate] = useState(fromParam ?? "");
   const [toDate, setToDate] = useState(toParam ?? "");
   const [showCustomDates, setShowCustomDates] = useState(Boolean(fromParam && toParam));
+  const [customerSearch, setCustomerSearch] = useState("");
+  const [supplierSearch, setSupplierSearch] = useState("");
+  const [expenseSearch, setExpenseSearch] = useState("");
+
+  const customerQ = customerSearch.trim().toLowerCase();
+  const filteredCustomerActivity = customerQ
+    ? customerActivity.filter(
+        (r) =>
+          r.customerName.toLowerCase().includes(customerQ) ||
+          r.reference.toLowerCase().includes(customerQ) ||
+          (r.mode ? r.mode.toLowerCase().includes(customerQ) : false),
+      )
+    : customerActivity;
+
+  const supplierQ = supplierSearch.trim().toLowerCase();
+  const filteredSupplierPayments = supplierQ
+    ? supplierPayments.filter(
+        (r) => r.supplierName.toLowerCase().includes(supplierQ) || (r.note ? r.note.toLowerCase().includes(supplierQ) : false),
+      )
+    : supplierPayments;
+
+  const expenseQ = expenseSearch.trim().toLowerCase();
+  const filteredExpenses = expenseQ
+    ? expenses.filter(
+        (r) =>
+          r.title.toLowerCase().includes(expenseQ) ||
+          r.category.toLowerCase().includes(expenseQ) ||
+          (r.note ? r.note.toLowerCase().includes(expenseQ) : false),
+      )
+    : expenses;
 
   const handleRangeChange = (val: string | null) => {
     if (!val) return;
@@ -242,30 +272,46 @@ export function DailyCollectionClient({
                   Every sale and credit repayment for the selected period, newest first.
                 </p>
               </div>
-              <Button
-                variant="outline"
-                size="sm"
-                className="h-8 gap-2"
-                onClick={() =>
-                  downloadRows(
-                    `rxsync_daily_collection_customers_${new Date().toISOString().slice(0, 10)}.csv`,
-                    ["Date & Time", "Customer", "Type", "Mode", "Reference", "Amount"],
-                    customerActivity.map((row) => [
-                      formatDateTime(row.time),
-                      row.customerName,
-                      row.kind === "sale" ? "Sale" : "Credit Payment",
-                      row.mode ?? "—",
-                      row.reference,
-                      row.amount.toFixed(2),
-                    ]),
-                  )
-                }
-              >
-                <Download className="w-3.5 h-3.5" /> Export CSV
-              </Button>
+              <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+                <div className="relative sm:w-56">
+                  <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                  <Input
+                    value={customerSearch}
+                    onChange={(e) => setCustomerSearch(e.target.value)}
+                    placeholder="Search by customer, mode, or reference..."
+                    className="pl-9 h-8"
+                  />
+                </div>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="h-8 gap-2"
+                  onClick={() =>
+                    downloadRows(
+                      `rxsync_daily_collection_customers_${new Date().toISOString().slice(0, 10)}.csv`,
+                      ["Date & Time", "Customer", "Type", "Mode", "Reference", "Amount"],
+                      filteredCustomerActivity.map((row) => [
+                        formatDateTime(row.time),
+                        row.customerName,
+                        row.kind === "sale" ? "Sale" : "Credit Payment",
+                        row.mode ?? "—",
+                        row.reference,
+                        row.amount.toFixed(2),
+                      ]),
+                    )
+                  }
+                >
+                  <Download className="w-3.5 h-3.5" /> Export CSV
+                </Button>
+              </div>
             </CardHeader>
             <CardContent className="px-0">
-              {customerActivity.length > 0 ? (
+              {customerSearch.trim() && (
+                <p className="px-6 pb-3 text-xs text-muted-foreground">
+                  Showing {filteredCustomerActivity.length} of {customerActivity.length} matching &quot;{customerSearch}&quot;
+                </p>
+              )}
+              {filteredCustomerActivity.length > 0 ? (
                 <Table>
                   <TableHeader>
                     <TableRow>
@@ -278,7 +324,7 @@ export function DailyCollectionClient({
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {customerActivity.map((row) => (
+                    {filteredCustomerActivity.map((row) => (
                       <TableRow key={row.id}>
                         <TableCell className="whitespace-nowrap text-muted-foreground">{formatDateTime(row.time)}</TableCell>
                         <TableCell className="font-medium">
@@ -339,13 +385,15 @@ export function DailyCollectionClient({
                   <TableFooter>
                     <TableRow className="font-semibold bg-muted/50 border-t-2 border-border">
                       <TableCell colSpan={4} className="font-bold">Total</TableCell>
-                      <TableCell className="text-right font-bold">{formatCurrency(customerActivity.reduce((s, r) => s + r.amount, 0))}</TableCell>
+                      <TableCell className="text-right font-bold">{formatCurrency(filteredCustomerActivity.reduce((s, r) => s + r.amount, 0))}</TableCell>
                       <TableCell />
                     </TableRow>
                   </TableFooter>
                 </Table>
               ) : (
-                <div className="px-6 pb-6 text-sm text-muted-foreground">No customer activity for this period.</div>
+                <div className="px-6 pb-6 text-sm text-muted-foreground">
+                  {customerSearch.trim() ? "No activity matches your search." : "No customer activity for this period."}
+                </div>
               )}
             </CardContent>
           </Card>
@@ -358,23 +406,39 @@ export function DailyCollectionClient({
                 <CardTitle className="text-base font-semibold">Supplier Payments</CardTitle>
                 <p className="text-xs text-muted-foreground mt-0.5">Everything paid out to stockists/suppliers for the selected period.</p>
               </div>
-              <Button
-                variant="outline"
-                size="sm"
-                className="h-8 gap-2"
-                onClick={() =>
-                  downloadRows(
-                    `rxsync_daily_collection_suppliers_${new Date().toISOString().slice(0, 10)}.csv`,
-                    ["Date & Time", "Supplier", "Note", "Amount"],
-                    supplierPayments.map((row) => [formatDateTime(row.time), row.supplierName, row.note ?? "—", row.amount.toFixed(2)]),
-                  )
-                }
-              >
-                <Download className="w-3.5 h-3.5" /> Export CSV
-              </Button>
+              <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+                <div className="relative sm:w-56">
+                  <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                  <Input
+                    value={supplierSearch}
+                    onChange={(e) => setSupplierSearch(e.target.value)}
+                    placeholder="Search by supplier or note..."
+                    className="pl-9 h-8"
+                  />
+                </div>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="h-8 gap-2"
+                  onClick={() =>
+                    downloadRows(
+                      `rxsync_daily_collection_suppliers_${new Date().toISOString().slice(0, 10)}.csv`,
+                      ["Date & Time", "Supplier", "Note", "Amount"],
+                      filteredSupplierPayments.map((row) => [formatDateTime(row.time), row.supplierName, row.note ?? "—", row.amount.toFixed(2)]),
+                    )
+                  }
+                >
+                  <Download className="w-3.5 h-3.5" /> Export CSV
+                </Button>
+              </div>
             </CardHeader>
             <CardContent className="px-0">
-              {supplierPayments.length > 0 ? (
+              {supplierSearch.trim() && (
+                <p className="px-6 pb-3 text-xs text-muted-foreground">
+                  Showing {filteredSupplierPayments.length} of {supplierPayments.length} matching &quot;{supplierSearch}&quot;
+                </p>
+              )}
+              {filteredSupplierPayments.length > 0 ? (
                 <Table>
                   <TableHeader>
                     <TableRow>
@@ -386,7 +450,7 @@ export function DailyCollectionClient({
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {supplierPayments.map((row) => (
+                    {filteredSupplierPayments.map((row) => (
                       <TableRow key={row.id}>
                         <TableCell className="whitespace-nowrap text-muted-foreground">{formatDateTime(row.time)}</TableCell>
                         <TableCell className="font-medium">
@@ -410,13 +474,15 @@ export function DailyCollectionClient({
                   <TableFooter>
                     <TableRow className="font-semibold bg-muted/50 border-t-2 border-border">
                       <TableCell colSpan={3} className="font-bold">Total Supplier Payments</TableCell>
-                      <TableCell className="text-right font-bold text-warning">{formatCurrency(supplierPayments.reduce((s, r) => s + r.amount, 0))}</TableCell>
+                      <TableCell className="text-right font-bold text-warning">{formatCurrency(filteredSupplierPayments.reduce((s, r) => s + r.amount, 0))}</TableCell>
                       <TableCell />
                     </TableRow>
                   </TableFooter>
                 </Table>
               ) : (
-                <div className="px-6 pb-6 text-sm text-muted-foreground">No supplier payments for this period.</div>
+                <div className="px-6 pb-6 text-sm text-muted-foreground">
+                  {supplierSearch.trim() ? "No payments match your search." : "No supplier payments for this period."}
+                </div>
               )}
             </CardContent>
           </Card>
@@ -431,7 +497,16 @@ export function DailyCollectionClient({
                   Operating expenses paid out of counter cash or bank during this period.
                 </p>
               </div>
-              <div className="flex items-center gap-2">
+              <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+                <div className="relative sm:w-56">
+                  <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                  <Input
+                    value={expenseSearch}
+                    onChange={(e) => setExpenseSearch(e.target.value)}
+                    placeholder="Search by title, category, or note..."
+                    className="pl-9 h-8"
+                  />
+                </div>
                 <Button variant="outline" size="sm" render={<Link href="/dashboard/expenses" />} className="h-8 text-xs">
                   Manage Expenses
                 </Button>
@@ -443,7 +518,7 @@ export function DailyCollectionClient({
                     downloadRows(
                       `rxsync_daily_expenses_${new Date().toISOString().slice(0, 10)}.csv`,
                       ["Date & Time", "Title / Reason", "Category", "Payment Mode", "Note", "Amount"],
-                      expenses.map((row) => [
+                      filteredExpenses.map((row) => [
                         formatDateTime(row.time),
                         row.title,
                         row.category,
@@ -459,7 +534,12 @@ export function DailyCollectionClient({
               </div>
             </CardHeader>
             <CardContent className="px-0">
-              {expenses.length > 0 ? (
+              {expenseSearch.trim() && (
+                <p className="px-6 pb-3 text-xs text-muted-foreground">
+                  Showing {filteredExpenses.length} of {expenses.length} matching &quot;{expenseSearch}&quot;
+                </p>
+              )}
+              {filteredExpenses.length > 0 ? (
                 <Table>
                   <TableHeader>
                     <TableRow>
@@ -472,7 +552,7 @@ export function DailyCollectionClient({
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {expenses.map((row) => (
+                    {filteredExpenses.map((row) => (
                       <TableRow key={row.id}>
                         <TableCell className="whitespace-nowrap text-muted-foreground">{formatDateTime(row.time)}</TableCell>
                         <TableCell className="font-medium text-foreground">{row.title}</TableCell>
@@ -493,13 +573,15 @@ export function DailyCollectionClient({
                     <TableRow className="font-semibold bg-muted/50 border-t-2 border-border">
                       <TableCell colSpan={5} className="font-bold">Total Expenses Paid</TableCell>
                       <TableCell className="text-right font-bold text-rose-600">
-                        {formatCurrency(expenses.reduce((s, r) => s + r.amount, 0))}
+                        {formatCurrency(filteredExpenses.reduce((s, r) => s + r.amount, 0))}
                       </TableCell>
                     </TableRow>
                   </TableFooter>
                 </Table>
               ) : (
-                <div className="px-6 pb-6 text-sm text-muted-foreground">No store expenses recorded for this period.</div>
+                <div className="px-6 pb-6 text-sm text-muted-foreground">
+                  {expenseSearch.trim() ? "No expenses match your search." : "No store expenses recorded for this period."}
+                </div>
               )}
             </CardContent>
           </Card>

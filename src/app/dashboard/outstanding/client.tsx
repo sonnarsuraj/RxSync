@@ -2,7 +2,9 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import { Search } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { formatCurrency } from "@/lib/utils";
@@ -17,9 +19,19 @@ export function OutstandingClient({
   outstandingSuppliers: { id: number; name: string; phone: string | null; payable_balance: number }[];
 }) {
   const [outstandingView, setOutstandingView] = useState<"party" | "stockist">("party");
+  const [search, setSearch] = useState("");
   const outstandingRows = outstandingView === "party" ? outstandingCustomers : outstandingSuppliers;
   const totalOutstandingParty = outstandingCustomers.reduce((s, c) => s + c.credit_balance, 0);
   const totalOutstandingStockist = outstandingSuppliers.reduce((s, sup) => s + sup.payable_balance, 0);
+
+  const q = search.trim().toLowerCase();
+  const filteredCustomers = q ? outstandingCustomers.filter((c) => c.name.toLowerCase().includes(q)) : outstandingCustomers;
+  const filteredSuppliers = q ? outstandingSuppliers.filter((s) => s.name.toLowerCase().includes(q)) : outstandingSuppliers;
+  const filteredRows = outstandingView === "party" ? filteredCustomers : filteredSuppliers;
+  const filteredTotal =
+    outstandingView === "party"
+      ? filteredCustomers.reduce((s, c) => s + c.credit_balance, 0)
+      : filteredSuppliers.reduce((s, sup) => s + sup.payable_balance, 0);
 
   return (
     <div className="flex flex-col gap-6">
@@ -28,18 +40,34 @@ export function OutstandingClient({
         <MetricCard label="Outstanding to stockists" value={formatCurrency(totalOutstandingStockist)} tone="warning" hint={`${outstandingSuppliers.length} suppliers`} />
       </div>
       <Card>
-        <CardHeader className="flex flex-row items-center justify-between">
+        <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <CardTitle className="text-base">Outstanding Report</CardTitle>
-          <Select value={outstandingView} onValueChange={(v) => v && setOutstandingView(v as typeof outstandingView)}>
-            <SelectTrigger className="w-[160px]"><SelectValue /></SelectTrigger>
-            <SelectContent>
-              <SelectItem value="party">Party-wise</SelectItem>
-              <SelectItem value="stockist">Stockist-wise</SelectItem>
-            </SelectContent>
-          </Select>
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+            <div className="relative sm:w-56">
+              <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+              <Input
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Search by name..."
+                className="pl-9"
+              />
+            </div>
+            <Select value={outstandingView} onValueChange={(v) => v && setOutstandingView(v as typeof outstandingView)}>
+              <SelectTrigger className="w-[160px]"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="party">Party-wise</SelectItem>
+                <SelectItem value="stockist">Stockist-wise</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
         </CardHeader>
         <CardContent className="px-0">
-          {outstandingRows.length > 0 ? (
+          {search.trim() && (
+            <p className="px-6 pb-3 text-xs text-muted-foreground">
+              Showing {filteredRows.length} of {outstandingRows.length} matching &quot;{search}&quot;
+            </p>
+          )}
+          {filteredRows.length > 0 ? (
             <Table>
               <TableHeader>
                 <TableRow>
@@ -50,7 +78,7 @@ export function OutstandingClient({
               </TableHeader>
               <TableBody>
                 {outstandingView === "party"
-                  ? outstandingCustomers.map((c) => (
+                  ? filteredCustomers.map((c) => (
                       <TableRow key={c.id}>
                         <TableCell className="font-medium">
                           <Link href={`/dashboard/customers/${c.id}`} className="hover:underline">{c.name}</Link>
@@ -68,7 +96,7 @@ export function OutstandingClient({
                         </TableCell>
                       </TableRow>
                     ))
-                  : outstandingSuppliers.map((s) => (
+                  : filteredSuppliers.map((s) => (
                       <TableRow key={s.id}>
                         <TableCell className="font-medium">
                           <Link href={`/dashboard/suppliers/${s.id}`} className="hover:underline">{s.name}</Link>
@@ -91,14 +119,16 @@ export function OutstandingClient({
                 <TableRow className="font-semibold bg-muted/50 border-t-2 border-border">
                   <TableCell className="font-bold">Total Outstanding</TableCell>
                   <TableCell className="text-right font-bold text-warning">
-                    {formatCurrency(outstandingView === "party" ? totalOutstandingParty : totalOutstandingStockist)}
+                    {formatCurrency(filteredTotal)}
                   </TableCell>
                   <TableCell />
                 </TableRow>
               </TableFooter>
             </Table>
           ) : (
-            <div className="px-6 pb-6 text-sm text-muted-foreground">Nothing outstanding.</div>
+            <div className="px-6 pb-6 text-sm text-muted-foreground">
+              {search.trim() ? "No match for your search." : "Nothing outstanding."}
+            </div>
           )}
         </CardContent>
       </Card>
