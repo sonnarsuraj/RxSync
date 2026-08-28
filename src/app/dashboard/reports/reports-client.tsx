@@ -3,10 +3,18 @@
 import { useState, useMemo } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { Download, TrendingUp, AlertTriangle, Clock, FileText, Printer, LayoutGrid, IndianRupee, Wallet, BookOpen, Wallet2, RotateCcw, PackageMinus, Building2, ClipboardList, ShieldCheck, Search, Stethoscope, Eye } from "lucide-react";
+import { Download, TrendingUp, AlertTriangle, Clock, FileText, Printer, LayoutGrid, IndianRupee, Wallet, BookOpen, Wallet2, RotateCcw, PackageMinus, Building2, ClipboardList, ShieldCheck, Search, Stethoscope, Eye, Copy, FileCode, Check } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+  DialogFooter,
+} from "@/components/ui/dialog";
 import {
   Table,
   TableBody,
@@ -23,7 +31,7 @@ import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
 import { MetricCard } from "@/components/metric-card";
 import { SalesTrendChart } from "@/components/sales-trend-chart";
-import { getDetailedSalesCSV, getGSTR1JsonExport, getGSTRReportCSV } from "@/lib/actions/reports";
+import { getDetailedSalesCSV, getGSTR1JsonExport, getGSTRReportCSV, type FilingPeriod } from "@/lib/actions/reports";
 import { toast } from "sonner";
 import Link from "next/link";
 import { formatCurrency, formatDate, formatDateTime, cn } from "@/lib/utils";
@@ -409,7 +417,7 @@ export function ReportsClient({
     );
   }, [stockStatement, stockStatementTransactionOnly]);
 
-  const VALID_TABS = ["sales", "invoices", "scheduleH", "companyWise", "breakdown", "creditNotes", "stockIssue", "stockStatement", "lowStock", "expiring"];
+  const VALID_TABS = ["sales", "invoices", "gst", "scheduleH", "companyWise", "breakdown", "creditNotes", "stockIssue", "stockStatement", "lowStock", "expiring"];
   const tabParam = searchParams.get("tab");
   const activeTab = tabParam && VALID_TABS.includes(tabParam) ? tabParam : "sales";
 
@@ -470,10 +478,74 @@ export function ReportsClient({
   const [isExportingGSTRJson, setIsExportingGSTRJson] = useState(false);
   const [isExportingGSTRCSV, setIsExportingGSTRCSV] = useState<string | null>(null);
 
+  // GST filing is period-based (a calendar month, or a quarter under the
+  // QRMP scheme most single-store pharmacies qualify for), never the rolling
+  // "last N days" window the rest of this page uses — a return whose
+  // declared period doesn't match its invoice dates is a real filing error,
+  // not just an inaccuracy. Defaults to the current month.
+  const nowForGst = new Date();
+  const [gstPeriodType, setGstPeriodType] = useState<"month" | "quarter">("month");
+  const [gstMonthValue, setGstMonthValue] = useState(
+    `${nowForGst.getFullYear()}-${String(nowForGst.getMonth() + 1).padStart(2, "0")}`,
+  );
+  // FY-aligned quarter (Apr-Jun, Jul-Sep, Oct-Dec, Jan-Mar) matching the
+  // GSTN QRMP convention — see resolveFilingPeriod's own comment for why
+  // this isn't a plain calendar quarter.
+  const defaultFyStartYear = nowForGst.getMonth() + 1 >= 4 ? nowForGst.getFullYear() : nowForGst.getFullYear() - 1;
+  const defaultQuarter = (Math.floor((((nowForGst.getMonth() + 1) - 4 + 12) % 12) / 3) + 1) as 1 | 2 | 3 | 4;
+  const [gstQuarterValue, setGstQuarterValue] = useState(`${defaultFyStartYear}-Q${defaultQuarter}`);
+
+  // Always computed fresh from "now" on every render (never a hardcoded
+  // list), so this naturally slides forward as real time passes — no app
+  // update needed when a new quarter starts. Starts 2 quarters ahead of the
+  // current one (a store may want to check/prepare an upcoming period, even
+  // though it won't have data yet) and runs 13 quarters back (~3+ years),
+  // enough runway that this rarely needs revisiting.
+  const gstQuarterOptions = (() => {
+    const opts: { value: string; label: string }[] = [];
+    const quarterLabels: Record<number, string> = { 1: "Apr – Jun", 2: "Jul – Sep", 3: "Oct – Dec", 4: "Jan – Mar" };
+    let fy = defaultFyStartYear;
+    let q = defaultQuarter;
+    for (let i = 0; i < 2; i++) {
+      q += 1;
+      if (q > 4) {
+        q = 1;
+        fy += 1;
+      }
+    }
+    for (let i = 0; i < 16; i++) {
+      const calendarYear = q === 4 ? fy + 1 : fy;
+      opts.push({ value: `${fy}-Q${q}`, label: `${quarterLabels[q]} ${calendarYear}` });
+      q -= 1;
+      if (q < 1) {
+        q = 4;
+        fy -= 1;
+      }
+    }
+    return opts;
+  })();
+
+  function buildFilingPeriod(): FilingPeriod {
+    if (gstPeriodType === "month") {
+      const [y, m] = gstMonthValue.split("-").map(Number);
+      return { type: "month", year: y, month: m };
+    }
+    const [fyStr, qStr] = gstQuarterValue.split("-Q");
+    return { type: "quarter", fyStartYear: Number(fyStr), quarter: Number(qStr) as 1 | 2 | 3 | 4 };
+  }
+
+  function gstPeriodLabel(): string {
+    if (gstPeriodType === "month") {
+      const [y, m] = gstMonthValue.split("-").map(Number);
+      return new Date(Date.UTC(y, m - 1, 1)).toLocaleDateString("en-IN", { month: "long", year: "numeric", timeZone: "UTC" });
+    }
+    return gstQuarterOptions.find((o) => o.value === gstQuarterValue)?.label ?? gstQuarterValue;
+  }
+
   const handleExportGSTRJson = async () => {
     try {
       setIsExportingGSTRJson(true);
-      const jsonObj = await getGSTR1JsonExport(days);
+      const jsonObj = await getGSTR1JsonExport(buildFilingPeriod());
       const blob = new Blob([JSON.stringify(jsonObj, null, 2)], { type: "application/json" });
       const url = URL.createObjectURL(blob);
       const link = document.createElement("a");
@@ -490,10 +562,10 @@ export function ReportsClient({
     }
   };
 
-  const handleExportGSTRCSV = async (type: "b2b" | "b2c" | "hsn" | "gstr3b") => {
+  const handleExportGSTRCSV = async (type: "b2b" | "b2c" | "hsn" | "gstr3b" | "docissue") => {
     try {
       setIsExportingGSTRCSV(type);
-      const csvStr = await getGSTRReportCSV(type, days);
+      const csvStr = await getGSTRReportCSV(type, buildFilingPeriod());
       const blob = new Blob([csvStr], { type: "text/csv;charset=utf-8;" });
       const url = URL.createObjectURL(blob);
       const link = document.createElement("a");
@@ -509,6 +581,90 @@ export function ReportsClient({
       setIsExportingGSTRCSV(null);
     }
   };
+
+  // Preview modal state for GST files
+  const [previewModalOpen, setPreviewModalOpen] = useState(false);
+  const [previewType, setPreviewType] = useState<"json" | "b2b" | "b2c" | "hsn" | "gstr3b" | "docissue" | null>(null);
+  const [previewTitle, setPreviewTitle] = useState("");
+  const [previewData, setPreviewData] = useState<any>(null);
+  const [isPreviewLoading, setIsPreviewLoading] = useState(false);
+  const [isCopied, setIsCopied] = useState(false);
+
+  const handlePreviewGSTR = async (type: "json" | "b2b" | "b2c" | "hsn" | "gstr3b" | "docissue") => {
+    try {
+      setIsPreviewLoading(true);
+      setPreviewType(type);
+      setPreviewModalOpen(true);
+      setIsCopied(false);
+
+      if (type === "json") {
+        setPreviewTitle("Official GSTR-1 JSON Preview (GST3.2.4 Schema)");
+        const jsonObj = await getGSTR1JsonExport(buildFilingPeriod());
+        setPreviewData(jsonObj);
+      } else {
+        const titleMap = {
+          b2b: "GSTR-1 B2B (Business to Business) Export Preview",
+          b2c: "GSTR-1 B2C (Business to Consumer) Export Preview",
+          hsn: "GSTR-1 HSN Summary Export Preview",
+          gstr3b: "GSTR-3B Monthly Tax Summary Preview",
+          docissue: "Documents Issued Summary Preview",
+        };
+        setPreviewTitle(titleMap[type]);
+        const csvStr = await getGSTRReportCSV(type, buildFilingPeriod());
+        setPreviewData(csvStr);
+      }
+    } catch (err: any) {
+      toast.error("Failed to generate file preview: " + (err?.message || "Error"));
+      setPreviewModalOpen(false);
+    } finally {
+      setIsPreviewLoading(false);
+    }
+  };
+
+  const handleCopyPreviewData = () => {
+    if (!previewData) return;
+    const textToCopy = typeof previewData === "string" ? previewData : JSON.stringify(previewData, null, 2);
+    navigator.clipboard.writeText(textToCopy);
+    setIsCopied(true);
+    toast.success("Preview data copied to clipboard!");
+    setTimeout(() => setIsCopied(false), 2000);
+  };
+
+  const parsedPreviewCSV = useMemo(() => {
+    if (!previewData || typeof previewData !== "string" || previewType === "json") {
+      return { headers: [], rows: [] };
+    }
+    const lines = previewData.split("\n").filter((l) => l.trim() !== "");
+    if (lines.length === 0) return { headers: [], rows: [] };
+
+    const parseLine = (line: string) => {
+      const cells: string[] = [];
+      let current = "";
+      let inQuotes = false;
+      for (let i = 0; i < line.length; i++) {
+        const char = line[i];
+        if (char === '"') {
+          if (inQuotes && line[i + 1] === '"') {
+            current += '"';
+            i++;
+          } else {
+            inQuotes = !inQuotes;
+          }
+        } else if (char === ',' && !inQuotes) {
+          cells.push(current.trim());
+          current = "";
+        } else {
+          current += char;
+        }
+      }
+      cells.push(current.trim());
+      return cells;
+    };
+
+    const headers = parseLine(lines[0]);
+    const rows = lines.slice(1).map((l) => parseLine(l));
+    return { headers, rows };
+  }, [previewData, previewType]);
 
   const downloadCSV = (type: "sales" | "lowStock" | "expiring" | "stockStatement") => {
     let csvContent = "data:text/csv;charset=utf-8,";
@@ -681,7 +837,7 @@ export function ReportsClient({
                   )}
                 >
                   <FileText className="w-4 h-4 shrink-0 opacity-80" />
-                  <span>All Invoices &amp; GST</span>
+                  <span>All Invoices</span>
                 </button>
 
                 <button
@@ -696,6 +852,20 @@ export function ReportsClient({
                 >
                   <LayoutGrid className="w-4 h-4 shrink-0 opacity-80" />
                   <span>Sales Breakdown</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => handleTabChange("gst")}
+                  className={cn(
+                    "flex items-center gap-2.5 px-3.5 py-2 rounded-2xl text-xs font-semibold transition-all cursor-pointer text-left w-full",
+                    activeTab === "gst"
+                      ? "bg-primary text-primary-foreground shadow-xs font-bold"
+                      : "text-muted-foreground hover:bg-muted hover:text-foreground",
+                  )}
+                >
+                  <FileCode className="w-4 h-4 shrink-0 opacity-80" />
+                  <span>GST Reports &amp; JSON</span>
                 </button>
               </div>
             </div>
@@ -1198,83 +1368,7 @@ export function ReportsClient({
           </Card>
         </TabsContent>
 
-        <TabsContent value="invoices" className="mt-4 flex flex-col gap-4">
-          {/* Official GSTR Government Export Panel */}
-          <Card className="border-primary/30 bg-primary/5">
-            <CardHeader className="pb-3">
-              <div className="flex items-center justify-between flex-wrap gap-2">
-                <div>
-                  <CardTitle className="text-base font-bold flex items-center gap-2">
-                    <FileText className="w-4 h-4 text-primary" />
-                    GST Accountant Export &amp; Government Return Filing (GST3.2.4)
-                  </CardTitle>
-                  <p className="text-xs text-muted-foreground mt-0.5">
-                    Export official GSTR-1 JSON for direct upload on <strong className="text-foreground">gst.gov.in</strong> or download B2B, B2C, and HSN summary CSV files for your CA/Accountant.
-                  </p>
-                </div>
-                <Badge variant="default" className="bg-primary text-primary-foreground font-bold">
-                  GST3.2.4 Ready
-                </Badge>
-              </div>
-            </CardHeader>
-            <CardContent className="flex flex-wrap items-center gap-2.5 pt-1">
-              <Button
-                variant="default"
-                size="sm"
-                onClick={handleExportGSTRJson}
-                disabled={isExportingGSTRJson}
-                className="h-9 font-bold gap-2 bg-primary text-primary-foreground hover:bg-primary/90 cursor-pointer"
-              >
-                <Download className="w-4 h-4" />
-                {isExportingGSTRJson ? "Generating JSON..." : "Download Official GSTR-1 JSON (GST3.2.4)"}
-              </Button>
-
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => handleExportGSTRCSV("b2b")}
-                disabled={isExportingGSTRCSV === "b2b"}
-                className="h-9 text-xs gap-1.5 bg-background cursor-pointer"
-              >
-                <Download className="w-3.5 h-3.5" />
-                {isExportingGSTRCSV === "b2b" ? "Exporting..." : "GSTR-1 B2B CSV"}
-              </Button>
-
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => handleExportGSTRCSV("b2c")}
-                disabled={isExportingGSTRCSV === "b2c"}
-                className="h-9 text-xs gap-1.5 bg-background cursor-pointer"
-              >
-                <Download className="w-3.5 h-3.5" />
-                {isExportingGSTRCSV === "b2c" ? "Exporting..." : "GSTR-1 B2C CSV"}
-              </Button>
-
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => handleExportGSTRCSV("hsn")}
-                disabled={isExportingGSTRCSV === "hsn"}
-                className="h-9 text-xs gap-1.5 bg-background cursor-pointer"
-              >
-                <Download className="w-3.5 h-3.5" />
-                {isExportingGSTRCSV === "hsn" ? "Exporting..." : "GSTR-1 HSN Summary CSV"}
-              </Button>
-
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => handleExportGSTRCSV("gstr3b")}
-                disabled={isExportingGSTRCSV === "gstr3b"}
-                className="h-9 text-xs gap-1.5 bg-background cursor-pointer"
-              >
-                <Download className="w-3.5 h-3.5" />
-                {isExportingGSTRCSV === "gstr3b" ? "Exporting..." : "GSTR-3B Tax Summary CSV"}
-              </Button>
-            </CardContent>
-          </Card>
-
+        <TabsContent value="invoices" className="mt-4">
           <Card>
             <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between pb-2">
               <CardTitle className="text-base font-semibold">All Invoices</CardTitle>
@@ -1933,7 +2027,360 @@ export function ReportsClient({
             </CardContent>
           </Card>
         </TabsContent>
+
+        {/* Dedicated GST Accountant Export & Live File Preview Hub */}
+        <TabsContent value="gst" className="mt-4 flex flex-col gap-6">
+          {/* Top Header Card */}
+          <Card className="border-primary/30 bg-primary/5">
+            <CardHeader className="pb-3">
+              <div className="flex items-center justify-between flex-wrap gap-2">
+                <div>
+                  <CardTitle className="text-lg font-bold flex items-center gap-2">
+                    <FileCode className="w-5 h-5 text-primary" />
+                    GST Government Return Filing &amp; Accountant Export Hub
+                  </CardTitle>
+                  <p className="text-xs text-muted-foreground mt-1 max-w-2xl">
+                    Preview and export GSTR-1 JSON/CSV files for <strong className="text-foreground">gst.gov.in</strong> or your Chartered Accountant, for a specific GST filing period — not the Reports page&apos;s general date range above, since a real return must be filed for one exact tax period.
+                  </p>
+                </div>
+                <Badge variant="default" className="bg-primary text-primary-foreground font-bold px-3 py-1 text-xs">
+                  GST3.2.4
+                </Badge>
+              </div>
+              <div className="flex flex-wrap items-center gap-2 pt-3 mt-1 border-t border-primary/20">
+                <span className="text-xs font-semibold text-muted-foreground">Filing period:</span>
+                <div className="flex rounded-lg border border-border overflow-hidden">
+                  <button
+                    type="button"
+                    onClick={() => setGstPeriodType("month")}
+                    className={`px-3 py-1.5 text-xs font-semibold transition-colors ${gstPeriodType === "month" ? "bg-primary text-primary-foreground" : "bg-background hover:bg-muted"}`}
+                  >
+                    Monthly
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setGstPeriodType("quarter")}
+                    className={`px-3 py-1.5 text-xs font-semibold transition-colors border-l border-border ${gstPeriodType === "quarter" ? "bg-primary text-primary-foreground" : "bg-background hover:bg-muted"}`}
+                  >
+                    Quarterly (QRMP)
+                  </button>
+                </div>
+                {gstPeriodType === "month" ? (
+                  <Input
+                    type="month"
+                    value={gstMonthValue}
+                    onChange={(e) => e.target.value && setGstMonthValue(e.target.value)}
+                    className="h-8 w-40 text-xs bg-background"
+                  />
+                ) : (
+                  <Select value={gstQuarterValue} onValueChange={(v) => v && setGstQuarterValue(v)}>
+                    <SelectTrigger className="h-8 w-44 text-xs bg-background">
+                      <SelectValue>
+                        {(value: string | null) => gstQuarterOptions.find((o) => o.value === value)?.label ?? value}
+                      </SelectValue>
+                    </SelectTrigger>
+                    <SelectContent>
+                      {gstQuarterOptions.map((opt) => (
+                        <SelectItem key={opt.value} value={opt.value}>{opt.label}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                )}
+                <span className="text-xs text-muted-foreground">
+                  Filing <strong className="text-foreground">{gstPeriodLabel()}</strong> — not sure whether this store files monthly or quarterly (QRMP)? Check the GST portal&apos;s Returns Dashboard, or ask your accountant.
+                </span>
+              </div>
+            </CardHeader>
+          </Card>
+
+          {/* 4 Dedicated GST Modules Grid */}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {/* Card A: Official GSTR-1 JSON */}
+            <Card className="flex flex-col justify-between p-5 border border-border/80 shadow-xs hover:border-primary/40 transition-colors">
+              <div className="flex flex-col gap-2">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-bold text-primary uppercase tracking-wider">Government Portal Upload</span>
+                  <Badge variant="outline" className="text-[10px]">JSON Schema</Badge>
+                </div>
+                <h3 className="font-bold text-base text-foreground mt-1">Official GSTR-1 JSON File</h3>
+                <p className="text-xs text-muted-foreground leading-relaxed">
+                  GST3.2.4-schema b2cs and hsn tables (sale returns netted in) for the <strong className="text-foreground">gst.gov.in</strong> offline tool. B2B stays empty until this app can capture a customer&apos;s GSTIN — see Card B. Documents Issued (Table 13) isn&apos;t in this JSON; use the CSV summary below instead.
+                </p>
+              </div>
+              <div className="flex items-center gap-2 pt-4 border-t border-border/50 mt-4">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => handlePreviewGSTR("json")}
+                  className="flex-1 text-xs font-semibold gap-1.5 h-9 bg-background hover:bg-muted cursor-pointer"
+                >
+                  <Eye className="w-3.5 h-3.5" /> Preview JSON
+                </Button>
+                <Button
+                  variant="default"
+                  size="sm"
+                  onClick={handleExportGSTRJson}
+                  disabled={isExportingGSTRJson}
+                  className="flex-1 text-xs font-semibold gap-1.5 h-9 bg-primary text-primary-foreground cursor-pointer"
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  {isExportingGSTRJson ? "Exporting..." : "Download JSON"}
+                </Button>
+              </div>
+            </Card>
+
+            {/* Card B: GSTR-1 B2B (Business to Business) */}
+            <Card className="flex flex-col justify-between p-5 border border-border/80 shadow-xs hover:border-primary/40 transition-colors">
+              <div className="flex flex-col gap-2">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-bold text-primary uppercase tracking-wider">Registered Buyers</span>
+                  <Badge variant="outline" className="text-[10px]">B2B Table</Badge>
+                </div>
+                <h3 className="font-bold text-base text-foreground mt-1">GSTR-1 B2B Invoices CSV</h3>
+                <p className="text-xs text-muted-foreground leading-relaxed">
+                  Always empty today — RxSync doesn&apos;t capture a customer&apos;s GSTIN anywhere yet, so there&apos;s no reliable way to identify a B2B sale. Every sale is filed as B2C (Card C) instead. Ask if you need real B2B support added.
+                </p>
+              </div>
+              <div className="flex items-center gap-2 pt-4 border-t border-border/50 mt-4">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => handlePreviewGSTR("b2b")}
+                  className="flex-1 text-xs font-semibold gap-1.5 h-9 bg-background hover:bg-muted cursor-pointer"
+                >
+                  <Eye className="w-3.5 h-3.5" /> Preview B2B
+                </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => handleExportGSTRCSV("b2b")}
+                  disabled={isExportingGSTRCSV === "b2b"}
+                  className="flex-1 text-xs font-semibold gap-1.5 h-9 bg-background hover:bg-muted cursor-pointer"
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  {isExportingGSTRCSV === "b2b" ? "Exporting..." : "Download CSV"}
+                </Button>
+              </div>
+            </Card>
+
+            {/* Card C: GSTR-1 B2C & HSN Summary */}
+            <Card className="flex flex-col justify-between p-5 border border-border/80 shadow-xs hover:border-primary/40 transition-colors">
+              <div className="flex flex-col gap-2">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-bold text-primary uppercase tracking-wider">Retail Sales &amp; HSN</span>
+                  <Badge variant="outline" className="text-[10px]">B2C &amp; HSN</Badge>
+                </div>
+                <h3 className="font-bold text-base text-foreground mt-1">GSTR-1 B2C &amp; HSN Code Summary</h3>
+                <p className="text-xs text-muted-foreground leading-relaxed">
+                  Rate-wise sales summary to unregistered walk-in retail customers alongside 4/8-digit HSN code quantity and tax breakdown.
+                </p>
+              </div>
+              <div className="grid grid-cols-2 gap-2 pt-4 border-t border-border/50 mt-4">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => handlePreviewGSTR("b2c")}
+                  className="text-xs font-semibold gap-1 h-9 bg-background hover:bg-muted cursor-pointer"
+                >
+                  <Eye className="w-3.5 h-3.5" /> Preview B2C
+                </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => handleExportGSTRCSV("b2c")}
+                  disabled={isExportingGSTRCSV === "b2c"}
+                  className="text-xs font-semibold gap-1 h-9 bg-background hover:bg-muted cursor-pointer"
+                >
+                  <Download className="w-3.5 h-3.5" /> B2C CSV
+                </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => handlePreviewGSTR("hsn")}
+                  className="text-xs font-semibold gap-1 h-9 bg-background hover:bg-muted cursor-pointer"
+                >
+                  <Eye className="w-3.5 h-3.5" /> Preview HSN
+                </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => handleExportGSTRCSV("hsn")}
+                  disabled={isExportingGSTRCSV === "hsn"}
+                  className="text-xs font-semibold gap-1 h-9 bg-background hover:bg-muted cursor-pointer"
+                >
+                  <Download className="w-3.5 h-3.5" /> HSN CSV
+                </Button>
+              </div>
+            </Card>
+
+            {/* Card D: GSTR-3B Tax Summary */}
+            <Card className="flex flex-col justify-between p-5 border border-border/80 shadow-xs hover:border-primary/40 transition-colors">
+              <div className="flex flex-col gap-2">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-bold text-primary uppercase tracking-wider">Monthly Return</span>
+                  <Badge variant="outline" className="text-[10px]">GSTR-3B</Badge>
+                </div>
+                <h3 className="font-bold text-base text-foreground mt-1">GSTR-3B Monthly Tax Summary</h3>
+                <p className="text-xs text-muted-foreground leading-relaxed">
+                  Consolidated monthly breakdown of taxable sales, nil-rated sales, CGST, SGST, and total output tax liability for GSTR-3B.
+                </p>
+              </div>
+              <div className="flex items-center gap-2 pt-4 border-t border-border/50 mt-4">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => handlePreviewGSTR("gstr3b")}
+                  className="flex-1 text-xs font-semibold gap-1.5 h-9 bg-background hover:bg-muted cursor-pointer"
+                >
+                  <Eye className="w-3.5 h-3.5" /> Preview GSTR-3B
+                </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => handleExportGSTRCSV("gstr3b")}
+                  disabled={isExportingGSTRCSV === "gstr3b"}
+                  className="flex-1 text-xs font-semibold gap-1.5 h-9 bg-background hover:bg-muted cursor-pointer"
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  {isExportingGSTRCSV === "gstr3b" ? "Exporting..." : "Download CSV"}
+                </Button>
+              </div>
+            </Card>
+
+            {/* Card E: Documents Issued Summary (Table 13) */}
+            <Card className="flex flex-col justify-between p-5 border border-border/80 shadow-xs hover:border-primary/40 transition-colors">
+              <div className="flex flex-col gap-2">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-bold text-primary uppercase tracking-wider">Table 13</span>
+                  <Badge variant="outline" className="text-[10px]">Documents Issued</Badge>
+                </div>
+                <h3 className="font-bold text-base text-foreground mt-1">Documents Issued Summary</h3>
+                <p className="text-xs text-muted-foreground leading-relaxed">
+                  Invoice and credit-note counts (total, cancelled, net) for this period. A plain count, not the government&apos;s from/to serial-number format — RxSync&apos;s invoice numbers reset daily rather than running as one series, so enter these counts manually on the portal instead.
+                </p>
+              </div>
+              <div className="flex items-center gap-2 pt-4 border-t border-border/50 mt-4">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => handlePreviewGSTR("docissue")}
+                  className="flex-1 text-xs font-semibold gap-1.5 h-9 bg-background hover:bg-muted cursor-pointer"
+                >
+                  <Eye className="w-3.5 h-3.5" /> Preview
+                </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => handleExportGSTRCSV("docissue")}
+                  disabled={isExportingGSTRCSV === "docissue"}
+                  className="flex-1 text-xs font-semibold gap-1.5 h-9 bg-background hover:bg-muted cursor-pointer"
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  {isExportingGSTRCSV === "docissue" ? "Exporting..." : "Download CSV"}
+                </Button>
+              </div>
+            </Card>
+          </div>
+        </TabsContent>
       </Tabs>
+
+      {/* GST File Live Preview Dialog */}
+      <Dialog open={previewModalOpen} onOpenChange={setPreviewModalOpen}>
+        <DialogContent className="!w-[92vw] !max-w-6xl max-h-[90vh] flex flex-col gap-4 overflow-hidden rounded-2xl sm:rounded-3xl p-4 sm:p-6 bg-card border border-border/80 shadow-2xl">
+          <DialogHeader>
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b pb-3 pr-6">
+              <div className="flex items-center gap-2.5">
+                <div className="p-2 rounded-xl bg-primary/10 text-primary shrink-0">
+                  <FileCode className="w-5 h-5" />
+                </div>
+                <div>
+                  <DialogTitle className="text-sm sm:text-base font-bold">{previewTitle}</DialogTitle>
+                  <DialogDescription className="text-xs text-muted-foreground mt-0.5">
+                    Live document preview for filing period: {gstPeriodLabel()}
+                  </DialogDescription>
+                </div>
+              </div>
+              <Badge variant="outline" className="text-[10px] sm:text-xs font-semibold uppercase w-fit">
+                {previewType === "json" ? "JSON Format" : "CSV Format"}
+              </Badge>
+            </div>
+          </DialogHeader>
+
+          <div className="flex-1 overflow-y-auto min-h-[300px] max-h-[55vh] rounded-2xl border border-border/80 bg-card p-1 shadow-inner">
+            {isPreviewLoading ? (
+              <div className="flex flex-col items-center justify-center h-64 gap-3 text-muted-foreground">
+                <Clock className="w-7 h-7 animate-spin text-primary" />
+                <span className="text-xs font-semibold tracking-wide">Generating live document preview...</span>
+              </div>
+            ) : previewType === "json" ? (
+              <pre className="text-xs font-mono bg-zinc-950 text-emerald-400 p-4 sm:p-5 rounded-xl overflow-x-auto leading-relaxed whitespace-pre font-medium selection:bg-emerald-800 selection:text-white border border-zinc-800">
+                {typeof previewData === "string" ? previewData : JSON.stringify(previewData, null, 2)}
+              </pre>
+            ) : parsedPreviewCSV.headers.length > 0 ? (
+              <div className="overflow-x-auto rounded-xl border border-border/60 bg-card max-h-[50vh]">
+                <Table className="w-full min-w-[700px] text-xs">
+                  <TableHeader className="sticky top-0 z-10 bg-muted/90 backdrop-blur">
+                    <TableRow className="hover:bg-muted/90 border-b border-border">
+                      {parsedPreviewCSV.headers.map((header, idx) => (
+                        <TableHead key={idx} className="text-[11px] font-bold uppercase tracking-wider text-foreground whitespace-nowrap px-3.5 py-2.5">
+                          {header}
+                        </TableHead>
+                      ))}
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {parsedPreviewCSV.rows.map((row, rIdx) => (
+                      <TableRow key={rIdx} className="hover:bg-primary/5 transition-colors border-b border-border/40">
+                        {row.map((cell, cIdx) => (
+                          <TableCell key={cIdx} className="whitespace-nowrap px-3.5 py-2 font-medium text-foreground">
+                            {cell}
+                          </TableCell>
+                        ))}
+                      </TableRow>
+                    ))}
+                    {parsedPreviewCSV.rows.length === 0 && (
+                      <TableRow>
+                        <TableCell colSpan={parsedPreviewCSV.headers.length} className="text-center py-10 text-xs text-muted-foreground">
+                          No tax records found for this period.
+                        </TableCell>
+                      </TableRow>
+                    )}
+                  </TableBody>
+                </Table>
+              </div>
+            ) : (
+              <pre className="text-xs font-mono bg-zinc-950 text-zinc-200 p-4 sm:p-5 rounded-xl overflow-x-auto leading-relaxed whitespace-pre selection:bg-primary selection:text-white border border-zinc-800">
+                {previewData}
+              </pre>
+            )}
+          </div>
+
+          <DialogFooter className="flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-between gap-3 border-t pt-3">
+            <Button variant="outline" size="sm" onClick={handleCopyPreviewData} disabled={isPreviewLoading || !previewData} className="gap-2 text-xs h-9 justify-center">
+              {isCopied ? <Check className="w-3.5 h-3.5 text-success" /> : <Copy className="w-3.5 h-3.5" />}
+              {isCopied ? "Copied!" : "Copy Raw Data"}
+            </Button>
+            <div className="flex items-center gap-2">
+              <Button
+                variant="default"
+                size="sm"
+                className="gap-2 text-xs font-semibold bg-primary text-primary-foreground h-9 w-full sm:w-auto justify-center cursor-pointer"
+                disabled={isPreviewLoading || !previewData}
+                onClick={() => {
+                  if (previewType === "json") {
+                    handleExportGSTRJson();
+                  } else if (previewType) {
+                    handleExportGSTRCSV(previewType);
+                  }
+                }}
+              >
+                <Download className="w-3.5 h-3.5" />
+                Download File
+              </Button>
+            </div>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

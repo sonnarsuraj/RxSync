@@ -271,36 +271,37 @@ export default async function DashboardPage() {
         </Link>
       </div>
 
-      <div className="flex flex-wrap gap-3.5">
-        <Card className="min-w-[300px] flex-1 basis-[340px] p-4">
+      {/* Row 1: Sales Chart & Recent Sales */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <Card className="p-4 shadow-sm border border-border/80">
           <SalesTrendChart data={trend} hideCustomDate={true} />
         </Card>
 
-        <Card className="min-w-[280px] flex-1 basis-[300px] gap-0 py-1.5">
-          <CardHeader className="flex-row items-center justify-between pb-1">
-            <CardTitle className="text-sm">{t("recentSalesTitle")}</CardTitle>
-            <Link href="/dashboard/reports" className="text-[11px] text-muted-foreground hover:text-primary transition-colors">
-              {t("viewAllSales")}
+        <Card className="gap-0 py-1.5 shadow-sm border border-border/80">
+          <div className="flex items-center justify-between px-5 pt-3 pb-2.5 border-b border-border/60">
+            <h3 className="text-sm font-bold text-foreground">{t("recentSalesTitle")}</h3>
+            <Link href="/dashboard/reports" className="text-xs font-semibold text-primary hover:underline flex items-center gap-1 transition-colors">
+              {t("viewAllSales")} &rarr;
             </Link>
-          </CardHeader>
-          <CardContent className="flex flex-col">
+          </div>
+          <CardContent className="flex flex-col px-5 pt-2">
             {recentSales && recentSales.length > 0 ? (
               recentSales.map((sale) => (
                 <div
                   key={sale.id}
-                  className="flex items-center justify-between border-t border-dashed border-border py-2.5 text-sm first:border-t-0"
+                  className="flex items-center justify-between border-t border-dashed border-border/60 py-2.5 text-sm first:border-t-0"
                 >
                   <div>
-                    <p className="font-semibold">
+                    <p className="font-semibold text-foreground">
                       {sale.customer_id ? (
-                        <Link href={`/dashboard/customers/${sale.customer_id}`} className="hover:underline">
+                        <Link href={`/dashboard/customers/${sale.customer_id}`} className="hover:underline hover:text-primary">
                           {sale.customers?.name ?? t("walkIn")}
                         </Link>
                       ) : (
                         sale.customers?.name ?? t("walkIn")
                       )}
                     </p>
-                    <p className="text-[10.5px] text-muted-foreground">
+                    <p className="text-[11px] text-muted-foreground">
                       {formatDateTime(sale.sale_date)}
                     </p>
                   </div>
@@ -320,28 +321,29 @@ export default async function DashboardPage() {
                 </div>
               ))
             ) : (
-              <p className="py-4 text-sm text-muted-foreground">{t("noSalesYet")}</p>
+              <p className="py-6 text-center text-sm text-muted-foreground">{t("noSalesYet")}</p>
             )}
           </CardContent>
         </Card>
       </div>
 
-      <div className="flex flex-wrap gap-3.5">
-        <Card className="min-w-[280px] flex-1 basis-[320px] gap-0 py-1.5">
-          <CardHeader className="flex-row items-center justify-between pb-1">
-            <CardTitle className="text-sm">{t("lowStockListTitle")}</CardTitle>
-            <span className="text-[11px] text-muted-foreground">{t("lowStockColumnHint")}</span>
-          </CardHeader>
-          <CardContent className="flex flex-col">
+      {/* Row 2: Low Stock List & Expiring Soon List */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <Card className="gap-0 py-1.5 shadow-sm border border-border/80">
+          <div className="flex items-center justify-between px-5 pt-3 pb-2.5 border-b border-border/60">
+            <h3 className="text-sm font-bold text-foreground">{t("lowStockListTitle")}</h3>
+            <span className="text-xs text-muted-foreground font-medium">{t("lowStockColumnHint")}</span>
+          </div>
+          <CardContent className="flex flex-col px-5 pt-2">
             {lowStockItems && lowStockItems.length > 0 ? (
               lowStockItems.map((item) => (
                 <div
                   key={item.medicine_id}
-                  className="flex items-center justify-between gap-2.5 border-t border-dashed border-border py-2.5 first:border-t-0"
+                  className="flex items-center justify-between gap-2.5 border-t border-dashed border-border/60 py-2.5 first:border-t-0"
                 >
                   <div className="min-w-0">
-                    <p className="truncate text-sm font-semibold">{item.name}</p>
-                    <p className="text-[10.5px] text-muted-foreground">
+                    <p className="truncate text-sm font-semibold text-foreground">{item.name}</p>
+                    <p className="text-[11px] text-muted-foreground">
                       {t("lowStockLine", {
                         qty: item.total_quantity_on_hand,
                         unit: item.unit_label,
@@ -352,7 +354,7 @@ export default async function DashboardPage() {
                   <Button
                     variant="secondary"
                     size="sm"
-                    className="shrink-0 text-primary"
+                    className="shrink-0 text-primary font-semibold"
                     render={<Link href={`/dashboard/purchases/new?medicineId=${item.medicine_id}`} />}
                     nativeButton={false}
                   >
@@ -361,25 +363,25 @@ export default async function DashboardPage() {
                 </div>
               ))
             ) : (
-              <p className="py-4 text-sm text-muted-foreground">{t("noLowStock")}</p>
+              <p className="py-6 text-center text-sm text-muted-foreground">{t("noLowStock")}</p>
             )}
           </CardContent>
         </Card>
 
-        <Card className="min-w-[280px] flex-1 basis-[320px] gap-0 py-1.5">
-          <CardHeader className="flex-row items-center justify-between pb-1">
-            <CardTitle className="text-sm">{t("expiringListTitle")}</CardTitle>
-            <span className="text-[11px] text-muted-foreground">{t("expiringColumnHint")}</span>
-          </CardHeader>
-          <CardContent className="flex flex-col">
+        <Card className="gap-0 py-1.5 shadow-sm border border-border/80">
+          <div className="flex items-center justify-between px-5 pt-3 pb-2.5 border-b border-border/60">
+            <h3 className="text-sm font-bold text-foreground">{t("expiringListTitle")}</h3>
+            <span className="text-xs text-muted-foreground font-medium">{t("expiringColumnHint")}</span>
+          </div>
+          <CardContent className="flex flex-col px-5 pt-2">
             {expiringItems && expiringItems.length > 0 ? (
               expiringItems.map((item) => (
                 <div
                   key={item.batch_id}
-                  className="flex items-center justify-between gap-2.5 border-t border-dashed border-border py-2.5 first:border-t-0"
+                  className="flex items-center justify-between gap-2.5 border-t border-dashed border-border/60 py-2.5 first:border-t-0"
                 >
-                  <span className="truncate text-sm font-semibold">{item.medicine_name}</span>
-                  <Badge variant={item.days_to_expiry < 0 ? "destructive" : "warning"} className="shrink-0">
+                  <span className="truncate text-sm font-semibold text-foreground">{item.medicine_name}</span>
+                  <Badge variant={item.days_to_expiry < 0 ? "destructive" : "warning"} className="shrink-0 font-semibold">
                     {item.days_to_expiry < 0
                       ? t("expired")
                       : t("daysLeft", { days: item.days_to_expiry })}
@@ -387,7 +389,7 @@ export default async function DashboardPage() {
                 </div>
               ))
             ) : (
-              <p className="py-4 text-sm text-muted-foreground">{t("noExpiring")}</p>
+              <p className="py-6 text-center text-sm text-muted-foreground">{t("noExpiring")}</p>
             )}
           </CardContent>
         </Card>

@@ -70,13 +70,13 @@ function getInitial(name?: string) {
   return (name?.trim()?.[0] ?? "?").toUpperCase();
 }
 
-// Only Customers/Suppliers expand today — a plain function keyed on `link.key`
-// is simpler than generalizing the whole `links` array's shape for two
-// entries. Suppliers collapses back to a single plain link (no expand, no
-// payment shortcut) when the caller can't record supplier payments, mirroring
-// the same canEditInventory gate suppliers/page.tsx already enforces on its
-// own row-level "Record Payment" button — the nav shortcut must not grant a
-// capability that doesn't exist elsewhere in the app.
+// Only Customers/Suppliers/Billing expand today — a plain function keyed on
+// `link.key` is simpler than generalizing the whole `links` array's shape for
+// three entries. Suppliers collapses back to a single plain link (no expand,
+// no payment shortcut) when the caller can't record supplier payments,
+// mirroring the same canEditInventory gate suppliers/page.tsx already
+// enforces on its own row-level "Record Payment" button — the nav shortcut
+// must not grant a capability that doesn't exist elsewhere in the app.
 function getChildrenFor(
   key: string,
   canRecordSupplierPayment: boolean,
@@ -93,6 +93,15 @@ function getChildrenFor(
     return [
       { kind: "link", href: "/dashboard/suppliers", label: t("supplierList") },
       { kind: "action", quickPayment: "suppliers", label: t("recordPayment") },
+    ];
+  }
+  if (key === "billing") {
+    // "Billing History" reuses the Reports page's existing All Invoices tab
+    // (search, export, detailed export already live there) rather than a new
+    // page — every completed sale already lands there.
+    return [
+      { kind: "link", href: "/dashboard/billing", label: t("newSale") },
+      { kind: "link", href: "/dashboard/reports?tab=invoices", label: t("billingHistory") },
     ];
   }
   return null;

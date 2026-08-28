@@ -2,6 +2,113 @@
 
 import { createClient } from "@/lib/supabase/server";
 
+// Reverse-GST math flips on this date (see brain.md's standing conventions):
+// pre-cutover sales stored unit_price EXCLUSIVE of GST (tax added on top);
+// post-cutover sales store it INCLUSIVE (tax backed out of unit_price). A
+// GST filing export has to get this exactly right per sale — reports/page.tsx
+// uses the identical cutover and branch for the same reason.
+const PRICING_FORMULA_CUTOVER = new Date("2026-07-16T00:00:00Z");
+
+type GstLineItem = {
+  quantity: number;
+  unit_price: number;
+  discount_percent: number | null;
+  gst_percent: number | null;
+};
+
+function computeLineGst(item: GstLineItem, saleDate: string) {
+  const gstRate = item.gst_percent || 0;
+  const qty = item.quantity;
+  const price = item.unit_price;
+  const disc = item.discount_percent || 0;
+  const isOldEra = new Date(saleDate) < PRICING_FORMULA_CUTOVER;
+
+  let lineInclusive: number;
+  let lineTaxable: number;
+  if (isOldEra) {
+    lineTaxable = qty * price * (1 - disc / 100);
+    lineInclusive = lineTaxable * (1 + gstRate / 100);
+  } else {
+    lineInclusive = qty * price * (1 - disc / 100);
+    lineTaxable = lineInclusive / (1 + gstRate / 100);
+  }
+  return { lineInclusive, lineTaxable, lineGst: lineInclusive - lineTaxable };
+}
+
+// A checkout-level discount (sales.discount_amount, the "Discount (₹ or %)"
+// field on the Billing screen) reduces every line proportionally, exactly
+// mirroring create_sale's own post-loop proration (harden_create_sale.sql:
+// v_discount_ratio := p_discount_amount / v_total; v_cgst *= 1 - ratio; ...).
+// Ignoring this — as this file's GST exports did before this fix — silently
+// overstates taxable value/tax by the discount's share on every discounted
+// sale, which is a real, common case (not an edge case) in this app.
+function computeSaleDiscountRatio(discountAmount: number | null, preDiscountTotal: number): number {
+  const amount = discountAmount || 0;
+  if (amount <= 0 || preDiscountTotal <= 0) return 0;
+  return Math.min(amount / preDiscountTotal, 1);
+}
+
+// One sale's line items, each already adjusted for both the pricing-era
+// formula AND this sale's own checkout-level discount ratio — the single
+// source every GST export branch below should read from, so none of them
+// can independently drift out of sync with create_sale's real math again.
+function computeAdjustedSaleLines<T extends GstLineItem>(sale: { sale_date: string; discount_amount: number | null }, items: T[]) {
+  const raw = items.map((item) => ({ item, ...computeLineGst(item, sale.sale_date) }));
+  const preDiscountTotal = raw.reduce((sum, l) => sum + l.lineInclusive, 0);
+  const ratio = computeSaleDiscountRatio(sale.discount_amount, preDiscountTotal);
+  return raw.map((l) => ({
+    item: l.item,
+    taxable: l.lineTaxable * (1 - ratio),
+    gst: l.lineGst * (1 - ratio),
+  }));
+}
+
+// sale_return_items.refund_amount is always GST-inclusive regardless of the
+// original sale's pricing era — create_sale_return normalizes old-era lines
+// to an inclusive figure before proration (see 20260721111347's v_raw_full_value),
+// so deriving taxable/GST back out of it never needs an era branch, unlike
+// the sale-side helpers above.
+function computeReturnLineGst(refundAmount: number, gstPercent: number | null) {
+  const rate = gstPercent || 0;
+  const taxable = refundAmount / (1 + rate / 100);
+  return { taxable, gst: refundAmount - taxable };
+}
+
+// GSTR-1 is filed for a fixed government tax period — a calendar month, or a
+// quarter under the QRMP scheme (opt-in, but the GST portal auto-defaults
+// smaller taxpayers into it) — never an arbitrary rolling window. Filing a
+// return whose declared period (`fp`) doesn't match the actual invoice dates
+// inside it is a real filing error, not just an inaccuracy: GSTN validates
+// every invoice date falls within the declared period. QRMP quarters are
+// financial-year aligned (Apr-Jun, Jul-Sep, Oct-Dec, Jan-Mar), not calendar
+// quarters, and the GSTN convention for a quarterly fp is the LAST month of
+// the quarter (e.g. Jul-Sep files as fp "092026", not "072026").
+export type FilingPeriod =
+  | { type: "month"; year: number; month: number } // month: 1-12
+  | { type: "quarter"; fyStartYear: number; quarter: 1 | 2 | 3 | 4 }; // quarter: 1=Apr-Jun,2=Jul-Sep,3=Oct-Dec,4=Jan-Mar(fyStartYear+1)
+
+function resolveFilingPeriod(period: FilingPeriod): { startDate: Date; endDate: Date; fp: string } {
+  if (period.type === "month") {
+    const startDate = new Date(Date.UTC(period.year, period.month - 1, 1, 0, 0, 0, 0));
+    const endDate = new Date(Date.UTC(period.year, period.month, 0, 23, 59, 59, 999));
+    return { startDate, endDate, fp: `${String(period.month).padStart(2, "0")}${period.year}` };
+  }
+  // 1-indexed calendar start/end month per FY-aligned quarter — none of these
+  // wrap past December (even Q3's Oct-Dec), so no year-rollover math is needed
+  // beyond Q4 itself already being placed in fyStartYear + 1.
+  const quarterMonths: Record<1 | 2 | 3 | 4, { start: number; end: number }> = {
+    1: { start: 4, end: 6 }, // Apr-Jun
+    2: { start: 7, end: 9 }, // Jul-Sep
+    3: { start: 10, end: 12 }, // Oct-Dec
+    4: { start: 1, end: 3 }, // Jan-Mar (falls in fyStartYear + 1)
+  };
+  const { start: startMonth, end: endMonth } = quarterMonths[period.quarter];
+  const calendarYearAtStart = period.quarter === 4 ? period.fyStartYear + 1 : period.fyStartYear;
+  const startDate = new Date(Date.UTC(calendarYearAtStart, startMonth - 1, 1, 0, 0, 0, 0));
+  const endDate = new Date(Date.UTC(calendarYearAtStart, endMonth, 0, 23, 59, 59, 999));
+  return { startDate, endDate, fp: `${String(endMonth).padStart(2, "0")}${calendarYearAtStart}` };
+}
+
 export async function getDetailedSalesCSV(days: number) {
   const supabase = await createClient();
   
@@ -114,14 +221,65 @@ export async function getDetailedSalesCSV(days: number) {
   return rows.join("\n");
 }
 
-export async function getGSTRReportCSV(exportType: "b2b" | "b2c" | "hsn" | "gstr3b", days: number) {
+// One store's returns in a period, in the same {gst rate, hsn, taxable, gst}
+// shape the sales-side rate/HSN maps use — B2CS credit notes are netted
+// straight into the B2C/HSN aggregates below (GSTN convention: only large
+// B2CL/export credit notes get their own CDNUR table; a routine small-value
+// pharmacy return reduces that period's B2CS figures directly — see the
+// return-derivation comment on computeReturnLineGst above).
+async function fetchReturnLines(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  storeId: number | null,
+  startDate: Date,
+  endDate: Date,
+) {
+  let query = supabase
+    .from("sale_return_items")
+    .select(`
+      quantity,
+      refund_amount,
+      sale_items!inner ( gst_percent ),
+      medicines ( hsn_code, name, unit_label ),
+      sale_returns!inner ( return_date, store_id )
+    `)
+    .gte("sale_returns.return_date", startDate.toISOString())
+    .lte("sale_returns.return_date", endDate.toISOString());
+  if (storeId) query = query.eq("sale_returns.store_id", storeId);
+
+  const { data } = await query.returns<
+    {
+      quantity: number;
+      refund_amount: number;
+      sale_items: { gst_percent: number | null };
+      medicines: { hsn_code: string | null; name: string | null; unit_label: string | null } | null;
+    }[]
+  >();
+
+  return (data ?? []).map((row) => {
+    const { taxable, gst } = computeReturnLineGst(row.refund_amount, row.sale_items?.gst_percent ?? null);
+    return {
+      gstPercent: row.sale_items?.gst_percent || 0,
+      hsn: row.medicines?.hsn_code?.trim() || "3004",
+      desc: row.medicines?.name || "Medicines",
+      unitLabel: row.medicines?.unit_label || "",
+      quantity: row.quantity,
+      taxable,
+      gst,
+    };
+  });
+}
+
+export async function getGSTRReportCSV(exportType: "b2b" | "b2c" | "hsn" | "gstr3b" | "docissue", period: FilingPeriod) {
   const supabase = await createClient();
+  const { startDate, endDate } = resolveFilingPeriod(period);
 
-  const startDate = new Date();
-  startDate.setDate(startDate.getDate() - (days - 1));
-  startDate.setHours(0, 0, 0, 0);
+  const { data: userRes } = await supabase.auth.getUser();
+  const { data: userProfile } = userRes?.user
+    ? await supabase.from("profiles").select("store_id").eq("id", userRes.user.id).single()
+    : { data: null };
+  const storeId = userProfile?.store_id ?? null;
 
-  const { data: sales, error } = await supabase
+  let salesQuery = supabase
     .from("sales")
     .select(`
       id,
@@ -157,20 +315,19 @@ export async function getGSTRReportCSV(exportType: "b2b" | "b2c" | "hsn" | "gstr
     `)
     .eq("status", "completed")
     .gte("sale_date", startDate.toISOString())
+    .lte("sale_date", endDate.toISOString())
     .order("sale_date", { ascending: false });
+  if (storeId) salesQuery = salesQuery.eq("store_id", storeId);
+
+  const { data: sales, error } = await salesQuery;
 
   if (error) {
     console.error("Failed to fetch sales for GSTR export:", error);
     throw new Error(`Failed to fetch sales for GSTR export: ${error.message || "Query error"}`);
   }
 
-  const { data: userRes } = await supabase.auth.getUser();
-  const { data: userProfile } = userRes?.user
-    ? await supabase.from("profiles").select("store_id").eq("id", userRes.user.id).single()
-    : { data: null };
-
-  const { data: store } = userProfile?.store_id
-    ? await supabase.from("stores").select("gstin, address").eq("id", userProfile.store_id).maybeSingle()
+  const { data: store } = storeId
+    ? await supabase.from("stores").select("gstin, address").eq("id", storeId).maybeSingle()
     : { data: null };
 
   const storeGstin = store?.gstin || "Unregistered";
@@ -199,43 +356,12 @@ export async function getGSTRReportCSV(exportType: "b2b" | "b2c" | "hsn" | "gstr
     ];
     rows.push(headers.map(h => `"${h}"`).join(","));
 
-    for (const sale of sales ?? []) {
-      const custGstin = (sale.customers as any)?.gstin?.trim();
-      if (!custGstin) continue;
-
-      const dateStr = new Date(sale.sale_date).toISOString().slice(0, 10);
-      const items = (sale.sale_items as any[]) ?? [];
-      const rateGroups = new Map<number, { taxable: number; gst: number }>();
-      for (const item of items) {
-        const gstRate = item.gst_percent || 0;
-        const lineInc = item.quantity * item.unit_price * (1 - (item.discount_percent || 0) / 100);
-        const taxable = lineInc / (1 + gstRate / 100);
-        const gstVal = lineInc - taxable;
-
-        const curr = rateGroups.get(gstRate) || { taxable: 0, gst: 0 };
-        rateGroups.set(gstRate, { taxable: curr.taxable + taxable, gst: curr.gst + gstVal });
-      }
-
-      for (const [rate, val] of rateGroups.entries()) {
-        const halfGst = val.gst / 2;
-        rows.push([
-          custGstin,
-          (sale.customers as any)?.name || "B2B Customer",
-          sale.sale_number,
-          dateStr,
-          sale.total.toFixed(2),
-          stateCode,
-          "N",
-          "",
-          "Regular",
-          rate,
-          val.taxable.toFixed(2),
-          halfGst.toFixed(2),
-          halfGst.toFixed(2),
-          "0.00"
-        ].map(cell => `"${String(cell).replace(/"/g, '""')}"`).join(","));
-      }
-    }
+    // Always empty today, deliberately — customers has no gstin column (only
+    // stores does), and nothing in this app's UI ever captures a customer's
+    // GSTIN, so there's no reliable way to identify a B2B sale yet. Every
+    // sale is treated as B2C below rather than guessing from unset/free-text
+    // data. Add a real customers.gstin field (+ a form field to capture it)
+    // before this can report anything.
   } else if (exportType === "b2c") {
     const headers = [
       "Type",
@@ -251,20 +377,22 @@ export async function getGSTRReportCSV(exportType: "b2b" | "b2c" | "hsn" | "gstr
 
     const rateTotals = new Map<number, { taxable: number; gst: number }>();
 
+    // Every sale is B2C — see the b2b branch above for why.
     for (const sale of sales ?? []) {
-      const custGstin = (sale.customers as any)?.gstin?.trim();
-      if (custGstin) continue;
-
       const items = (sale.sale_items as any[]) ?? [];
-      for (const item of items) {
+      for (const { item, taxable, gst } of computeAdjustedSaleLines(sale, items)) {
         const gstRate = item.gst_percent || 0;
-        const lineInc = item.quantity * item.unit_price * (1 - (item.discount_percent || 0) / 100);
-        const taxable = lineInc / (1 + gstRate / 100);
-        const gstVal = lineInc - taxable;
-
         const curr = rateTotals.get(gstRate) || { taxable: 0, gst: 0 };
-        rateTotals.set(gstRate, { taxable: curr.taxable + taxable, gst: curr.gst + gstVal });
+        rateTotals.set(gstRate, { taxable: curr.taxable + taxable, gst: curr.gst + gst });
       }
+    }
+
+    // B2CS credit notes net straight into these same rate totals (see
+    // fetchReturnLines above) — they never get their own CDNUR table.
+    const returnLines = await fetchReturnLines(supabase, storeId, startDate, endDate);
+    for (const r of returnLines) {
+      const curr = rateTotals.get(r.gstPercent) || { taxable: 0, gst: 0 };
+      rateTotals.set(r.gstPercent, { taxable: curr.taxable - r.taxable, gst: curr.gst - r.gst });
     }
 
     for (const [rate, val] of rateTotals.entries()) {
@@ -305,24 +433,22 @@ export async function getGSTRReportCSV(exportType: "b2b" | "b2c" | "hsn" | "gstr
     };
 
     const hsnMap = new Map<string, HsnSummary>();
+    const toUqc = (unitLabel: string | null | undefined) => {
+      const unit = unitLabel?.toUpperCase() || "NOS";
+      return unit.includes("STRIP") ? "STR-STRIPS" : unit.includes("TAB") ? "TAB-TABLETS" : unit.includes("BOT") ? "BOT-BOTTLES" : "NOS-NUMBERS";
+    };
 
     for (const sale of sales ?? []) {
       const items = (sale.sale_items as any[]) ?? [];
-      for (const item of items) {
+      for (const { item, taxable, gst } of computeAdjustedSaleLines(sale, items)) {
         const hsn = item.medicines?.hsn_code?.trim() || "3004";
         const desc = item.medicines?.name || "Medicines";
-        const unit = item.medicines?.unit_label?.toUpperCase() || "NOS";
-        const uqc = unit.includes("STRIP") ? "STR-STRIPS" : unit.includes("TAB") ? "TAB-TABLETS" : unit.includes("BOT") ? "BOT-BOTTLES" : "NOS-NUMBERS";
-        const gstRate = item.gst_percent || 0;
-        const lineInc = item.quantity * item.unit_price * (1 - (item.discount_percent || 0) / 100);
-        const taxable = lineInc / (1 + gstRate / 100);
-        const gstVal = lineInc - taxable;
 
         const key = `${hsn}-${desc}`;
         const existing = hsnMap.get(key) || {
           hsn,
           desc,
-          uqc,
+          uqc: toUqc(item.medicines?.unit_label),
           qty: 0,
           totalVal: 0,
           taxableVal: 0,
@@ -332,11 +458,34 @@ export async function getGSTRReportCSV(exportType: "b2b" | "b2c" | "hsn" | "gstr
         hsnMap.set(key, {
           ...existing,
           qty: existing.qty + item.quantity + (item.free_quantity || 0),
-          totalVal: existing.totalVal + lineInc,
+          totalVal: existing.totalVal + taxable + gst,
           taxableVal: existing.taxableVal + taxable,
-          gstVal: existing.gstVal + gstVal,
+          gstVal: existing.gstVal + gst,
         });
       }
+    }
+
+    // Net returned goods out of the same HSN-wise totals (see the b2c branch
+    // above for why this doesn't get its own CDNUR-style table).
+    const returnLinesForHsn = await fetchReturnLines(supabase, storeId, startDate, endDate);
+    for (const r of returnLinesForHsn) {
+      const key = `${r.hsn}-${r.desc}`;
+      const existing = hsnMap.get(key) || {
+        hsn: r.hsn,
+        desc: r.desc,
+        uqc: toUqc(r.unitLabel),
+        qty: 0,
+        totalVal: 0,
+        taxableVal: 0,
+        gstVal: 0,
+      };
+      hsnMap.set(key, {
+        ...existing,
+        qty: existing.qty - r.quantity,
+        totalVal: existing.totalVal - (r.taxable + r.gst),
+        taxableVal: existing.taxableVal - r.taxable,
+        gstVal: existing.gstVal - r.gst,
+      });
     }
 
     for (const val of hsnMap.values()) {
@@ -371,19 +520,26 @@ export async function getGSTRReportCSV(exportType: "b2b" | "b2c" | "hsn" | "gstr
 
     for (const sale of sales ?? []) {
       const items = (sale.sale_items as any[]) ?? [];
-      for (const item of items) {
+      for (const { item, taxable, gst } of computeAdjustedSaleLines(sale, items)) {
         const gstRate = item.gst_percent || 0;
-        const lineInc = item.quantity * item.unit_price * (1 - (item.discount_percent || 0) / 100);
-        const taxable = lineInc / (1 + gstRate / 100);
-        const gstVal = lineInc - taxable;
-
         if (gstRate === 0) {
           nilSuppliesValue += taxable;
         } else {
           taxableSuppliesValue += taxable;
-          taxableCgst += gstVal / 2;
-          taxableSgst += gstVal / 2;
+          taxableCgst += gst / 2;
+          taxableSgst += gst / 2;
         }
+      }
+    }
+
+    const returnLinesForGstr3b = await fetchReturnLines(supabase, storeId, startDate, endDate);
+    for (const r of returnLinesForGstr3b) {
+      if (r.gstPercent === 0) {
+        nilSuppliesValue -= r.taxable;
+      } else {
+        taxableSuppliesValue -= r.taxable;
+        taxableCgst -= r.gst / 2;
+        taxableSgst -= r.gst / 2;
       }
     }
 
@@ -404,19 +560,53 @@ export async function getGSTRReportCSV(exportType: "b2b" | "b2c" | "hsn" | "gstr
       "0.00",
       "0.00"
     ].map(cell => `"${String(cell).replace(/"/g, '""')}"`).join(","));
+  } else if (exportType === "docissue") {
+    // A summary count, not the government's exact Table 13 "from serial /
+    // to serial" per-document-series format — RxSync's own invoice numbers
+    // reset daily (INV-YYYYMMDD-NNNN, see brain.md) rather than running as
+    // one continuous series for the whole filing period, so a literal
+    // from/to serial range wouldn't reflect reality. This gives a CA the
+    // real counts to enter (or reconcile) manually instead.
+    const headers = ["Document Type", "Total Issued", "Cancelled", "Net Issued"];
+    rows.push(headers.map(h => `"${h}"`).join(","));
+
+    let allSalesQuery = supabase
+      .from("sales")
+      .select("id, status")
+      .gte("sale_date", startDate.toISOString())
+      .lte("sale_date", endDate.toISOString());
+    if (storeId) allSalesQuery = allSalesQuery.eq("store_id", storeId);
+    const { data: allSales } = await allSalesQuery;
+
+    const totalInvoices = allSales?.length ?? 0;
+    const cancelledInvoices = (allSales ?? []).filter((s) => s.status === "cancelled").length;
+
+    let returnsCountQuery = supabase
+      .from("sale_returns")
+      .select("id", { count: "exact", head: true })
+      .gte("return_date", startDate.toISOString())
+      .lte("return_date", endDate.toISOString());
+    if (storeId) returnsCountQuery = returnsCountQuery.eq("store_id", storeId);
+    const { count: creditNotesIssued } = await returnsCountQuery;
+
+    rows.push(["Invoices for outward supply", totalInvoices, cancelledInvoices, totalInvoices - cancelledInvoices].map(cell => `"${String(cell).replace(/"/g, '""')}"`).join(","));
+    rows.push(["Credit Notes", creditNotesIssued ?? 0, 0, creditNotesIssued ?? 0].map(cell => `"${String(cell).replace(/"/g, '""')}"`).join(","));
   }
 
   return rows.join("\n");
 }
 
-export async function getGSTR1JsonExport(days: number) {
+export async function getGSTR1JsonExport(period: FilingPeriod) {
   const supabase = await createClient();
+  const { startDate, endDate, fp } = resolveFilingPeriod(period);
 
-  const startDate = new Date();
-  startDate.setDate(startDate.getDate() - (days - 1));
-  startDate.setHours(0, 0, 0, 0);
+  const { data: userRes } = await supabase.auth.getUser();
+  const { data: userProfile } = userRes?.user
+    ? await supabase.from("profiles").select("store_id").eq("id", userRes.user.id).single()
+    : { data: null };
+  const storeId = userProfile?.store_id ?? null;
 
-  const { data: sales, error } = await supabase
+  let salesQuery = supabase
     .from("sales")
     .select(`
       id,
@@ -452,20 +642,19 @@ export async function getGSTR1JsonExport(days: number) {
     `)
     .eq("status", "completed")
     .gte("sale_date", startDate.toISOString())
+    .lte("sale_date", endDate.toISOString())
     .order("sale_date", { ascending: false });
+  if (storeId) salesQuery = salesQuery.eq("store_id", storeId);
+
+  const { data: sales, error } = await salesQuery;
 
   if (error) {
     console.error("Failed to fetch sales for GSTR-1 JSON export:", error);
     throw new Error(`Failed to fetch sales for GSTR-1 JSON export: ${error.message || "Query error"}`);
   }
 
-  const { data: userRes } = await supabase.auth.getUser();
-  const { data: userProfile } = userRes?.user
-    ? await supabase.from("profiles").select("store_id").eq("id", userRes.user.id).single()
-    : { data: null };
-
-  const { data: store } = userProfile?.store_id
-    ? await supabase.from("stores").select("gstin, address").eq("id", userProfile.store_id).maybeSingle()
+  const { data: store } = storeId
+    ? await supabase.from("stores").select("gstin, address").eq("id", storeId).maybeSingle()
     : { data: null };
 
   const storeGstin = store?.gstin || "27BJKPD6080K1ZX";
@@ -473,130 +662,44 @@ export async function getGSTR1JsonExport(days: number) {
     ? storeGstin.slice(0, 2)
     : "27";
 
-  const month = String(new Date().getMonth() + 1).padStart(2, "0");
-  const year = String(new Date().getFullYear());
-  const fp = `${month}${year}`;
-
+  // b2b/hsn_b2b stay permanently empty — customers has no gstin column (only
+  // stores does) and no UI anywhere captures one, so there's no reliable way
+  // to identify a B2B sale yet (a previous version of this function guessed
+  // via a regex match against the customer's free-text address field, which
+  // no part of the app ever populates with a GSTIN — it always missed).
+  // Every sale is filed as B2C below. Add a real customers.gstin column (+ a
+  // form field to capture it) before this can report anything under b2b.
   const b2bList: any[] = [];
-  const b2csMap = new Map<string, { sply_ty: string; rt: number; pos: string; txval: number; camt: number; samt: number; iamt: number }>();
   const hsnB2bMap = new Map<string, { hsn_sc: string; desc: string; uqc: string; qty: number; rt: number; txval: number; iamt: number; camt: number; samt: number }>();
+  const b2csMap = new Map<string, { sply_ty: string; rt: number; pos: string; txval: number; camt: number; samt: number; iamt: number }>();
   const hsnB2cMap = new Map<string, { hsn_sc: string; desc: string; uqc: string; qty: number; rt: number; txval: number; iamt: number; camt: number; samt: number }>();
 
   for (const sale of sales ?? []) {
-    const custAddress = (sale.customers as any)?.address || "";
-    const gstinMatch = custAddress.match(/GSTIN:\s*([0-9A-Z]{15})/i)?.[1];
-    const isB2B = Boolean(gstinMatch);
-
-    const targetPos = isB2B && gstinMatch ? gstinMatch.slice(0, 2) : storePos;
-    const isInterState = targetPos !== storePos;
-    const sply_ty = isInterState ? "INTER" : "INTRA";
-
+    // Every sale reports as intrastate against the store's own state — with
+    // no captured customer GSTIN/PIN there's no state-of-supply signal to
+    // determine otherwise (see the b2b comment above).
+    const targetPos = storePos;
+    const sply_ty = "INTRA";
     const items = (sale.sale_items as any[]) ?? [];
 
-    if (isB2B && gstinMatch) {
-      const saleDateObj = new Date(sale.sale_date);
-      const dd = String(saleDateObj.getDate()).padStart(2, "0");
-      const mm = String(saleDateObj.getMonth() + 1).padStart(2, "0");
-      const yyyy = saleDateObj.getFullYear();
-      const idt = `${dd}-${mm}-${yyyy}`;
-
-      const invItems: any[] = [];
-      let itemNum = 501;
-
-      for (const item of items) {
-        const gstRate = item.gst_percent || 0;
-        const lineInc = item.quantity * item.unit_price * (1 - (item.discount_percent || 0) / 100);
-        const txval = Math.round((lineInc / (1 + gstRate / 100)) * 100) / 100;
-        const totalGst = Math.round((lineInc - txval) * 100) / 100;
-
-        let iamt = 0;
-        let camt = 0;
-        let samt = 0;
-
-        if (isInterState) {
-          iamt = totalGst;
-        } else {
-          camt = Math.round((totalGst / 2) * 100) / 100;
-          samt = Math.round((totalGst / 2) * 100) / 100;
-        }
-
-        invItems.push({
-          num: itemNum++,
-          itm_det: {
-            txval,
-            rt: gstRate,
-            ...(isInterState ? { iamt } : { camt, samt }),
-            csamt: 0,
-          },
-        });
-      }
-
-      b2bList.push({
-        ctin: gstinMatch,
-        inv: [
-          {
-            inum: sale.sale_number,
-            idt,
-            val: Number(sale.total.toFixed(2)),
-            pos: targetPos,
-            rchrg: "N",
-            inv_typ: "R",
-            itms: invItems,
-          },
-        ],
-      });
-    } else {
-      for (const item of items) {
-        const gstRate = item.gst_percent || 0;
-        const lineInc = item.quantity * item.unit_price * (1 - (item.discount_percent || 0) / 100);
-        const txval = Math.round((lineInc / (1 + gstRate / 100)) * 100) / 100;
-        const totalGst = Math.round((lineInc - txval) * 100) / 100;
-
-        let iamt = 0;
-        let camt = 0;
-        let samt = 0;
-
-        if (isInterState) {
-          iamt = totalGst;
-        } else {
-          camt = Math.round((totalGst / 2) * 100) / 100;
-          samt = Math.round((totalGst / 2) * 100) / 100;
-        }
-
-        const b2cKey = `${sply_ty}-${gstRate}-${targetPos}`;
-        const curr = b2csMap.get(b2cKey) || { sply_ty, rt: gstRate, pos: targetPos, txval: 0, camt: 0, samt: 0, iamt: 0 };
-        b2csMap.set(b2cKey, {
-          ...curr,
-          txval: Math.round((curr.txval + txval) * 100) / 100,
-          camt: Math.round((curr.camt + camt) * 100) / 100,
-          samt: Math.round((curr.samt + samt) * 100) / 100,
-          iamt: Math.round((curr.iamt + iamt) * 100) / 100,
-        });
-      }
-    }
-
-    const targetHsnMap = isB2B ? hsnB2bMap : hsnB2cMap;
-
-    for (const item of items) {
-      const hsn_sc = item.medicines?.hsn_code?.trim() || "3004";
+    for (const { item, taxable, gst } of computeAdjustedSaleLines(sale, items)) {
       const gstRate = item.gst_percent || 0;
-      const lineInc = item.quantity * item.unit_price * (1 - (item.discount_percent || 0) / 100);
-      const txval = Math.round((lineInc / (1 + gstRate / 100)) * 100) / 100;
-      const totalGst = Math.round((lineInc - txval) * 100) / 100;
+      const txval = Math.round(taxable * 100) / 100;
+      const camt = Math.round((gst / 2) * 100) / 100;
+      const samt = Math.round((gst / 2) * 100) / 100;
 
-      let iamt = 0;
-      let camt = 0;
-      let samt = 0;
+      const b2cKey = `${sply_ty}-${gstRate}-${targetPos}`;
+      const curr = b2csMap.get(b2cKey) || { sply_ty, rt: gstRate, pos: targetPos, txval: 0, camt: 0, samt: 0, iamt: 0 };
+      b2csMap.set(b2cKey, {
+        ...curr,
+        txval: Math.round((curr.txval + txval) * 100) / 100,
+        camt: Math.round((curr.camt + camt) * 100) / 100,
+        samt: Math.round((curr.samt + samt) * 100) / 100,
+      });
 
-      if (isInterState) {
-        iamt = totalGst;
-      } else {
-        camt = Math.round((totalGst / 2) * 100) / 100;
-        samt = Math.round((totalGst / 2) * 100) / 100;
-      }
-
+      const hsn_sc = item.medicines?.hsn_code?.trim() || "3004";
       const hsnKey = `${hsn_sc}-${gstRate}`;
-      const curr = targetHsnMap.get(hsnKey) || {
+      const currHsn = hsnB2cMap.get(hsnKey) || {
         hsn_sc,
         desc: "",
         uqc: "OTH",
@@ -607,16 +710,44 @@ export async function getGSTR1JsonExport(days: number) {
         camt: 0,
         samt: 0,
       };
-
-      targetHsnMap.set(hsnKey, {
-        ...curr,
-        qty: curr.qty + item.quantity + (item.free_quantity || 0),
-        txval: Math.round((curr.txval + txval) * 100) / 100,
-        iamt: Math.round((curr.iamt + iamt) * 100) / 100,
-        camt: Math.round((curr.camt + camt) * 100) / 100,
-        samt: Math.round((curr.samt + samt) * 100) / 100,
+      hsnB2cMap.set(hsnKey, {
+        ...currHsn,
+        qty: currHsn.qty + item.quantity + (item.free_quantity || 0),
+        txval: Math.round((currHsn.txval + txval) * 100) / 100,
+        camt: Math.round((currHsn.camt + camt) * 100) / 100,
+        samt: Math.round((currHsn.samt + samt) * 100) / 100,
       });
     }
+  }
+
+  // B2CS credit notes net straight into the same b2cs/hsn_b2c maps — see the
+  // b2b comment above and computeReturnLineGst for why they never get their
+  // own cdnur table (that's for large B2CL/export invoices only, not routine
+  // small-value pharmacy returns).
+  const returnLines = await fetchReturnLines(supabase, storeId, startDate, endDate);
+  for (const r of returnLines) {
+    const txval = Math.round(r.taxable * 100) / 100;
+    const camt = Math.round((r.gst / 2) * 100) / 100;
+    const samt = Math.round((r.gst / 2) * 100) / 100;
+
+    const b2cKey = `INTRA-${r.gstPercent}-${storePos}`;
+    const curr = b2csMap.get(b2cKey) || { sply_ty: "INTRA", rt: r.gstPercent, pos: storePos, txval: 0, camt: 0, samt: 0, iamt: 0 };
+    b2csMap.set(b2cKey, {
+      ...curr,
+      txval: Math.round((curr.txval - txval) * 100) / 100,
+      camt: Math.round((curr.camt - camt) * 100) / 100,
+      samt: Math.round((curr.samt - samt) * 100) / 100,
+    });
+
+    const hsnKey = `${r.hsn}-${r.gstPercent}`;
+    const currHsn = hsnB2cMap.get(hsnKey) || { hsn_sc: r.hsn, desc: "", uqc: "OTH", qty: 0, rt: r.gstPercent, txval: 0, iamt: 0, camt: 0, samt: 0 };
+    hsnB2cMap.set(hsnKey, {
+      ...currHsn,
+      qty: currHsn.qty - r.quantity,
+      txval: Math.round((currHsn.txval - txval) * 100) / 100,
+      camt: Math.round((currHsn.camt - camt) * 100) / 100,
+      samt: Math.round((currHsn.samt - samt) * 100) / 100,
+    });
   }
 
   const b2csList = Array.from(b2csMap.values()).map((entry) => ({
@@ -653,5 +784,5 @@ export async function getGSTR1JsonExport(days: number) {
     },
   };
 
-  return JSON.stringify(payload, null, 2);
+  return payload;
 }

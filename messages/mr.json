@@ -128,7 +128,9 @@
     "mobileTitle": "थेट पुढील कामावर जा",
     "customerList": "ग्राहक यादी",
     "supplierList": "पुरवठादार यादी",
-    "recordPayment": "पेमेंट नोंदवा"
+    "recordPayment": "पेमेंट नोंदवा",
+    "newSale": "नवीन विक्री",
+    "billingHistory": "बिलिंग इतिहास"
   },
   "Admin": {
     "title": "स्टोअर्स",

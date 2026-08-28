@@ -23,6 +23,8 @@ export type SubstituteMedicine = {
   generic_name: string | null;
   company: string | null;
   unit_label: string;
+  secondary_pack_size?: number | null;
+  secondary_unit_label?: string | null;
   selling_price: number;
   gst_percent: number;
   prescription_required: boolean;
@@ -89,7 +91,7 @@ export function SubstituteFinderDialog({
     try {
       let queryBuilder = supabase
         .from("medicines")
-        .select("id, name, generic_name, company, unit_label, selling_price, gst_percent, prescription_required, barcode, medicine_batches(id, batch_no, quantity_on_hand, expiry_date, mrp)")
+        .select("id, name, generic_name, company, unit_label, secondary_pack_size, secondary_unit_label, selling_price, gst_percent, prescription_required, barcode, medicine_batches(id, batch_no, quantity_on_hand, expiry_date, mrp)")
         .eq("is_active", true)
         .eq("store_id", storeId);
 

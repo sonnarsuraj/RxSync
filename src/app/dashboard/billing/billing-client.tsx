@@ -78,6 +78,8 @@ type CartItem = {
   medicineId: number;
   medicineName: string;
   unitLabel: string;
+  secondaryPackSize?: number | null;
+  secondaryUnitLabel?: string | null;
   batchId: number;
   availableQty: number;
   expiryDate: string;
@@ -323,6 +325,8 @@ export function BillingClient({
           medicineId: medicine.id,
           medicineName: medicine.name,
           unitLabel: medicine.unit_label,
+          secondaryPackSize: medicine.secondary_pack_size,
+          secondaryUnitLabel: medicine.secondary_unit_label,
           batchId: batch.id,
           availableQty: batch.quantity_on_hand,
           expiryDate: batch.expiry_date,
@@ -339,6 +343,27 @@ export function BillingClient({
     setQuery("");
     setResults([]);
     setHasSearched(false);
+  }
+
+  function parseQuantityInput(
+    rawInput: string,
+    currentQty: number,
+    packSize?: number | null,
+  ): number {
+    const trimmed = rawInput.trim().toLowerCase();
+    if (!trimmed) return 0;
+
+    // Supports typing e.g. "2b", "2box", "2boxes", "3s", "3strip", "3strips", "2p", "2pack"
+    const boxMatch = trimmed.match(/^(\d+(?:\.\d+)?)\s*(?:b|box|boxes|p|pack|packs|s|strip|strips)$/);
+    if (boxMatch && packSize && packSize > 0) {
+      const numPacks = parseFloat(boxMatch[1]);
+      if (!isNaN(numPacks)) {
+        return Math.round(numPacks * packSize);
+      }
+    }
+
+    const parsed = parseInt(trimmed, 10);
+    return isNaN(parsed) ? currentQty : parsed;
   }
 
   function updateItem(batchId: number, field: keyof CartItem, value: number) {
@@ -742,20 +767,54 @@ export function BillingClient({
                     {expiry.toLocaleDateString()}
                   </TableCell>
                   <TableCell>{formatCurrency(item.mrp)}</TableCell>
-                  <TableCell>
-                    <Input
-                      type="number"
-                      min="0"
-                      max={item.availableQty}
-                      step="1"
-                      inputMode="numeric"
-                      value={item.quantity}
-                      aria-label={`${t("quantity")} — ${item.medicineName}`}
-                      onChange={(event) =>
-                        updateItem(item.batchId, 'quantity', Number(event.target.value))
-                      }
-                      className="w-20"
-                    />
+                  <TableCell className="align-top">
+                    <div className="flex flex-col gap-1">
+                      <Input
+                        type="text"
+                        defaultValue={item.quantity}
+                        key={`${item.batchId}-${item.quantity}`}
+                        aria-label={`${t("quantity")} — ${item.medicineName}`}
+                        onBlur={(event) => {
+                          const parsed = parseQuantityInput(event.target.value, item.quantity, item.secondaryPackSize);
+                          updateItem(item.batchId, 'quantity', parsed);
+                        }}
+                        onKeyDown={(event) => {
+                          if (event.key === "Enter") {
+                            const parsed = parseQuantityInput((event.target as HTMLInputElement).value, item.quantity, item.secondaryPackSize);
+                            updateItem(item.batchId, 'quantity', parsed);
+                          }
+                        }}
+                        className="w-20 font-semibold"
+                        placeholder="e.g. 2b or 10"
+                      />
+                      {item.secondaryPackSize && item.secondaryPackSize > 1 && item.secondaryUnitLabel ? (
+                        <div className="flex flex-col gap-0.5">
+                          <span className="text-[10px] text-muted-foreground font-mono">
+                            {(() => {
+                              const boxes = Math.floor(item.quantity / item.secondaryPackSize!);
+                              const rem = item.quantity % item.secondaryPackSize!;
+                              if (boxes > 0) {
+                                return rem > 0
+                                  ? `${boxes} ${item.secondaryUnitLabel} + ${rem} ${item.unitLabel}`
+                                  : `${boxes} ${item.secondaryUnitLabel}`;
+                              }
+                              return `${item.quantity} ${item.unitLabel}`;
+                            })()}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const newQty = item.quantity + item.secondaryPackSize!;
+                              updateItem(item.batchId, 'quantity', newQty);
+                            }}
+                            className="text-[10px] text-primary hover:underline text-left font-medium cursor-pointer"
+                            title={`Add +1 ${item.secondaryUnitLabel} (${item.secondaryPackSize} ${item.unitLabel})`}
+                          >
+                            +1 {item.secondaryUnitLabel}
+                          </button>
+                        </div>
+                      ) : null}
+                    </div>
                   </TableCell>
                   <TableCell>
                     <Input

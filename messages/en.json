@@ -128,7 +128,9 @@
     "mobileTitle": "Jump straight to the next task",
     "customerList": "Customer List",
     "supplierList": "Supplier List",
-    "recordPayment": "Record Payment"
+    "recordPayment": "Record Payment",
+    "newSale": "New Sale",
+    "billingHistory": "Billing History"
   },
   "Admin": {
     "title": "Stores",

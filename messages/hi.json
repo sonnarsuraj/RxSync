@@ -128,7 +128,9 @@
     "mobileTitle": "सीधे अगले कार्य पर जाएँ",
     "customerList": "ग्राहक सूची",
     "supplierList": "आपूर्तिकर्ता सूची",
-    "recordPayment": "भुगतान दर्ज करें"
+    "recordPayment": "भुगतान दर्ज करें",
+    "newSale": "नई बिक्री",
+    "billingHistory": "बिलिंग इतिहास"
   },
   "Admin": {
     "title": "स्टोर्स",
