@@ -7,3 +7,4 @@ This version has breaking changes — APIs, conventions, and file structure may 
 # AI Agent Workflow Rules
 - **ALWAYS** read `brain.md`, `package.json`, and `README.md` at the root of the project at the start of any task to quickly gain context.
 - **ALWAYS** update `brain.md` when significant changes (new dependencies, major architecture shifts, core file changes) are made, so it remains the single source of truth for project context.
+- **ALWAYS** prioritize reusing existing components, dialogs, icons, and utilities instead of creating redundant new ones.

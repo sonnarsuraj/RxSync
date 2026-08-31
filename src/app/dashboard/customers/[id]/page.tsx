@@ -81,7 +81,7 @@ export default async function CustomerDetailPage({
   const [{ data: customer }, { data: transactions }, { data: sales }] = await Promise.all([
     supabase
       .from("customers")
-      .select("id, name, phone, address, area, credit_balance, credit_limit")
+      .select("id, name, phone, address, area, credit_balance, credit_limit, stores(name)")
       .eq("id", customerId)
       .single(),
     supabase
@@ -175,7 +175,8 @@ export default async function CustomerDetailPage({
 
   const balance = customer.credit_balance;
   const hasBalance = balance > 0;
-  const reminderMessage = `Hello ${customer.name},\nThis is a friendly reminder that your outstanding credit balance is ${formatCurrency(balance)}. Please arrange for payment at your earliest convenience. Thank you!`;
+  const storeName = (customer as unknown as { stores: { name: string } | null })?.stores?.name || "RxSync Pharmacy";
+  const reminderMessage = `Namaste ${customer.name},\nThis is a payment reminder from ${storeName}. Your outstanding Udhaar balance is ${formatCurrency(balance)}. Please arrange for payment at your earliest convenience. Thank you!`;
 
   return (
     <div className="flex flex-col gap-6">

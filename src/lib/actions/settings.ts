@@ -4,7 +4,8 @@ import { z } from "zod";
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { phoneSchema, gstinSchema, firstZodErrorCode } from "@/lib/validators";
+import { phoneSchema, gstinSchema, strongPasswordSchema, firstZodErrorCode } from "@/lib/validators";
+import { logAuditEvent } from "@/lib/audit";
 
 const profileSchema = z.object({
   fullName: z.string().trim().min(1),
@@ -47,7 +48,7 @@ export async function updateProfile(
 
 const passwordSchema = z
   .object({
-    newPassword: z.string().min(8, { message: "passwordTooShort" }),
+    newPassword: strongPasswordSchema,
     confirmPassword: z.string(),
   })
   .refine((d) => d.newPassword === d.confirmPassword, {
@@ -69,17 +70,30 @@ export async function updatePassword(
   });
   if (!parsed.success) {
     const issue = parsed.error.issues.find(
-      (i) => i.message === "passwordTooShort" || i.message === "passwordsDoNotMatch",
+      (i) => i.message === "passwordTooShort" || i.message === "passwordWeak" || i.message === "passwordsDoNotMatch",
     );
     return { error: issue?.message ?? "invalidInput", fields };
   }
 
   const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
   const { error } = await supabase.auth.updateUser({
     password: parsed.data.newPassword,
   });
 
   if (error) return { error: "saveFailed", fields };
+
+  if (user) {
+    await logAuditEvent({
+      actorId: user.id,
+      action: "auth.password_changed",
+      details: { email: user.email },
+    });
+  }
+
   return { success: true };
 }
 

@@ -27,6 +27,8 @@ export function WhatsAppShareButton({
   size = "sm",
   variant = "outline",
   className,
+  open: controlledOpen,
+  onOpenChange: controlledOnOpenChange,
 }: {
   message: string;
   defaultPhone?: string | null;
@@ -34,13 +36,25 @@ export function WhatsAppShareButton({
   size?: "sm" | "default" | "icon" | "icon-sm";
   variant?: "outline" | "ghost" | "secondary";
   className?: string;
+  /** Pass both to use this as a controlled dialog with no built-in trigger button —
+   * e.g. opened from a DropdownMenuItem, matching this codebase's EditStoreDialog/
+   * ResetPasswordDialog pattern. Omit both for the default self-contained button. */
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
 }) {
-  const [open, setOpen] = useState(false);
+  const isControlled = controlledOpen !== undefined;
+  const [internalOpen, setInternalOpen] = useState(false);
+  const open = isControlled ? controlledOpen : internalOpen;
+
   const [phone, setPhone] = useState(defaultPhone ?? "");
   const [text, setText] = useState(message);
 
   const handleOpenChange = (next: boolean) => {
-    setOpen(next);
+    if (isControlled) {
+      controlledOnOpenChange?.(next);
+    } else {
+      setInternalOpen(next);
+    }
     if (next) {
       setPhone(defaultPhone ?? "");
       setText(message);
@@ -50,17 +64,19 @@ export function WhatsAppShareButton({
   const handleSend = () => {
     if (!isPlausiblePhone(phone)) return;
     window.open(buildWhatsAppShareUrl(phone, text), "_blank", "noopener,noreferrer");
-    setOpen(false);
+    handleOpenChange(false);
   };
 
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
-      <DialogTrigger
-        render={<Button type="button" variant={variant} size={size} className={cn(WHATSAPP_BUTTON_CLASS, className)} />}
-      >
-        <MessageCircle className="h-4 w-4" />
-        {label ? <span>{label}</span> : null}
-      </DialogTrigger>
+      {isControlled ? null : (
+        <DialogTrigger
+          render={<Button type="button" variant={variant} size={size} className={cn(WHATSAPP_BUTTON_CLASS, className)} />}
+        >
+          <MessageCircle className="h-4 w-4" />
+          {label ? <span>{label}</span> : null}
+        </DialogTrigger>
+      )}
       <DialogContent className="sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>Share via WhatsApp</DialogTitle>
@@ -88,7 +104,7 @@ export function WhatsAppShareButton({
           </div>
         </div>
         <DialogFooter>
-          <Button type="button" variant="outline" onClick={() => setOpen(false)}>
+          <Button type="button" variant="outline" onClick={() => handleOpenChange(false)}>
             Cancel
           </Button>
           <Button

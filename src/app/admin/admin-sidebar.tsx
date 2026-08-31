@@ -6,7 +6,10 @@ import {
   BarChart3,
   Store,
   Megaphone,
-  LifeBuoy
+  LifeBuoy,
+  ShieldCheck,
+  Pill,
+  Activity,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -20,6 +23,21 @@ const adminNavItems = [
     title: "Stores",
     href: "/admin/stores",
     icon: Store,
+  },
+  {
+    title: "Audit Logs",
+    href: "/admin/audit-logs",
+    icon: ShieldCheck,
+  },
+  {
+    title: "Master Catalog",
+    href: "/admin/catalog",
+    icon: Pill,
+  },
+  {
+    title: "Analytics",
+    href: "/admin/analytics",
+    icon: Activity,
   },
   {
     title: "Announcements",

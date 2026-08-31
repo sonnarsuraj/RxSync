@@ -36,6 +36,13 @@ function toMedicineRow(d: MedicineInput) {
   };
 }
 
+// Re-add `metadata_needs_review: false` here once migration
+// 20260831180000_medicine_metadata_review_flag_and_cleanup.sql is actually
+// pushed live — confirmed via direct DB check that it is NOT yet applied.
+// Including it before the column exists makes every insert/update on this
+// table fail outright (Supabase rejects unknown columns), which would break
+// Add/Edit Medicine platform-wide. See brain.md.
+
 export type MedicineFormState = {
   error?: string;
   success?: boolean | { id: number; name: string; unit_label: string; gst_percent: number };
@@ -80,6 +87,55 @@ export async function createMedicine(
 
   if (error || !data) {
     const violation = uniqueViolationField(error);
+    if (violation === "name" || violation === "barcode") {
+      // Smart Merge: Find existing medicine in this store and merge missing metadata fields smartly.
+      // NOT supabase.rpc("current_store_id") — that function lives in the `private`
+      // schema, which PostgREST never exposes; the call silently returns null on
+      // every request, so this filter was a no-op (harmless only because RLS's own
+      // store_id scoping on `medicines` happened to cover for it — but the intent
+      // here was an explicit filter, not "hope RLS is enough"). Same pattern as the
+      // fix in lib/actions/billing.ts.
+      const {
+        data: { user },
+      } = await supabase.auth.getUser();
+      const { data: callerProfile } = user
+        ? await supabase.from("profiles").select("store_id").eq("id", user.id).single()
+        : { data: null };
+      const currentStoreId = callerProfile?.store_id;
+      let existingQuery = supabase.from("medicines").select("id, name, generic_name, company, category, hsn_code, unit_label, gst_percent");
+      if (currentStoreId) existingQuery = existingQuery.eq("store_id", currentStoreId);
+
+      if (violation === "name") {
+        existingQuery = existingQuery.eq("name", d.name);
+      } else {
+        existingQuery = existingQuery.eq("barcode", d.barcode!);
+      }
+
+      const { data: existingRow } = await existingQuery.maybeSingle();
+
+      if (existingRow) {
+        const updates: Record<string, any> = {};
+        if (!existingRow.generic_name && d.genericName) updates.generic_name = d.genericName;
+        if (!existingRow.company && d.company) updates.company = d.company;
+        if (!existingRow.category && d.category) updates.category = d.category;
+        if (!existingRow.hsn_code && d.hsnCode) updates.hsn_code = d.hsnCode;
+
+        if (Object.keys(updates).length > 0) {
+          await supabase.from("medicines").update(updates).eq("id", existingRow.id);
+        }
+
+        revalidatePath("/dashboard/inventory");
+        return {
+          success: {
+            id: existingRow.id,
+            name: existingRow.name,
+            unit_label: existingRow.unit_label,
+            gst_percent: existingRow.gst_percent,
+          },
+        };
+      }
+    }
+
     return {
       error: violation === "barcode" ? "duplicateBarcode" : violation === "name" ? "duplicateName" : "saveFailed",
       fields,
@@ -130,7 +186,6 @@ export async function deactivateMedicine(medicineId: number) {
 }
 
 export type BulkImportRow = {
-  /** 1-based row number in the uploaded file, for user-facing reference only. */
   rowNumber: number;
   input: Record<string, unknown>;
 };
@@ -145,15 +200,6 @@ export type BulkImportResult = {
 
 type StockInfo = { quantity: number; cost: number; mrp: number; batchNo: string; expiryDate: string };
 
-/**
- * Only a positive quantity is importable stock — 0/blank/negative (a data-quality
- * artifact common in legacy exports) means "no opening batch for this row."
- * `batchNo`/`expiryDate` are optional per-row overrides (mapped from the file);
- * blank/unmapped falls back to the shared values for this import run. `mrp` is
- * likewise a per-row override — unmapped/blank falls back to the medicine's own
- * `sellingPrice` (the pre-existing behavior, from before `mrp` was a separate
- * mappable field), not the shared import-run fallback.
- */
 function extractStockInfo(
   input: Record<string, unknown>,
   fallbackBatchNo: string,
@@ -180,22 +226,12 @@ function extractStockInfo(
   };
 }
 
-/**
- * Re-validates and re-checks duplicates server-side — the client already did
- * both for the preview screen, but that's UX only, never trusted for the write.
- * `openingStockExpiry` (the fallback date for any row without its own mapped
- * expiry) is optional — omitted, stock import is skipped entirely regardless
- * of what individual rows contain, since a batch can't be created without one.
- */
 export async function bulkImportMedicines(
   rows: BulkImportRow[],
   openingStockExpiry?: string,
 ): Promise<BulkImportResult> {
   const supabase = await createClient();
 
-  // One shared batch number per import run (used whenever a row doesn't map
-  // its own) — every opening-stock batch this call creates without a mapped
-  // batch number is still identifiable/filterable together later.
   const fallbackBatchNo = `IMPORT-${new Date().toISOString().slice(0, 10).replace(/-/g, "")}`;
 
   const skippedInvalid: { rowNumber: number; reason: string }[] = [];
@@ -225,52 +261,27 @@ export async function bulkImportMedicines(
 
   const { data: existing } = await supabase
     .from("medicines")
-    .select("name, barcode")
+    .select("id, name, barcode, generic_name, company, category, hsn_code")
     .eq("is_active", true);
-  const existingNames = new Set((existing ?? []).map((m) => normalizeText(m.name)));
-  const existingBarcodes = new Set(
-    (existing ?? []).map((m) => m.barcode).filter((b): b is string => !!b),
-  );
 
-  const toInsert: typeof candidates = [];
-  const seenNamesInBatch = new Set<string>();
-  const seenBarcodesInBatch = new Set<string>();
+  const existingMap = new Map<string, { id: number; generic_name: string | null; company: string | null; category: string | null; hsn_code: string | null }>();
+  const existingNames = new Set<string>();
+  const existingBarcodes = new Set<string>();
 
-  for (const candidate of candidates) {
-    const nameKey = normalizeText(candidate.data.name);
-    if (existingNames.has(nameKey) || seenNamesInBatch.has(nameKey)) {
-      skippedDuplicates.push({ rowNumber: candidate.rowNumber, name: candidate.data.name });
-      continue;
-    }
-    seenNamesInBatch.add(nameKey);
+  (existing ?? []).forEach((m) => {
+    const nameKey = normalizeText(m.name);
+    existingNames.add(nameKey);
+    existingMap.set(nameKey, m);
+    if (m.barcode) existingBarcodes.add(m.barcode);
+  });
 
-    // A colliding barcode would fail the whole batch insert on the unique
-    // constraint — drop just the barcode rather than reject an otherwise-good row.
-    const barcode = candidate.data.barcode?.trim() || null;
-    if (barcode && (existingBarcodes.has(barcode) || seenBarcodesInBatch.has(barcode))) {
-      candidate.data.barcode = undefined;
-    } else if (barcode) {
-      seenBarcodesInBatch.add(barcode);
-    }
-
-    toInsert.push(candidate);
-  }
-
-  if (toInsert.length === 0) {
-    return { imported: 0, stockAdded, stockFailed, skippedDuplicates, skippedInvalid };
-  }
-
-  const needsStoreId = toInsert.some((c) => c.stock !== null);
-  let storeId: number | null = null;
-  if (needsStoreId) {
-    const {
-      data: { user },
-    } = await supabase.auth.getUser();
-    const { data: profile } = user
-      ? await supabase.from("profiles").select("store_id").eq("id", user.id).single()
-      : { data: null };
-    storeId = profile?.store_id ?? null;
-  }
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  const { data: profile } = user
+    ? await supabase.from("profiles").select("store_id").eq("id", user.id).single()
+    : { data: null };
+  const storeId = profile?.store_id ?? null;
 
   async function createOpeningStockBatch(medicineId: number, stock: StockInfo) {
     if (!storeId) return false;
@@ -289,63 +300,215 @@ export async function bulkImportMedicines(
     return !stockError;
   }
 
+  const toInsert: typeof candidates = [];
+  const seenNamesInBatch = new Set<string>();
+  const seenBarcodesInBatch = new Set<string>();
+
+  for (const candidate of candidates) {
+    const nameKey = normalizeText(candidate.data.name);
+    const existingRec = existingMap.get(nameKey);
+
+    if (existingRec || seenNamesInBatch.has(nameKey)) {
+      if (existingRec) {
+        // Smart Merge Metadata: Update missing generic_name, company, or hsn_code on existing medicine
+        const updates: Record<string, any> = {};
+        if (!existingRec.generic_name && candidate.data.genericName) updates.generic_name = candidate.data.genericName;
+        if (!existingRec.company && candidate.data.company) updates.company = candidate.data.company;
+        if (!existingRec.hsn_code && candidate.data.hsnCode) updates.hsn_code = candidate.data.hsnCode;
+
+        if (Object.keys(updates).length > 0) {
+          await supabase.from("medicines").update(updates).eq("id", existingRec.id);
+        }
+
+        // Smart Merge Stock: Add opening stock batch to the existing medicine if present
+        if (candidate.stock) {
+          const ok = await createOpeningStockBatch(existingRec.id, candidate.stock);
+          if (ok) {
+            stockAdded++;
+          } else {
+            stockFailed.push({ rowNumber: candidate.rowNumber, name: candidate.data.name });
+          }
+        }
+      }
+
+      skippedDuplicates.push({ rowNumber: candidate.rowNumber, name: candidate.data.name });
+      continue;
+    }
+    seenNamesInBatch.add(nameKey);
+
+    const barcode = candidate.data.barcode?.trim() || null;
+    if (barcode && (existingBarcodes.has(barcode) || seenBarcodesInBatch.has(barcode))) {
+      candidate.data.barcode = undefined;
+    } else if (barcode) {
+      seenBarcodesInBatch.add(barcode);
+    }
+
+    toInsert.push(candidate);
+  }
+
+  if (toInsert.length === 0) {
+    revalidatePath("/dashboard/inventory");
+    return { imported: 0, stockAdded, stockFailed, skippedDuplicates, skippedInvalid };
+  }
+
   const { data: inserted, error } = await supabase
     .from("medicines")
     .insert(toInsert.map(({ data: d }) => toMedicineRow(d)))
     .select("id, name");
 
   if (!error) {
-    // Correlate inserted rows back to candidates by exact name — safe now that
-    // name is unique per store, and far safer than trusting INSERT...RETURNING
-    // to preserve VALUES order for something this consequential.
-    const idByName = new Map((inserted ?? []).map((row) => [row.name, row.id as number]));
+    const insertedByName = new Map<string, number>();
+    (inserted ?? []).forEach((m) => {
+      insertedByName.set(normalizeText(m.name), m.id);
+    });
+
     for (const candidate of toInsert) {
       if (!candidate.stock) continue;
-      const medicineId = idByName.get(candidate.data.name);
-      if (!medicineId) continue;
-      const ok = await createOpeningStockBatch(medicineId, candidate.stock);
-      if (ok) stockAdded += 1;
-      else stockFailed.push({ rowNumber: candidate.rowNumber, name: candidate.data.name });
-    }
-
-    revalidatePath("/dashboard/inventory");
-    revalidatePath("/dashboard/reports");
-    return { imported: inserted?.length ?? toInsert.length, stockAdded, stockFailed, skippedDuplicates, skippedInvalid };
-  }
-
-  // The pre-checks above close the known collision cases (existing/in-batch
-  // name and barcode), but a genuine race — another insert landing on the
-  // same name between this function's duplicate check and its own insert —
-  // is still possible now that `medicines_store_name_key` exists. Rather than
-  // fail every row in what could be a multi-thousand-row batch over one
-  // unlucky collision, fall back to inserting one row at a time so only the
-  // actual offending row(s) get reported.
-  let importedCount = 0;
-  for (const candidate of toInsert) {
-    const { data: insertedRow, error: rowError } = await supabase
-      .from("medicines")
-      .insert(toMedicineRow(candidate.data))
-      .select("id")
-      .single();
-    if (rowError || !insertedRow) {
-      if (uniqueViolationField(rowError)) {
-        skippedDuplicates.push({ rowNumber: candidate.rowNumber, name: candidate.data.name });
-      } else {
-        skippedInvalid.push({ rowNumber: candidate.rowNumber, reason: "importFailed" });
+      const medicineId = insertedByName.get(normalizeText(candidate.data.name));
+      if (!medicineId) {
+        stockFailed.push({ rowNumber: candidate.rowNumber, name: candidate.data.name });
+        continue;
       }
-      continue;
-    }
-    importedCount += 1;
-    if (candidate.stock) {
-      const ok = await createOpeningStockBatch(insertedRow.id, candidate.stock);
-      if (ok) stockAdded += 1;
-      else stockFailed.push({ rowNumber: candidate.rowNumber, name: candidate.data.name });
+      const ok = await createOpeningStockBatch(medicineId, candidate.stock);
+      if (ok) {
+        stockAdded++;
+      } else {
+        stockFailed.push({ rowNumber: candidate.rowNumber, name: candidate.data.name });
+      }
     }
   }
 
-  if (importedCount > 0) {
-    revalidatePath("/dashboard/inventory");
-    revalidatePath("/dashboard/reports");
+  revalidatePath("/dashboard/inventory");
+
+  return {
+    imported: error ? 0 : inserted?.length ?? 0,
+    stockAdded,
+    stockFailed,
+    skippedDuplicates,
+    skippedInvalid,
+  };
+}
+
+export type MasterCatalogSuggestion = {
+  name: string;
+  genericName?: string | null;
+  company?: string | null;
+  category?: string | null;
+  hsnCode?: string | null;
+  gstPercent: number | null;
+  packSize: number;
+  unitLabel: string;
+  barcode?: string | null;
+};
+
+export async function searchMasterCatalog(query: string): Promise<MasterCatalogSuggestion[]> {
+  const q = query.trim();
+  if (!q) return [];
+
+  const supabase = await createClient();
+
+  // 1. Search local platform master catalog (medicines table across all stores)
+  const { data } = await supabase
+    .from("medicines")
+    .select("id, name, generic_name, company, category, hsn_code, gst_percent, pack_size, unit_label, barcode")
+    .or(`name.ilike.%${q}%,generic_name.ilike.%${q}%,barcode.ilike.%${q}%`)
+    .limit(10);
+
+  const suggestions: MasterCatalogSuggestion[] = [];
+
+  const seen = new Set<string>();
+
+  if (data) {
+    for (const item of data) {
+      const key = item.name.toLowerCase().trim();
+      if (!seen.has(key)) {
+        seen.add(key);
+        suggestions.push({
+          name: item.name,
+          genericName: item.generic_name,
+          company: item.company,
+          category: item.category,
+          hsnCode: item.hsn_code,
+          gstPercent: item.gst_percent ?? 5,
+          packSize: item.pack_size ?? 1,
+          unitLabel: item.unit_label || "unit",
+          barcode: item.barcode,
+        });
+      }
+    }
   }
-  return { imported: importedCount, stockAdded, stockFailed, skippedDuplicates, skippedInvalid };
+
+  // 2. Shared, curated reference catalog (drug_reference_catalog) — genuinely
+  // cross-tenant, unlike the store-scoped medicines search above (RLS keeps that
+  // one limited to the calling store's own entries despite what the old comment
+  // claimed). Starts empty; ready for a real, verified data source when one exists
+  // (see brain.md — no free, comprehensive, legally-clean bulk source was found).
+  if (suggestions.length < 10) {
+    const { data: refData } = await supabase
+      .from("drug_reference_catalog")
+      .select("name, generic_name, company, category, hsn_code, gst_percent, pack_size, unit_label")
+      .ilike("name", `%${q}%`)
+      .limit(10 - suggestions.length);
+
+    for (const item of refData ?? []) {
+      const key = item.name.toLowerCase().trim();
+      if (seen.has(key)) continue;
+      seen.add(key);
+      suggestions.push({
+        name: item.name,
+        genericName: item.generic_name,
+        company: item.company,
+        category: item.category,
+        hsnCode: item.hsn_code,
+        gstPercent: item.gst_percent,
+        packSize: item.pack_size ?? 1,
+        unitLabel: item.unit_label || "unit",
+        barcode: null,
+      });
+    }
+  }
+
+  // 3. Fallback to NIH RxNav Open Drug Name Auto-Complete API if still short on
+  // suggestions — weakest source (near-zero real Indian brand coverage, verified
+  // earlier), tried last and only to fill remaining gaps.
+  if (suggestions.length < 5) {
+    try {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 2000);
+      const url = `https://rxnav.nlm.nih.gov/REST/drugs.json?name=${encodeURIComponent(q)}`;
+      const res = await fetch(url, { signal: controller.signal });
+      clearTimeout(timer);
+
+      if (res.ok) {
+        const json = await res.json();
+        const groups = json?.drugGroup?.conceptGroup || [];
+        for (const grp of groups) {
+          const props = grp.conceptProperties || [];
+          for (const prop of props) {
+            if (prop.name) {
+              const nameKey = prop.name.toLowerCase().trim();
+              if (!seen.has(nameKey) && suggestions.length < 15) {
+                seen.add(nameKey);
+                suggestions.push({
+                  name: prop.name,
+                  genericName: prop.syn || prop.name,
+                  company: null,
+                  category: null,
+                  hsnCode: null,
+                  gstPercent: null,
+                  packSize: 10,
+                  unitLabel: "tablet",
+                  barcode: null,
+                });
+              }
+            }
+          }
+        }
+      }
+    } catch (err) {
+      console.warn("RxNav API search skipped or timed out:", err);
+    }
+  }
+
+  return suggestions;
 }

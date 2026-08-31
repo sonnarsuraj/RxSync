@@ -8,6 +8,8 @@ import { ProfileForm } from "./profile-form";
 import { PasswordForm } from "./password-form";
 import { StoreForm } from "./store-form";
 import { PreferencesForm } from "./preferences-form";
+import { MFASettingsSection } from "@/components/mfa-settings-dialog";
+import { type MFAStatus } from "@/lib/actions/mfa";
 
 type StoreData = {
   id: number;
@@ -26,11 +28,13 @@ export function SettingsTabs({
   profile,
   userEmail,
   store,
+  mfaStatus,
   subscriptionNode,
 }: {
   profile: { full_name: string; phone: string | null; role: string };
   userEmail: string;
   store: StoreData;
+  mfaStatus: MFAStatus;
   subscriptionNode: React.ReactNode;
 }) {
   const router = useRouter();
@@ -106,8 +110,9 @@ export function SettingsTabs({
           <ProfileForm fullName={profile.full_name} phone={profile.phone} email={userEmail} />
         </TabsContent>
 
-        <TabsContent value="security" className="mt-0 focus-visible:outline-none">
+        <TabsContent value="security" className="mt-0 focus-visible:outline-none flex flex-col gap-6">
           <PasswordForm />
+          <MFASettingsSection initialStatus={mfaStatus} />
         </TabsContent>
 
         {subscriptionNode && (

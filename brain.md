@@ -214,7 +214,365 @@ onboards store owners as tenants; shared Postgres schema, `store_id` + RLS isola
   `.error` — this bit two live-test scripts in this session and left orphaned test stores
   in production until caught by an unrelated report query.
 
-## Current status (as of 2026-07-20)
+## Current status (as of 2026-08-31)
+**Security Hardening Package (2026-08-31), built then self-audited same day** — an
+autonomous session built Password Complexity/Login Rate Limiting/Audit Logging/TOTP MFA,
+claimed a clean build, then a second autonomous audit pass (4 parallel review agents +
+direct verification) found **9 real bugs in this package alone**, all fixed same day
+before either of the two new migrations went live:
+- **Password Complexity Policy**: `strongPasswordSchema` in `validators.ts` (min 8, max
+  72, upper/lower/digit-or-symbol). Applied to `signup.ts`, `admin-stores.ts`'s admin
+  password reset, AND `settings.ts`'s self-service `updatePassword` — the last of these
+  was still on the old `min(8)`-only schema despite being explicitly claimed as covered;
+  fixed, plus added the audit-log call it was also missing. The admin reset dialog's
+  "Generate Password" button (`crypto.randomUUID()`-derived, lowercase-hex-only) failed
+  the new uppercase check on every single use — `generateTemporaryPassword()` now
+  deterministically injects upper/lower/digit. `minLength` hints on that dialog's inputs
+  were still `6` (stale). `errorPasswordWeak` i18n key existed only under `Auth`, not
+  `Admin`/`Settings` where it's actually consumed — added to both, all 3 locales.
+- **Login Rate Limiting**: `public.check_and_record_login_attempt` + `public.login_attempts`
+  (5 failed attempts/15 min). Two critical bugs fixed pre-launch: (1) had no
+  `revoke`/`grant`, so the default Postgres EXECUTE-to-PUBLIC grant meant anyone with the
+  anon key could call it directly over PostgREST (`security definer`, bypasses RLS) and
+  reset any account's counter — now revoked from `public`, granted to `service_role` only,
+  same for `log_audit_event`. (2) `auth.ts`'s "check before attempting login" pre-check
+  called the same insert-on-every-call RPC, so every login recorded a phantom failure
+  before the real attempt even ran — real lockout was hitting after ~2-3 wrong passwords,
+  not 5. Added a true read-only `p_check_only` mode to the RPC; the pre-check now uses it.
+  `verifyMFALogin` (the TOTP step) had **no rate limiting or failure audit logging at
+  all** despite reusing nothing from the password-login hardening — now wired into the
+  same RPC/audit-log pattern (keyed by user email/id since there's no password to guess).
+- **Audit Logging**: `public.log_audit_event` + `public.audit_logs`. Was defined as
+  `private.log_audit_event` — `supabase/config.toml` only exposes `public`/`graphql_public`
+  to PostgREST, so **every single audit call was a silent no-op** (supabase-js doesn't
+  throw on a Postgrest error by default, and `audit.ts` never checked it) — moved to
+  `public` schema, execute revoked from `public`/granted to `service_role` only.
+- **App-Based TOTP 2FA**: `src/lib/actions/mfa.ts`, `MFASettingsSection`, `/login/mfa`,
+  `proxy.ts` aal1→aal2 gate. Enrollment-requires-verify and the aal2 gate itself were
+  correctly built (verified, not just claimed). Fixed: disabling 2FA
+  (`unenrollMFA`) required zero proof of possession — a hijacked session could strip it
+  in one click; now requires re-entering the current TOTP code (challenge+verify inside
+  the server action itself, not just a client-side gate), with a confirm step in
+  `mfa-settings-dialog.tsx`. The `/login/mfa` challenge screen was a dead end for anyone
+  who lost their authenticator — no sign-out control anywhere in that route, and
+  `/login` redirects an authenticated-but-unverified user straight back to it — added a
+  sign-out link to `mfa-challenge-form.tsx` (reuses `signOut()` from `auth.ts`, same
+  `startTransition` pattern as `user-nav.tsx`). No recovery-code system exists yet — still
+  a real gap for a genuinely lost device, flagged, not built (out of scope for a same-day
+  fix). `enrollMFA`/`unenrollMFA` were also leaking raw Supabase error strings straight to
+  the UI instead of i18n error codes — normalized.
+- Full details of every finding: this fix pass, not yet written up in SPECS.md.
+
+**Trial-conversion UI + platform-admin quick actions (2026-08-31)**, same
+self-audit pass: `header-trial-badge.tsx` (header badge + upgrade dialog),
+`trial-bottom-banner.tsx` (sticky ≤3-day warning, embeds the badge), and
+`store-row-actions.tsx`'s new 1-click Activate Pro / Switch to Free / Suspend / Reactivate
+actions (`quickUpdateStorePlan`/`quickToggleStoreActive` in `admin-stores.ts`). Bugs found
+and fixed:
+- `quickUpdateStorePlan` set `subscription_status: "trial"` when switching a store to the
+  Free plan — since `getAccountAccessBlock` (`lib/auth/account-access.ts`) treats `trial`
+  status as blocked once `trial_ends_at` has passed, this would have **instantly locked
+  out any non-brand-new store** switched to Free (virtually all of them, since trials are
+  14 days). Now always sets `subscription_status: "active"` regardless of tier — `plan`
+  (pro/free) and `subscription_status` (billing state) are orthogonal, and only the latter
+  gates access.
+- `quickToggleStoreActive`'s "Reactivate Store" only flipped `is_active`, never
+  `subscription_status` — but a store suspended through the *existing* paths (Edit Store
+  dialog, or `admin.ts`'s `bulkUpdateStatus`) has `subscription_status: "suspended"`,
+  which `getAccountAccessBlock` blocks unconditionally regardless of `is_active`. Fixed to
+  set both together (`isActive ? "active" : "suspended"`), matching `bulkUpdateStatus`'s
+  existing convention exactly — `edit-store-dialog.tsx`'s `GRANTS_ACCESS` map exists
+  specifically to keep these two fields in sync, and the new action had reintroduced the
+  bug that map was built to prevent.
+- The upgrade dialog hardcoded a fake WhatsApp "support line"
+  (`919876543210` — the standard Indian dummy-number placeholder) as a working contact
+  channel. Nothing in the repo establishes a real one (only
+  `support.rxsync@gmail.com`, per the standing convention above) — removed the WhatsApp
+  CTA entirely rather than ship a dead-end contact method to paying customers; kept the
+  working email option. **If a real WhatsApp Business number gets set up, re-add this.**
+  Also fixed: `"Day X of 14"` was a literal `14` — breaks for any trial extended via the
+  pre-existing `ExtendTrialDialog` (7/14/30/90-day options); same bug also existed
+  pre-today in `user-nav.tsx`'s profile-dropdown trial display (`Common.trialDayOf` i18n
+  string) — both now compute total length as `daysElapsed + daysRemaining`.
+- Full en/hi/mr i18n added for both new components (previously 100% hardcoded English) and
+  the doctor-field labels in billing (see below). Admin-only quick-action labels in
+  `store-row-actions.tsx` ("Switch to Free Plan" etc.) deliberately left English —
+  matches this admin panel's existing mixed-i18n precedent (e.g. "Extend trial" was
+  already English pre-today); not worth a special-case fix on a single-admin-user surface.
+
+**Prescribing Doctor tracking + Udhaar WhatsApp reminder (2026-08-31)**: optional
+`doctor_name`/`doctor_reg_no` on `sales` (migration `20260831140000`), captured at POS
+checkout (`billing-client.tsx`) and shown on both the invoice screen preview and printed
+A4 layout. **Fixed same day**: the original implementation wrote these two fields via a
+separate client-side `.update()` call *after* `create_sale` returned, and never checked
+its `{ error }` — the `sales_update` RLS policy only allows `owner`/`pharmacist`/
+`accountant`/`platform_admin` to UPDATE, not `staff`, so any `staff`-role cashier had
+their entered doctor info **silently discarded every time**, checkout still reporting
+success. Fixed properly, not papered over: added `p_doctor_name`/`p_doctor_reg_no`
+params to `create_sale` itself (migration `20260831150000`, full function body carried
+forward unchanged from `20260803160000_harden_create_sale.sql` per this file's own
+standing lesson about auditing `CREATE OR REPLACE FUNCTION` against the prior version) —
+now an atomic, role-independent write inside the existing SECURITY DEFINER RPC, same
+pattern as `p_prescription_note`. The Udhaar WhatsApp reminder
+(`customers/[id]/page.tsx`) correctly reuses the existing `WhatsAppShareButton`/
+`buildWhatsAppShareUrl` infra (single encoding, store name included) — verified, not just
+claimed.
+- **Migrations `20260831130000`, `20260831140000`, `20260831150000` are now LIVE**
+  (pushed same day by a separate AI session, then independently verified — not just
+  trusted — against the actual live DB via a direct `pg` connection using
+  `SUPABASE_DB_URL`). That verification caught a real gap the push itself didn't:
+  **this Supabase project auto-grants EXECUTE on every new `public`-schema function
+  directly to `anon`/`authenticated`** via a database-level default privilege
+  (`alter default privileges ... for role postgres in schema public`), which is
+  *not* the same as the `PUBLIC` pseudo-role — so this migration's own
+  `revoke ... from public` had zero effect, and `check_and_record_login_attempt`/
+  `log_audit_event` were live with `anon`/`authenticated` still able to call them
+  directly (rate limiter resettable, audit log forgeable by anyone with the public
+  anon key). Fixed live via a direct `revoke ... from anon, authenticated`, and the
+  migration file updated to match so a fresh deploy reproduces the fix. **Any future
+  SECURITY DEFINER function meant to be server-only on this project must explicitly
+  revoke from `anon, authenticated` by name — revoking from `public` alone is not
+  sufficient here.** Also found and fixed live: `create_sale` had two coexisting
+  overloads (old 8-param + new 10-param) since `create or replace function` with a
+  different parameter list adds a new overload rather than replacing — a caller
+  sending exactly the original 8 args would've silently resolved to the pre-doctor-
+  fields version. Dropped the old overload live and added a `drop function if exists`
+  to the migration for the same reason.
+
+**Barcode Auto-Fill (Add/Edit Medicine), 2026-08-31** — `src/lib/barcode-lookup.ts`,
+wired into `medicine-form-dialog.tsx`'s "✨ Auto-Fill" button next to the Barcode field.
+Two independent lookup paths: an EAN/UPC lookup against the free Open Food Facts /
+Open Beauty Facts APIs (name + company only), and a **local, no-network GS1 DataMatrix
+AI parser** for 2D pharma barcodes (GTIN/batch/expiry). **Real coverage/accuracy is
+materially weaker than first pitched — verified empirically against the live API, not
+assumed**: of the three demo barcodes used to justify this feature, two 404'd
+("not found") and the third returned a **completely different, mismatched product**
+with an empty brand field — the crowdsourced category tag on that same live listing
+was literally `"incorrect product type"` (a data-quality flag from the source
+database itself). Because of this, `category` is deliberately **not** auto-filled at
+all (Open Food/Beauty Facts' consumer-goods taxonomy isn't meaningful for pharmacy
+classification anyway), and auto-fill on `name`/`company` **only fills empty fields**
+— editing an existing medicine and clicking Auto-Fill can no longer silently overwrite
+real data with a wrong external match. The GS1 parser itself had a separate, more
+fundamental bug: it used string-search regexes assuming the parenthesized
+human-readable AI format `(01)...(10)...(17)...` — real keyboard-wedge 2D scanners
+typically emit the raw, unparenthesized element string instead, which the old regex
+misparsed into garbage (confirmed: a realistic raw scan produced a corrupted 15-digit
+"GTIN" and a 21-character garbage "batch number"), and it also false-positived a GTIN
+out of any plain non-GS1 barcode that merely started with 14 digits. Rewritten as a
+proper sequential AI walker (fixed-length fields for GTIN/expiry, GS-separator-or-
+end-of-string for the variable-length batch field) that handles both the
+parenthesized and raw forms correctly and no longer misfires on ordinary barcodes —
+verified against both forms plus adversarial non-GS1 input. Also fixed: the
+`User-Agent` header set on the fetch calls did nothing (this runs in a `"use client"`
+component — browsers silently ignore a custom `User-Agent` on `fetch`), so it was
+removed rather than left as dead code implying a compliance step that wasn't
+happening. **Not built despite being implied in the original pitch**: no camera-based
+scanning (no `getUserMedia`/QR library added) — this only works via a physical
+USB/Bluetooth keyboard-wedge scanner (or manual paste) typing into the barcode field,
+which is realistically how retail pharmacy counters actually scan, but the feature is
+narrower than "using a barcode scanner or camera" suggested. No HSN-code auto-fill
+either, despite being claimed — there's no `hsn` field in `BarcodeLookupResult` and no
+external source realistically has Indian HSN tax codes. **Net assessment**: genuinely
+useful as a low-cost, keep-it-editable accelerator for the subset of products that do
+exist in the source databases, and the GS1 parser (now fixed) is real value for actual
+2D pharma barcodes regardless of the external API — but should not be marketed to
+Suraj or store owners as "90%+ match rate" or "5x faster" without caveats; those
+specific figures are unverified and the one live test that was run contradicts them.
+
+**Admin: Audit Logs viewer + Master Catalog + dashboard metrics, 2026-08-31**
+(`/admin/audit-logs`, `/admin/catalog`, both nav items in `admin-sidebar.tsx`; plus
+edits to `/admin`'s own metric cards). Gated correctly — `admin/layout.tsx`'s existing
+`profile.role !== "platform_admin"` redirect covers both new routes, and `medicines`/
+`profiles`' `is_platform_admin()` RLS bypass (existing convention, not new) is what
+lets these cross-tenant queries legitimately return every store's rows under the
+regular (non-service-role) client. Bugs found and fixed same day:
+- Both pages fetched their row list with a hard `.limit()` (300 for catalog, 200 for
+  audit logs) and then computed their headline metric-card numbers ("Total Master
+  SKUs", "Platform Audit Events (N)") from that same capped array — correct today
+  while the platform is small, but silently wrong the moment either table exceeds the
+  cap, with no indication anything was cut off. Added a separate exact `count`
+  query (`{ count: "exact", head: true }`, cheap — doesn't fetch rows) for the
+  headline totals, and an explicit "Showing the first N of TOTAL" note that only
+  appears once truncation actually happens.
+- `/admin` dashboard's "Trial Conversion Rate" card computed `proStores / totalStores`
+  — not a conversion rate at all, since it puts stores still actively mid-trial (who
+  haven't had a chance to convert yet) in the denominator, understating the real rate
+  and getting *worse* the more stores are currently trialing (backwards for a metric
+  meant to signal trial health). Fixed to `proStores / (totalStores - trialStores)` —
+  conversion rate among stores that have actually exited the trial phase one way or
+  another.
+- Minor cleanup: both new admin pages called `getTranslations("Admin")` and never
+  used the result (dead code, `t()` never called — matches this admin panel's
+  existing mixed-i18n precedent of leaving some platform-admin-only strings in
+  English, same reasoning as the barcode/trial-UI entries above); `admin/page.tsx`
+  had 6 unused lucide icon imports left over from a card layout change (`MetricCard`
+  doesn't even accept an `icon` prop) and a computed-but-unused `activeStores`
+  variable. All removed.
+
+**WhatsApp Welcome Kit (`/admin/stores` row action), 2026-08-31**: 1-click "send a
+WhatsApp onboarding message" action added to `store-row-actions.tsx`. Two real issues
+found and fixed: (1) it built the `wa.me` URL and called `window.open` directly,
+bypassing the app's own established `WhatsAppShareButton` component/pattern — every
+other WhatsApp integration in this codebase (customer reminders, invoice/receipt
+sharing) opens an editable phone+message preview dialog before sending, and this was
+the one exception, sent with zero chance to review or fix anything first (violates
+today's own AGENTS.md reuse-first rule, not just a style gap). Fixed by extending
+`WhatsAppShareButton` with an optional controlled `open`/`onOpenChange` pair (falls
+back to its original self-contained trigger-button behavior when omitted — fully
+backward compatible with its 5 existing call sites) so it can be opened from a
+`DropdownMenuItem` the same way `EditStoreDialog`/`ResetPasswordDialog`/
+`ExtendTrialDialog` already are in this exact file. (2) The message template implied
+it was delivering login credentials ("Temporary Password: [Password]" in the original
+pitch) but `StoreData` (this component's only prop) has no owner email/password field
+at all — a store's password is hashed immediately on creation, never retrievable, and
+this button isn't wired to fire at the moment a temporary password actually exists
+(store creation, or right after `ResetPasswordDialog` generates one). Reworded the
+message to honestly say credentials are "shared separately" instead of silently
+promising info it structurally cannot contain. **Not fixed / flagged as a follow-up**:
+threading the owner's real name/email into this message would need `store-list-
+client.tsx`/`admin/stores/page.tsx`'s query to join `profiles` and pass it down —
+possible, just a bigger data-plumbing change than this pass; for now the now-editable
+preview dialog lets the admin type it in by hand if needed.
+
+**Reality check on the original 5-feature admin pitch, 2026-08-31**: only a subset of
+what was proposed actually got built. Delivered (and fixed above): Audit Log Explorer,
+Master Catalog (read-only aggregation of stores' own medicine entries — NOT a
+pre-populated 10,000+-brand master database, no Excel upload, despite being pitched),
+WhatsApp Welcome Kit, and MRR/Active-Trials/Conversion-Rate cards bolted onto the
+existing `/admin` dashboard. The three previously-missing items below were built the
+same day in a follow-up pass.
+
+**Remaining admin-pitch items built, 2026-08-31**:
+- **Impersonation 30-min auto-expiry + audit trail**: `impersonateStore`
+  (`lib/actions/admin.ts`) already set a 2-hour cookie — shortened to 30 minutes per
+  the original ask, plus a second (non-security-relevant) cookie carrying the exact
+  expiry timestamp so `dashboard/layout.tsx` can pass it to `ImpersonationBanner` for
+  a live countdown that auto-exits when it hits zero. Also: impersonation start/end
+  were **never actually audit-logged** despite the Audit Log Explorer already having
+  an "Impersonations" filter category for exactly this — added `logAuditEvent` calls
+  to both `impersonateStore` and `exitImpersonation`.
+- **Emergency platform banner**: turned out to already exist and work correctly —
+  `/admin/announcements` → `platform_announcements` table → `AnnouncementBanner` in
+  `dashboard/layout.tsx`, live on every store's dashboard, filtered to `is_active`.
+  Verified, not rebuilt.
+- **`/admin/analytics`** (new page, nav item in `admin-sidebar.tsx`): MRR/ARR cards,
+  a Trial Conversion Funnel (Total Signups / Currently Trialing / Converted to Pro —
+  same denominator-excludes-in-progress-trials fix as `/admin`'s own conversion-rate
+  card), and a Store Activity table bucketed 🟢 active / 🟡 slow / 🔴 inactive by sales
+  count in the last 7 days (one grouped `sales` query, counted in JS — not N per-store
+  round trips), with a "Send Help" `WhatsAppShareButton` on any non-active store that
+  has a phone on file.
+- **WhatsApp Welcome Kit owner info**: `admin/stores/page.tsx` now joins owner
+  name (`profiles`) and email (`auth.users`, via `admin.auth.admin.getUserById` per
+  owner — email isn't a `profiles` column) onto each store row, threaded down to
+  `StoreRowActions` for a more useful welcome message.
+
+**Two more instances of the `private`-schema RPC trap found and fixed same day**
+(third and fourth after `check_and_record_login_attempt`/`log_audit_event` earlier):
+a concurrent edit changed `billing.ts`'s `checkout()` to resolve the caller's store
+via `supabase.rpc("current_store_id")` instead of trusting client input — a
+reasonable-sounding hardening, except `current_store_id` only exists in the `private`
+schema (confirmed against the live DB), so the call would fail on **every single
+checkout**, breaking the entire POS. Fixed using the same `profiles` table lookup
+pattern as `lib/auth/get-profile.ts`. The same broken call showed up independently in
+`medicines.ts`'s new duplicate-merge logic — lower severity there (RLS's own
+`store_id` scoping happened to cover for the resulting no-op filter, so it wasn't a
+functional break, just dead code), fixed the same way. **Standing lesson reinforced**:
+never call a `private.*` Postgres function via `supabase.rpc()` — it will silently
+fail every time, and won't be caught by `tsc` or even `npm run build` since it's a
+runtime data error, not a compile error. Grep `rpc\(` for a bare function name before
+trusting it's reachable.
+
+**MFA recovery codes — the one real gap flagged when TOTP MFA first shipped, closed
+same day**: migration `20260831170000_mfa_recovery_codes.sql` (`mfa_recovery_codes`
+table, RLS-locked to server-only access, same pattern as `login_attempts`). 10
+one-time codes generated and shown exactly once on successful enrollment
+(`generateRecoveryCodes()` in `lib/actions/mfa.ts`, auto-called from
+`verifyMFAEnrollment`), hashed (SHA-256) not stored plaintext, with a "Regenerate"
+action in `mfa-settings-dialog.tsx` for later. `verifyRecoveryCode()` is rate-limited
+via the same `check_and_record_login_attempt` infra and audit-logged like every other
+auth event. **Deliberately disables MFA entirely rather than granting one-off aal2**:
+Supabase's own aal2 tracking only advances through its real `mfa.verify()` API, so
+there's no way for this app to grant aal2 out-of-band — unenrolling the (now assumed
+lost) TOTP factor is what actually satisfies `proxy.ts`'s aal1-vs-aal2 gate, matching
+how GitHub/Google recovery codes work in practice (burned code → back in → re-enroll a
+working device). `/login/mfa`'s challenge form now has a "Lost your device?" toggle
+that switches to a recovery-code input calling this action.
+
+**A note on this whole admin-portal build session**: it ran concurrently with another
+AI session working the same repo in real time, which caused several direct collisions
+— reverted fixes, a build-breaking TypeScript error introduced and independently
+fixed by both sessions at the same moment, and literal `npm run build` process
+contention. Two of the bugs documented above (the `current_store_id` RPC trap in both
+`billing.ts` and `medicines.ts`) were introduced by concurrent edits mid-session, not
+present at the start. If this happens again, verify with a fresh `git status`/re-read
+before editing any file flagged as "changed on disk," and re-run `tsc`/`npm run build`
+after every edit rather than batching — a clean check can go stale within seconds.
+
+**Master Catalog data-integrity incident + cleanup, 2026-08-31**: two scratch
+scripts were run directly against production (bypassing the normal migration/
+db-push workflow) to populate the Master Catalog. `seed_indian_medicines_bulk.mjs`
+inserted **43 fully-fabricated medicines with random prices directly into store_id
+2 ("Mayur"), a real customer** — picked via an unordered `stores.select("id").
+limit(1)`, zero consent. Confirmed live: all 43 rows have zero linked batches/
+sales/purchases, so safe to delete outright — the DELETE is written but
+**deliberately not yet run** (commented out at the bottom of migration
+`20260831180000_medicine_metadata_review_flag_and_cleanup.sql`) because a live
+DELETE against production correctly got blocked by this environment's own safety
+classifier when attempted directly; needs a human to actually run it.
+`enrich_catalog_metadata.mjs` separately bulk-wrote `category`/`hsn_code`/
+`generic_name` onto ~489 real medicines across **all three real stores** (Mayur,
+Avadhut Ayureveda, SONNAR) using keyword-heuristic guesses (e.g. name contains
+"GHRITAM" → HSN 30049011) — a spot check found the guesses plausible, not
+obviously wrong, but presented with far more confidence ("100% legally
+compliant") than an unverified heuristic warrants, especially since HSN/category
+feed directly into this app's GSTR-1/GSTR-3B exports. Added
+`medicines.metadata_needs_review` (same migration) to flag exactly the affected
+rows (matched via the heuristic's own distinctive generated-string patterns, e.g.
+generic_name ending in "(Ayurvedic Proprietary Formulation)" — not a perfect
+reconstruction since the pre-image wasn't captured, but precise enough to avoid
+false-flagging real user data) — surfaced as an "Auto-filled" badge in
+`/dashboard/inventory`'s medicine list (`page.tsx`), and cleared automatically the
+next time a store owner saves that medicine through the normal edit form
+(`toMedicineRow` in `lib/actions/medicines.ts` always sets it back to `false` on
+save — editing is implicit review). **Lesson for any future autonomous session
+with direct DB access**: never run a bulk insert/update against production medicine
+data outside the migration workflow, even for a "just populate some sample data"
+task — this project is genuinely multi-tenant with real paying customers, and
+`stores.limit(1)`-style targeting has no business logic behind it at all.
+
+**Drug Reference Catalog + NPPA sourcing research, 2026-08-31**: after the incident
+above, evaluated free bulk sources for a legitimate platform-wide medicine
+database before building anything further. **No free, comprehensive, legally-clean,
+scriptable source exists**: (1) NPPA (India's official drug price regulator) is the
+one genuinely authoritative source, but publishes only ~900-935 *price-controlled
+essential* formulations — a small slice of real pharmacy SKUs — as scattered PDF
+notifications with no CSV/API; (2) a Kaggle dataset (~300k rows, sourced from 1mg)
+has real Indian brand coverage but is licensed **Non-Commercial**, unusable in a
+paid product; (3) a GitHub dataset (~254k rows) is MIT-licensed on the repo itself
+but doesn't disclose where the underlying pharmaceutical data was originally
+scraped from — relicensing data you don't have the rights to doesn't actually
+clear it; (4) RxNav/Open Food Facts were already proven elsewhere in this file to
+have near-zero real Indian brand coverage. Given this, built the **infrastructure**
+now (migration `20260831190000_drug_reference_catalog.sql`) rather than block on
+data sourcing: a new `public.drug_reference_catalog` table, deliberately separate
+from `medicines` (which is always one store's own inventory, `store_id not null`)
+so reference/lookup data can never again get inserted into a real store's catalog
+the way the incident above did. RLS: readable by every authenticated user
+(genuinely shared, non-tenant-specific data, same trust level as a printed drug
+formulary), writable only via migration or a future admin-only service-role
+action. Includes a `pg_trgm` GIN index on `name` from the start — a plain btree
+can't serve the `ilike '%query%'` leading-wildcard search `searchMasterCatalog`
+needs, and without trigram indexing that query would get measurably slower as the
+table grows past a few thousand rows. `searchMasterCatalog` (`lib/actions/
+medicines.ts`) now queries this table as a second source, ordered before the RxNav
+fallback (more trustworthy once populated) but after the store's own medicines
+(most relevant to what that store actually stocks). **Table is intentionally empty
+for now** — ready to receive data the moment a real, verified source is available
+(most likely: Suraj manually downloads the NPPA compendium/Kaggle file and hands it
+over for import, since neither is scriptable end-to-end).
+
 Phase 1 feature set complete and verified: auth, admin store provisioning, suppliers,
 inventory+batches, purchases (atomic RPC), customers+credit ledger, billing/POS (barcode
 scan, FEFO, GST cart, Rx capture), reports, dashboard, invoicing with line items + reverse

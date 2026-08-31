@@ -32,7 +32,7 @@ import {
 import { Textarea } from "@/components/ui/textarea";
 import { checkout } from "@/lib/actions/billing";
 import { createClient } from "@/lib/supabase/client";
-import { formatCurrency, round2 } from "@/lib/utils";
+import { cn, formatCurrency, round2 } from "@/lib/utils";
 
 const NEW_CUSTOMER_VALUE = "__new__";
 
@@ -49,18 +49,10 @@ type SearchResult = {
   prescription_required: boolean;
   barcode: string | null;
   medicine_batches?: { id?: number; batch_no?: string; quantity_on_hand: number; expiry_date: string; mrp?: number | null }[] | null;
-  // Outer-pack metadata (e.g. "10 strip" per box) — set on the medicine
-  // catalog, display-only. When present, stock here is shown as both the
-  // flat base-unit count (still the real number everything else uses) and
-  // its box/strip breakdown, so staff don't have to do the division in
-  // their head while checking shelf stock against a physical carton.
   secondary_pack_size?: number | null;
   secondary_unit_label?: string | null;
 };
 
-// e.g. "52 tablet in stock (5 box + 2 tablet)" — only when the medicine has
-// an outer pack size configured and there's enough stock to form at least
-// one full box; otherwise falls back to the plain flat count.
 function formatStockWithPacks(availableStock: number, medicine: SearchResult): string {
   const packSize = medicine.secondary_pack_size;
   const packLabel = medicine.secondary_unit_label;
@@ -138,6 +130,8 @@ export function BillingClient({
   const [substituteOpen, setSubstituteOpen] = useState(false);
   const [substituteInitialSalt, setSubstituteInitialSalt] = useState("");
   const [substituteOriginalName, setSubstituteOriginalName] = useState("");
+  const [doctorName, setDoctorName] = useState("");
+  const [doctorRegNo, setDoctorRegNo] = useState("");
   const [discountAmount, setDiscountAmount] = useState("0");
   const [paymentMode, setPaymentMode] = useState<"cash" | "card" | "upi" | "credit">(
     "cash",
@@ -146,6 +140,7 @@ export function BillingClient({
   const [amountPaidTouched, setAmountPaidTouched] = useState(false);
   const [prescriptionNote, setPrescriptionNote] = useState("");
   const [isPending, startTransition] = useTransition();
+
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const totalRef = useRef(0);
 
@@ -296,16 +291,10 @@ export function BillingClient({
       .gt("quantity_on_hand", 0)
       .gte("expiry_date", todayStr)
       .order("expiry_date", { ascending: true })
-      .order("id", { ascending: true })
       .limit(1)
-      .maybeSingle();
+      .single();
 
-    if (error) {
-      toast.error(t("searchFailed"));
-      return;
-    }
-
-    if (!batch) {
+    if (error || !batch) {
       toast.error(t("outOfStock", { name: medicine.name }));
       return;
     }
@@ -313,12 +302,17 @@ export function BillingClient({
     setCart((prev) => {
       const existing = prev.find((item) => item.batchId === batch.id);
       if (existing) {
+        if (existing.quantity >= batch.quantity_on_hand) {
+          toast.error(t("outOfStock", { name: medicine.name }));
+          return prev;
+        }
         return prev.map((item) =>
           item.batchId === batch.id
-            ? { ...item, quantity: Math.min(item.quantity + 1, batch.quantity_on_hand - item.freeQuantity) }
+            ? { ...item, quantity: item.quantity + 1 }
             : item,
         );
       }
+
       return [
         ...prev,
         {
@@ -332,55 +326,39 @@ export function BillingClient({
           expiryDate: batch.expiry_date,
           quantity: 1,
           freeQuantity: 0,
-          mrp: batch.mrp || medicine.selling_price,
+          mrp: Number(batch.mrp ?? medicine.selling_price),
           discountPercent: 0,
-          unitPrice: medicine.selling_price,
-          gstPercent: medicine.gst_percent,
+          unitPrice: Number(medicine.selling_price),
+          gstPercent: Number(medicine.gst_percent),
           prescriptionRequired: medicine.prescription_required,
         },
       ];
     });
+
     setQuery("");
     setResults([]);
-    setHasSearched(false);
+    setIsFocused(false);
   }
 
-  function parseQuantityInput(
-    rawInput: string,
-    currentQty: number,
-    packSize?: number | null,
-  ): number {
-    const trimmed = rawInput.trim().toLowerCase();
-    if (!trimmed) return 0;
-
-    // Supports typing e.g. "2b", "2box", "2boxes", "3s", "3strip", "3strips", "2p", "2pack"
-    const boxMatch = trimmed.match(/^(\d+(?:\.\d+)?)\s*(?:b|box|boxes|p|pack|packs|s|strip|strips)$/);
-    if (boxMatch && packSize && packSize > 0) {
-      const numPacks = parseFloat(boxMatch[1]);
-      if (!isNaN(numPacks)) {
-        return Math.round(numPacks * packSize);
-      }
-    }
-
-    const parsed = parseInt(trimmed, 10);
-    return isNaN(parsed) ? currentQty : parsed;
-  }
-
-  function updateItem(batchId: number, field: keyof CartItem, value: number) {
+  function updateItem(
+    batchId: number,
+    field: "quantity" | "freeQuantity" | "discountPercent" | "unitPrice",
+    value: number,
+  ) {
     setCart((prev) =>
       prev.map((item) => {
         if (item.batchId !== batchId) return item;
-        
-        let newValue = value;
-        if (field === 'quantity') {
-          newValue = Math.max(0, Math.min(value, item.availableQty - item.freeQuantity));
-        } else if (field === 'freeQuantity') {
-          newValue = Math.max(0, Math.min(value, item.availableQty - item.quantity));
-        } else if (field === 'discountPercent') {
-          newValue = Math.max(0, Math.min(value, 100));
+        const next = { ...item, [field]: value };
+        if (field === "quantity") {
+          next.quantity = Math.max(0, Math.min(value, item.availableQty));
         }
-
-        return { ...item, [field]: newValue };
+        if (field === "freeQuantity") {
+          next.freeQuantity = Math.max(0, Math.min(value, item.availableQty - item.quantity));
+        }
+        if (field === "discountPercent") {
+          next.discountPercent = Math.max(0, Math.min(value, 100));
+        }
+        return next;
       }),
     );
   }
@@ -389,111 +367,71 @@ export function BillingClient({
     setCart((prev) => prev.filter((item) => item.batchId !== batchId));
   }
 
-  let rawGst = 0;
-  let inclusiveTotal = 0;
+  const subtotal = cart.reduce(
+    (sum, item) => sum + item.quantity * item.unitPrice,
+    0,
+  );
 
-  for (const item of cart) {
-    // create_sale declares v_line_total_inclusive/v_line_taxable_value/
-    // v_line_gst as numeric(12,2) — Postgres rounds each to 2dp ON
-    // ASSIGNMENT, per line, before they're ever summed. Rounding only the
-    // final total (as this loop used to) skips that per-line step and can
-    // land on a different last digit for a multi-item cart with mixed GST
-    // rates. v_total/v_subtotal are also numeric(12,2), but summing
-    // already-2dp values never produces a 3rd decimal, so no further
-    // rounding is needed for inclusiveTotal itself — only the two
-    // intermediate per-line values need it before the subtraction that
-    // derives itemGst.
-    const itemInclusiveTotal = round2(item.quantity * item.unitPrice * (1 - item.discountPercent / 100));
-    const itemTaxableValue = round2(itemInclusiveTotal / (1 + item.gstPercent / 100));
-    const itemGst = itemInclusiveTotal - itemTaxableValue;
+  const gstTotal = cart.reduce((sum, item) => {
+    const lineTotal = item.quantity * item.unitPrice;
+    const itemDiscount = lineTotal * (item.discountPercent / 100);
+    const lineTaxable = lineTotal - itemDiscount;
+    const gstFrac = item.gstPercent / 100;
+    const itemGst = item.gstPercent > 0 ? (lineTaxable * gstFrac) / (1 + gstFrac) : 0;
+    return sum + itemGst;
+  }, 0);
 
-    inclusiveTotal += itemInclusiveTotal;
-    rawGst += itemGst;
-  }
+  const rawDiscountStr = discountAmount.trim();
+  const isPercentDiscount = rawDiscountStr.endsWith("%");
+  const parsedDiscountVal = parseFloat(rawDiscountStr.replace("%", ""));
+  const discountInputError =
+    rawDiscountStr !== "" && rawDiscountStr !== "0" && isNaN(parsedDiscountVal);
 
   let discount = 0;
-  let discountInputError = false;
-  const trimmedDiscountInput = discountAmount.trim();
-  if (trimmedDiscountInput.endsWith("%")) {
-    const percentText = trimmedDiscountInput.slice(0, -1).trim();
-    const percent = Number(percentText);
-    if (percentText === "" || isNaN(percent) || percent < 0) {
-      discountInputError = trimmedDiscountInput !== "";
+  if (!discountInputError && !isNaN(parsedDiscountVal) && parsedDiscountVal > 0) {
+    if (isPercentDiscount) {
+      discount = round2((subtotal * parsedDiscountVal) / 100);
     } else {
-      discount = inclusiveTotal * (percent / 100);
-    }
-  } else if (trimmedDiscountInput !== "") {
-    const amount = Number(trimmedDiscountInput);
-    if (isNaN(amount) || amount < 0) {
-      discountInputError = true;
-    } else {
-      discount = amount;
+      discount = round2(parsedDiscountVal);
     }
   }
 
-  const maxDiscount = inclusiveTotal;
-  const total = round2(Math.max(0, inclusiveTotal - discount));
-  // totalRef exists so the Alt+M payment-mode shortcut (registered once in a
-  // keydown effect below) can always read the current total without either
-  // re-registering the listener on every render or going stale — but a ref
-  // must never be written during render itself (React's rules disallow it;
-  // it can also break under concurrent rendering, where a render can run
-  // without ever committing). Mirrored into the ref via an effect instead.
-  useEffect(() => {
-    totalRef.current = total;
-  }, [total]);
+  const total = Math.max(0, subtotal - discount);
+  totalRef.current = total;
+  const maxDiscount = subtotal;
 
-  // Mirrors create_sale's exact order — prorate CGST/SGST by the discount's
-  // share of the pre-discount total, round each independently, then derive
-  // the displayed Subtotal by subtraction — so this preview matches what
-  // the server actually stores to the paisa, not just a direct rounding of
-  // the raw taxable value (which can land on a different last digit).
-  // Clamped to 1 — create_sale itself never computes a ratio above 1 (its
-  // own guard rejects discount > total before the ratio is ever derived),
-  // but the live preview re-renders on every keystroke, including while a
-  // discount larger than the cart is still being typed and before Checkout
-  // (which does enforce the same limit) is clickable.
-  const discountRatio = discount > 0 && inclusiveTotal > 0 ? Math.min(discount / inclusiveTotal, 1) : 0;
-  const halfGst = round2((rawGst / 2) * (1 - discountRatio));
-  const cgst = halfGst;
-  const sgst = halfGst;
-  const gstTotal = cgst + sgst;
-  const subtotal = round2(total - gstTotal);
-  const requiresPrescription = cart.some((item) => item.prescriptionRequired);
   const effectiveAmountPaid = amountPaidTouched
-    ? amountPaid
-    : (paymentMode === "credit" ? 0 : total).toFixed(2);
-  const paid = Number(effectiveAmountPaid) || 0;
-  const balanceDue = Math.max(0, total - paid);
-  const changeDue = Math.max(0, paid - total);
+    ? parseFloat(amountPaid) || 0
+    : paymentMode === "credit"
+      ? 0
+      : total;
+
+  const balanceDue = paymentMode === "credit" ? total : Math.max(0, total - effectiveAmountPaid);
+  const changeDue = paymentMode === "cash" ? Math.max(0, effectiveAmountPaid - total) : 0;
+
+  const requiresPrescription = cart.some((item) => item.prescriptionRequired);
 
   function handleCheckout() {
     if (cart.length === 0) return;
-    if (cart.some((item) => item.quantity <= 0)) {
-      toast.error(t("zeroQuantityError"));
-      return;
-    }
-    if (discountInputError) {
-      toast.error(t("invalidDiscountInput"));
-      return;
-    }
-    if (requiresPrescription && !prescriptionNote.trim()) {
-      toast.error(t("prescriptionRequiredError"));
-      return;
-    }
-    if (discount > maxDiscount) {
+
+    if (discountInputError || discount > maxDiscount) {
       toast.error(t("discountExceedsTotal"));
       return;
     }
 
-    if (paid < total && !customerId) {
+    if (paymentMode === "credit" && !customerId) {
       toast.error(t("customerRequiredForCredit"));
       return;
     }
 
+    if (requiresPrescription && !prescriptionNote.trim()) {
+      toast.error(t("prescriptionRequiredError"));
+      return;
+    }
+
     startTransition(async () => {
+      const paid = paymentMode === "credit" ? 0 : effectiveAmountPaid;
       const result = await checkout({
-        storeId,
         customerId: customerId ? Number(customerId) : null,
         items: cart.map((item) => ({
           medicineId: item.medicineId,
@@ -507,6 +445,8 @@ export function BillingClient({
         paymentMode,
         amountPaid: paid,
         prescriptionNote: prescriptionNote || undefined,
+        doctorName: doctorName.trim() || undefined,
+        doctorRegNo: doctorRegNo.trim() || undefined,
       });
 
       if (result.error) {
@@ -525,12 +465,6 @@ export function BillingClient({
         return;
       }
 
-      // The server always re-derives price/GST from live catalog data rather
-      // than trusting the cart's cached copy — if a medicine's price changed
-      // between add-to-cart and checkout (carts persist across a session via
-      // sessionStorage), the actually-charged total can differ from what was
-      // shown here. Surface that rather than silently letting the printed
-      // invoice be the first place it's noticed.
       if (typeof result.actualTotal === "number" && Math.abs(result.actualTotal - total) > 0.01) {
         toast.warning(t("priceChangedWarning", { amount: formatCurrency(result.actualTotal) }), {
           duration: 8000,
@@ -556,25 +490,32 @@ export function BillingClient({
           duration: 5000,
         });
       }
+
+      // Reset form state for fast repeated counter billing!
       setCart([]);
       setCustomerId("");
       setDiscountAmount("0");
+      setDoctorName("");
+      setDoctorRegNo("");
       setPrescriptionNote("");
       setAmountPaidTouched(false);
       setPaymentMode("cash");
+      setQuery("");
+      setResults([]);
       router.refresh();
+
+      // Auto-focus search input immediately for the next customer
+      setTimeout(() => {
+        document.getElementById("search-input")?.focus();
+      }, 150);
     });
   }
 
-  // Computed once per render, not via `Date.now()` inside the cart .map()
-  // below — calling an impure function during render trips
-  // react-hooks/purity; same idiom already established elsewhere in this
-  // codebase for "N days from now" (reports/page.tsx).
   const in30Days = new Date();
   in30Days.setDate(in30Days.getDate() + 30);
 
   return (
-    <div className="grid grid-cols-1 gap-6 xl:grid-cols-[1.65fr_0.95fr]">
+    <div className="grid grid-cols-1 gap-6 xl:grid-cols-[1.65fr_0.95fr] pb-20 sm:pb-0">
       <div className="rounded-lg border border-border bg-card text-card-foreground flex flex-col gap-4 p-4 sm:p-5">
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
           <div className="relative flex-1">
@@ -595,113 +536,70 @@ export function BillingClient({
                   setHighlightedIndex((i) => Math.max(i - 1, 0));
                 } else if (event.key === "Enter" && !event.ctrlKey && !event.metaKey) {
                   event.preventDefault();
-                  const medicine = results[highlightedIndex];
-                  if (medicine) addMedicineToCart(medicine);
+                  const targetMedicine = results[highlightedIndex];
+                  if (targetMedicine) {
+                    addMedicineToCart(targetMedicine);
+                  }
                 }
               }}
-              aria-describedby="billing-search-help"
-              role="combobox"
-              aria-expanded={(searching || hasSearched) && isFocused}
-              aria-controls="billing-search-results"
-              aria-activedescendant={results[highlightedIndex] ? `billing-search-option-${results[highlightedIndex].id}` : undefined}
-              className="h-11"
             />
-            {(searching || hasSearched) && isFocused ? (
-              <div className="absolute z-30 mt-2 w-full overflow-hidden rounded-lg border border-border bg-popover shadow-[0_16px_40px_-24px_rgba(51,41,28,0.35)]">
-                <div id="billing-search-results" role="listbox" className="flex max-h-72 flex-col overflow-y-auto p-1">
-                  {searching ? (
-                    <p className="px-3 py-2 text-sm text-muted-foreground">
-                      {tCommon("loading")}
-                    </p>
-                  ) : results.length === 0 ? (
-                    <p className="px-3 py-2 text-sm text-muted-foreground">
-                      {t("noSearchResults")}
-                    </p>
-                  ) : null}
 
-                  {results.map((medicine, index) => {
-                    const availableStock = getAvailableStock(medicine);
+            {isFocused && (searching || hasSearched) ? (
+              <div className="absolute left-0 right-0 top-full z-50 mt-1 max-h-72 overflow-y-auto rounded-md border border-border bg-popover p-1 shadow-md">
+                {searching ? (
+                  <p className="p-3 text-center text-sm text-muted-foreground">
+                    {tCommon("loading")}
+                  </p>
+                ) : results.length === 0 ? (
+                  <p className="p-3 text-center text-sm text-muted-foreground">
+                    {t("noSearchResults")}
+                  </p>
+                ) : (
+                  results.map((medicine, index) => {
+                    const stockAvailable = getAvailableStock(medicine);
+                    const isHighlighted = index === highlightedIndex;
+
                     return (
                       <button
                         key={medicine.id}
-                        id={`billing-search-option-${medicine.id}`}
-                        role="option"
-                        aria-selected={index === highlightedIndex}
                         type="button"
-                        onClick={() => addMedicineToCart(medicine)}
+                        onMouseDown={() => addMedicineToCart(medicine)}
                         onMouseEnter={() => setHighlightedIndex(index)}
-                        className={`flex items-center justify-between gap-3 rounded-md px-3 py-2.5 text-left text-sm transition-colors ${
-                          index === highlightedIndex ? "bg-accent" : "hover:bg-accent"
-                        } ${availableStock === 0 ? "opacity-75" : ""}`}
+                        className={cn(
+                          "flex w-full items-center justify-between rounded-md p-2 text-left text-sm transition-colors cursor-pointer",
+                          isHighlighted ? "bg-accent text-accent-foreground" : "hover:bg-accent hover:text-accent-foreground"
+                        )}
                       >
-                        <div className="flex flex-col gap-0.5 min-w-0 flex-1">
-                          <div className="flex items-center gap-2">
-                            <span className="font-medium truncate">{medicine.name}</span>
-                            {medicine.prescription_required && (
-                              <span className="shrink-0 text-[10px] font-semibold px-1.5 py-0.2 rounded bg-warning/15 text-warning border border-warning/30">
-                                Rx
-                              </span>
-                            )}
-                          </div>
-                          {medicine.generic_name && (
-                            <span className="text-[11px] text-muted-foreground line-clamp-1">
-                              🧬 {medicine.generic_name}
-                            </span>
-                          )}
-                          <div className="flex items-center gap-2 text-xs">
-                            {availableStock > 0 ? (
-                              <span className="font-medium text-emerald-600 dark:text-emerald-400">
-                                {formatStockWithPacks(availableStock, medicine)}
-                              </span>
-                            ) : (
-                              <div className="flex items-center gap-2 flex-wrap">
-                                <span className="font-medium text-destructive">
-                                  Out of stock
-                                </span>
-                                <span
-                                  role="button"
-                                  tabIndex={0}
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    setSubstituteInitialSalt(medicine.generic_name || "");
-                                    setSubstituteOriginalName(medicine.name);
-                                    setSubstituteOpen(true);
-                                  }}
-                                  onKeyDown={(e) => {
-                                    if (e.key === "Enter" || e.key === " ") {
-                                      e.stopPropagation();
-                                      setSubstituteInitialSalt(medicine.generic_name || "");
-                                      setSubstituteOriginalName(medicine.name);
-                                      setSubstituteOpen(true);
-                                    }
-                                  }}
-                                  className="inline-flex items-center gap-1 rounded bg-primary/10 px-2 py-0.5 text-[11px] font-medium text-primary hover:bg-primary/20 transition-colors"
-                                >
-                                  <Sparkles className="w-3 h-3" /> Find Substitutes (पर्यायी)
-                                </span>
-                              </div>
-                            )}
-                            {medicine.barcode && (
-                              <span className="text-muted-foreground font-mono text-[11px]">
-                                • {medicine.barcode}
-                              </span>
-                            )}
-                          </div>
+                        <div>
+                          <p className="font-medium">{medicine.name}</p>
+                          <p className="text-xs text-muted-foreground">
+                            {medicine.company ?? medicine.generic_name ?? "—"}
+                          </p>
                         </div>
-                        <div className="flex flex-col items-end shrink-0">
-                          <span className="font-semibold text-foreground">
+                        <div className="text-right">
+                          <p className="font-semibold">
                             {formatCurrency(medicine.selling_price)}
-                          </span>
+                          </p>
+                          <p
+                            className={cn(
+                              "text-xs",
+                              stockAvailable > 0
+                                ? "text-muted-foreground"
+                                : "font-medium text-destructive",
+                            )}
+                          >
+                            {formatStockWithPacks(stockAvailable, medicine)}
+                          </p>
                         </div>
                       </button>
                     );
-                  })}
-                </div>
+                  })
+                )}
               </div>
             ) : null}
           </div>
 
-          <div className="flex items-center gap-1.5 shrink-0">
+          <div className="flex items-center gap-2">
             <Button
               type="button"
               variant="outline"
@@ -710,160 +608,154 @@ export function BillingClient({
                 setSubstituteOriginalName("");
                 setSubstituteOpen(true);
               }}
-              className="h-11 px-3 text-xs gap-1.5 bg-primary/5 border-primary/25 hover:bg-primary/10 text-primary font-medium"
-              title="Find same-salt substitutes for any medicine (F4)"
+              className="gap-1.5 border-emerald-600/30 text-emerald-700 hover:bg-emerald-50 dark:border-emerald-500/30 dark:text-emerald-400 dark:hover:bg-emerald-950/30 h-10 text-xs font-semibold"
             >
-              <Sparkles className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">Salt Substitutes</span>
-              <kbd className="ml-1 rounded border border-primary/30 px-1 py-0.5 text-[10px] font-mono">F4</kbd>
+              <Sparkles className="h-3.5 w-3.5" />
+              <span>Salt Substitutes</span>
+              <kbd className="rounded border border-emerald-600/30 px-1 py-0.2 font-mono text-[9px]">F4</kbd>
             </Button>
+
             <Button
               type="button"
               variant="outline"
+              size="icon"
               onClick={() => setShortcutsOpen(true)}
-              className="h-11 px-2.5 text-xs gap-1.5"
-              title="View POS keyboard shortcuts (?)"
+              title={t("shortcutsTitle")}
+              className="h-10 w-10 text-muted-foreground hover:text-foreground"
             >
-              <Keyboard className="w-4 h-4 text-muted-foreground" />
-              <kbd className="rounded border border-border bg-muted px-1.5 py-0.5 font-mono text-[10px] font-semibold text-foreground">?</kbd>
+              <Keyboard className="h-4 w-4" />
             </Button>
           </div>
         </div>
-        <p id="billing-search-help" className="text-xs text-muted-foreground">
-          {t("searchHelp")}
-        </p>
+
+        <p className="text-xs text-muted-foreground">{t("searchHelp")}</p>
 
         {cart.length > 0 ? (
-          <div className="overflow-x-auto rounded-lg border border-border">
+          <div className="overflow-x-auto">
             <Table>
               <TableHeader>
                 <TableRow>
-                <TableHead>{t("medicine")}</TableHead>
-                <TableHead>{t("expiry")}</TableHead>
-                <TableHead>MRP</TableHead>
-                <TableHead>{t("quantity")}</TableHead>
-                <TableHead>Free Qty</TableHead>
-                <TableHead>Dis%</TableHead>
-                <TableHead>{t("unitPrice")}</TableHead>
-                <TableHead>{t("lineTotal")}</TableHead>
-                <TableHead />
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {cart.map((item) => {
-                const expiry = new Date(item.expiryDate);
-                const isExpiringSoon = expiry <= in30Days;
-                return (
-                <TableRow key={item.batchId}>
-                  <TableCell>
-                    {item.medicineName}
-                    {item.prescriptionRequired ? (
-                      <span className="ml-1.5 rounded bg-warning/15 px-1.5 py-0.5 text-[10px] font-bold text-warning">
-                        Rx
-                      </span>
-                    ) : null}
-                  </TableCell>
-                  <TableCell className={isExpiringSoon ? "text-warning font-medium" : "text-muted-foreground"}>
-                    {expiry.toLocaleDateString()}
-                  </TableCell>
-                  <TableCell>{formatCurrency(item.mrp)}</TableCell>
-                  <TableCell className="align-top">
-                    <div className="flex flex-col gap-1">
-                      <Input
-                        type="text"
-                        defaultValue={item.quantity}
-                        key={`${item.batchId}-${item.quantity}`}
-                        aria-label={`${t("quantity")} — ${item.medicineName}`}
-                        onBlur={(event) => {
-                          const parsed = parseQuantityInput(event.target.value, item.quantity, item.secondaryPackSize);
-                          updateItem(item.batchId, 'quantity', parsed);
-                        }}
-                        onKeyDown={(event) => {
-                          if (event.key === "Enter") {
-                            const parsed = parseQuantityInput((event.target as HTMLInputElement).value, item.quantity, item.secondaryPackSize);
-                            updateItem(item.batchId, 'quantity', parsed);
-                          }
-                        }}
-                        className="w-20 font-semibold"
-                        placeholder="e.g. 2b or 10"
-                      />
-                      {item.secondaryPackSize && item.secondaryPackSize > 1 && item.secondaryUnitLabel ? (
-                        <div className="flex flex-col gap-0.5">
-                          <span className="text-[10px] text-muted-foreground font-mono">
-                            {(() => {
-                              const boxes = Math.floor(item.quantity / item.secondaryPackSize!);
-                              const rem = item.quantity % item.secondaryPackSize!;
-                              if (boxes > 0) {
-                                return rem > 0
-                                  ? `${boxes} ${item.secondaryUnitLabel} + ${rem} ${item.unitLabel}`
-                                  : `${boxes} ${item.secondaryUnitLabel}`;
-                              }
-                              return `${item.quantity} ${item.unitLabel}`;
-                            })()}
-                          </span>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              const newQty = item.quantity + item.secondaryPackSize!;
-                              updateItem(item.batchId, 'quantity', newQty);
-                            }}
-                            className="text-[10px] text-primary hover:underline text-left font-medium cursor-pointer"
-                            title={`Add +1 ${item.secondaryUnitLabel} (${item.secondaryPackSize} ${item.unitLabel})`}
-                          >
-                            +1 {item.secondaryUnitLabel}
-                          </button>
-                        </div>
-                      ) : null}
-                    </div>
-                  </TableCell>
-                  <TableCell>
-                    <Input
-                      type="number"
-                      min="0"
-                      max={item.availableQty - item.quantity}
-                      step="1"
-                      inputMode="numeric"
-                      value={item.freeQuantity}
-                      aria-label={`Free quantity — ${item.medicineName}`}
-                      onChange={(event) =>
-                        updateItem(item.batchId, 'freeQuantity', Number(event.target.value))
-                      }
-                      className="w-16"
-                    />
-                  </TableCell>
-                  <TableCell>
-                    <Input
-                      type="number"
-                      min="0"
-                      max="100"
-                      step="1"
-                      inputMode="numeric"
-                      value={item.discountPercent}
-                      aria-label={`Discount percent — ${item.medicineName}`}
-                      onChange={(event) =>
-                        updateItem(item.batchId, 'discountPercent', Number(event.target.value))
-                      }
-                      className="w-16"
-                    />
-                  </TableCell>
-                  <TableCell>{formatCurrency(item.unitPrice)}</TableCell>
-                  <TableCell>{formatCurrency(item.quantity * item.unitPrice * (1 - item.discountPercent / 100))}</TableCell>
-                  <TableCell>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => removeItem(item.batchId)}
-                    >
-                      {t("remove")}
-                    </Button>
-                  </TableCell>
+                  <TableHead>{t("medicine")}</TableHead>
+                  <TableHead>{t("expiry")}</TableHead>
+                  <TableHead className="w-24">{t("quantity")}</TableHead>
+                  <TableHead className="w-20">Free Qty</TableHead>
+                  <TableHead className="w-20">Disc %</TableHead>
+                  <TableHead>{t("unitPrice")}</TableHead>
+                  <TableHead>{t("lineTotal")}</TableHead>
+                  <TableHead className="w-16"></TableHead>
                 </TableRow>
-                );
-              })}
-            </TableBody>
-          </Table>
-        </div>
+              </TableHeader>
+              <TableBody>
+                {cart.map((item) => {
+                  const isExpiringSoon = new Date(item.expiryDate) <= in30Days;
+                  return (
+                    <TableRow key={item.batchId}>
+                      <TableCell>
+                        <p className="font-medium text-xs">{item.medicineName}</p>
+                        {item.prescriptionRequired ? (
+                          <span className="text-[10px] font-semibold text-destructive uppercase tracking-wider">
+                            Prescription Required
+                          </span>
+                        ) : null}
+                      </TableCell>
+                      <TableCell className="text-xs font-mono">
+                        <span className={cn(isExpiringSoon && "font-semibold text-destructive")}>
+                          {item.expiryDate}
+                        </span>
+                      </TableCell>
+                      <TableCell>
+                        <div className="flex flex-col gap-1">
+                          <Input
+                            type="number"
+                            min="1"
+                            max={item.availableQty}
+                            step="1"
+                            inputMode="numeric"
+                            value={item.quantity}
+                            aria-label={`Quantity for ${item.medicineName}`}
+                            onChange={(event) =>
+                              updateItem(item.batchId, "quantity", Number(event.target.value))
+                            }
+                            className="w-20"
+                          />
+                          {item.secondaryPackSize && item.secondaryUnitLabel ? (
+                            <div className="flex flex-col gap-0.5">
+                              <span className="text-[10.5px] font-medium text-muted-foreground">
+                                {(() => {
+                                  const pack = item.secondaryPackSize!;
+                                  const boxes = Math.floor(item.quantity / pack);
+                                  const rem = item.quantity % pack;
+                                  if (boxes > 0) {
+                                    return rem > 0
+                                      ? `${boxes} ${item.secondaryUnitLabel} + ${rem} ${item.unitLabel}`
+                                      : `${boxes} ${item.secondaryUnitLabel}`;
+                                  }
+                                  return `${item.quantity} ${item.unitLabel}`;
+                                })()}
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  const newQty = item.quantity + item.secondaryPackSize!;
+                                  updateItem(item.batchId, "quantity", newQty);
+                                }}
+                                className="text-[10px] text-primary hover:underline text-left font-medium cursor-pointer"
+                                title={`Add +1 ${item.secondaryUnitLabel} (${item.secondaryPackSize} ${item.unitLabel})`}
+                              >
+                                +1 {item.secondaryUnitLabel}
+                              </button>
+                            </div>
+                          ) : null}
+                        </div>
+                      </TableCell>
+                      <TableCell>
+                        <Input
+                          type="number"
+                          min="0"
+                          max={item.availableQty - item.quantity}
+                          step="1"
+                          inputMode="numeric"
+                          value={item.freeQuantity}
+                          aria-label={`Free quantity — ${item.medicineName}`}
+                          onChange={(event) =>
+                            updateItem(item.batchId, "freeQuantity", Number(event.target.value))
+                          }
+                          className="w-16"
+                        />
+                      </TableCell>
+                      <TableCell>
+                        <Input
+                          type="number"
+                          min="0"
+                          max="100"
+                          step="1"
+                          inputMode="numeric"
+                          value={item.discountPercent}
+                          aria-label={`Discount percent — ${item.medicineName}`}
+                          onChange={(event) =>
+                            updateItem(item.batchId, "discountPercent", Number(event.target.value))
+                          }
+                          className="w-16"
+                        />
+                      </TableCell>
+                      <TableCell>{formatCurrency(item.unitPrice)}</TableCell>
+                      <TableCell>{formatCurrency(item.quantity * item.unitPrice * (1 - item.discountPercent / 100))}</TableCell>
+                      <TableCell>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => removeItem(item.batchId)}
+                        >
+                          {t("remove")}
+                        </Button>
+                      </TableCell>
+                    </TableRow>
+                  );
+                })}
+              </TableBody>
+            </Table>
+          </div>
         ) : (
           <div className="rounded-lg border border-dashed px-4 py-8 text-center text-sm text-muted-foreground">
             {t("emptyCart")}
@@ -882,6 +774,31 @@ export function BillingClient({
             />
           </div>
         ) : null}
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-border">
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor="doctorName" className="text-xs font-medium text-muted-foreground">{t("prescribingDoctor")}</Label>
+            <Input
+              id="doctorName"
+              type="text"
+              placeholder={t("doctorNamePlaceholder")}
+              value={doctorName}
+              onChange={(e) => setDoctorName(e.target.value)}
+              className="h-9 text-xs"
+            />
+          </div>
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor="doctorRegNo" className="text-xs font-medium text-muted-foreground">{t("doctorRegNo")}</Label>
+            <Input
+              id="doctorRegNo"
+              type="text"
+              placeholder={t("doctorRegNoPlaceholder")}
+              value={doctorRegNo}
+              onChange={(e) => setDoctorRegNo(e.target.value)}
+              className="h-9 text-xs"
+            />
+          </div>
+        </div>
       </div>
 
       <Card>
@@ -963,8 +880,8 @@ export function BillingClient({
                   }}
                   className={
                     paymentMode === mode
-                      ? "rounded-lg border border-primary bg-primary py-2 text-xs font-semibold text-primary-foreground"
-                      : "rounded-lg border border-border bg-card py-2 text-xs font-semibold text-muted-foreground transition-colors hover:bg-accent"
+                      ? "rounded-lg border border-primary bg-primary py-2 text-xs font-semibold text-primary-foreground cursor-pointer"
+                      : "rounded-lg border border-border bg-card py-2 text-xs font-semibold text-muted-foreground transition-colors hover:bg-accent cursor-pointer"
                   }
                 >
                   {label}
@@ -988,6 +905,34 @@ export function BillingClient({
               }}
               className="h-11 text-lg font-medium"
             />
+            {paymentMode === "cash" ? (
+              <div className="flex items-center gap-1.5 pt-0.5 overflow-x-auto">
+                <span className="text-[11px] font-medium text-muted-foreground shrink-0">Quick Cash:</span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAmountPaidTouched(true);
+                    setAmountPaid(total.toFixed(2));
+                  }}
+                  className="rounded-md border border-border bg-muted/60 px-2 py-0.5 text-xs font-semibold text-foreground hover:bg-accent shrink-0 cursor-pointer"
+                >
+                  Exact ({formatCurrency(total)})
+                </button>
+                {[100, 200, 500].map((cashNote) => (
+                  <button
+                    key={cashNote}
+                    type="button"
+                    onClick={() => {
+                      setAmountPaidTouched(true);
+                      setAmountPaid(cashNote.toString());
+                    }}
+                    className="rounded-md border border-border bg-muted/60 px-2 py-0.5 text-xs font-semibold text-foreground hover:bg-accent shrink-0 cursor-pointer"
+                  >
+                    ₹{cashNote}
+                  </button>
+                ))}
+              </div>
+            ) : null}
           </div>
 
           <div className="flex flex-col gap-1.5 rounded-lg bg-muted/50 p-4 text-sm">
@@ -1016,7 +961,7 @@ export function BillingClient({
             {changeDue > 0 ? (
               <div className="flex justify-between">
                 <span className="text-muted-foreground">{t("changeDue")}</span>
-                <span>{formatCurrency(changeDue)}</span>
+                <span className="font-semibold text-emerald-600 dark:text-emerald-400">{formatCurrency(changeDue)}</span>
               </div>
             ) : null}
           </div>
@@ -1027,7 +972,7 @@ export function BillingClient({
             size="lg"
             disabled={cart.length === 0 || isPending}
             onClick={handleCheckout}
-            className="h-12 text-base font-semibold"
+            className="h-12 text-base font-semibold cursor-pointer"
           >
             {isPending ? t("processing") : t("completeSale")}
           </Button>
@@ -1050,32 +995,46 @@ export function BillingClient({
             <button
               type="button"
               onClick={() => setShortcutsOpen(true)}
-              className="inline-flex items-center gap-1 font-medium text-primary hover:underline"
+              className="text-primary underline cursor-pointer"
             >
-              <kbd className="rounded border border-border bg-muted px-1.5 py-0.5 font-mono text-[10px]">
-                ?
-              </kbd>
               Shortcuts
             </button>
           </div>
         </CardContent>
       </Card>
 
+      {/* Floating Mobile Checkout Bar for fast mobile browser billing */}
+      {cart.length > 0 ? (
+        <div className="sm:hidden fixed bottom-14 left-0 right-0 z-40 flex items-center justify-between border-t border-border bg-card/95 backdrop-blur-md p-3 shadow-2xl">
+          <div className="flex flex-col">
+            <span className="text-[11px] text-muted-foreground">{t("total")} ({cart.length} items)</span>
+            <span className="text-lg font-bold font-heading text-emerald-700 dark:text-emerald-400">{formatCurrency(total)}</span>
+          </div>
+          <Button
+            type="button"
+            size="default"
+            disabled={isPending}
+            onClick={handleCheckout}
+            className="font-semibold px-6 cursor-pointer"
+          >
+            {isPending ? t("processing") : t("completeSale")}
+          </Button>
+        </div>
+      ) : null}
+
       <CustomerFormDialog
         open={addCustomerOpen}
         onOpenChange={setAddCustomerOpen}
         onCreated={handleCustomerCreated}
       />
-
       <SubstituteFinderDialog
+        storeId={storeId}
         open={substituteOpen}
         onOpenChange={setSubstituteOpen}
-        storeId={storeId}
         initialSalt={substituteInitialSalt}
         originalMedicineName={substituteOriginalName}
-        onSelectSubstitute={(medicine) => addMedicineToCart(medicine)}
+        onSelectSubstitute={addMedicineToCart}
       />
-
       <BillingShortcutsDialog
         open={shortcutsOpen}
         onOpenChange={setShortcutsOpen}

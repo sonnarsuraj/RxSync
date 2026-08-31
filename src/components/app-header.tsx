@@ -1,5 +1,6 @@
 import { UserNav } from "@/components/user-nav";
 import { HeaderTitle } from "@/components/header-title";
+import { HeaderTrialBadge } from "@/components/header-trial-badge";
 import { getCurrentProfile } from "@/lib/auth/get-profile";
 import { createClient } from "@/lib/supabase/server";
 import { getSubscriptionDisplay, type SubscriptionDisplay } from "@/lib/subscription-status";
@@ -13,14 +14,18 @@ export async function AppHeader({ subtitle }: { subtitle?: string } = {}) {
   });
 
   let subscription: SubscriptionDisplay | null = null;
+  let storeName = "Pharmacy Store";
   if (profile?.store_id) {
     const supabase = await createClient();
     const { data: store } = await supabase
       .from("stores")
-      .select("subscription_status, plan, trial_ends_at, created_at")
+      .select("name, subscription_status, plan, trial_ends_at, created_at")
       .eq("id", profile.store_id)
       .single();
-    if (store) subscription = getSubscriptionDisplay(store);
+    if (store) {
+      subscription = getSubscriptionDisplay(store);
+      storeName = store.name;
+    }
   }
 
   return (
@@ -28,8 +33,15 @@ export async function AppHeader({ subtitle }: { subtitle?: string } = {}) {
       <h1 className="truncate font-heading text-lg font-bold sm:text-[19px]">
         {subtitle ?? <HeaderTitle />}
       </h1>
-      <div className="ml-auto flex items-center gap-3 shrink-0">
+      <div className="ml-auto flex items-center gap-2.5 sm:gap-3 shrink-0">
         <span className="hidden text-xs text-muted-foreground sm:inline">{today}</span>
+        {subscription && (
+          <HeaderTrialBadge
+            subscription={subscription}
+            storeName={storeName}
+            storeId={profile?.store_id}
+          />
+        )}
         {profile && <UserNav profile={profile} subscription={subscription} />}
       </div>
     </header>

@@ -37,8 +37,25 @@ const KNOWN_FIELD_ERROR_CODES = [
   "invalidGstin",
   "expiredBatch",
   "passwordTooShort",
+  "passwordWeak",
   "passwordsDoNotMatch",
 ];
+
+/**
+ * Enforces strong password rules:
+ * - Minimum 8 characters, maximum 72 characters
+ * - Must contain at least one uppercase letter ([A-Z])
+ * - Must contain at least one lowercase letter ([a-z])
+ * - Must contain at least one number ([0-9]) or special character
+ */
+export const strongPasswordSchema = z
+  .string()
+  .min(8, "passwordTooShort")
+  .max(72)
+  .refine((v) => /[A-Z]/.test(v) && /[a-z]/.test(v) && /[\d\W]/.test(v), {
+    message: "passwordWeak",
+  });
+
 
 /**
  * Picks out one of our own refine() messages (invalidPhone, invalidGstin)
@@ -66,18 +83,50 @@ export const phoneSchema = z
   .optional();
 
 /**
- * GSTIN: 15 characters — 2-digit state code, 10-character PAN, 1-digit
- * entity number, literal "Z", 1 checksum character. Case-insensitive on
- * input (auto-uppercased) since people often type it lowercase.
+ * Official Indian GSTIN Validation:
+ * - 15 characters long
+ * - Positions 1-2: Valid State/UT Code (01-38, 97, 99)
+ * - Positions 3-12: Valid 10-char PAN ([A-Z]{5}\d{4}[A-Z])
+ * - Position 13: Entity registration number ([1-9A-Z])
+ * - Position 14: Default character 'Z'
+ * - Position 15: Official Luhn Modulo 36 Checksum Character
  */
+export function isValidGSTIN(value?: string | null): boolean {
+  if (!value) return true;
+  const clean = value.trim().toUpperCase();
+  if (clean === "") return true;
+
+  // 1. Structural & State Code Check (01-38, 97, 99)
+  const pattern = /^(0[1-9]|[1-3][0-8]|97|99)[A-Z]{5}\d{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/;
+  if (!pattern.test(clean)) return false;
+
+  // 2. Official Indian GSTIN Checksum Validation (Luhn Modulo 36)
+  const chars = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+  let sum = 0;
+
+  for (let i = 0; i < 14; i++) {
+    const codePoint = chars.indexOf(clean[i]);
+    if (codePoint === -1) return false;
+
+    const factor = i % 2 === 0 ? 1 : 2;
+    const product = codePoint * factor;
+
+    const quotient = Math.floor(product / 36);
+    const remainder = product % 36;
+    sum += quotient + remainder;
+  }
+
+  const checksumIndex = (36 - (sum % 36)) % 36;
+  return clean[14] === chars[checksumIndex];
+}
+
 export const gstinSchema = z
   .string()
   .trim()
   .transform((v) => v.toUpperCase())
-  .refine(
-    (v) => v === "" || /^\d{2}[A-Z]{5}\d{4}[A-Z][A-Z\d]Z[A-Z\d]$/.test(v),
-    { message: "invalidGstin" },
-  )
+  .refine((v) => isValidGSTIN(v), {
+    message: "invalidGstin",
+  })
   .optional();
 
 export const EXPENSE_CATEGORIES = [

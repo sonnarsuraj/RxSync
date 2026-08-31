@@ -98,7 +98,11 @@ export function UserNav({ profile, subscription }: UserNavProps) {
         {subscription ? (
           <>
             <DropdownMenuSeparator />
-            <div className="px-2 py-1.5">
+            <div
+              onClick={() => router.push("/dashboard/settings?tab=subscription")}
+              className="px-2 py-1.5 cursor-pointer hover:bg-accent rounded-md transition-colors"
+              title="Click to view subscription details"
+            >
               {subscription.isTrial ? (
                 <>
                   <p
@@ -113,7 +117,7 @@ export function UserNav({ profile, subscription }: UserNavProps) {
                       : t("trialDaysLeft", { count: subscription.daysRemaining ?? 0 })}
                   </p>
                   <p className="mt-0.5 text-[11px] text-muted-foreground">
-                    {t("trialDayOf", { day: subscription.daysElapsed + 1 })}
+                    {t("trialDayOf", { day: subscription.daysElapsed + 1, total: subscription.daysElapsed + (subscription.daysRemaining ?? 0) })}
                     {subscription.trialEndsAt ? ` · ${t("trialEndsOn", { date: formatDate(subscription.trialEndsAt) })}` : ""}
                   </p>
                 </>

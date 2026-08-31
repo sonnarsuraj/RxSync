@@ -3,6 +3,7 @@ import { getTranslations } from "next-intl/server";
 import { createClient } from "@/lib/supabase/server";
 import { getCurrentProfile } from "@/lib/auth/get-profile";
 import { getSubscriptionDisplay } from "@/lib/subscription-status";
+import { getMFAStatus } from "@/lib/actions/mfa";
 import { SettingsTabs } from "./settings-tabs";
 import { SubscriptionCard } from "./subscription-card";
 
@@ -10,6 +11,8 @@ export default async function SettingsPage() {
   const t = await getTranslations("Settings");
   const profile = await getCurrentProfile();
   if (!profile) redirect("/login");
+
+  const mfaStatus = await getMFAStatus();
 
   const supabase = await createClient();
   const {
@@ -59,6 +62,7 @@ export default async function SettingsPage() {
         profile={profile}
         userEmail={user?.email ?? ""}
         store={store}
+        mfaStatus={mfaStatus}
         subscriptionNode={subscription ? <SubscriptionCard subscription={subscription} /> : null}
       />
     </div>

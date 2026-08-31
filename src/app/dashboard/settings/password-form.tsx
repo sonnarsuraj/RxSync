@@ -1,8 +1,9 @@
 "use client";
 
-import { useActionState, useEffect, useRef } from "react";
+import { useActionState, useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { toast } from "sonner";
+import { Eye, EyeOff } from "lucide-react";
 import {
   Card,
   CardContent,
@@ -20,6 +21,7 @@ const initialState: PasswordFormState = {};
 
 const errorKeys: Record<string, string> = {
   passwordTooShort: "errorPasswordTooShort",
+  passwordWeak: "errorPasswordWeak",
   passwordsDoNotMatch: "errorPasswordsDoNotMatch",
   saveFailed: "errorPasswordSaveFailed",
 };
@@ -27,6 +29,8 @@ const errorKeys: Record<string, string> = {
 export function PasswordForm() {
   const t = useTranslations("Settings");
   const tCommon = useTranslations("Common");
+  const [showNewPassword, setShowNewPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [state, formAction, pending] = useActionState(updatePassword, initialState);
 
   const prevStateRef = useRef(state);
@@ -49,14 +53,48 @@ export function PasswordForm() {
           <CardDescription>{t("passwordDescription")}</CardDescription>
         </CardHeader>
         <CardContent className="flex flex-col gap-4">
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="flex flex-col gap-2">
               <Label htmlFor="newPassword">{t("newPassword")}</Label>
-              <Input id="newPassword" name="newPassword" defaultValue={""} type="password" required />
+              <div className="relative">
+                <Input
+                  id="newPassword"
+                  name="newPassword"
+                  defaultValue={""}
+                  type={showNewPassword ? "text" : "password"}
+                  required
+                  className="pr-10"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowNewPassword((prev) => !prev)}
+                  className="absolute right-3 top-2.5 text-muted-foreground hover:text-foreground transition-colors focus:outline-none"
+                  aria-label={showNewPassword ? "Hide password" : "Show password"}
+                >
+                  {showNewPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                </button>
+              </div>
             </div>
             <div className="flex flex-col gap-2">
               <Label htmlFor="confirmPassword">{t("confirmPassword")}</Label>
-              <Input id="confirmPassword" name="confirmPassword" defaultValue={""} type="password" required />
+              <div className="relative">
+                <Input
+                  id="confirmPassword"
+                  name="confirmPassword"
+                  defaultValue={""}
+                  type={showConfirmPassword ? "text" : "password"}
+                  required
+                  className="pr-10"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowConfirmPassword((prev) => !prev)}
+                  className="absolute right-3 top-2.5 text-muted-foreground hover:text-foreground transition-colors focus:outline-none"
+                  aria-label={showConfirmPassword ? "Hide password" : "Show password"}
+                >
+                  {showConfirmPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                </button>
+              </div>
             </div>
           </div>
           <p className="text-xs text-muted-foreground">{t("passwordMinLengthHint")}</p>

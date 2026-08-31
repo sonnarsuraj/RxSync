@@ -2,6 +2,8 @@
 
 import { useActionState, useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
+import { toast } from "sonner";
+import { Sparkles, ScanLine, Search, Pill } from "lucide-react";
 import { useAutoClose } from "@/hooks/use-auto-close";
 import {
   Dialog,
@@ -25,12 +27,12 @@ import {
 import {
   createMedicine,
   updateMedicine,
+  searchMasterCatalog,
   type MedicineFormState,
+  type MasterCatalogSuggestion,
 } from "@/lib/actions/medicines";
+import { lookupBarcode } from "@/lib/barcode-lookup";
 
-// The only GST slabs that apply to medical products under the current
-// (post 22-Sept-2025) GST rate card — a free-number field let real typos
-// like 10%/12% (the old, now-abolished slab) into the catalog.
 export const GST_SLABS = ["0", "5", "18"] as const;
 
 type Medicine = {
@@ -78,6 +80,24 @@ export function MedicineFormDialog({
   const [internalOpen, setInternalOpen] = useState(false);
   const open = controlledOpen ?? internalOpen;
   const setOpen = setControlledOpen ?? setInternalOpen;
+
+  const [barcodeVal, setBarcodeVal] = useState(medicine?.barcode ?? "");
+  const [nameVal, setNameVal] = useState(medicine?.name ?? "");
+  const [genericNameVal, setGenericNameVal] = useState(medicine?.generic_name ?? "");
+  const [companyVal, setCompanyVal] = useState(medicine?.company ?? "");
+  const [categoryVal, setCategoryVal] = useState(medicine?.category ?? "");
+  const [hsnCodeVal, setHsnCodeVal] = useState(medicine?.hsn_code ?? "");
+  const [gstPercentVal, setGstPercentVal] = useState(String(medicine?.gst_percent ?? 5));
+  const [packSizeVal, setPackSizeVal] = useState(String(medicine?.pack_size ?? 1));
+  const [unitLabelVal, setUnitLabelVal] = useState(medicine?.unit_label ?? "unit");
+  const [isLookingUp, setIsLookingUp] = useState(false);
+
+  // Master Catalog auto-suggestions
+  const [suggestions, setSuggestions] = useState<MasterCatalogSuggestion[]>([]);
+  const [showSuggestions, setShowSuggestions] = useState(false);
+  const searchDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const searchRequestIdRef = useRef(0);
+
   const action = medicine
     ? updateMedicine.bind(null, medicine.id)
     : createMedicine;
@@ -95,15 +115,67 @@ export function MedicineFormDialog({
     }
   }, [state, onCreated]);
 
+  const handleNameChange = (val: string) => {
+    setNameVal(val);
+
+    if (searchDebounceRef.current) clearTimeout(searchDebounceRef.current);
+
+    if (medicine || val.trim().length < 2) {
+      setShowSuggestions(false);
+      return;
+    }
+
+    // Debounced (a naive per-keystroke call was firing a full server round-trip —
+    // DB query + a real external API call on the RxNav fallback — on every single
+    // character typed) and guarded against out-of-order responses: a slow response
+    // for an earlier, shorter query could otherwise arrive after a later one and
+    // overwrite the suggestion list with stale results.
+    searchDebounceRef.current = setTimeout(async () => {
+      const requestId = ++searchRequestIdRef.current;
+      const results = await searchMasterCatalog(val);
+      if (requestId !== searchRequestIdRef.current) return;
+      setSuggestions(results);
+      setShowSuggestions(results.length > 0);
+    }, 300);
+  };
+
+  const handleSelectSuggestion = (s: MasterCatalogSuggestion) => {
+    setNameVal(s.name);
+    if (s.genericName) setGenericNameVal(s.genericName);
+    if (s.company) setCompanyVal(s.company);
+    if (s.category) setCategoryVal(s.category);
+    if (s.hsnCode) setHsnCodeVal(s.hsnCode);
+    if (s.gstPercent) setGstPercentVal(String(s.gstPercent));
+    if (s.packSize) setPackSizeVal(String(s.packSize));
+    if (s.unitLabel) setUnitLabelVal(s.unitLabel);
+    if (s.barcode && !barcodeVal) setBarcodeVal(s.barcode);
+
+    setShowSuggestions(false);
+    toast.success(`✨ Auto-filled ${s.name} from Master Catalog!`);
+  };
+
+  const handleBarcodeAutoFill = async () => {
+    if (!barcodeVal.trim()) {
+      toast.error(t("barcodeAutoFillEnterFirst"));
+      return;
+    }
+    setIsLookingUp(true);
+    const res = await lookupBarcode(barcodeVal);
+    setIsLookingUp(false);
+    if (res.found && (res.name || res.company)) {
+      if (res.name && !nameVal.trim()) setNameVal(res.name);
+      if (res.company && !companyVal.trim()) setCompanyVal(res.company);
+      toast.success(t("barcodeAutoFillSuccess", { name: res.name || t("barcodeAutoFillGenericProduct") }));
+    } else {
+      toast.error(t("barcodeAutoFillNotFound"));
+    }
+  };
+
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       {trigger ? <DialogTrigger render={trigger} /> : null}
       <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
         <form
-          // Keying on id alone lets a mid-mount `medicine` field-value change
-          // (e.g. a server revalidation while this stays open) leave stale
-          // defaultValue props on already-mounted uncontrolled Inputs, which
-          // Base UI warns about — key on a full snapshot instead.
           key={open ? `open-${medicine ? JSON.stringify(medicine) : "new"}` : "closed"}
           action={formAction}
           className="flex flex-col gap-4"
@@ -113,44 +185,109 @@ export function MedicineFormDialog({
             <DialogDescription>{t("formDescription")}</DialogDescription>
           </DialogHeader>
 
-          <div className="flex flex-col gap-2">
+          <div className="flex flex-col gap-2 relative">
             <Label htmlFor="name">{t("name")}</Label>
-            <Input id="name" name="name" defaultValue={medicine?.name ?? ""} required />
+            <Input
+              id="name"
+              name="name"
+              value={nameVal}
+              onChange={(e) => handleNameChange(e.target.value)}
+              onBlur={() => setTimeout(() => setShowSuggestions(false), 200)}
+              onFocus={() => suggestions.length > 0 && setShowSuggestions(true)}
+              autoComplete="off"
+              required
+            />
+
+            {showSuggestions && suggestions.length > 0 ? (
+              <div className="absolute top-full left-0 right-0 z-50 mt-1 max-h-56 overflow-y-auto rounded-xl border border-border bg-popover p-1 shadow-lg animate-in fade-in-50">
+                <div className="px-2 py-1 text-[11px] font-semibold text-muted-foreground uppercase tracking-wider flex items-center gap-1">
+                  <Sparkles className="h-3 w-3 text-primary" />
+                  Master Catalog Auto-Suggestions
+                </div>
+                {suggestions.map((s, idx) => (
+                  <button
+                    key={`${s.name}-${idx}`}
+                    type="button"
+                    onMouseDown={() => handleSelectSuggestion(s)}
+                    className="flex w-full flex-col gap-0.5 rounded-lg px-2.5 py-1.5 text-left text-xs transition-colors hover:bg-accent cursor-pointer"
+                  >
+                    <div className="flex items-center justify-between">
+                      <span className="font-semibold text-foreground">{s.name}</span>
+                      {s.gstPercent !== null ? (
+                        <span className="text-[10px] font-medium text-emerald-600 dark:text-emerald-400">GST {s.gstPercent}%</span>
+                      ) : null}
+                    </div>
+                    <div className="flex items-center gap-2 text-[11px] text-muted-foreground">
+                      <span>{s.company || "Unknown Brand"}</span>
+                      {s.genericName ? <span>· {s.genericName}</span> : null}
+                    </div>
+                  </button>
+                ))}
+              </div>
+            ) : null}
           </div>
+
           <div className="grid grid-cols-2 gap-4">
             <div className="flex flex-col gap-2">
               <Label htmlFor="genericName">{t("genericName")}</Label>
               <Input
                 id="genericName"
                 name="genericName"
-                defaultValue={medicine?.generic_name ?? ""}
+                value={genericNameVal}
+                onChange={(e) => setGenericNameVal(e.target.value)}
               />
             </div>
             <div className="flex flex-col gap-2">
               <Label htmlFor="company">{t("company")}</Label>
-              <Input id="company" name="company" defaultValue={medicine?.company ?? ""} />
+              <Input
+                id="company"
+                name="company"
+                value={companyVal}
+                onChange={(e) => setCompanyVal(e.target.value)}
+              />
             </div>
           </div>
+
           <div className="grid grid-cols-2 gap-4">
             <div className="flex flex-col gap-2">
               <Label htmlFor="category">{t("category")}</Label>
               <Input
                 id="category"
                 name="category"
-                defaultValue={medicine?.category ?? ""}
+                value={categoryVal}
+                onChange={(e) => setCategoryVal(e.target.value)}
               />
             </div>
             <div className="flex flex-col gap-2">
-              <Label htmlFor="barcode">{t("barcode")}</Label>
-              <Input
-                id="barcode"
-                name="barcode"
-                autoComplete="off"
-                inputMode="numeric"
-                defaultValue={medicine?.barcode ?? ""}
-              />
+              <div className="flex items-center justify-between">
+                <Label htmlFor="barcode">{t("barcode")}</Label>
+                <button
+                  type="button"
+                  onClick={handleBarcodeAutoFill}
+                  disabled={isLookingUp || !barcodeVal.trim()}
+                  className="flex items-center gap-1 text-[11px] font-semibold text-primary hover:underline disabled:opacity-50 cursor-pointer"
+                  title="Scan barcode & auto-fetch product details"
+                >
+                  <Sparkles className="h-3 w-3" />
+                  <span>{isLookingUp ? t("barcodeAutoFillFetching") : t("barcodeAutoFillButton")}</span>
+                </button>
+              </div>
+              <div className="relative">
+                <Input
+                  id="barcode"
+                  name="barcode"
+                  autoComplete="off"
+                  inputMode="numeric"
+                  value={barcodeVal}
+                  onChange={(e) => setBarcodeVal(e.target.value)}
+                  placeholder={t("barcodePlaceholder")}
+                  className="pr-8"
+                />
+                <ScanLine className="absolute right-2.5 top-2.5 h-4 w-4 text-muted-foreground pointer-events-none" />
+              </div>
             </div>
           </div>
+
           <div className="grid grid-cols-3 gap-4">
             <div className="flex flex-col gap-2">
               <Label htmlFor="hsnCode">{t("hsnCode")}</Label>
@@ -159,14 +296,16 @@ export function MedicineFormDialog({
                 name="hsnCode"
                 autoComplete="off"
                 autoCapitalize="characters"
-                defaultValue={medicine?.hsn_code ?? ""}
+                value={hsnCodeVal}
+                onChange={(e) => setHsnCodeVal(e.target.value)}
               />
             </div>
             <div className="flex flex-col gap-2">
               <Label htmlFor="gstPercent">{t("gstPercent")}</Label>
               <Select
                 name="gstPercent"
-                defaultValue={String(state.fields?.gstPercent ?? medicine?.gst_percent ?? 5)}
+                value={gstPercentVal}
+                onValueChange={(val: string | null) => setGstPercentVal(val ?? "5")}
               >
                 <SelectTrigger id="gstPercent">
                   <SelectValue placeholder={t("gstPercent")}>
@@ -197,6 +336,7 @@ export function MedicineFormDialog({
               />
             </div>
           </div>
+
           <div className="grid grid-cols-3 gap-4">
             <div className="flex flex-col gap-2">
               <Label htmlFor="packSize">{t("packSize")}</Label>
@@ -206,7 +346,8 @@ export function MedicineFormDialog({
                 type="number"
                 step="1"
                 min="1"
-                defaultValue={medicine?.pack_size ?? 1}
+                value={packSizeVal}
+                onChange={(e) => setPackSizeVal(e.target.value)}
                 required
               />
             </div>
@@ -216,7 +357,8 @@ export function MedicineFormDialog({
                 id="unitLabel"
                 name="unitLabel"
                 placeholder={t("unitLabelPlaceholder")}
-                defaultValue={medicine?.unit_label ?? ""}
+                value={unitLabelVal}
+                onChange={(e) => setUnitLabelVal(e.target.value)}
                 required
               />
             </div>

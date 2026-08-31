@@ -193,6 +193,11 @@ export default async function InvoicePage(props: { params: Promise<{ id: string 
               <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Billed To</p>
               <p className="font-bold text-base text-gray-900">{customer?.name || "Cash Customer"}</p>
               {customer?.phone && <p className="text-xs text-gray-600">Ph: {customer.phone}</p>}
+              {sale.doctor_name ? (
+                <p className="text-xs text-gray-700 font-medium mt-1">
+                  Dr. {sale.doctor_name}{sale.doctor_reg_no ? ` (Reg: ${sale.doctor_reg_no})` : ""}
+                </p>
+              ) : null}
             </div>
           </div>
         </div>
@@ -339,6 +344,12 @@ export default async function InvoicePage(props: { params: Promise<{ id: string 
                 <div className="uppercase text-gray-700 mt-1">
                   {customer?.address && <p>{customer.address}</p>}
                   {customer?.phone && <p className="mt-1">Ph.No.: {customer.phone}</p>}
+                  {sale.doctor_name && (
+                    <p className="mt-1 font-medium text-gray-900">
+                      Prescribed By: Dr. {sale.doctor_name}
+                      {sale.doctor_reg_no ? ` (Reg: ${sale.doctor_reg_no})` : ""}
+                    </p>
+                  )}
                 </div>
               </div>
 

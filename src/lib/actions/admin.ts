@@ -4,6 +4,11 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { getCurrentProfile } from "@/lib/auth/get-profile";
 import { createClient } from "@/lib/supabase/server";
+import { logAuditEvent } from "@/lib/audit";
+
+const IMPERSONATION_DURATION_SECONDS = 60 * 30; // 30 minutes — kept short since this
+// grants a platform admin full access to a real store's live data; the expiry cookie
+// below is set with the exact same maxAge so both cookies always expire together.
 
 export async function impersonateStore(storeId: number) {
   const profile = await getCurrentProfile(true); // pass true to skip impersonation check
@@ -13,20 +18,45 @@ export async function impersonateStore(storeId: number) {
   }
 
   const cookieStore = await cookies();
-  cookieStore.set("impersonated_store_id", storeId.toString(), {
+  const expiresAt = new Date(Date.now() + IMPERSONATION_DURATION_SECONDS * 1000).toISOString();
+  const cookieOptions = {
     path: "/",
     httpOnly: true,
     secure: process.env.NODE_ENV === "production",
-    sameSite: "lax",
-    maxAge: 60 * 60 * 2, // 2 hours
+    sameSite: "lax" as const,
+    maxAge: IMPERSONATION_DURATION_SECONDS,
+  };
+  cookieStore.set("impersonated_store_id", storeId.toString(), cookieOptions);
+  // Separate cookie purely so the dashboard shell can show a live countdown — the
+  // actual security boundary is the maxAge above expiring the real cookie.
+  cookieStore.set("impersonated_store_expires_at", expiresAt, cookieOptions);
+
+  await logAuditEvent({
+    actorId: profile.id,
+    storeId,
+    action: "admin.impersonate_store_start",
+    targetId: String(storeId),
   });
 
   redirect("/dashboard");
 }
 
 export async function exitImpersonation() {
+  const profile = await getCurrentProfile(true);
   const cookieStore = await cookies();
+  const impersonatedStoreId = cookieStore.get("impersonated_store_id")?.value;
   cookieStore.delete("impersonated_store_id");
+  cookieStore.delete("impersonated_store_expires_at");
+
+  if (profile && impersonatedStoreId) {
+    await logAuditEvent({
+      actorId: profile.id,
+      storeId: Number(impersonatedStoreId),
+      action: "admin.impersonate_store_end",
+      targetId: impersonatedStoreId,
+    });
+  }
+
   redirect("/admin/stores");
 }
 

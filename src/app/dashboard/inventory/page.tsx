@@ -36,6 +36,10 @@ export default async function InventoryPage({
   let query = supabase
     .from("medicines")
     .select(
+      // metadata_needs_review intentionally NOT selected here — the migration
+      // adding that column isn't live yet (verified via direct DB check); an
+      // unknown column in a select() fails the whole query, which would make
+      // this list render empty for every store. Re-add once pushed.
       "id, name, generic_name, company, category, hsn_code, gst_percent, pack_size, unit_label, secondary_pack_size, secondary_unit_label, selling_price, barcode, reorder_level, prescription_required, medicine_batches(quantity_on_hand)",
     )
     .eq("is_active", true)
@@ -148,6 +152,8 @@ export default async function InventoryPage({
                         {medicine.prescription_required ? (
                           <Badge variant="secondary">{t("rxRequired")}</Badge>
                         ) : null}
+                        {/* "Auto-filled" review badge re-added here once metadata_needs_review
+                            is selected above (see comment there) */}
                       </TableCell>
                       <TableCell className="sm:sticky sm:right-0 bg-card">
                         <MedicineRowActions medicine={medicine} />

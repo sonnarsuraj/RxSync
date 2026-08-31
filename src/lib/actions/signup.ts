@@ -4,7 +4,8 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { phoneSchema, firstZodErrorCode } from "@/lib/validators";
+import { phoneSchema, strongPasswordSchema, firstZodErrorCode } from "@/lib/validators";
+import { logAuditEvent } from "@/lib/audit";
 
 const TRIAL_DAYS = 14;
 
@@ -14,7 +15,7 @@ const signUpSchema = z
     ownerFullName: z.string().trim().min(1),
     ownerEmail: z.string().trim().email(),
     phone: phoneSchema,
-    password: z.string().min(8, "passwordTooShort").max(72),
+    password: strongPasswordSchema,
     confirmPassword: z.string(),
   })
   .refine((data) => data.password === data.confirmPassword, {
@@ -110,6 +111,13 @@ export async function signUp(_prevState: SignUpState, formData: FormData): Promi
   if (signInError) {
     redirect("/login");
   }
+
+  await logAuditEvent({
+    actorId: createdUser.user.id,
+    storeId: store.id,
+    action: "auth.signup_completed",
+    details: { storeName, ownerEmail },
+  });
 
   redirect("/dashboard");
 }

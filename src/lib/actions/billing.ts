@@ -5,8 +5,7 @@ import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 
 const checkoutSchema = z.object({
-  storeId: z.number().int(),
-  customerId: z.number().int().nullable(),
+  customerId: z.number().int().nullable().optional(),
   items: z
     .array(
       z.object({
@@ -23,6 +22,8 @@ const checkoutSchema = z.object({
   paymentMode: z.enum(["cash", "card", "upi", "credit"]),
   amountPaid: z.number().min(0),
   prescriptionNote: z.string().trim().optional(),
+  doctorName: z.string().trim().max(200).optional(),
+  doctorRegNo: z.string().trim().max(100).optional(),
 });
 
 export type CheckoutInput = z.infer<typeof checkoutSchema>;
@@ -34,8 +35,24 @@ export async function checkout(input: CheckoutInput): Promise<CheckoutResult> {
   const d = parsed.data;
 
   const supabase = await createClient();
+  // NOT supabase.rpc("current_store_id") — that function lives in the `private`
+  // schema (see brain.md), which PostgREST never exposes; calling it here would
+  // silently fail on every single checkout (verified against the live DB). Same
+  // profiles lookup pattern used server-side elsewhere (lib/auth/get-profile.ts).
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return { error: "saleFailed" };
+  const { data: profile, error: profileErr } = await supabase
+    .from("profiles")
+    .select("store_id")
+    .eq("id", user.id)
+    .single();
+  const storeId = profile?.store_id;
+  if (profileErr || !storeId) return { error: "saleFailed" };
+
   const { data, error } = await supabase.rpc("create_sale", {
-    p_store_id: d.storeId,
+    p_store_id: Number(storeId),
     p_items: d.items.map((i) => ({
       medicine_id: i.medicineId,
       batch_id: i.batchId,
@@ -44,11 +61,13 @@ export async function checkout(input: CheckoutInput): Promise<CheckoutResult> {
       mrp: i.mrp,
       discount_percent: i.discountPercent,
     })),
-    p_customer_id: d.customerId,
+    p_customer_id: d.customerId || null,
     p_discount_amount: d.discountAmount,
     p_payment_mode: d.paymentMode,
     p_amount_paid: d.amountPaid,
     p_prescription_note: d.prescriptionNote || null,
+    p_doctor_name: d.doctorName || null,
+    p_doctor_reg_no: d.doctorRegNo || null,
   });
 
   if (error) {
@@ -65,6 +84,7 @@ export async function checkout(input: CheckoutInput): Promise<CheckoutResult> {
   }
 
   const saleId = data as number;
+
   const { data: saleRow } = await supabase.from("sales").select("total").eq("id", saleId).single();
 
   revalidatePath("/dashboard/inventory");

@@ -1,9 +1,12 @@
 import { redirect } from "next/navigation";
+import { cookies } from "next/headers";
 import { getCurrentProfile, canEditInventory } from "@/lib/auth/get-profile";
 import { getAccountAccessBlock, accessBlockRedirectPath } from "@/lib/auth/account-access";
 import { createClient } from "@/lib/supabase/server";
+import { getSubscriptionDisplay } from "@/lib/subscription-status";
 import { AppHeader } from "@/components/app-header";
 import { DashboardNav } from "@/components/dashboard-nav";
+import { TrialBottomBanner } from "@/components/trial-bottom-banner";
 import { ImpersonationBanner } from "./impersonation-banner";
 import { AnnouncementBanner } from "./announcement-banner";
 
@@ -36,7 +39,7 @@ export default async function DashboardLayout({
   const [{ data: store }, { data: announcementsData }] = await Promise.all([
     supabase
       .from("stores")
-      .select("name, is_active, subscription_status, trial_ends_at")
+      .select("name, is_active, subscription_status, plan, trial_ends_at, created_at")
       .eq("id", profile.store_id)
       .single(),
     supabase
@@ -61,6 +64,10 @@ export default async function DashboardLayout({
   }
 
   const announcements = announcementsData || [];
+  const subscription = store ? getSubscriptionDisplay(store) : null;
+  const impersonationExpiresAt = isImpersonating
+    ? (await cookies()).get("impersonated_store_expires_at")?.value ?? null
+    : null;
 
   return (
     <div className="flex min-h-screen bg-background pb-16 sm:pb-0">
@@ -74,7 +81,7 @@ export default async function DashboardLayout({
       </div>
       <div className="flex flex-1 flex-col overflow-hidden">
         <div className="print:hidden flex flex-col">
-          {isImpersonating && <ImpersonationBanner />}
+          {isImpersonating && <ImpersonationBanner expiresAt={impersonationExpiresAt} />}
           <AnnouncementBanner announcements={announcements} />
           <AppHeader />
         </div>
@@ -83,6 +90,13 @@ export default async function DashboardLayout({
             {children}
           </div>
         </main>
+        {subscription && store && (
+          <TrialBottomBanner
+            subscription={subscription}
+            storeName={store.name}
+            storeId={profile.store_id}
+          />
+        )}
       </div>
     </div>
   );
