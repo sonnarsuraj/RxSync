@@ -78,76 +78,79 @@ export function SupplierFormDialog({
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       {trigger ? <DialogTrigger render={trigger} /> : null}
-      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
+      <DialogContent className="flex flex-col max-h-[90vh] w-[95vw] sm:max-w-xl p-0 gap-0 overflow-hidden">
         <form
-          // Keying on id alone lets a mid-mount `supplier` field-value change
-          // (e.g. a server revalidation while this stays open) leave stale
-          // defaultValue props on already-mounted uncontrolled Inputs, which
-          // Base UI warns about — key on a full snapshot instead.
           key={open ? `open-${supplier ? JSON.stringify(supplier) : "new"}` : "closed"}
           action={formAction}
-          className="flex flex-col gap-4"
+          className="flex flex-col flex-1 min-h-0 overflow-hidden"
         >
-          <DialogHeader>
-            <DialogTitle>{supplier ? t("editTitle") : t("addTitle")}</DialogTitle>
-            <DialogDescription>{t("formDescription")}</DialogDescription>
-          </DialogHeader>
-
-          <div className="flex flex-col gap-2">
-            <Label htmlFor="name">{t("name")}</Label>
-            <Input id="name" name="name" defaultValue={supplier?.name} required />
+          {/* Fixed Header */}
+          <div className="flex flex-col gap-1.5 p-5 sm:p-6 pb-4 border-b border-border bg-card shrink-0 pr-12">
+            <DialogHeader>
+              <DialogTitle>{supplier ? t("editTitle") : t("addTitle")}</DialogTitle>
+              <DialogDescription>{t("formDescription")}</DialogDescription>
+            </DialogHeader>
           </div>
-          <div className="grid grid-cols-2 gap-4">
+
+          {/* Scrollable Form Body */}
+          <div className="flex-1 overflow-y-auto p-5 sm:p-6 space-y-4">
             <div className="flex flex-col gap-2">
-              <Label htmlFor="contactPerson">{t("contactPerson")}</Label>
+              <Label htmlFor="name">{t("name")}</Label>
+              <Input id="name" name="name" defaultValue={supplier?.name} required />
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div className="flex flex-col gap-2">
+                <Label htmlFor="contactPerson">{t("contactPerson")}</Label>
+                <Input
+                  id="contactPerson"
+                  name="contactPerson"
+                  autoComplete="name"
+                  defaultValue={supplier?.contact_person ?? ""}
+                />
+              </div>
+              <div className="flex flex-col gap-2">
+                <Label htmlFor="phone">{t("phone")}</Label>
+                <Input
+                  id="phone"
+                  name="phone"
+                  type="tel"
+                  autoComplete="tel"
+                  inputMode="numeric"
+                  maxLength={10}
+                  defaultValue={supplier?.phone ?? ""}
+                />
+              </div>
+            </div>
+            <div className="flex flex-col gap-2">
+              <Label htmlFor="gstNo">{t("gstNo")}</Label>
               <Input
-                id="contactPerson"
-                name="contactPerson"
-                autoComplete="name"
-                defaultValue={supplier?.contact_person ?? ""}
+                id="gstNo"
+                name="gstNo"
+                autoCapitalize="characters"
+                autoComplete="off"
+                maxLength={15}
+                defaultValue={supplier?.gst_no ?? ""}
               />
             </div>
             <div className="flex flex-col gap-2">
-              <Label htmlFor="phone">{t("phone")}</Label>
+              <Label htmlFor="address">{t("address")}</Label>
               <Input
-                id="phone"
-                name="phone"
-                type="tel"
-                autoComplete="tel"
-                inputMode="numeric"
-                maxLength={10}
-                defaultValue={supplier?.phone ?? ""}
+                id="address"
+                name="address"
+                autoComplete="street-address"
+                defaultValue={supplier?.address ?? ""}
               />
             </div>
-          </div>
-          <div className="flex flex-col gap-2">
-            <Label htmlFor="gstNo">{t("gstNo")}</Label>
-            <Input
-              id="gstNo"
-              name="gstNo"
-              autoCapitalize="characters"
-              autoComplete="off"
-              maxLength={15}
-              defaultValue={supplier?.gst_no ?? ""}
-            />
-          </div>
-          <div className="flex flex-col gap-2">
-            <Label htmlFor="address">{t("address")}</Label>
-            <Input
-              id="address"
-              name="address"
-              autoComplete="street-address"
-              defaultValue={supplier?.address ?? ""}
-            />
+
+            {state.error ? (
+              <p className="text-sm text-destructive" role="alert">
+                {t(errorKeys[state.error] ?? "errorSaveFailed")}
+              </p>
+            ) : null}
           </div>
 
-          {state.error ? (
-            <p className="text-sm text-destructive" role="alert">
-              {t(errorKeys[state.error] ?? "errorSaveFailed")}
-            </p>
-          ) : null}
-
-          <DialogFooter>
+          {/* Sticky Footer */}
+          <DialogFooter className="p-4 sm:px-6 border-t border-border bg-card shrink-0 flex flex-row items-center justify-end gap-2">
             <Button type="button" variant="outline" onClick={() => setOpen(false)}>
               {tCommon("cancel")}
             </Button>

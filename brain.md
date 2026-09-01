@@ -75,6 +75,8 @@ onboards store owners as tenants; shared Postgres schema, `store_id` + RLS isola
   way — that field was never part of the invoice's own subtotal/total math either (this
   system represents free-goods schemes via `free_quantity`, not a further price cut), so
   netting it out here would invent a discount that was never money-equivalent.
+- **Standardized Dialog/Modal Layout**: All form & data dialogs use responsive width (`w-[95vw] sm:max-w-xl md:max-w-2xl` or up to `lg:max-w-5xl` for multi-column/tables), a pinned header (`shrink-0 border-b bg-card`), scrollable body (`flex-1 overflow-y-auto p-5 sm:p-6`), and a sticky footer (`shrink-0 border-t bg-card`) so action buttons never scroll off screen.
+- **Flexible Excel Import Date Normalization**: `normalizeDateValue` in `src/lib/import/medicine-import-fields.ts` handles 2-part month/year (`12/27`, `01-28`), 3-part Indian dates (`31/12/2027`), text months (`Dec 2027`), and native Excel date serials (`46751`), automatically computing end-of-month dates (`2027-12-31`). Global fallback expiry is optional when per-row expiry is mapped.
 - **Sale-side free items** ("buy 3 get 1 free" at the billing counter): `billing-client.tsx`
   has a per-line "Free" quantity input distinct from paid quantity; `create_sale` deducts
   `quantity + free_quantity` from `medicine_batches.quantity_on_hand` (the free unit leaves
@@ -572,6 +574,72 @@ fallback (more trustworthy once populated) but after the store's own medicines
 for now** — ready to receive data the moment a real, verified source is available
 (most likely: Suraj manually downloads the NPPA compendium/Kaggle file and hands it
 over for import, since neither is scriptable end-to-end).
+
+**All pending migrations pushed live, 2026-08-31** (Suraj explicitly asked for this —
+auto-mode doesn't run `db push` on its own, per the standing rule above). Before
+pushing, `supabase migration list` confirmed the exact drift this file already warns
+about: `20260817140000` (expenses_module), `20260831130000`, `20260831140000`, and
+`20260831150000` all showed `remote: ""` (untracked) despite their actual SQL effects
+already being live (applied earlier via direct fixes/another session, not through
+`db push`) — verified each via a live schema check before touching anything. Ran
+`supabase migration repair --status applied` on those four (marks history correct
+without re-executing their SQL — re-running would have hit `create policy` on
+already-existing policies and failed the whole push) before running `db push` for
+the three genuinely new ones (`20260831170000` mfa_recovery_codes,
+`20260831180000` medicine_metadata_review_flag_and_cleanup, `20260831190000`
+drug_reference_catalog). All three applied cleanly; verified live afterward
+(`mfa_recovery_codes`/`drug_reference_catalog` tables exist, `metadata_needs_review`
+column exists, backfill flagged 322 real medicine rows for review). Re-enabled the
+two code paths that had been deliberately reverted earlier in the day pending this
+push (`toMedicineRow` in `lib/actions/medicines.ts`, and the `metadata_needs_review`
+select + badge in `dashboard/inventory/page.tsx`) — both now safe since the column
+exists. **The 43 fake seeded Mayur rows were deliberately left untouched** — Suraj
+asked to run migrations, not the commented-out cleanup DELETE in
+`20260831180000_medicine_metadata_review_flag_and_cleanup.sql`; that's still a
+separate decision for him to make. **Lesson for next time this project sees a mix
+of manual live-DB fixes and normal migrations in the same session: always run
+`supabase migration list` before `db push`, not just before deciding whether a
+single migration is applied — the repair step is required whenever any migration's
+SQL was applied outside the CLI, or the push will fail partway through and you
+won't immediately know why.**
+
+**Bulk medicine import made smarter, 2026-08-31** (Suraj: different pharmacies'
+Excel sheets use different column names/formats, wants clear errors with a "what
+to do" whenever something doesn't work — reported two real failures live, both
+fixed same day with real spreadsheet data verified against the actual parser, not
+just plausible-looking):
+- **GST slab enforcement added to `medicineSchema`** (`lib/validators.ts`) —
+  `gstPercent` was only bounded 0-100, no membership check, unlike the single-add
+  form's locked 0/5/18 `<Select>`. A real-world typo in an Excel GST column (12,
+  28 — the exact kind of mistake the locked Select exists to prevent) would have
+  silently imported with a wrong tax rate. Now refined to `[0,5,18]` for both
+  paths (schema is shared), with a specific error message rather than a generic
+  "invalid" one.
+- **Qty and Packing columns with units attached now parse correctly** — real
+  files use "3 Box", "25 bottle", "1 Jar" for stock quantity and "10x10", "450
+  ml", "100 tab" for pack size, not plain integers. Previously both silently
+  became non-numeric strings: for Qty this meant the medicine imported with
+  **zero recorded stock and no warning anything was wrong** (identical code
+  path to "blank/0 stock, nothing to import" — indistinguishable to the user);
+  for Packing it meant the **entire row failed validation** (pack_size is
+  required). New `"quantity"` coercion kind (`medicine-import-fields.ts`)
+  strips a trailing unit word or takes the first number of an "NxN" pack
+  notation before falling back to the original string — applied to both
+  `openingStock` and `packSize`. Verified against the actual real values from
+  both of Suraj's reported spreadsheets (not synthetic test cases).
+- **Row-validation error messages now name the field and say what's wrong**
+  instead of a generic "Could not be saved" — `describeRowError()` in the
+  import dialog builds `"{field}: value is too large (maximum {max})"` etc.
+  from the raw zod issue when there's no more specific named error code, reusing
+  the same field-name translations already used as column headers elsewhere in
+  the same dialog.
+- **Column auto-mapping now shows its own confidence** — `autoMapColumns()`
+  (same file) returns per-field match scores and any uploaded header that
+  matched nothing at all, not just the winning mapping. The Map step shows a
+  ✓/? badge per field (exact/word match vs. a weaker substring guess — clearing
+  automatically the moment the user manually confirms or changes a mapping) and
+  a callout listing any columns from the file that went completely unrecognized,
+  so a store never discovers a silently-dropped column after the fact.
 
 Phase 1 feature set complete and verified: auth, admin store provisioning, suppliers,
 inventory+batches, purchases (atomic RPC), customers+credit ledger, billing/POS (barcode

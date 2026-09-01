@@ -423,17 +423,21 @@ export function GrossProfitClient({
       </Card>
 
       <Dialog open={Boolean(selectedPeriodRow)} onOpenChange={(open) => !open && setSelectedPeriodRow(null)}>
-        <DialogContent className="sm:max-w-4xl max-h-[85vh] overflow-y-auto">
+        <DialogContent className="flex flex-col max-h-[88vh] w-[95vw] sm:max-w-4xl lg:max-w-5xl p-0 gap-0 overflow-hidden">
           {selectedPeriodRow && (
-            <div className="flex flex-col gap-6">
-              <DialogHeader>
-                <DialogTitle className="text-lg font-bold">
-                  Gross Profit Breakdown — {selectedPeriodRow.period}
-                </DialogTitle>
-                <DialogDescription>
-                  Detailed sales and product records contributing to the profit of this period.
-                </DialogDescription>
-              </DialogHeader>
+            <div className="flex flex-col flex-1 min-h-0 overflow-hidden">
+              <div className="flex flex-col gap-1.5 p-5 sm:p-6 pb-4 border-b border-border bg-card shrink-0 pr-12">
+                <DialogHeader>
+                  <DialogTitle className="text-lg font-bold">
+                    Gross Profit Breakdown — {selectedPeriodRow.period}
+                  </DialogTitle>
+                  <DialogDescription>
+                    Detailed sales and product records contributing to the profit of this period.
+                  </DialogDescription>
+                </DialogHeader>
+              </div>
+
+              <div className="flex-1 overflow-y-auto p-5 sm:p-6 space-y-6">
 
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                 <div className="p-3 bg-muted/40 rounded-lg border text-center">
@@ -576,8 +580,9 @@ export function GrossProfitClient({
                 </Table>
               </div>
             </div>
-          )}
-        </DialogContent>
+          </div>
+        )}
+      </DialogContent>
       </Dialog>
     </div>
   );

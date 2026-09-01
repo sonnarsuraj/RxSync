@@ -146,55 +146,62 @@ export function PurchaseReturnDialog({
 
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
-      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
-        <form onSubmit={handleSubmit} className="flex flex-col gap-4">
-          <DialogHeader>
-            <DialogTitle>{t("returnToStockist")}</DialogTitle>
-            <DialogDescription>{t("returnToStockistDescription")}</DialogDescription>
-          </DialogHeader>
+      <DialogContent className="flex flex-col max-h-[90vh] w-[95vw] sm:max-w-xl md:max-w-2xl p-0 gap-0 overflow-hidden">
+        <form onSubmit={handleSubmit} className="flex flex-col flex-1 min-h-0 overflow-hidden">
+          {/* Fixed Header */}
+          <div className="flex flex-col gap-1.5 p-5 sm:p-6 pb-4 border-b border-border bg-card shrink-0 pr-12">
+            <DialogHeader>
+              <DialogTitle>{t("returnToStockist")}</DialogTitle>
+              <DialogDescription>{t("returnToStockistDescription")}</DialogDescription>
+            </DialogHeader>
+          </div>
 
-          {items === null ? (
-            <p className="text-sm text-muted-foreground">{tCommon("loading")}</p>
-          ) : returnableItems.length === 0 ? (
-            <p className="text-sm text-muted-foreground">{t("nothingReturnable")}</p>
-          ) : (
-            <div className="flex flex-col gap-3">
-              {returnableItems.map((item) => (
-                <div key={item.purchaseItemId} className="flex items-center justify-between gap-3">
-                  <div className="min-w-0">
-                    <p className="truncate text-sm font-medium">{item.medicineName}</p>
-                    <p className="text-xs text-muted-foreground">
-                      {item.returnable} {t("returnable")}
-                    </p>
+          {/* Scrollable Items List */}
+          <div className="flex-1 overflow-y-auto p-5 sm:p-6 space-y-4">
+            {items === null ? (
+              <p className="text-sm text-muted-foreground">{tCommon("loading")}</p>
+            ) : returnableItems.length === 0 ? (
+              <p className="text-sm text-muted-foreground">{t("nothingReturnable")}</p>
+            ) : (
+              <div className="flex flex-col gap-3">
+                {returnableItems.map((item) => (
+                  <div key={item.purchaseItemId} className="flex items-center justify-between gap-3 p-2.5 rounded-lg border border-border bg-muted/20">
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-medium">{item.medicineName}</p>
+                      <p className="text-xs text-muted-foreground">
+                        {item.returnable} {t("returnable")}
+                      </p>
+                    </div>
+                    <Input
+                      type="number"
+                      min="0"
+                      max={item.returnable}
+                      step="1"
+                      inputMode="numeric"
+                      className="w-24"
+                      value={quantities[item.purchaseItemId] ?? ""}
+                      onChange={(e) =>
+                        setQuantities((prev) => ({ ...prev, [item.purchaseItemId]: e.target.value }))
+                      }
+                    />
                   </div>
-                  <Input
-                    type="number"
-                    min="0"
-                    max={item.returnable}
-                    step="1"
-                    inputMode="numeric"
-                    className="w-24"
-                    value={quantities[item.purchaseItemId] ?? ""}
-                    onChange={(e) =>
-                      setQuantities((prev) => ({ ...prev, [item.purchaseItemId]: e.target.value }))
-                    }
-                  />
+                ))}
+                <div className="flex flex-col gap-2 pt-2">
+                  <Label htmlFor="returnReason">{t("returnReason")}</Label>
+                  <Input id="returnReason" value={reason} onChange={(e) => setReason(e.target.value)} autoComplete="off" />
                 </div>
-              ))}
-              <div className="flex flex-col gap-2">
-                <Label htmlFor="returnReason">{t("returnReason")}</Label>
-                <Input id="returnReason" value={reason} onChange={(e) => setReason(e.target.value)} autoComplete="off" />
               </div>
-            </div>
-          )}
+            )}
 
-          {error ? (
-            <p className="text-sm text-destructive" role="alert">
-              {t(error)}
-            </p>
-          ) : null}
+            {error ? (
+              <p className="text-sm text-destructive" role="alert">
+                {t(error)}
+              </p>
+            ) : null}
+          </div>
 
-          <DialogFooter>
+          {/* Sticky Footer */}
+          <DialogFooter className="p-4 sm:px-6 border-t border-border bg-card shrink-0 flex flex-row items-center justify-end gap-2">
             <Button type="button" variant="outline" onClick={() => handleOpenChange(false)}>
               {tCommon("cancel")}
             </Button>

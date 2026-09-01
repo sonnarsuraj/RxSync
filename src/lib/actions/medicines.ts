@@ -33,15 +33,13 @@ function toMedicineRow(d: MedicineInput) {
     barcode: d.barcode || null,
     reorder_level: d.reorderLevel,
     prescription_required: d.prescriptionRequired,
+    // Saving through the real form is the store owner reviewing/confirming
+    // whatever category/HSN/generic-name is currently in it — clears any
+    // "auto-guessed, please verify" flag from a heuristic enrichment pass.
+    // Migration 20260831180000 is now live (verified) — safe to include.
+    metadata_needs_review: false,
   };
 }
-
-// Re-add `metadata_needs_review: false` here once migration
-// 20260831180000_medicine_metadata_review_flag_and_cleanup.sql is actually
-// pushed live — confirmed via direct DB check that it is NOT yet applied.
-// Including it before the column exists makes every insert/update on this
-// table fail outright (Supabase rejects unknown columns), which would break
-// Add/Edit Medicine platform-wide. See brain.md.
 
 export type MedicineFormState = {
   error?: string;

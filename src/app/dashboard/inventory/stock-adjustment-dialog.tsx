@@ -175,156 +175,163 @@ export function StockAdjustmentDialog({
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
       {trigger ? <DialogTrigger render={trigger} /> : null}
-      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
-        <form onSubmit={handleSubmit} className="flex flex-col gap-4">
-          <DialogHeader>
-            <DialogTitle>{t("adjustStockTitle")}</DialogTitle>
-            <DialogDescription>{medicineName}</DialogDescription>
-          </DialogHeader>
-
-          <div className="flex gap-2">
-            <Button
-              type="button"
-              variant={direction === "add" ? "default" : "outline"}
-              className="flex-1"
-              onClick={() => handleDirectionChange("add")}
-            >
-              {t("addStock")}
-            </Button>
-            <Button
-              type="button"
-              variant={direction === "remove" ? "default" : "outline"}
-              className="flex-1"
-              onClick={() => handleDirectionChange("remove")}
-            >
-              {t("removeStock")}
-            </Button>
+      <DialogContent className="flex flex-col max-h-[90vh] w-[95vw] sm:max-w-xl p-0 gap-0 overflow-hidden">
+        <form onSubmit={handleSubmit} className="flex flex-col flex-1 min-h-0 overflow-hidden">
+          {/* Fixed Header */}
+          <div className="flex flex-col gap-1.5 p-5 sm:p-6 pb-4 border-b border-border bg-card shrink-0 pr-12">
+            <DialogHeader>
+              <DialogTitle>{t("adjustStockTitle")}</DialogTitle>
+              <DialogDescription>{medicineName}</DialogDescription>
+            </DialogHeader>
           </div>
 
-          <div className="flex flex-col gap-2">
-            <Label>{t("batchNo")}</Label>
-            <Select value={batchId} onValueChange={(value) => setBatchId(value ?? "")}>
-              <SelectTrigger>
-                <SelectValue placeholder={t("selectBatch")}>
-                  {(value: string | null) =>
-                    value === NEW_BATCH_VALUE
-                      ? t("newBatch")
-                      : (batches?.find((b) => String(b.id) === value)
-                          ? `${batches.find((b) => String(b.id) === value)!.batch_no} (${
-                              batches.find((b) => String(b.id) === value)!.quantity_on_hand
-                            } ${unitLabel})`
-                          : t("selectBatch"))
-                  }
-                </SelectValue>
-              </SelectTrigger>
-              <SelectContent>
-                {direction === "add" ? (
-                  <>
-                    <SelectItem value={NEW_BATCH_VALUE} className="font-medium text-primary">
-                      {t("newBatch")}
-                    </SelectItem>
-                    {batches && batches.length > 0 ? <SelectSeparator /> : null}
-                  </>
-                ) : null}
-                {(batches ?? []).map((batch) => (
-                  <SelectItem key={batch.id} value={String(batch.id)}>
-                    {batch.batch_no} ({batch.quantity_on_hand} {unitLabel})
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-
-          {batchId === NEW_BATCH_VALUE ? (
-            <div className="grid grid-cols-2 gap-4">
-              <div className="flex flex-col gap-2">
-                <Label htmlFor="newBatchNo">{t("batchNo")}</Label>
-                <Input id="newBatchNo" value={batchNo} onChange={(e) => setBatchNo(e.target.value)} />
-              </div>
-              <div className="flex flex-col gap-2">
-                <Label htmlFor="newExpiryDate">{t("expiryDate")}</Label>
-                <Input
-                  id="newExpiryDate"
-                  type="date"
-                  value={expiryDate}
-                  onChange={(e) => setExpiryDate(e.target.value)}
-                />
-              </div>
-              <div className="flex flex-col gap-2">
-                <Label htmlFor="newMrp">{t("mrp")}</Label>
-                <Input
-                  id="newMrp"
-                  type="number"
-                  min="0"
-                  step="0.01"
-                  value={mrp}
-                  onChange={(e) => setMrp(e.target.value)}
-                />
-              </div>
-              <div className="flex flex-col gap-2">
-                <Label htmlFor="newPurchasePrice">{t("purchaseRate")}</Label>
-                <Input
-                  id="newPurchasePrice"
-                  type="number"
-                  min="0"
-                  step="0.01"
-                  value={purchasePrice}
-                  onChange={(e) => setPurchasePrice(e.target.value)}
-                />
-              </div>
-              {marginHint ? (
-                <p className={`col-span-2 text-xs ${marginHint.isNegative ? "text-destructive" : "text-muted-foreground"}`}>
-                  {marginHint.isNegative ? t("purchaseRateAboveMrp") : t("marginHint", { percent: marginHint.percent })}
-                </p>
-              ) : null}
+          {/* Scrollable Form Body */}
+          <div className="flex-1 overflow-y-auto p-5 sm:p-6 space-y-4">
+            <div className="flex gap-2">
+              <Button
+                type="button"
+                variant={direction === "add" ? "default" : "outline"}
+                className="flex-1"
+                onClick={() => handleDirectionChange("add")}
+              >
+                {t("addStock")}
+              </Button>
+              <Button
+                type="button"
+                variant={direction === "remove" ? "default" : "outline"}
+                className="flex-1"
+                onClick={() => handleDirectionChange("remove")}
+              >
+                {t("removeStock")}
+              </Button>
             </div>
-          ) : null}
 
-          <div className="grid grid-cols-2 gap-4">
             <div className="flex flex-col gap-2">
-              <Label htmlFor="quantity">
-                {t("quantity")} ({unitLabel})
-              </Label>
-              <Input
-                id="quantity"
-                type="number"
-                min="1"
-                step="1"
-                inputMode="numeric"
-                value={quantity}
-                onChange={(e) => setQuantity(e.target.value)}
-                required
-              />
-            </div>
-            <div className="flex flex-col gap-2">
-              <Label>{t("reason")}</Label>
-              <Select value={reason} onValueChange={(value) => setReason(value ?? reasonOptions[0])}>
+              <Label>{t("batchNo")}</Label>
+              <Select value={batchId} onValueChange={(value) => setBatchId(value ?? "")}>
                 <SelectTrigger>
-                  <SelectValue>{(value: string | null) => (value ? t(`reason_${value}`) : t("reason"))}</SelectValue>
+                  <SelectValue placeholder={t("selectBatch")}>
+                    {(value: string | null) =>
+                      value === NEW_BATCH_VALUE
+                        ? t("newBatch")
+                        : (batches?.find((b) => String(b.id) === value)
+                            ? `${batches.find((b) => String(b.id) === value)!.batch_no} (${
+                                batches.find((b) => String(b.id) === value)!.quantity_on_hand
+                              } ${unitLabel})`
+                            : t("selectBatch"))
+                    }
+                  </SelectValue>
                 </SelectTrigger>
                 <SelectContent>
-                  {reasonOptions.map((r) => (
-                    <SelectItem key={r} value={r}>
-                      {t(`reason_${r}`)}
+                  {direction === "add" ? (
+                    <>
+                      <SelectItem value={NEW_BATCH_VALUE} className="font-medium text-primary">
+                        {t("newBatch")}
+                      </SelectItem>
+                      {batches && batches.length > 0 ? <SelectSeparator /> : null}
+                    </>
+                  ) : null}
+                  {(batches ?? []).map((batch) => (
+                    <SelectItem key={batch.id} value={String(batch.id)}>
+                      {batch.batch_no} ({batch.quantity_on_hand} {unitLabel})
                     </SelectItem>
                   ))}
                 </SelectContent>
               </Select>
             </div>
+
+            {batchId === NEW_BATCH_VALUE ? (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div className="flex flex-col gap-2">
+                  <Label htmlFor="newBatchNo">{t("batchNo")}</Label>
+                  <Input id="newBatchNo" value={batchNo} onChange={(e) => setBatchNo(e.target.value)} />
+                </div>
+                <div className="flex flex-col gap-2">
+                  <Label htmlFor="newExpiryDate">{t("expiryDate")}</Label>
+                  <Input
+                    id="newExpiryDate"
+                    type="date"
+                    value={expiryDate}
+                    onChange={(e) => setExpiryDate(e.target.value)}
+                  />
+                </div>
+                <div className="flex flex-col gap-2">
+                  <Label htmlFor="newMrp">{t("mrp")}</Label>
+                  <Input
+                    id="newMrp"
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    value={mrp}
+                    onChange={(e) => setMrp(e.target.value)}
+                  />
+                </div>
+                <div className="flex flex-col gap-2">
+                  <Label htmlFor="newPurchasePrice">{t("purchaseRate")}</Label>
+                  <Input
+                    id="newPurchasePrice"
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    value={purchasePrice}
+                    onChange={(e) => setPurchasePrice(e.target.value)}
+                  />
+                </div>
+                {marginHint ? (
+                  <p className={`col-span-1 sm:col-span-2 text-xs ${marginHint.isNegative ? "text-destructive" : "text-muted-foreground"}`}>
+                    {marginHint.isNegative ? t("purchaseRateAboveMrp") : t("marginHint", { percent: marginHint.percent })}
+                  </p>
+                ) : null}
+              </div>
+            ) : null}
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div className="flex flex-col gap-2">
+                <Label htmlFor="quantity">
+                  {t("quantity")} ({unitLabel})
+                </Label>
+                <Input
+                  id="quantity"
+                  type="number"
+                  min="1"
+                  step="1"
+                  inputMode="numeric"
+                  value={quantity}
+                  onChange={(e) => setQuantity(e.target.value)}
+                  required
+                />
+              </div>
+              <div className="flex flex-col gap-2">
+                <Label>{t("reason")}</Label>
+                <Select value={reason} onValueChange={(value) => setReason(value ?? reasonOptions[0])}>
+                  <SelectTrigger>
+                    <SelectValue>{(value: string | null) => (value ? t(`reason_${value}`) : t("reason"))}</SelectValue>
+                  </SelectTrigger>
+                  <SelectContent>
+                    {reasonOptions.map((r) => (
+                      <SelectItem key={r} value={r}>
+                        {t(`reason_${r}`)}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+
+            <div className="flex flex-col gap-2">
+              <Label htmlFor="note">{t("note")}</Label>
+              <Input id="note" value={note} onChange={(e) => setNote(e.target.value)} autoComplete="off" />
+            </div>
+
+            {error ? (
+              <p className="text-sm text-destructive" role="alert">
+                {t(error)}
+              </p>
+            ) : null}
           </div>
 
-          <div className="flex flex-col gap-2">
-            <Label htmlFor="note">{t("note")}</Label>
-            <Input id="note" value={note} onChange={(e) => setNote(e.target.value)} autoComplete="off" />
-          </div>
-
-          {error ? (
-            <p className="text-sm text-destructive" role="alert">
-              {t(error)}
-            </p>
-          ) : null}
-
-          <DialogFooter>
+          {/* Sticky Footer */}
+          <DialogFooter className="p-4 sm:px-6 border-t border-border bg-card shrink-0 flex flex-row items-center justify-end gap-2">
             <Button type="button" variant="outline" onClick={() => handleOpenChange(false)}>
               {tCommon("cancel")}
             </Button>

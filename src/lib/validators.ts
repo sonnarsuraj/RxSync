@@ -19,7 +19,15 @@ export const medicineSchema = z.object({
   company: z.string().trim().max(200).optional(),
   category: z.string().trim().max(100).optional(),
   hsnCode: z.string().trim().max(20).optional(),
-  gstPercent: z.coerce.number().min(0).max(100),
+  // Only three GST slabs are valid for medical products in India — locked to a
+  // <Select> on the single-add form, but the bulk importer has no such UI guard,
+  // so without this refine here too, a real-world data-quality typo in an Excel
+  // "GST" column (12, 18.5, 28 — genuinely common) would silently pass through
+  // (previously only bounded 0-100) and land in the live catalog with a wrong
+  // tax rate. Matches GST_SLABS in medicine-form-dialog.tsx.
+  gstPercent: z.coerce.number().refine((v) => [0, 5, 18].includes(v), {
+    message: "invalidGstPercent",
+  }),
   packSize: z.coerce.number().int().min(1).max(100000),
   unitLabel: z.string().trim().min(1).max(50),
   secondaryPackSize: z.coerce.number().int().min(1).max(100000).optional(),
@@ -35,6 +43,7 @@ export type MedicineInput = z.infer<typeof medicineSchema>;
 const KNOWN_FIELD_ERROR_CODES = [
   "invalidPhone",
   "invalidGstin",
+  "invalidGstPercent",
   "expiredBatch",
   "passwordTooShort",
   "passwordWeak",

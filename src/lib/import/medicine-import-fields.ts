@@ -29,7 +29,7 @@ export type MedicineImportFieldSpec = {
   key: MedicineImportFieldKey;
   /** If true, a row can't be imported until this is mapped (only `name`). */
   mustMap: boolean;
-  kind: "text" | "number" | "gst" | "boolean" | "date";
+  kind: "text" | "number" | "quantity" | "gst" | "boolean" | "date";
   /** Alias phrases to match against uploaded headers, most-preferred first. */
   aliases: string[];
   /** Headers containing any of these are never matched to this field, even on a substring hit. */
@@ -133,7 +133,7 @@ export const MEDICINE_IMPORT_FIELDS: MedicineImportFieldSpec[] = [
   {
     key: "openingStock",
     mustMap: false,
-    kind: "number",
+    kind: "quantity",
     aliases: ["stock", "quantity", "qty", "opening stock", "current stock", "closing stock"],
     excludeKeywords: ["pur", "free", "deal"],
   },
@@ -149,9 +149,11 @@ export const MEDICINE_IMPORT_FIELDS: MedicineImportFieldSpec[] = [
   {
     key: "packSize",
     mustMap: false,
-    kind: "number",
+    kind: "quantity",
     // "deal" is the common distributor-export term for a sale pack breakup
     // (e.g. "10" = 10 tablets/strip) — excluded from purchase-side "pur_deal".
+    // Real Packing columns also carry things like "10x10", "450 ml", "100 tab" —
+    // "quantity" kind extracts the leading number rather than failing the row.
     aliases: ["pack size", "packing", "pack", "deal", "units per pack"],
     excludeKeywords: ["pur"],
     defaultValue: "1",
@@ -220,13 +222,31 @@ export const MATCH_CONFIDENCE_THRESHOLD = 40;
 
 export type ColumnAutoMapping = Partial<Record<MedicineImportFieldKey, string>>;
 
+/** At or above this score, an auto-match is a real match (exact or whole-word) worth
+ * trusting without a second look; between this and MATCH_CONFIDENCE_THRESHOLD it's a
+ * weaker guess (substring/partial overlap) worth flagging for the user to double-check —
+ * every different pharmacy's spreadsheet uses different column names, so a guess that
+ * cleared the bar to be shown at all can still easily be the wrong field. */
+export const MATCH_HIGH_CONFIDENCE_THRESHOLD = 70;
+
+export type ColumnAutoMappingResult = {
+  mapping: ColumnAutoMapping;
+  /** Match score per mapped field — feeds the "best guess, please check" badge. */
+  scores: Partial<Record<MedicineImportFieldKey, number>>;
+  /** Uploaded headers that scored below MATCH_CONFIDENCE_THRESHOLD for every field —
+   * surfaced so the user knows a column in their file was silently ignored rather than
+   * discovering it later when data they expected just isn't there. */
+  unmatchedHeaders: string[];
+};
+
 /**
  * Greedy best-score-first assignment: score every (header, field) pair, then
  * repeatedly take the highest-scoring pair whose header and field are both
  * still free. Guarantees no header or field is claimed twice.
  */
-export function autoMapColumns(headers: string[]): ColumnAutoMapping {
+export function autoMapColumns(headers: string[]): ColumnAutoMappingResult {
   const candidates: { header: string; field: MedicineImportFieldKey; score: number }[] = [];
+  const anyMatchForHeader = new Set<string>();
 
   for (const header of headers) {
     const normalizedHeader = normalizeText(header);
@@ -235,23 +255,30 @@ export function autoMapColumns(headers: string[]): ColumnAutoMapping {
       const score = scoreHeaderForField(normalizedHeader, field);
       if (score >= MATCH_CONFIDENCE_THRESHOLD) {
         candidates.push({ header, field: field.key, score });
+        anyMatchForHeader.add(header);
       }
     }
   }
   candidates.sort((a, b) => b.score - a.score);
 
   const mapping: ColumnAutoMapping = {};
+  const scores: Partial<Record<MedicineImportFieldKey, number>> = {};
   const usedHeaders = new Set<string>();
   const usedFields = new Set<MedicineImportFieldKey>();
 
   for (const candidate of candidates) {
     if (usedHeaders.has(candidate.header) || usedFields.has(candidate.field)) continue;
     mapping[candidate.field] = candidate.header;
+    scores[candidate.field] = candidate.score;
     usedHeaders.add(candidate.header);
     usedFields.add(candidate.field);
   }
 
-  return mapping;
+  const unmatchedHeaders = headers.filter(
+    (h) => normalizeText(h) && !anyMatchForHeader.has(h),
+  );
+
+  return { mapping, scores, unmatchedHeaders };
 }
 
 export type FieldMapping =
@@ -260,6 +287,25 @@ export type FieldMapping =
   | { mode: "unmapped" };
 
 export type MedicineFieldMappings = Partial<Record<MedicineImportFieldKey, FieldMapping>>;
+
+const MONTH_NAMES: Record<string, number> = {
+  jan: 1, january: 1,
+  feb: 2, february: 2,
+  mar: 3, march: 3,
+  apr: 4, april: 4,
+  may: 5,
+  jun: 6, june: 6,
+  jul: 7, july: 7,
+  aug: 8, august: 8,
+  sep: 9, sept: 9, september: 9,
+  oct: 10, october: 10,
+  nov: 11, november: 11,
+  dec: 12, december: 12,
+};
+
+function getLastDayOfMonth(y: number, m: number): number {
+  return new Date(Date.UTC(y, m, 0)).getUTCDate();
+}
 
 function isValidDateParts(y: number, m: number, d: number): boolean {
   if (m < 1 || m > 12 || d < 1 || d > 31) return false;
@@ -270,31 +316,185 @@ function isValidDateParts(y: number, m: number, d: number): boolean {
 /**
  * Normalizes a per-row expiry-date cell to ISO `YYYY-MM-DD`, or `null` if it
  * can't be confidently parsed — callers should fall back to the shared import
- * expiry date rather than guess. Native Excel date cells already arrive
- * pre-converted to ISO by the file parser; this covers free-text entries like
- * "31/12/2027" or "31-12-2027" — read as **day-first** (matching the Indian
- * market this app targets), since day/month order is inherently ambiguous
- * whenever both parts are ≤12 and there's no locale info to disambiguate.
+ * expiry date rather than guess.
+ *
+ * Supports free-text entries common in pharmaceutical inventory sheets:
+ * - ISO: "2027-12-31", "2027/12/31"
+ * - Indian/Day-first 3-part: "31/12/2027", "31-12-2027", "31.12.2027", "31/12/27"
+ * - Month/Year 2-part (common in pharma stock lists): "12/27", "01/28", "06/29", "12/2027", "12-27"
+ * - Text months: "Dec 2027", "Dec-27", "31 Dec 2027", "31-Dec-27"
+ * - Native Excel date serial numbers: 46751 -> "2027-12-30"
  */
-export function normalizeDateValue(raw: string): string | null {
-  const isoMatch = raw.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+export function normalizeDateValue(raw: unknown): string | null {
+  if (raw === null || raw === undefined) return null;
+  const str = String(raw).trim();
+  if (!str) return null;
+
+  // 1. Excel serial number check (numeric string or number e.g. 46751)
+  if (/^\d{5}(\.\d+)?$/.test(str)) {
+    const num = Number(str);
+    if (Number.isFinite(num) && num >= 30000 && num <= 75000) {
+      const jsDate = new Date(Math.round((num - 25569) * 86400 * 1000));
+      const y = jsDate.getUTCFullYear();
+      const m = jsDate.getUTCMonth() + 1;
+      const d = jsDate.getUTCDate();
+      if (isValidDateParts(y, m, d)) {
+        return `${y}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+      }
+    }
+  }
+
+  // 2. Full ISO YYYY-MM-DD or YYYY/MM/DD or YYYY.MM.DD
+  const isoMatch = str.match(/^(\d{4})[\/\-\.](\d{1,2})[\/\-\.](\d{1,2})$/);
   if (isoMatch) {
-    const [, y, m, d] = isoMatch;
-    return isValidDateParts(Number(y), Number(m), Number(d)) ? raw : null;
-  }
-  const dmyMatch = raw.match(/^(\d{1,2})[/-](\d{1,2})[/-](\d{4})$/);
-  if (dmyMatch) {
-    const [, dStr, mStr, yStr] = dmyMatch;
-    const d = Number(dStr);
-    const m = Number(mStr);
+    const [, yStr, mStr, dStr] = isoMatch;
     const y = Number(yStr);
-    if (!isValidDateParts(y, m, d)) return null;
-    return `${y}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+    const m = Number(mStr);
+    const d = Number(dStr);
+    return isValidDateParts(y, m, d) ? `${y}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}` : null;
   }
+
+  // 3. 3-part numeric date with 4-digit year: DD/MM/YYYY or MM/DD/YYYY or DD-MM-YYYY
+  const dmy4Match = str.match(/^(\d{1,2})[\/\-\.](\d{1,2})[\/\-\.](\d{4})$/);
+  if (dmy4Match) {
+    const [, p1Str, p2Str, yStr] = dmy4Match;
+    const p1 = Number(p1Str);
+    const p2 = Number(p2Str);
+    const y = Number(yStr);
+    let d: number | undefined;
+    let m: number | undefined;
+    if (p1 > 12 && p1 <= 31 && p2 >= 1 && p2 <= 12) {
+      d = p1; m = p2;
+    } else if (p2 > 12 && p2 <= 31 && p1 >= 1 && p1 <= 12) {
+      m = p1; d = p2;
+    } else if (p1 >= 1 && p1 <= 12 && p2 >= 1 && p2 <= 31) {
+      // Day-first default (Indian market)
+      d = p1; m = p2;
+    }
+    if (d && m && isValidDateParts(y, m, d)) {
+      return `${y}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+    }
+  }
+
+  // 4. 3-part numeric date with 2-digit year: DD/MM/YY or MM/DD/YY
+  const dmy2Match = str.match(/^(\d{1,2})[\/\-\.](\d{1,2})[\/\-\.](\d{2})$/);
+  if (dmy2Match) {
+    const [, p1Str, p2Str, yyStr] = dmy2Match;
+    const p1 = Number(p1Str);
+    const p2 = Number(p2Str);
+    const y = 2000 + Number(yyStr);
+    let d: number | undefined;
+    let m: number | undefined;
+    if (p1 > 12 && p1 <= 31 && p2 >= 1 && p2 <= 12) {
+      d = p1; m = p2;
+    } else if (p2 > 12 && p2 <= 31 && p1 >= 1 && p1 <= 12) {
+      m = p1; d = p2;
+    } else if (p1 >= 1 && p1 <= 12 && p2 >= 1 && p2 <= 31) {
+      d = p1; m = p2;
+    }
+    if (d && m && isValidDateParts(y, m, d)) {
+      return `${y}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+    }
+  }
+
+  // 5. 2-part numeric date with 4-digit year: MM/YYYY or YYYY/MM
+  const my4Match = str.match(/^(\d{1,2})[\/\-\.](\d{4})$/);
+  if (my4Match) {
+    const [, p1Str, p2Str] = my4Match;
+    const p1 = Number(p1Str);
+    const p2 = Number(p2Str);
+    let m: number | undefined;
+    let y: number | undefined;
+    if (p1 >= 1 && p1 <= 12) { m = p1; y = p2; }
+    else if (p2 >= 1 && p2 <= 12) { m = p2; y = p1; }
+    if (m && y) {
+      const d = getLastDayOfMonth(y, m);
+      if (isValidDateParts(y, m, d)) {
+        return `${y}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+      }
+    }
+  }
+
+  const y1m4Match = str.match(/^(\d{4})[\/\-\.](\d{1,2})$/);
+  if (y1m4Match) {
+    const [, yStr, mStr] = y1m4Match;
+    const y = Number(yStr);
+    const m = Number(mStr);
+    if (m >= 1 && m <= 12) {
+      const d = getLastDayOfMonth(y, m);
+      if (isValidDateParts(y, m, d)) {
+        return `${y}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+      }
+    }
+  }
+
+  // 6. 2-part numeric date with 2-digit year: MM/YY or MM-YY or M/YY (e.g. 12/27, 01/28, 6/29)
+  const my2Match = str.match(/^(\d{1,2})[\/\-\.](\d{2})$/);
+  if (my2Match) {
+    const [, p1Str, p2Str] = my2Match;
+    const p1 = Number(p1Str);
+    const p2 = Number(p2Str);
+    let m: number | undefined;
+    let y: number | undefined;
+    if (p1 >= 1 && p1 <= 12) {
+      m = p1;
+      y = 2000 + p2;
+    } else if (p2 >= 1 && p2 <= 12) {
+      m = p2;
+      y = 2000 + p1;
+    }
+    if (m && y) {
+      const d = getLastDayOfMonth(y, m);
+      if (isValidDateParts(y, m, d)) {
+        return `${y}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+      }
+    }
+  }
+
+  // 7. Text month dates (e.g. "Dec 2027", "Dec-27", "31 Dec 2027", "31-Dec-27", "Dec 31, 2027")
+  const parts = str.split(/[\s/,\-\.]+/).filter(Boolean);
+  let textMonth: number | null = null;
+  const numbers: number[] = [];
+
+  for (const part of parts) {
+    const lower = part.toLowerCase();
+    if (MONTH_NAMES[lower]) {
+      textMonth = MONTH_NAMES[lower];
+    } else if (/^\d+$/.test(part)) {
+      numbers.push(Number(part));
+    }
+  }
+
+  if (textMonth && numbers.length > 0) {
+    let y: number | null = null;
+    let d: number | null = null;
+    if (numbers.length === 1) {
+      const num = numbers[0];
+      if (num >= 1000) y = num;
+      else if (num <= 99) y = 2000 + num;
+    } else if (numbers.length >= 2) {
+      const [n1, n2] = numbers;
+      if (n1 >= 1000) { y = n1; d = n2; }
+      else if (n2 >= 1000) { y = n2; d = n1; }
+      else {
+        if (n1 > 12) { d = n1; y = 2000 + n2; }
+        else if (n2 > 12) { d = n2; y = 2000 + n1; }
+        else { d = n1; y = 2000 + n2; }
+      }
+    }
+
+    if (textMonth && y) {
+      const finalDay = d && d <= 31 ? d : getLastDayOfMonth(y, textMonth);
+      if (isValidDateParts(y, textMonth, finalDay)) {
+        return `${y}-${String(textMonth).padStart(2, "0")}-${String(finalDay).padStart(2, "0")}`;
+      }
+    }
+  }
+
   return null;
 }
 
-function coerceCellValue(raw: unknown, kind: MedicineImportFieldSpec["kind"]): unknown {
+export function coerceCellValue(raw: unknown, kind: MedicineImportFieldSpec["kind"]): unknown {
   if (raw === null || raw === undefined) return undefined;
   const str = String(raw).trim();
   if (str === "") return undefined;
@@ -305,6 +505,32 @@ function coerceCellValue(raw: unknown, kind: MedicineImportFieldSpec["kind"]): u
       const cleaned = str.replace(/[,₹\s]/g, "");
       const num = Number(cleaned);
       return Number.isFinite(num) ? num : str; // let zod reject non-numeric junk with a clear reason
+    }
+    case "quantity": {
+      // Same numeric cleanup as "number", plus two patterns real Indian pharma
+      // stock/packing sheets commonly use instead of a plain integer:
+      const cleaned = str.replace(/[,₹\s]/g, "");
+      const num = Number(cleaned);
+      if (Number.isFinite(num)) return num;
+      // "10x10" multi-level pack notation (e.g. 10 strips of 10 tablets) — take
+      // the first number as the sellable pack multiplier.
+      const packMatch = str.match(/^(\d+(?:\.\d+)?)\s*[xX]\s*\d+(?:\.\d+)?/);
+      if (packMatch) {
+        const n = Number(packMatch[1]);
+        if (Number.isFinite(n)) return n;
+      }
+      // A number with a trailing unit word: "3 Box", "25 bottle", "1 Jar",
+      // "100 tab", "450 ml" — the unit itself isn't captured here (this field
+      // is a plain count/multiplier), just the leading quantity. Previously
+      // any of these became a non-numeric string, which downstream code
+      // treats identically to "not provided" — silently importing with zero
+      // stock, or (for pack size specifically) failing the entire row.
+      const unitMatch = str.match(/^(\d+(?:\.\d+)?)\s*[a-zA-Z]+\.?$/);
+      if (unitMatch) {
+        const n = Number(unitMatch[1]);
+        if (Number.isFinite(n)) return n;
+      }
+      return str;
     }
     case "gst": {
       const cleaned = str.replace(/[%\s]/g, "");
@@ -317,7 +543,7 @@ function coerceCellValue(raw: unknown, kind: MedicineImportFieldSpec["kind"]): u
       // Unparseable text becomes "no value" (undefined), not a passed-through
       // bad string — the caller falls back to the shared expiry date instead
       // of sending garbage to a date column and losing the whole row's stock.
-      return normalizeDateValue(str) ?? undefined;
+      return normalizeDateValue(raw) ?? undefined;
     default:
       return str;
   }

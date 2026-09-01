@@ -493,7 +493,15 @@
     "errorImportExpiryRequired": "Set an opening stock expiry date before continuing, or unmap the Opening Stock field.",
     "errorImportRowFailed": "Could not be saved",
     "errorImportFileTooLarge": "That file is too large (max 20 MB). Please split it and import in batches.",
-    "errorImportDuplicateCheckFailed": "Couldn't check your existing catalog for duplicates. You can still continue — duplicates will be caught when you import."
+    "errorImportDuplicateCheckFailed": "Couldn't check your existing catalog for duplicates. You can still continue — duplicates will be caught when you import.",
+    "invalidGstPercent": "GST must be 0%, 5%, or 18% — check this row's GST column for a typo (e.g. 12 or 28).",
+    "errorImportFieldTooSmall": "{field}: value is too small (minimum {min})",
+    "errorImportFieldTooLarge": "{field}: value is too large (maximum {max})",
+    "errorImportFieldInvalid": "{field}: value isn't valid — check this cell in your file",
+    "importUnrecognizedColumnsTitle": "We didn't recognize {count, plural, one {this column} other {these columns}} in your file:",
+    "importUnrecognizedColumnsHint": "If any of these should map to a field above, choose it manually — the dropdowns are searchable by column name.",
+    "importFieldMatchExact": "Matched",
+    "importFieldMatchGuess": "Best guess — please check"
   },
   "Purchases": {
     "title": "Purchases",
