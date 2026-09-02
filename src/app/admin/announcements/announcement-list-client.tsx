@@ -12,13 +12,13 @@ import {
   Search,
   Filter,
   X,
-  Radio,
 } from "lucide-react";
 import { Switch } from "@/components/ui/switch";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
+import { MetricCard } from "@/components/metric-card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   Table,
   TableBody,
@@ -44,9 +44,9 @@ const TYPE_CONFIG: Record<
 > = {
   info: {
     label: "Info Notice",
-    bg: "bg-blue-500/10 dark:bg-blue-500/20",
-    text: "text-blue-600 dark:text-blue-400",
-    border: "border-blue-500/30",
+    bg: "bg-primary/10",
+    text: "text-primary font-semibold",
+    border: "border-primary/30",
     icon: Info,
   },
   success: {
@@ -110,71 +110,46 @@ export function AnnouncementListClient({
 
   return (
     <div className="flex flex-col gap-6">
-      {/* Platform Announcements Summary KPI Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <Card className="border-primary/20 bg-gradient-to-br from-primary/5 via-card to-card">
-          <CardContent className="p-4 flex items-center justify-between">
-            <div>
-              <p className="text-xs text-muted-foreground font-medium">Currently Live Alerts</p>
-              <div className="flex items-baseline gap-2 mt-0.5">
-                <span className="text-2xl font-bold font-heading text-primary">{activeCount}</span>
-                <span className="text-xs text-muted-foreground">of {announcements.length} total</span>
-              </div>
-              <p className="text-[11px] text-muted-foreground mt-0.5">Active on pharmacy dashboards</p>
-            </div>
-            <div className="h-10 w-10 rounded-xl bg-primary/10 text-primary flex items-center justify-center">
-              <Radio className="h-5 w-5 animate-pulse" />
-            </div>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardContent className="p-4 flex items-center justify-between">
-            <div>
-              <p className="text-xs text-muted-foreground font-medium">Feature Updates (Green)</p>
-              <p className="text-2xl font-bold font-heading text-emerald-600 dark:text-emerald-400">
-                {typeCounts.success}
-              </p>
-              <p className="text-[11px] text-muted-foreground mt-0.5">Product release broadcasts</p>
-            </div>
-            <div className="h-10 w-10 rounded-xl bg-emerald-500/10 text-emerald-600 flex items-center justify-center">
-              <CheckCircle2 className="h-5 w-5" />
-            </div>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardContent className="p-4 flex items-center justify-between">
-            <div>
-              <p className="text-xs text-muted-foreground font-medium">System Warnings (Amber)</p>
-              <p className="text-2xl font-bold font-heading text-amber-600 dark:text-amber-400">
-                {typeCounts.warning}
-              </p>
-              <p className="text-[11px] text-muted-foreground mt-0.5">Maintenance notices</p>
-            </div>
-            <div className="h-10 w-10 rounded-xl bg-amber-500/10 text-amber-600 flex items-center justify-center">
-              <AlertTriangle className="h-5 w-5" />
-            </div>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardContent className="p-4 flex items-center justify-between">
-            <div>
-              <p className="text-xs text-muted-foreground font-medium">Urgent Broadcasts (Red)</p>
-              <p className="text-2xl font-bold font-heading text-destructive">{typeCounts.destructive}</p>
-              <p className="text-[11px] text-muted-foreground mt-0.5">High priority platform alerts</p>
-            </div>
-            <div className="h-10 w-10 rounded-xl bg-destructive/10 text-destructive flex items-center justify-center">
-              <AlertCircle className="h-5 w-5" />
-            </div>
-          </CardContent>
-        </Card>
+      {/* Platform Announcements Summary Metric Cards */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+        <MetricCard
+          label="Currently Live Alerts"
+          value={activeCount}
+          hint={`Active on pharmacy dashboards (${announcements.length} total)`}
+          tone="success"
+        />
+        <MetricCard
+          label="Feature Updates"
+          value={typeCounts.success}
+          hint="Product release broadcasts"
+          tone="success"
+        />
+        <MetricCard
+          label="System Warnings"
+          value={typeCounts.warning}
+          hint="Maintenance notices"
+          tone="warning"
+        />
+        <MetricCard
+          label="Urgent Broadcasts"
+          value={typeCounts.destructive}
+          hint="High priority platform alerts"
+          tone={typeCounts.destructive > 0 ? "destructive" : "default"}
+        />
       </div>
 
       {/* Broadcast History Table Card */}
-      <Card>
-        <div className="p-4 border-b">
+      <Card className="border-border/80 shadow-xs">
+        <CardHeader className="flex flex-row items-center justify-between border-b border-border/40 pb-4">
+          <CardTitle className="flex items-center gap-2 text-base font-bold">
+            <Megaphone className="h-4 w-4 text-primary" />
+            Announcement History
+          </CardTitle>
+          <span className="text-xs text-muted-foreground font-medium">
+            Global notifications active across store dashboards
+          </span>
+        </CardHeader>
+        <div className="p-4 border-b border-border/40 bg-muted/20">
           <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
             <div className="relative flex-1">
               <Search className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
@@ -183,7 +158,7 @@ export function AnnouncementListClient({
                 placeholder="Search broadcasts by title or message..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="pl-10 pr-9 h-10 text-sm bg-muted/30 focus:bg-background"
+                className="pl-10 pr-9 h-10 text-sm bg-background focus:bg-background"
               />
               {searchQuery ? (
                 <button
@@ -197,7 +172,7 @@ export function AnnouncementListClient({
             </div>
 
             <div className="flex items-center gap-2 overflow-x-auto pb-1 sm:pb-0">
-              <div className="flex items-center gap-1 rounded-lg border border-border bg-muted/40 p-1 shrink-0">
+              <div className="flex items-center gap-1 rounded-lg border border-border bg-background p-1 shrink-0">
                 <span className="px-2 text-xs font-semibold text-muted-foreground flex items-center gap-1">
                   <Filter className="h-3 w-3" /> Type:
                 </span>
@@ -208,7 +183,7 @@ export function AnnouncementListClient({
                     onClick={() => setSelectedType(t)}
                     className={
                       selectedType === t
-                        ? "rounded-md bg-background px-2.5 py-1 text-xs font-bold shadow-sm capitalize"
+                        ? "rounded-md bg-muted px-2.5 py-1 text-xs font-bold shadow-2xs capitalize text-foreground"
                         : "rounded-md px-2.5 py-1 text-xs font-medium text-muted-foreground hover:text-foreground capitalize"
                     }
                   >
@@ -236,93 +211,95 @@ export function AnnouncementListClient({
           </div>
         </div>
 
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead className="pl-4">Status</TableHead>
-              <TableHead>Category Type</TableHead>
-              <TableHead>Broadcast Content</TableHead>
-              <TableHead>Broadcast Date</TableHead>
-              <TableHead className="text-right pr-4">Live Toggle</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {filteredAnnouncements.length === 0 ? (
+        <CardContent className="p-0">
+          <Table>
+            <TableHeader>
               <TableRow>
-                <TableCell colSpan={5} className="h-36 text-center text-muted-foreground">
-                  <div className="flex flex-col items-center justify-center gap-2 py-4">
-                    <Megaphone className="h-8 w-8 text-muted-foreground/50" />
-                    <p className="font-semibold text-sm">No broadcast announcements found</p>
-                    <p className="text-xs">Create a new broadcast using the button above.</p>
-                  </div>
-                </TableCell>
+                <TableHead className="pl-4">Status</TableHead>
+                <TableHead>Category Type</TableHead>
+                <TableHead>Broadcast Content</TableHead>
+                <TableHead>Broadcast Date</TableHead>
+                <TableHead className="text-right pr-4">Live Toggle</TableHead>
               </TableRow>
-            ) : (
-              filteredAnnouncements.map((a) => {
-                const config = TYPE_CONFIG[a.type] || TYPE_CONFIG.info;
-                const IconComponent = config.icon;
+            </TableHeader>
+            <TableBody>
+              {filteredAnnouncements.length === 0 ? (
+                <TableRow>
+                  <TableCell colSpan={5} className="h-36 text-center text-muted-foreground">
+                    <div className="flex flex-col items-center justify-center gap-2 py-4">
+                      <Megaphone className="h-8 w-8 text-muted-foreground/50" />
+                      <p className="font-semibold text-sm">No broadcast announcements found</p>
+                      <p className="text-xs">Create a new broadcast using the button above.</p>
+                    </div>
+                  </TableCell>
+                </TableRow>
+              ) : (
+                filteredAnnouncements.map((a) => {
+                  const config = TYPE_CONFIG[a.type] || TYPE_CONFIG.info;
+                  const IconComponent = config.icon;
 
-                return (
-                  <TableRow key={a.id} className="hover:bg-muted/40 transition-colors">
-                    <TableCell className="pl-4">
-                      <Badge
-                        variant={a.is_active ? "default" : "outline"}
-                        className={
-                          a.is_active
-                            ? "bg-emerald-600 hover:bg-emerald-700 text-white text-[10px] gap-1 font-semibold"
-                            : "text-[10px] text-muted-foreground"
-                        }
-                      >
+                  return (
+                    <TableRow key={a.id} className="hover:bg-muted/40 transition-colors">
+                      <TableCell className="pl-4">
+                        <Badge
+                          variant={a.is_active ? "default" : "outline"}
+                          className={
+                            a.is_active
+                              ? "bg-emerald-600 hover:bg-emerald-700 text-white text-[10px] gap-1 font-semibold"
+                              : "text-[10px] text-muted-foreground"
+                          }
+                        >
+                          <span
+                            className={`h-1.5 w-1.5 rounded-full ${
+                              a.is_active ? "bg-white animate-pulse" : "bg-muted-foreground"
+                            }`}
+                          />
+                          {a.is_active ? "Live Alert" : "Inactive"}
+                        </Badge>
+                      </TableCell>
+                      <TableCell>
                         <span
-                          className={`h-1.5 w-1.5 rounded-full ${
-                            a.is_active ? "bg-white animate-pulse" : "bg-muted-foreground"
-                          }`}
+                          className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold border ${config.bg} ${config.text} ${config.border}`}
+                        >
+                          <IconComponent className="h-3.5 w-3.5" />
+                          {config.label}
+                        </span>
+                      </TableCell>
+                      <TableCell>
+                        <p className="font-bold text-xs text-foreground">{a.title}</p>
+                        <p className="text-xs text-muted-foreground line-clamp-2 mt-0.5">{a.message}</p>
+                      </TableCell>
+                      <TableCell className="text-xs text-muted-foreground font-mono">
+                        {format(new Date(a.created_at), "dd MMM yyyy, hh:mm a")}
+                      </TableCell>
+                      <TableCell className="text-right pr-4">
+                        <Switch
+                          checked={a.is_active}
+                          disabled={isPending}
+                          onCheckedChange={() => {
+                            startTransition(async () => {
+                              try {
+                                await toggleAnnouncement(a.id, a.is_active);
+                                toast.success(
+                                  a.is_active
+                                    ? "Announcement deactivated!"
+                                    : "Announcement is now live on all store dashboards!"
+                                );
+                              } catch (e) {
+                                console.error(e);
+                                toast.error("Could not update announcement status.");
+                              }
+                            });
+                          }}
                         />
-                        {a.is_active ? "Live Alert" : "Inactive"}
-                      </Badge>
-                    </TableCell>
-                    <TableCell>
-                      <span
-                        className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold border ${config.bg} ${config.text} ${config.border}`}
-                      >
-                        <IconComponent className="h-3.5 w-3.5" />
-                        {config.label}
-                      </span>
-                    </TableCell>
-                    <TableCell>
-                      <p className="font-bold text-xs text-foreground">{a.title}</p>
-                      <p className="text-xs text-muted-foreground line-clamp-2 mt-0.5">{a.message}</p>
-                    </TableCell>
-                    <TableCell className="text-xs text-muted-foreground font-mono">
-                      {format(new Date(a.created_at), "dd MMM yyyy, hh:mm a")}
-                    </TableCell>
-                    <TableCell className="text-right pr-4">
-                      <Switch
-                        checked={a.is_active}
-                        disabled={isPending}
-                        onCheckedChange={() => {
-                          startTransition(async () => {
-                            try {
-                              await toggleAnnouncement(a.id, a.is_active);
-                              toast.success(
-                                a.is_active
-                                  ? "Announcement deactivated!"
-                                  : "Announcement is now live on all store dashboards!"
-                              );
-                            } catch (e) {
-                              console.error(e);
-                              toast.error("Could not update announcement status.");
-                            }
-                          });
-                        }}
-                      />
-                    </TableCell>
-                  </TableRow>
-                );
-              })
-            )}
-          </TableBody>
-        </Table>
+                      </TableCell>
+                    </TableRow>
+                  );
+                })
+              )}
+            </TableBody>
+          </Table>
+        </CardContent>
       </Card>
     </div>
   );

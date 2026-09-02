@@ -17,7 +17,7 @@ export function PageIntro({
   return (
     <div className={cn("flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between", className)}>
       <div>
-        <h1 className="sr-only">{title}</h1>
+        <h1 className="font-heading text-2xl font-bold tracking-tight text-foreground">{title}</h1>
         {description ? (
           <p className="text-sm text-muted-foreground">{description}</p>
         ) : null}

@@ -184,7 +184,7 @@
     "categoryFinance": "Finances & Accounting"
   },
   "Admin": {
-    "title": "Stores",
+    "title": "Platform Admin Control Center",
     "subtitle": "Every pharmacy on RxSync",
     "eyebrow": "Platform control",
     "addStore": "Add store",

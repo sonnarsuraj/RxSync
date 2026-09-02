@@ -39,12 +39,12 @@ export default async function RootLayout({
       className={`h-full font-sans ${bricolage.variable}`}
     >
       <body className="min-h-full flex flex-col" suppressHydrationWarning>
-        <ThemeProvider>
-          <NextIntlClientProvider messages={messages} locale={locale}>
+        <NextIntlClientProvider messages={messages} locale={locale}>
+          <ThemeProvider>
             {children}
             <Toaster />
-          </NextIntlClientProvider>
-        </ThemeProvider>
+          </ThemeProvider>
+        </NextIntlClientProvider>
       </body>
     </html>
   );

@@ -12,6 +12,56 @@ Full original functional/nonfunctional requirements and AI-assisted build plan: 
 
 Newest first. Each entry: date, decision, why.
 
+### 2026-09-02 — Audited a real customer's import sheet against the bulk importer + Add Medicine popup; extended pack-size parsing
+
+Asked to check whether a customer's real Excel sheet (SKM Siddha + Himalaya Nutravedics
+products, ~40 rows) would actually import cleanly, and whether the single Add Medicine
+popup has the same gaps. Verified against the actual compiled importer code (`tsc`-compiled
+`medicine-import-fields.ts`/`validators.ts`, run standalone against representative rows from
+the sheet), not by inspection alone. Found and fixed one real gap: the "NxN" pack-size
+regex only accepted a literal `x`/`X` separator, so every row using `*` — Himalaya's own
+price-list format, e.g. "10*10" — hard-failed the whole row (`packSize` required, non-numeric).
+That was roughly 24 of the ~40 rows in this specific sheet. Extended the separator class to
+also accept `*` and the Unicode `×` glyph, and added an apostrophe-count-suffix case for
+"10'S"/"10's"/"1,000'S" (curly/straight quote, thousands-comma) — the standard Indian pharma
+"strip of N" notation, proactively hardened per Suraj's ask to think about what other real
+packing formats exist rather than fix only the one observed. All patterns re-verified with a
+battery of edge cases through the actual function, including the thousands-comma case which
+initially still failed (the new regexes were matching the raw cell text, which breaks `\d+`
+at a comma) — first fix matched against the already comma/₹/space-stripped `cleaned` string
+instead, which passed every test written at the time, but a follow-up adversarial pass (asked
+to "check for mistakes" on this same change) found that swap also silently broadened matching:
+`cleaned` strips *all* whitespace, so multi-word garbage like "10 fl oz"/"10 in stock" was now
+silently resolving to `10` instead of correctly failing (`cleaned` collapses "fl oz" into one
+fake contiguous unit word). Corrected to match against the raw string as originally, widening
+only the numeric group itself to tolerate an internal comma (`\d[\d,]*`, stripped before
+parsing) — preserves the multi-word rejection while still fixing the comma case. Re-verified
+with an adversarial battery specifically targeting this regression, not just the happy path.
+
+Second finding, **not a bug, left as-is**: the sheet has the same product name repeated
+across different pack sizes ("SKM Gorochanadi Vati" as both 50 Tab and 100 Tab, twice, with
+different prices/batches). Medicine name is uniquely constrained per store at the DB level
+(`medicines_store_name_key`, decided and shipped 2026-08-03, see that entry above) — by
+design, on both the bulk importer and the single Add Medicine popup, since both share
+`medicineSchema` and the same insert path. Only the first same-named row imports; the rest
+are correctly flagged "Already in catalog" and skipped entirely (client-side preview excludes
+them from the payload, so no stock/price gets silently misattributed to the wrong pack size
+either). This is a real trap for this customer's specific sheet, not a code defect — flagged
+to Suraj as something to tell the customer: give each pack size its own product name (e.g.
+"SKM Gorochanadi Vati 50 Tab" vs "...100 Tab"), which is what distinguishes them as real SKUs
+anyway.
+
+Third finding from the same form-vs-importer comparison: the manual Add Medicine form has an
+"Outer pack size"/"Outer unit" pair (`secondaryPackSize`/`secondaryUnitLabel`) with no
+Excel-import equivalent at all — not a design choice like the stock/batch/cost/expiry fields
+(those are deliberately catalog-vs-stock separated, per the form's own "Stock is added via
+Purchases" subtitle), just a field genuinely missing from `MEDICINE_IMPORT_FIELDS`. Asked to
+proceed, so added both as optional mappable columns. Confirmed no regression on the actual
+customer sheet (which has neither column — mapping output identical to before) and confirmed
+the alias resolution doesn't let a sheet with *both* "Pack Size" and "Outer Pack Size"
+columns cross-assign — the more specific alias scores higher and wins the greedy assignment,
+verified by constructing that exact case and checking the resulting `buildRowInput` output.
+
 ### 2026-08-17 — Quick Record Payment: nav-level shortcut for Customers & Suppliers
 
 A real store owner's feedback (relayed via Suraj): recording a payment when a customer or

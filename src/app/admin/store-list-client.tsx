@@ -1,13 +1,32 @@
 "use client";
 
-import { useState, useEffect } from "react";
-import { Building2, Search, Store, MapPin, Phone, FileText, Calendar, CalendarClock, Activity, CreditCard, ShoppingCart, Pill, Users } from "lucide-react";
+import { useState, useEffect, useMemo } from "react";
+import { 
+  Building2, 
+  Search, 
+  Store, 
+  MapPin, 
+  Phone, 
+  FileText, 
+  Calendar, 
+  CalendarClock, 
+  Activity, 
+  CreditCard, 
+  ShoppingCart, 
+  Pill, 
+  Users,
+  User,
+  Mail,
+  MessageCircle,
+  ExternalLink
+} from "lucide-react";
 import { useTranslations } from "next-intl";
 import { toast } from "sonner";
 import { StoreRowActions } from "./store-row-actions";
 import { AddStoreForm } from "./add-store-form";
 import { ImpersonateButton } from "./stores/impersonate-button";
 import { ExtendTrialDialog } from "./extend-trial-dialog";
+import { WhatsAppShareButton } from "@/components/whatsapp-share-button";
 import { getStoreUsageMetrics, bulkUpdatePlan, bulkUpdateStatus } from "@/lib/actions/admin";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -59,6 +78,8 @@ export type AdminStore = {
   phone: string | null;
   address: string | null;
   trial_ends_at: string | null;
+  owner_name?: string | null;
+  owner_email?: string | null;
 };
 
 function trialCountdownLabel(store: Pick<AdminStore, "subscription_status" | "trial_ends_at">): string | null {
@@ -89,9 +110,11 @@ export function StoreListClient({ initialStores }: { initialStores: AdminStore[]
   const t = useTranslations("Admin");
   const [search, setSearch] = useState("");
   const [planFilter, setPlanFilter] = useState("all");
+  const [statusFilter, setStatusFilter] = useState("all");
   const [selectedStore, setSelectedStore] = useState<AdminStore | null>(null);
   const [metrics, setMetrics] = useState<{salesLast7Days: number, totalMedicines: number, totalCustomers: number} | null>(null);
   const [extendTrialOpen, setExtendTrialOpen] = useState(false);
+  const [whatsappOpen, setWhatsappOpen] = useState(false);
 
   // Bulk selection
   const [selectedStoreIds, setSelectedStoreIds] = useState<Set<string>>(new Set());
@@ -157,49 +180,73 @@ export function StoreListClient({ initialStores }: { initialStores: AdminStore[]
     }
   }, [selectedStore]);
 
-  const filteredStores = initialStores.filter((store) => {
-    // 1. Plan Filter
-    if (planFilter !== "all" && store.plan !== planFilter) return false;
-    
-    // 2. Search Filter
-    if (search.trim() === "") return true;
-    const q = search.toLowerCase();
-    const nameMatch = store.name?.toLowerCase().includes(q) ?? false;
-    const phoneMatch = store.phone?.toLowerCase().includes(q) ?? false;
-    const gstMatch = store.gstin?.toLowerCase().includes(q) ?? false;
-    return nameMatch || phoneMatch || gstMatch;
-  });
+  const filteredStores = useMemo(() => {
+    return initialStores.filter((store) => {
+      // 1. Plan Filter
+      if (planFilter !== "all" && store.plan !== planFilter) return false;
+
+      // 2. Status Filter
+      if (statusFilter === "active" && (!store.is_active || store.subscription_status === "suspended")) return false;
+      if (statusFilter === "trial" && store.subscription_status !== "trial") return false;
+      if (statusFilter === "suspended" && (store.is_active && store.subscription_status !== "suspended")) return false;
+      
+      // 3. Search Filter
+      if (!search.trim()) return true;
+      const q = search.toLowerCase();
+      return (
+        store.name?.toLowerCase().includes(q) ||
+        store.phone?.toLowerCase().includes(q) ||
+        store.gstin?.toLowerCase().includes(q) ||
+        store.owner_name?.toLowerCase().includes(q) ||
+        store.owner_email?.toLowerCase().includes(q)
+      );
+    });
+  }, [initialStores, planFilter, statusFilter, search]);
 
   return (
     <>
-      <div className="flex flex-col gap-4 p-4 border-b border-border/50 md:flex-row md:items-center">
+      {/* Search and Filter Toolbar */}
+      <div className="flex flex-col gap-3 p-4 border-b border-border/50 md:flex-row md:items-center">
         <div className="relative flex-1">
           <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
           <Input
-            placeholder="Search stores by name, phone, or GSTIN..."
-            className="pl-9 bg-background"
+            placeholder="Search stores by pharmacy name, owner, email, phone, or GSTIN..."
+            className="pl-9 bg-background text-xs sm:text-sm"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
           />
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 flex-wrap sm:flex-nowrap">
           <Select value={planFilter} onValueChange={(val) => setPlanFilter(val || "all")}>
-            <SelectTrigger className="w-[150px] bg-background">
-              <SelectValue placeholder="Filter by Plan" />
+            <SelectTrigger className="w-[140px] bg-background text-xs">
+              <SelectValue placeholder="All Tiers" />
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="all">All Plans</SelectItem>
-              <SelectItem value="free">Free Only</SelectItem>
-              <SelectItem value="pro">Pro Only</SelectItem>
+              <SelectItem value="pro">Pro Plan</SelectItem>
+              <SelectItem value="free">Free Plan</SelectItem>
+            </SelectContent>
+          </Select>
+
+          <Select value={statusFilter} onValueChange={(val) => setStatusFilter(val || "all")}>
+            <SelectTrigger className="w-[140px] bg-background text-xs">
+              <SelectValue placeholder="All Statuses" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">All Statuses</SelectItem>
+              <SelectItem value="active">Active Only</SelectItem>
+              <SelectItem value="trial">Trial Only</SelectItem>
+              <SelectItem value="suspended">Suspended Only</SelectItem>
             </SelectContent>
           </Select>
         </div>
       </div>
 
+      {/* Bulk Operations Toolbar */}
       {selectedStoreIds.size > 0 && (
         <div className="bg-primary/5 border-b border-border/50 p-3 flex flex-wrap items-center justify-between gap-2 animate-in slide-in-from-top-2">
           <div className="flex items-center gap-2">
-            <Badge variant="secondary">{selectedStoreIds.size} selected</Badge>
+            <Badge variant="secondary">{selectedStoreIds.size} stores selected</Badge>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <Button size="sm" variant="outline" disabled={isBulkPending} onClick={() => handleBulkPlan("free")}>
@@ -209,15 +256,16 @@ export function StoreListClient({ initialStores }: { initialStores: AdminStore[]
               Set Pro Plan
             </Button>
             <Button size="sm" variant="outline" className="text-destructive border-destructive/30" disabled={isBulkPending} onClick={() => setConfirmSuspendOpen(true)}>
-              Suspend
+              Suspend Selected
             </Button>
             <Button size="sm" variant="default" disabled={isBulkPending} onClick={() => handleBulkStatus(true)}>
-              Activate
+              Activate Selected
             </Button>
           </div>
         </div>
       )}
 
+      {/* Suspend Confirmation Dialog */}
       <AlertDialog open={confirmSuspendOpen} onOpenChange={setConfirmSuspendOpen}>
         <AlertDialogContent>
           <AlertDialogHeader>
@@ -235,22 +283,24 @@ export function StoreListClient({ initialStores }: { initialStores: AdminStore[]
         </AlertDialogContent>
       </AlertDialog>
 
-      <div className="px-0">
+      {/* Main Stores Table */}
+      <div className="px-0 overflow-x-auto">
         {filteredStores.length > 0 ? (
           <Table>
             <TableHeader>
-              <TableRow>
+              <TableRow className="bg-muted/30">
                 <TableHead className="w-[50px] pl-4">
                   <Checkbox 
                     checked={filteredStores.length > 0 && selectedStoreIds.size === filteredStores.length}
                     onCheckedChange={(checked) => handleSelectAll(checked as boolean)}
                   />
                 </TableHead>
-                <TableHead className="w-[300px]">{t("columnName")}</TableHead>
-                <TableHead>{t("columnPlan")}</TableHead>
-                <TableHead>{t("columnStatus")}</TableHead>
-                <TableHead className="text-right">{t("columnCreated")}</TableHead>
-                <TableHead className="w-[50px] pr-4" />
+                <TableHead className="w-[320px]">Pharmacy & Owner</TableHead>
+                <TableHead className="w-[180px]">Contact & Phone</TableHead>
+                <TableHead className="w-[100px]">Tier</TableHead>
+                <TableHead className="w-[150px]">Status</TableHead>
+                <TableHead className="text-right">Registered</TableHead>
+                <TableHead className="w-[120px] text-right pr-4">Actions</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -269,25 +319,52 @@ export function StoreListClient({ initialStores }: { initialStores: AdminStore[]
                       onCheckedChange={(checked) => toggleStoreSelect(store.id, checked as boolean)}
                     />
                   </TableCell>
+
+                  {/* Pharmacy Name & Owner Email Subtitle */}
                   <TableCell className="font-medium">
-                    <div className="flex items-center gap-3">
-                      <div className="flex h-10 w-10 items-center justify-center rounded-full bg-primary/10 text-primary">
+                    <div className="flex items-start gap-3">
+                      <div className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
                         <Store className="h-4 w-4" />
                       </div>
-                      <span>{store.name}</span>
+                      <div className="min-w-0 flex-1">
+                        <p className="font-bold text-sm text-foreground truncate">{store.name}</p>
+                        <p className="text-xs text-muted-foreground truncate">
+                          <strong className="text-foreground/90">{store.owner_name || "Owner Unassigned"}</strong>
+                          {store.owner_email ? <span className="text-muted-foreground/80"> ({store.owner_email})</span> : ""}
+                        </p>
+                      </div>
                     </div>
                   </TableCell>
+
+                  {/* Contact Phone & GSTIN */}
                   <TableCell>
-                    <Badge variant={store.plan === "pro" ? "default" : "secondary"} className="capitalize">
+                    {store.phone ? (
+                      <div className="flex items-center gap-1.5 text-xs text-foreground">
+                        <Phone className="h-3 w-3 text-muted-foreground shrink-0" />
+                        <span className="font-mono">{store.phone}</span>
+                      </div>
+                    ) : (
+                      <span className="text-xs text-muted-foreground/60 italic">No phone</span>
+                    )}
+                    {store.gstin ? (
+                      <p className="text-[10px] text-muted-foreground font-mono mt-0.5 uppercase truncate">
+                        GST: {store.gstin}
+                      </p>
+                    ) : null}
+                  </TableCell>
+
+                  {/* Plan Badge */}
+                  <TableCell>
+                    <Badge variant={store.plan === "pro" ? "success" : "secondary"} className="uppercase text-[10px] font-bold">
                       {store.plan}
                     </Badge>
                   </TableCell>
+
+                  {/* Subscription Status */}
                   <TableCell>
-                    <div className="flex items-center gap-2">
-                      <div
-                        className={`h-2.5 w-2.5 rounded-full ${getStatusDotClass(store)}`}
-                      />
-                      <span className="capitalize text-muted-foreground">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <div className={`h-2.5 w-2.5 rounded-full shrink-0 ${getStatusDotClass(store)}`} />
+                      <span className="capitalize text-xs font-semibold text-foreground">
                         {store.subscription_status.replace(/_/g, " ")}
                       </span>
                       {trialCountdownLabel(store) ? (
@@ -300,11 +377,18 @@ export function StoreListClient({ initialStores }: { initialStores: AdminStore[]
                       ) : null}
                     </div>
                   </TableCell>
-                  <TableCell className="text-right text-muted-foreground">
+
+                  {/* Registered Date */}
+                  <TableCell className="text-right text-xs text-muted-foreground">
                     {formatDate(store.created_at)}
                   </TableCell>
-                  <TableCell onClick={(e) => e.stopPropagation()} className="pr-4">
-                    <StoreRowActions store={store} />
+
+                  {/* Action Buttons */}
+                  <TableCell onClick={(e) => e.stopPropagation()} className="pr-4 text-right">
+                    <div className="flex items-center justify-end gap-1">
+                      <ImpersonateButton storeId={store.id} />
+                      <StoreRowActions store={store} />
+                    </div>
                   </TableCell>
                 </TableRow>
               ))}
@@ -312,19 +396,20 @@ export function StoreListClient({ initialStores }: { initialStores: AdminStore[]
           </Table>
         ) : (
           <div className="flex flex-col items-center justify-center gap-4 px-4 py-16 text-center">
-            <div className="flex h-20 w-20 items-center justify-center rounded-full bg-muted">
-              <Building2 className="h-10 w-10 text-muted-foreground" />
+            <div className="flex h-16 w-16 items-center justify-center rounded-full bg-muted">
+              <Building2 className="h-8 w-8 text-muted-foreground" />
             </div>
             <p className="max-w-sm text-sm text-muted-foreground">
-              {search || planFilter !== "all" 
-                ? "No stores matched your filters." 
+              {search || planFilter !== "all" || statusFilter !== "all"
+                ? "No stores matched your selected filters." 
                 : t("noStoresYet")}
             </p>
-            {!(search || planFilter !== "all") && <AddStoreForm />}
+            {!(search || planFilter !== "all" || statusFilter !== "all") && <AddStoreForm />}
           </div>
         )}
       </div>
 
+      {/* Store Detail Side Sheet */}
       <Sheet open={!!selectedStore} onOpenChange={(open) => {
         if (!open) {
           setSelectedStore(null);
@@ -334,153 +419,141 @@ export function StoreListClient({ initialStores }: { initialStores: AdminStore[]
         <SheetContent className="sm:max-w-md overflow-y-auto">
           {selectedStore && (
             <>
-              <SheetHeader className="mb-6">
-                <SheetTitle className="flex items-center gap-2 text-xl">
-                  <div className="flex h-8 w-8 items-center justify-center rounded-full bg-primary/10 text-primary">
-                    <Store className="h-4 w-4" />
+              <SheetHeader className="mb-5 border-b pb-4">
+                <SheetTitle className="flex items-center gap-2.5 text-lg font-bold">
+                  <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-primary/10 text-primary">
+                    <Store className="h-5 w-5" />
                   </div>
                   {selectedStore.name}
                 </SheetTitle>
-                <SheetDescription>
-                  Store ID: {selectedStore.id}
+                <SheetDescription className="text-xs">
+                  Workspace ID: #{selectedStore.id} · Registered {formatDate(selectedStore.created_at)}
                 </SheetDescription>
               </SheetHeader>
               
-              <div className="space-y-6 px-4 pb-4">
+              <div className="space-y-5 px-1 pb-4 text-xs">
+                {/* Owner Information Box */}
+                <div className="rounded-xl border border-primary/20 bg-primary/5 p-3.5 space-y-2">
+                  <div className="flex items-center justify-between">
+                    <span className="font-bold text-foreground text-xs flex items-center gap-1.5">
+                      <User className="h-3.5 w-3.5 text-primary" /> Store Owner
+                    </span>
+                    <Badge variant="outline" className="bg-background text-[10px] capitalize">Owner Account</Badge>
+                  </div>
+                  <p className="font-bold text-sm text-foreground">{selectedStore.owner_name || "Unassigned"}</p>
+                  {selectedStore.owner_email && (
+                    <div className="flex items-center gap-1.5 text-muted-foreground">
+                      <Mail className="h-3.5 w-3.5 text-muted-foreground/80 shrink-0" />
+                      <span className="font-mono text-xs text-foreground/90">{selectedStore.owner_email}</span>
+                    </div>
+                  )}
+                </div>
+
+                {/* Subscription & Tier Info */}
                 <div>
-                  <h4 className="text-sm font-semibold text-foreground mb-4 flex items-center gap-2">
-                    <Activity className="h-4 w-4 text-primary" />
-                    Subscription Details
+                  <h4 className="text-xs font-bold text-muted-foreground uppercase tracking-wider mb-2.5 flex items-center gap-1.5">
+                    <CreditCard className="h-3.5 w-3.5 text-primary" /> Subscription & Tier
                   </h4>
-                  <div className="grid grid-cols-2 gap-4 bg-gradient-to-br from-muted/50 to-muted/20 p-5 rounded-xl border border-border/60 shadow-sm transition-all hover:shadow-md">
-                    <div className="flex flex-col gap-1.5">
-                      <div className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground uppercase tracking-wider">
-                        <CreditCard className="h-3.5 w-3.5" /> Plan
-                      </div>
-                      <Badge variant={selectedStore.plan === "pro" ? "default" : "secondary"} className="capitalize w-fit px-3 py-0.5">
-                        {selectedStore.plan}
+                  <div className="grid grid-cols-2 gap-3 bg-card p-4 rounded-xl border border-border/70 shadow-2xs">
+                    <div className="flex flex-col gap-1">
+                      <span className="text-[11px] text-muted-foreground">Current Tier</span>
+                      <Badge variant={selectedStore.plan === "pro" ? "success" : "secondary"} className="capitalize w-fit px-2.5">
+                        {selectedStore.plan} Plan
                       </Badge>
                     </div>
-                    <div className="flex flex-col gap-1.5">
-                      <div className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground uppercase tracking-wider">
-                        <Activity className="h-3.5 w-3.5" /> Status
-                      </div>
-                      <div className="flex items-center gap-2 mt-1">
-                        <span className="relative flex h-2.5 w-2.5">
-                          {selectedStore.is_active && selectedStore.subscription_status === "active" && (
-                            <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-success opacity-75"></span>
-                          )}
-                          <span className={`relative inline-flex rounded-full h-2.5 w-2.5 ${getStatusDotClass(selectedStore)}`}></span>
-                        </span>
-                        <span className="capitalize text-sm font-semibold text-foreground">
+                    <div className="flex flex-col gap-1">
+                      <span className="text-[11px] text-muted-foreground">Access Status</span>
+                      <div className="flex items-center gap-1.5 mt-0.5">
+                        <span className={`h-2.5 w-2.5 rounded-full ${getStatusDotClass(selectedStore)}`} />
+                        <span className="capitalize font-bold text-foreground">
                           {selectedStore.subscription_status.replace(/_/g, " ")}
                         </span>
                       </div>
                     </div>
-                    <div className="flex flex-col gap-1.5 col-span-2 pt-2 border-t border-border/50 mt-1">
-                      <div className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground uppercase tracking-wider">
-                        <Calendar className="h-3.5 w-3.5" /> Created At
-                      </div>
-                      <p className="text-sm font-medium text-foreground">{formatDate(selectedStore.created_at)}</p>
-                    </div>
                     {selectedStore.subscription_status === "trial" || selectedStore.trial_ends_at ? (
-                      <div className="flex items-center justify-between gap-2 col-span-2 pt-2 border-t border-border/50 mt-1">
-                        <div className="flex flex-col gap-1.5">
-                          <div className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground uppercase tracking-wider">
-                            <CalendarClock className="h-3.5 w-3.5" /> Trial
-                          </div>
-                          <p className="text-sm font-medium text-foreground">
+                      <div className="col-span-2 pt-2 border-t border-border/50 flex items-center justify-between gap-2 mt-1">
+                        <div>
+                          <span className="text-[11px] text-muted-foreground">Trial Period</span>
+                          <p className="font-semibold text-foreground">
                             {selectedStore.trial_ends_at ? (
                               trialCountdownLabel(selectedStore) === "trial expired" ? (
-                                <span className="text-destructive">Expired {formatDate(selectedStore.trial_ends_at)}</span>
+                                <span className="text-destructive font-bold">Expired ({formatDate(selectedStore.trial_ends_at)})</span>
                               ) : (
                                 `Ends ${formatDate(selectedStore.trial_ends_at)} (${trialCountdownLabel(selectedStore)})`
                               )
                             ) : (
-                              <span className="text-muted-foreground italic">No trial set</span>
+                              "No trial set"
                             )}
                           </p>
                         </div>
-                        <Button size="sm" variant="outline" onClick={() => setExtendTrialOpen(true)}>
-                          Extend
+                        <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => setExtendTrialOpen(true)}>
+                          Extend Trial
                         </Button>
                       </div>
                     ) : null}
                   </div>
                 </div>
 
-                <Separator className="bg-border/60" />
-
+                {/* Store Metrics Snapshot */}
                 <div>
-                  <h4 className="text-sm font-semibold text-foreground mb-4 flex items-center gap-2">
-                    <Activity className="h-4 w-4 text-primary" />
-                    Deep Drill-Down & Usage
+                  <h4 className="text-xs font-bold text-muted-foreground uppercase tracking-wider mb-2.5 flex items-center gap-1.5">
+                    <Activity className="h-3.5 w-3.5 text-primary" /> Workspace Metrics
                   </h4>
-                  <div className="grid grid-cols-3 gap-3">
-                    <div className="flex flex-col gap-2 p-3 rounded-lg bg-muted/40 border border-border/50">
-                      <div className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground uppercase">
-                        <ShoppingCart className="h-3.5 w-3.5" /> Sales (7d)
-                      </div>
-                      <p className="text-lg font-semibold">{metrics ? metrics.salesLast7Days : "..."}</p>
+                  <div className="grid grid-cols-3 gap-2.5">
+                    <div className="flex flex-col gap-1 p-2.5 rounded-lg bg-card border border-border/60">
+                      <span className="text-[10px] font-semibold text-muted-foreground uppercase flex items-center gap-1">
+                        <ShoppingCart className="h-3 w-3" /> Sales (7d)
+                      </span>
+                      <p className="text-base font-extrabold text-foreground">{metrics ? metrics.salesLast7Days : "..."}</p>
                     </div>
-                    <div className="flex flex-col gap-2 p-3 rounded-lg bg-muted/40 border border-border/50">
-                      <div className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground uppercase">
-                        <Pill className="h-3.5 w-3.5" /> Catalog
-                      </div>
-                      <p className="text-lg font-semibold">{metrics ? metrics.totalMedicines : "..."}</p>
+                    <div className="flex flex-col gap-1 p-2.5 rounded-lg bg-card border border-border/60">
+                      <span className="text-[10px] font-semibold text-muted-foreground uppercase flex items-center gap-1">
+                        <Pill className="h-3 w-3" /> Catalog
+                      </span>
+                      <p className="text-base font-extrabold text-foreground">{metrics ? metrics.totalMedicines : "..."}</p>
                     </div>
-                    <div className="flex flex-col gap-2 p-3 rounded-lg bg-muted/40 border border-border/50">
-                      <div className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground uppercase">
-                        <Users className="h-3.5 w-3.5" /> Customers
-                      </div>
-                      <p className="text-lg font-semibold">{metrics ? metrics.totalCustomers : "..."}</p>
+                    <div className="flex flex-col gap-1 p-2.5 rounded-lg bg-card border border-border/60">
+                      <span className="text-[10px] font-semibold text-muted-foreground uppercase flex items-center gap-1">
+                        <Users className="h-3 w-3" /> Customers
+                      </span>
+                      <p className="text-base font-extrabold text-foreground">{metrics ? metrics.totalCustomers : "..."}</p>
                     </div>
                   </div>
                 </div>
 
-                <Separator className="bg-border/60" />
-
+                {/* Contact & Location Details */}
                 <div>
-                  <h4 className="text-sm font-semibold text-foreground mb-4 flex items-center gap-2">
-                    <FileText className="h-4 w-4 text-primary" />
-                    Contact & Legal
+                  <h4 className="text-xs font-bold text-muted-foreground uppercase tracking-wider mb-2.5 flex items-center gap-1.5">
+                    <FileText className="h-3.5 w-3.5 text-primary" /> Store Contact
                   </h4>
-                  <div className="flex flex-col gap-3">
-                    <div className="flex items-start gap-3 p-3 rounded-lg hover:bg-muted/40 transition-colors border border-transparent hover:border-border/50">
-                      <div className="mt-0.5 p-2 bg-primary/5 rounded-md text-primary">
-                        <Phone className="h-4 w-4" />
-                      </div>
-                      <div>
-                        <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider mb-1">Phone</p>
-                        <p className="text-sm font-medium text-foreground">{selectedStore.phone || <span className="text-muted-foreground italic">Not provided</span>}</p>
-                      </div>
+                  <div className="space-y-2 rounded-xl border border-border/60 bg-card p-3">
+                    <div className="flex items-center justify-between">
+                      <span className="text-muted-foreground flex items-center gap-1.5">
+                        <Phone className="h-3.5 w-3.5" /> Phone Number
+                      </span>
+                      <span className="font-mono font-bold text-foreground">{selectedStore.phone || "Not set"}</span>
                     </div>
-                    <div className="flex items-start gap-3 p-3 rounded-lg hover:bg-muted/40 transition-colors border border-transparent hover:border-border/50">
-                      <div className="mt-0.5 p-2 bg-primary/5 rounded-md text-primary">
-                        <FileText className="h-4 w-4" />
-                      </div>
-                      <div>
-                        <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider mb-1">GSTIN</p>
-                        <p className="text-sm font-medium text-foreground">{selectedStore.gstin || <span className="text-muted-foreground italic">Not provided</span>}</p>
-                      </div>
+                    <div className="flex items-center justify-between border-t border-border/40 pt-2">
+                      <span className="text-muted-foreground flex items-center gap-1.5">
+                        <FileText className="h-3.5 w-3.5" /> GSTIN Number
+                      </span>
+                      <span className="font-mono font-bold text-foreground">{selectedStore.gstin || "Not set"}</span>
                     </div>
-                    <div className="flex items-start gap-3 p-3 rounded-lg hover:bg-muted/40 transition-colors border border-transparent hover:border-border/50">
-                      <div className="mt-0.5 p-2 bg-primary/5 rounded-md text-primary">
-                        <MapPin className="h-4 w-4" />
-                      </div>
-                      <div>
-                        <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider mb-1">Address</p>
-                        <p className="text-sm font-medium text-foreground leading-relaxed">{selectedStore.address || <span className="text-muted-foreground italic">Not provided</span>}</p>
-                      </div>
+                    <div className="border-t border-border/40 pt-2">
+                      <span className="text-muted-foreground flex items-center gap-1.5 mb-1">
+                        <MapPin className="h-3.5 w-3.5" /> Address
+                      </span>
+                      <p className="font-medium text-foreground leading-relaxed">{selectedStore.address || "Not set"}</p>
                     </div>
                   </div>
                 </div>
                 
-                <Separator className="bg-border/60" />
+                <Separator />
                 
-                <div className="flex justify-between items-center pt-4">
-                   <ImpersonateButton storeId={selectedStore.id} />
-                   <StoreRowActions store={selectedStore} />
+                {/* Impersonate & Actions */}
+                <div className="flex items-center justify-between gap-2 pt-2">
+                  <ImpersonateButton storeId={selectedStore.id} />
+                  <StoreRowActions store={selectedStore} />
                 </div>
               </div>
 

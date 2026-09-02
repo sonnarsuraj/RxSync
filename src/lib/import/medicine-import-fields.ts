@@ -20,6 +20,8 @@ export type MedicineImportFieldKey =
   | "reorderLevel"
   | "prescriptionRequired"
   | "packSize"
+  | "secondaryPackSize"
+  | "secondaryUnitLabel"
   | "openingStock"
   | "openingStockCost"
   | "batchNo"
@@ -152,11 +154,33 @@ export const MEDICINE_IMPORT_FIELDS: MedicineImportFieldSpec[] = [
     kind: "quantity",
     // "deal" is the common distributor-export term for a sale pack breakup
     // (e.g. "10" = 10 tablets/strip) — excluded from purchase-side "pur_deal".
-    // Real Packing columns also carry things like "10x10", "450 ml", "100 tab" —
-    // "quantity" kind extracts the leading number rather than failing the row.
+    // Real Packing columns also carry things like "10x10", "10*10", "450 ml",
+    // "100 tab" — "quantity" kind extracts the leading number rather than
+    // failing the row.
     aliases: ["pack size", "packing", "pack", "deal", "units per pack"],
     excludeKeywords: ["pur"],
     defaultValue: "1",
+  },
+  {
+    key: "secondaryPackSize",
+    mustMap: false,
+    kind: "quantity",
+    // The manual Add Medicine form has an "Outer pack size"/"Outer unit" pair
+    // (secondary_pack_size/secondary_unit_label — e.g. "10 strips per box",
+    // where packSize/unitLabel above already describes the strip itself) that
+    // had no Excel-import equivalent at all — a real parity gap, not present
+    // in every sheet but with no way to bring it in when it is. No
+    // defaultValue: both DB columns are genuinely optional (matches the form,
+    // where this pair is also optional), so an unmapped/blank cell should
+    // stay omitted, not silently default to something.
+    aliases: ["outer pack size", "outer pack", "secondary pack size", "carton size", "box size", "units per box", "units per carton"],
+    excludeKeywords: ["pur"],
+  },
+  {
+    key: "secondaryUnitLabel",
+    mustMap: false,
+    kind: "text",
+    aliases: ["outer unit", "secondary unit", "outer unit label", "carton unit", "box unit"],
   },
   {
     key: "batchNo",
@@ -512,22 +536,41 @@ export function coerceCellValue(raw: unknown, kind: MedicineImportFieldSpec["kin
       const cleaned = str.replace(/[,₹\s]/g, "");
       const num = Number(cleaned);
       if (Number.isFinite(num)) return num;
-      // "10x10" multi-level pack notation (e.g. 10 strips of 10 tablets) — take
-      // the first number as the sellable pack multiplier.
-      const packMatch = str.match(/^(\d+(?:\.\d+)?)\s*[xX]\s*\d+(?:\.\d+)?/);
+      // "10x10" / "10*10" / "10×10" multi-level pack notation (e.g. 10 strips
+      // of 10 tablets — "*" and the Unicode "×" are separators different
+      // manufacturer/distributor exports use instead of "x", e.g. Himalaya's
+      // own price-list format uses "*"; sheets copy-pasted from a printed
+      // price list often carry the real multiplication glyph "×") — take the
+      // first number as the sellable pack multiplier. Not anchored at the
+      // end, so a 3-level notation ("1*10*10") still resolves to its first
+      // number without extra cases.
+      // Matched against `str`, not `cleaned` — deliberately, so a multi-word
+      // trailing value ("10 in stock") still correctly fails to match instead
+      // of silently resolving to 10 (`cleaned` strips ALL whitespace, which
+      // would collapse "fl oz"/"in stock" into one fake "unit word"). The
+      // number group itself allows an internal thousands-comma
+      // (`\d[\d,]*`) so "1,000'S" still matches; the comma is stripped from
+      // the captured group before parsing.
+      const packMatch = str.match(/^(\d[\d,]*(?:\.\d+)?)\s*[xX*×]\s*\d[\d,]*(?:\.\d+)?/);
       if (packMatch) {
-        const n = Number(packMatch[1]);
+        const n = Number(packMatch[1].replace(/,/g, ""));
         if (Number.isFinite(n)) return n;
       }
       // A number with a trailing unit word: "3 Box", "25 bottle", "1 Jar",
       // "100 tab", "450 ml" — the unit itself isn't captured here (this field
-      // is a plain count/multiplier), just the leading quantity. Previously
-      // any of these became a non-numeric string, which downstream code
-      // treats identically to "not provided" — silently importing with zero
-      // stock, or (for pack size specifically) failing the entire row.
-      const unitMatch = str.match(/^(\d+(?:\.\d+)?)\s*[a-zA-Z]+\.?$/);
+      // is a plain count/multiplier), just the leading quantity. An optional
+      // apostrophe right after the digits also matches "10'S"/"100'S" (curly
+      // or straight quote) — the standard Indian pharma "strip of N" count
+      // suffix, e.g. "10'S" on a strip means 10 tablets. Previously any of
+      // these became a non-numeric string, which downstream code treats
+      // identically to "not provided" — silently importing with zero stock,
+      // or (for pack size specifically) failing the entire row. `[a-zA-Z]+`
+      // requires one contiguous run, so a genuinely non-numeric multi-word
+      // cell still falls through to the `return str` below instead of being
+      // misread as a quantity.
+      const unitMatch = str.match(/^(\d[\d,]*(?:\.\d+)?)\s*['’]?\s*[a-zA-Z]+\.?$/);
       if (unitMatch) {
-        const n = Number(unitMatch[1]);
+        const n = Number(unitMatch[1].replace(/,/g, ""));
         if (Number.isFinite(n)) return n;
       }
       return str;

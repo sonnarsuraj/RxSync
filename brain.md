@@ -412,6 +412,14 @@ regular (non-service-role) client. Bugs found and fixed same day:
   doesn't even accept an `icon` prop) and a computed-but-unused `activeStores`
   variable. All removed.
 
+**Platform Admin Dashboard Redesign & Enhancements (2026-09-02)**: Redesigned `/admin/page.tsx` into a comprehensive Platform Admin Control Center. Added quick action header buttons (`+ Add Store`, `📢 Announcements`, `🛡️ Security Trail`), expiring trials lead warning banner (auto-flagging stores with trials ending in < 3 days), SaaS financial metrics (ARR & ARPU), system health snapshot micro-cards (Master SKUs, Platform Sales Volume, Audit Event count, System Health status), themed Recharts analytics with exact RxSync Cream & Sage palette (`#4b7355` primary green, `#c2a15a` gold/ochre, `#8a5a12` amber), an interactive searchable & filterable `RecentStoresCard` (`src/app/admin/recent-stores-card.tsx`) with instant search/filter pills, 1-click impersonation & store row actions, and a live Security Audit log feed with action type category icons.
+
+**Pharmacy Directory Redesign (2026-09-02)**: Redesigned `/admin/stores` (`src/app/admin/stores/page.tsx` & `src/app/admin/store-list-client.tsx`). Added top KPI metric cards (Total Workspaces, Pro Subscriptions, Active Trials with < 3d expiring warning, Suspended Stores), enhanced table layout with owner name & email subtitles, phone numbers, multi-filter dropdowns (Plan & Status), and an enriched Store Detail Sheet with owner info, usage metrics (7d sales, catalog SKUs, customers), and quick action buttons.
+
+**PageIntro Title Fix & Announcements Theme Alignment (2026-09-02)**: Fixed `PageIntro` (`src/components/page-intro.tsx`) heading which previously hid titles under `sr-only`, causing fallback title mismatches across sub-pages (e.g. Announcements showing "Stores" because `Admin.title` in `en/hi/mr.json` was `"Stores"` — changed `Admin.title` in all 3 locales to `"Platform Admin Control Center"`). Also updated Announcement KPI summary cards (`src/app/admin/announcements/announcement-list-client.tsx`) to use the standard `MetricCard` component with theme-aligned tones (`success`, `warning`, `destructive`, `default`), fully replacing ad-hoc custom cards with the Cream & Sage design system.
+
+**Clean ThemeProvider & React 19 Script Warning Fix (2026-09-02)**: Replaced `next-themes` provider with a clean native React 19 `ThemeProvider` & `useTheme` hook (`src/components/theme-provider.tsx`). Eliminates script element injection console warnings in React 19 while maintaining 100% compatibility with `sonner` toasts and user settings `PreferencesForm`.
+
 **WhatsApp Welcome Kit (`/admin/stores` row action), 2026-08-31**: 1-click "send a
 WhatsApp onboarding message" action added to `store-row-actions.tsx`. Two real issues
 found and fixed: (1) it built the `wa.me` URL and called `window.open` directly,
@@ -627,6 +635,40 @@ just plausible-looking):
   notation before falling back to the original string — applied to both
   `openingStock` and `packSize`. Verified against the actual real values from
   both of Suraj's reported spreadsheets (not synthetic test cases).
+  **Extended 2026-09-02** after auditing a real customer sheet (SKM Siddha +
+  Himalaya Nutravedics products) that failed to import: the "NxN" pack regex
+  only accepted a literal `x`/`X` separator, so every Himalaya row using `*`
+  ("10*10", the actual format in that vendor's own price list) hard-failed
+  the whole row (`packSize: expected number, received NaN`). Now the
+  separator class also accepts `*` and the Unicode `×` glyph (sheets
+  copy-pasted from a printed price list), and a new apostrophe-count-suffix
+  case handles "10'S"/"10's"/"10’S"/"1,000'S" (curly or straight quote,
+  thousands-comma), the standard Indian pharma "strip of N" notation.
+  **Self-review caught a real regression in the first version of this fix**:
+  it matched against the already comma/₹/space-stripped `cleaned` string
+  instead of the raw cell — which fixed the thousands-comma case but also
+  silently collapsed multi-word garbage like "10 fl oz"/"10 in stock" into a
+  fake match (`10`), since stripping *all* whitespace turns "fl oz" into one
+  contiguous fake unit word. Fixed properly: match stays against the raw
+  `str` (so `[a-zA-Z]+`'s one-contiguous-run requirement still rejects
+  multi-word non-quantities), and only the numeric group itself was widened
+  to tolerate an internal comma (`\d[\d,]*`), stripped before parsing. All
+  patterns — including the regression case — verified against a battery of
+  real-world variants via the actual compiled `coerceCellValue`, not just
+  read from the diff.
+  Also closed a form/importer parity gap found in the same pass: the manual
+  Add Medicine form's "Outer pack size"/"Outer unit" fields
+  (`secondaryPackSize`/`secondaryUnitLabel` — a nested pack relationship,
+  e.g. "10 strips per box" on top of `packSize`/`unitLabel` describing the
+  strip) had no Excel-import equivalent — `MEDICINE_IMPORT_FIELDS` simply
+  didn't list them, so that data could never be bulk-imported, only added by
+  hand per medicine afterward. Added both as optional mappable fields (no
+  `defaultValue`, matching their optional DB columns); verified the new
+  aliases ("outer pack size" etc.) don't steal a plain "Pack Size" header
+  from the base `packSize` field when a sheet has both columns (the
+  more-specific alias scores higher and wins the greedy assignment), and
+  that a sheet with neither column — like the customer sheet that prompted
+  this whole pass — auto-maps identically to before this change.
 - **Row-validation error messages now name the field and say what's wrong**
   instead of a generic "Could not be saved" — `describeRowError()` in the
   import dialog builds `"{field}: value is too large (maximum {max})"` etc.

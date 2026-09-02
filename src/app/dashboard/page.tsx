@@ -274,7 +274,7 @@ export default async function DashboardPage() {
       {/* Row 1: Sales Chart & Recent Sales */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         <Card className="p-4 shadow-sm border border-border/80">
-          <SalesTrendChart data={trend} hideCustomDate={true} />
+          <SalesTrendChart data={trend} hideCustomDate={true} defaultPreset="month" />
         </Card>
 
         <Card className="gap-0 py-1.5 shadow-sm border border-border/80">

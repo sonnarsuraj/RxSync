@@ -23,7 +23,7 @@ export function SalesTrendChart({
   data,
   onRangeChange,
   hideCustomDate = false,
-  defaultPreset = "today",
+  defaultPreset = "month",
   showTitle = true,
 }: {
   data: DayPoint[];
@@ -163,7 +163,7 @@ export function SalesTrendChart({
       case "custom":
         return "Custom Range";
       default:
-        return "Today";
+        return "Last 30 Days";
     }
   };
 
