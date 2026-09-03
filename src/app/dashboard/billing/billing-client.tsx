@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { Keyboard, Plus, Sparkles, MessageCircle } from "lucide-react";
+import { Keyboard, Plus, Sparkles } from "lucide-react";
 import { toast } from "sonner";
 import { CustomerFormDialog } from "@/app/dashboard/customers/customer-form-dialog";
 import { SubstituteFinderDialog, type SubstituteMedicine } from "./substitute-finder-dialog";
@@ -32,7 +32,7 @@ import {
 import { Textarea } from "@/components/ui/textarea";
 import { checkout } from "@/lib/actions/billing";
 import { createClient } from "@/lib/supabase/client";
-import { cn, formatCurrency, round2 } from "@/lib/utils";
+import { cn, formatCurrency, formatStockWithPacks, round2 } from "@/lib/utils";
 
 const NEW_CUSTOMER_VALUE = "__new__";
 
@@ -52,19 +52,6 @@ type SearchResult = {
   secondary_pack_size?: number | null;
   secondary_unit_label?: string | null;
 };
-
-function formatStockWithPacks(availableStock: number, medicine: SearchResult): string {
-  const packSize = medicine.secondary_pack_size;
-  const packLabel = medicine.secondary_unit_label;
-  const unitLabel = medicine.unit_label || "units";
-  if (!packSize || packSize <= 1 || !packLabel || availableStock < packSize) {
-    return `${availableStock} ${unitLabel} in stock`;
-  }
-  const boxes = Math.floor(availableStock / packSize);
-  const remainder = availableStock % packSize;
-  const breakdown = remainder > 0 ? `${boxes} ${packLabel} + ${remainder} ${unitLabel}` : `${boxes} ${packLabel}`;
-  return `${availableStock} ${unitLabel} in stock (${breakdown})`;
-}
 
 type CartItem = {
   medicineId: number;
@@ -397,8 +384,17 @@ export function BillingClient({
   }
 
   const total = Math.max(0, subtotal - discount);
-  totalRef.current = total;
   const maxDiscount = subtotal;
+
+  // Mirrors the live cart total into a ref for the Alt+M keyboard shortcut
+  // (registered once, needs the current total without re-registering the
+  // listener every keystroke) — must run in an effect, not directly during
+  // render (mutating a ref synchronously in the render body is a real React
+  // anti-pattern flagged by react-hooks/refs, previously fixed this exact
+  // way and since regressed back to a direct assignment).
+  useEffect(() => {
+    totalRef.current = total;
+  }, [total]);
 
   const effectiveAmountPaid = amountPaidTouched
     ? parseFloat(amountPaid) || 0
@@ -563,7 +559,10 @@ export function BillingClient({
                       <button
                         key={medicine.id}
                         type="button"
-                        onMouseDown={() => addMedicineToCart(medicine)}
+                        onPointerDown={(e) => {
+                          e.preventDefault();
+                          addMedicineToCart(medicine);
+                        }}
                         onMouseEnter={() => setHighlightedIndex(index)}
                         className={cn(
                           "flex w-full items-center justify-between rounded-md p-2 text-left text-sm transition-colors cursor-pointer",
@@ -775,9 +774,19 @@ export function BillingClient({
           </div>
         ) : null}
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-border">
+        <div className={cn(
+          "grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-border transition-colors rounded-lg p-2.5",
+          requiresPrescription ? "border-amber-500/40 bg-amber-500/5 dark:bg-amber-950/20" : ""
+        )}>
+          {requiresPrescription ? (
+            <div className="sm:col-span-2 text-[11px] font-semibold text-amber-700 dark:text-amber-400 flex items-center gap-1">
+              <span>⚠️ Cart contains Schedule H/H1/X drugs requiring prescription doctor details:</span>
+            </div>
+          ) : null}
           <div className="flex flex-col gap-1.5">
-            <Label htmlFor="doctorName" className="text-xs font-medium text-muted-foreground">{t("prescribingDoctor")}</Label>
+            <Label htmlFor="doctorName" className={cn("text-xs font-medium", requiresPrescription ? "text-foreground font-semibold" : "text-muted-foreground")}>
+              {t("prescribingDoctor")} {requiresPrescription ? <span className="text-destructive">*</span> : null}
+            </Label>
             <Input
               id="doctorName"
               type="text"
@@ -891,7 +900,21 @@ export function BillingClient({
           </div>
 
           <div className="flex flex-col gap-2">
-            <Label htmlFor="amountPaid">{t("amountPaid")}</Label>
+            <div className="flex items-center justify-between">
+              <Label htmlFor="amountPaid">{t("amountPaid")}</Label>
+              {amountPaidTouched ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAmountPaidTouched(false);
+                    setAmountPaid((paymentMode === "credit" ? 0 : total).toFixed(2));
+                  }}
+                  className="text-[11px] font-semibold text-primary hover:underline cursor-pointer"
+                >
+                  ↻ Sync with Total
+                </button>
+              ) : null}
+            </div>
             <Input
               id="amountPaid"
               type="number"
@@ -1005,7 +1028,7 @@ export function BillingClient({
 
       {/* Floating Mobile Checkout Bar for fast mobile browser billing */}
       {cart.length > 0 ? (
-        <div className="sm:hidden fixed bottom-14 left-0 right-0 z-40 flex items-center justify-between border-t border-border bg-card/95 backdrop-blur-md p-3 shadow-2xl">
+        <div className="sm:hidden fixed bottom-14 left-0 right-0 z-40 flex items-center justify-between border-t border-border bg-card/95 backdrop-blur-md p-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] shadow-2xl">
           <div className="flex flex-col">
             <span className="text-[11px] text-muted-foreground">{t("total")} ({cart.length} items)</span>
             <span className="text-lg font-bold font-heading text-emerald-700 dark:text-emerald-400">{formatCurrency(total)}</span>

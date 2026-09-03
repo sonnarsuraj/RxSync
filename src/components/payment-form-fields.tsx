@@ -69,10 +69,17 @@ export function PaymentFormFields({
             balance > 0 ? "border-warning/30 bg-warning/10" : "border-success/30 bg-success/10",
           )}
         >
-          <p>
+          <div className="flex items-center justify-between">
             <span className="text-muted-foreground">{balanceLabel}: </span>
-            <span className="font-semibold">{formatCurrency(balance)}</span>
-          </p>
+            {balance < 0 ? (
+              <span className="inline-flex items-center gap-1 rounded-full bg-success/20 px-2 py-0.5 text-xs font-semibold text-success">
+                <span>{t("advanceCreditLabel")}:</span>
+                <span>{formatCurrency(Math.abs(balance))}</span>
+              </span>
+            ) : (
+              <span className="font-semibold">{formatCurrency(balance)}</span>
+            )}
+          </div>
           <p className="mt-0.5 text-xs text-muted-foreground">
             {balance > 0
               ? t("dueBalanceNote")

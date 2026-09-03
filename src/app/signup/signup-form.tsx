@@ -8,6 +8,7 @@ import { signUp, type SignUpState } from "@/lib/actions/signup";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { PasswordStrengthIndicator } from "@/components/password-strength-indicator";
 
 const initialState: SignUpState = {};
 
@@ -23,6 +24,7 @@ const errorKeys: Record<string, string> = {
 export function SignupForm() {
   const t = useTranslations("Auth");
   const tCommon = useTranslations("Common");
+  const [passwordVal, setPasswordVal] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [state, formAction, pending] = useActionState(signUp, initialState);
@@ -97,6 +99,8 @@ export function SignupForm() {
             type={showPassword ? "text" : "password"}
             autoComplete="new-password"
             placeholder="••••••••"
+            value={passwordVal}
+            onChange={(e) => setPasswordVal(e.target.value)}
             required
             className="h-11 pr-10"
           />
@@ -109,6 +113,7 @@ export function SignupForm() {
             {showPassword ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
           </button>
         </div>
+        <PasswordStrengthIndicator password={passwordVal} />
       </div>
       <div className="flex flex-col gap-2">
         <Label htmlFor="confirmPassword">{t("confirmPasswordLabel")}</Label>

@@ -419,17 +419,22 @@ export function ImportMedicinesDialog({
                   {t(`errorImport${parseError.charAt(0).toUpperCase()}${parseError.slice(1)}`)}
                 </p>
               ) : null}
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                className="self-start"
-                disabled={isDownloadingSample}
-                onClick={handleDownloadSample}
-              >
-                <Download className="h-4 w-4" />
-                {isDownloadingSample ? tCommon("loading") : t("importDownloadSample")}
-              </Button>
+              <div className="flex items-center justify-between gap-2 flex-wrap">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={isDownloadingSample}
+                  onClick={handleDownloadSample}
+                >
+                  <Download className="h-4 w-4" />
+                  {isDownloadingSample ? tCommon("loading") : t("importDownloadSample")}
+                </Button>
+                <div className="text-[11px] text-muted-foreground bg-muted/40 border border-border px-3 py-1.5 rounded-lg flex items-center gap-1.5">
+                  <span className="font-semibold text-foreground">💡 Supported Expiry Formats:</span>
+                  <span>MM/YY (12/27), DD/MM/YYYY (31/12/2027), Dec 2027, or Excel Date Serials</span>
+                </div>
+              </div>
             </div>
           ) : null}
 

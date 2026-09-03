@@ -64,7 +64,7 @@ export function RecordPaymentDialog({
       setOpen(false);
     } catch (e) {
       console.error("PDF generation failed:", e);
-      toast.error("Failed to generate PDF. Opening print preview.");
+      toast.info("Opening printable receipt view. Tap Share > Save as PDF / Save to Files on mobile.", { duration: 6000 });
       handlePrint(txId);
     } finally {
       setIsGeneratingPdf(false);

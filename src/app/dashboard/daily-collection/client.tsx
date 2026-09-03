@@ -216,38 +216,48 @@ export function DailyCollectionClient({
         </div>
       </div>
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <MetricCard label="Total Collected" value={formatCurrency(summary.totalCollected)} tone="success" hint={periodLabel} />
-        <MetricCard label="Paid to Suppliers" value={formatCurrency(summary.supplierPaidTotal)} tone="warning" hint={periodLabel} />
-        <MetricCard
-          label="Store Expenses (दुकान खर्च)"
-          value={formatCurrency(summary.expensesTotal || 0)}
-          tone="warning"
-          hint={`Cash: ${formatCurrency(summary.cashExpensesTotal || 0)}`}
-        />
-        <MetricCard
-          label="Net Cash Flow"
-          value={formatCurrency(summary.netCashFlow)}
-          tone={summary.netCashFlow < 0 ? "warning" : "success"}
-          hint="Collected − (Suppliers + Expenses)"
-        />
+      <div className="flex flex-col gap-2">
+        <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+          Cash Flow & Inflow Summary ({periodLabel})
+        </h3>
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <MetricCard label="Total Collected" value={formatCurrency(summary.totalCollected)} tone="success" hint={periodLabel} />
+          <MetricCard label="Paid to Suppliers" value={formatCurrency(summary.supplierPaidTotal)} tone="warning" hint={periodLabel} />
+          <MetricCard
+            label="Store Expenses (दुकान खर्च)"
+            value={formatCurrency(summary.expensesTotal || 0)}
+            tone="warning"
+            hint={`Cash: ${formatCurrency(summary.cashExpensesTotal || 0)}`}
+          />
+          <MetricCard
+            label="Net Cash Flow"
+            value={formatCurrency(summary.netCashFlow)}
+            tone={summary.netCashFlow < 0 ? "warning" : "success"}
+            hint="Collected − (Suppliers + Expenses)"
+          />
+        </div>
       </div>
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <MetricCard label="Counter Cash Inflow" value={formatCurrency(summary.cashTotal)} hint="From cash sales" />
-        <MetricCard
-          label="Cash Outflow (Expenses)"
-          value={formatCurrency(summary.cashExpensesTotal || 0)}
-          hint="Paid from drawer"
-          tone={summary.cashExpensesTotal && summary.cashExpensesTotal > 0 ? "warning" : "default"}
-        />
-        <MetricCard
-          label="Net Drawer Cash (गल्ला शिल्लक)"
-          value={formatCurrency(summary.cashTotal - (summary.cashExpensesTotal || 0))}
-          hint="Expected in physical cash drawer"
-          tone="success"
-        />
-        <MetricCard label="UPI & Card Online" value={formatCurrency(summary.upiTotal + summary.cardTotal)} hint="Bank credited" />
+      <div className="flex flex-col gap-2 pt-2">
+        <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+          Payment Method Breakdown (Received vs Credit Issued)
+        </h3>
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <MetricCard label="Counter Cash Inflow" value={formatCurrency(summary.cashTotal)} hint="From cash sales" />
+          <MetricCard
+            label="Cash Outflow (Expenses)"
+            value={formatCurrency(summary.cashExpensesTotal || 0)}
+            hint="Paid from drawer"
+            tone={summary.cashExpensesTotal && summary.cashExpensesTotal > 0 ? "warning" : "default"}
+          />
+          <MetricCard
+            label="Net Drawer Cash (गल्ला शिल्लक)"
+            value={formatCurrency(summary.cashTotal - (summary.cashExpensesTotal || 0))}
+            hint="Expected in physical cash drawer"
+            tone="success"
+          />
+          <MetricCard label="Udhaar Sales Billed" value={formatCurrency(summary.creditSalesTotal)} tone="warning" hint="Uncollected credit sales" />
+        </div>
       </div>
 
       <Tabs defaultValue="customers" className="w-full">

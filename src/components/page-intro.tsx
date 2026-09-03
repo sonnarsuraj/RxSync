@@ -17,7 +17,10 @@ export function PageIntro({
   return (
     <div className={cn("flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between", className)}>
       <div>
-        <h1 className="font-heading text-2xl font-bold tracking-tight text-foreground">{title}</h1>
+        {/* Visually hidden: AppHeader's sticky <h1> (via HeaderTitle) already shows this
+            page's title. This h1 exists only so the page has exactly one real <h1> for
+            accessibility/semantics, without rendering the title a second time on screen. */}
+        <h1 className="sr-only">{title}</h1>
         {description ? (
           <p className="text-sm text-muted-foreground">{description}</p>
         ) : null}

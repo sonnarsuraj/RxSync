@@ -3,7 +3,7 @@
 import { useActionState, useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { toast } from "sonner";
-import { Sparkles, ScanLine, Search, Pill } from "lucide-react";
+import { Sparkles, ScanLine, Search, Pill, Loader2, Tag, Package, ShieldAlert } from "lucide-react";
 import { useAutoClose } from "@/hooks/use-auto-close";
 import {
   Dialog,
@@ -145,7 +145,7 @@ export function MedicineFormDialog({
     if (s.company) setCompanyVal(s.company);
     if (s.category) setCategoryVal(s.category);
     if (s.hsnCode) setHsnCodeVal(s.hsnCode);
-    if (s.gstPercent) setGstPercentVal(String(s.gstPercent));
+    if (s.gstPercent !== null && s.gstPercent !== undefined) setGstPercentVal(String(s.gstPercent));
     if (s.packSize) setPackSizeVal(String(s.packSize));
     if (s.unitLabel) setUnitLabelVal(s.unitLabel);
     if (s.barcode && !barcodeVal) setBarcodeVal(s.barcode);
@@ -174,264 +174,331 @@ export function MedicineFormDialog({
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       {trigger ? <DialogTrigger render={trigger} /> : null}
-      <DialogContent className="flex flex-col max-h-[90vh] w-[95vw] sm:max-w-2xl md:max-w-3xl p-0 gap-0 overflow-hidden">
+      <DialogContent className="flex flex-col max-h-[92vh] w-[95vw] sm:max-w-2xl md:max-w-3xl p-0 gap-0 overflow-hidden border-border shadow-2xl rounded-2xl">
         <form
           key={open ? `open-${medicine ? JSON.stringify(medicine) : "new"}` : "closed"}
           action={formAction}
-          className="flex flex-col flex-1 min-h-0 overflow-hidden"
+          className="flex flex-col flex-1 min-h-0 overflow-hidden bg-background"
         >
-          {/* Fixed Header */}
-          <div className="flex flex-col gap-1.5 p-5 sm:p-6 pb-4 border-b border-border bg-card shrink-0 pr-12">
-            <DialogHeader>
-              <DialogTitle>{medicine ? t("editTitle") : t("addTitle")}</DialogTitle>
-              <DialogDescription>{t("formDescription")}</DialogDescription>
-            </DialogHeader>
+          {/* Header */}
+          <div className="flex items-center justify-between p-5 sm:px-6 py-4 border-b border-border bg-card shrink-0 pr-12">
+            <div className="flex items-center gap-3">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary border border-primary/20">
+                <Pill className="h-5 w-5" />
+              </div>
+              <DialogHeader className="text-left">
+                <DialogTitle className="text-lg font-bold">{medicine ? t("editTitle") : t("addTitle")}</DialogTitle>
+                <DialogDescription className="text-xs text-muted-foreground">{t("formDescription")}</DialogDescription>
+              </DialogHeader>
+            </div>
           </div>
 
-          {/* Scrollable Form Body */}
-          <div className="flex-1 overflow-y-auto p-5 sm:p-6 space-y-4">
-            <div className="flex flex-col gap-2 relative">
-              <Label htmlFor="name">{t("name")}</Label>
-              <Input
-                id="name"
-                name="name"
-                value={nameVal}
-                onChange={(e) => handleNameChange(e.target.value)}
-                onBlur={() => setTimeout(() => setShowSuggestions(false), 200)}
-                onFocus={() => suggestions.length > 0 && setShowSuggestions(true)}
-                autoComplete="off"
-                required
-              />
-
-              {showSuggestions && suggestions.length > 0 ? (
-                <div className="absolute top-full left-0 right-0 z-50 mt-1 max-h-56 overflow-y-auto rounded-xl border border-border bg-popover p-1 shadow-lg animate-in fade-in-50">
-                  <div className="px-2 py-1 text-[11px] font-semibold text-muted-foreground uppercase tracking-wider flex items-center gap-1">
-                    <Sparkles className="h-3 w-3 text-primary" />
-                    Master Catalog Auto-Suggestions
-                  </div>
-                  {suggestions.map((s, idx) => (
-                    <button
-                      key={`${s.name}-${idx}`}
-                      type="button"
-                      onMouseDown={() => handleSelectSuggestion(s)}
-                      className="flex w-full flex-col gap-0.5 rounded-lg px-2.5 py-1.5 text-left text-xs transition-colors hover:bg-accent cursor-pointer"
-                    >
-                      <div className="flex items-center justify-between">
-                        <span className="font-semibold text-foreground">{s.name}</span>
-                        {s.gstPercent !== null ? (
-                          <span className="text-[10px] font-medium text-emerald-600 dark:text-emerald-400">GST {s.gstPercent}%</span>
-                        ) : null}
-                      </div>
-                      <div className="flex items-center gap-2 text-[11px] text-muted-foreground">
-                        <span>{s.company || "Unknown Brand"}</span>
-                        {s.genericName ? <span>· {s.genericName}</span> : null}
-                      </div>
-                    </button>
-                  ))}
-                </div>
-              ) : null}
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div className="flex flex-col gap-2">
-                <Label htmlFor="genericName">{t("genericName")}</Label>
-                <Input
-                  id="genericName"
-                  name="genericName"
-                  value={genericNameVal}
-                  onChange={(e) => setGenericNameVal(e.target.value)}
-                />
+          {/* Scrollable Body */}
+          <div className="flex-1 overflow-y-auto p-5 sm:p-6 space-y-5">
+            {/* Section 1: Product Identification */}
+            <div className="rounded-xl border border-border/80 bg-card/60 p-4 space-y-4 shadow-xs">
+              <div className="flex items-center gap-2 pb-1 border-b border-border/50 text-xs font-bold uppercase tracking-wider text-primary">
+                <Pill className="h-3.5 w-3.5" />
+                <span>Basic Medicine Details</span>
               </div>
-              <div className="flex flex-col gap-2">
-                <Label htmlFor="company">{t("company")}</Label>
-                <Input
-                  id="company"
-                  name="company"
-                  value={companyVal}
-                  onChange={(e) => setCompanyVal(e.target.value)}
-                />
-              </div>
-            </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div className="flex flex-col gap-2">
-                <Label htmlFor="category">{t("category")}</Label>
+              <div className="flex flex-col gap-1.5 relative">
+                <Label htmlFor="name" className="text-xs font-semibold text-foreground">
+                  {t("name")} <span className="text-destructive">*</span>
+                </Label>
                 <Input
-                  id="category"
-                  name="category"
-                  value={categoryVal}
-                  onChange={(e) => setCategoryVal(e.target.value)}
-                />
-              </div>
-              <div className="flex flex-col gap-2">
-                <div className="flex items-center justify-between">
-                  <Label htmlFor="barcode">{t("barcode")}</Label>
-                  <button
-                    type="button"
-                    onClick={handleBarcodeAutoFill}
-                    disabled={isLookingUp || !barcodeVal.trim()}
-                    className="flex items-center gap-1 text-[11px] font-semibold text-primary hover:underline disabled:opacity-50 cursor-pointer"
-                    title="Scan barcode & auto-fetch product details"
-                  >
-                    <Sparkles className="h-3 w-3" />
-                    <span>{isLookingUp ? t("barcodeAutoFillFetching") : t("barcodeAutoFillButton")}</span>
-                  </button>
-                </div>
-                <div className="relative">
-                  <Input
-                    id="barcode"
-                    name="barcode"
-                    autoComplete="off"
-                    inputMode="numeric"
-                    value={barcodeVal}
-                    onChange={(e) => setBarcodeVal(e.target.value)}
-                    placeholder={t("barcodePlaceholder")}
-                    className="pr-8"
-                  />
-                  <ScanLine className="absolute right-2.5 top-2.5 h-4 w-4 text-muted-foreground pointer-events-none" />
-                </div>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-              <div className="flex flex-col gap-2">
-                <Label htmlFor="hsnCode">{t("hsnCode")}</Label>
-                <Input
-                  id="hsnCode"
-                  name="hsnCode"
+                  id="name"
+                  name="name"
+                  value={nameVal}
+                  onChange={(e) => handleNameChange(e.target.value)}
+                  onBlur={() => setTimeout(() => setShowSuggestions(false), 200)}
+                  onFocus={() => suggestions.length > 0 && setShowSuggestions(true)}
+                  placeholder="e.g. Dolo 650mg Tablet"
                   autoComplete="off"
-                  autoCapitalize="characters"
-                  value={hsnCodeVal}
-                  onChange={(e) => setHsnCodeVal(e.target.value)}
+                  required
+                  className="h-10 bg-background border-input text-sm font-medium focus-visible:ring-2 focus-visible:ring-primary/30"
                 />
-              </div>
-              <div className="flex flex-col gap-2">
-                <Label htmlFor="gstPercent">{t("gstPercent")}</Label>
-                <Select
-                  name="gstPercent"
-                  value={gstPercentVal}
-                  onValueChange={(val: string | null) => setGstPercentVal(val ?? "5")}
-                >
-                  <SelectTrigger id="gstPercent">
-                    <SelectValue placeholder={t("gstPercent")}>
-                      {(value: string | null) =>
-                        value ? t(`gstOption${value}`) : t("gstPercent")
-                      }
-                    </SelectValue>
-                  </SelectTrigger>
-                  <SelectContent>
-                    {GST_SLABS.map((slab) => (
-                      <SelectItem key={slab} value={slab}>
-                        {t(`gstOption${slab}`)}
-                      </SelectItem>
+
+                {showSuggestions && suggestions.length > 0 ? (
+                  <div className="absolute top-full left-0 right-0 z-50 mt-1 max-h-56 overflow-y-auto rounded-xl border border-border bg-popover p-1.5 shadow-xl animate-in fade-in-50">
+                    <div className="px-2 py-1 text-[11px] font-semibold text-muted-foreground uppercase tracking-wider flex items-center gap-1">
+                      <Sparkles className="h-3 w-3 text-primary" />
+                      Master Catalog Auto-Suggestions
+                    </div>
+                    {suggestions.map((s, idx) => (
+                      <button
+                        key={`${s.name}-${idx}`}
+                        type="button"
+                        onMouseDown={() => handleSelectSuggestion(s)}
+                        className="flex w-full flex-col gap-0.5 rounded-lg px-3 py-2 text-left text-xs transition-colors hover:bg-accent cursor-pointer"
+                      >
+                        <div className="flex items-center justify-between">
+                          <span className="font-semibold text-foreground">{s.name}</span>
+                          {s.gstPercent !== null ? (
+                            <span className="text-[10px] font-semibold text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/40 px-1.5 py-0.5 rounded">GST {s.gstPercent}%</span>
+                          ) : null}
+                        </div>
+                        <div className="flex items-center gap-2 text-[11px] text-muted-foreground">
+                          <span>{s.company || "Unknown Brand"}</span>
+                          {s.genericName ? <span>· {s.genericName}</span> : null}
+                        </div>
+                      </button>
                     ))}
-                  </SelectContent>
-                </Select>
+                  </div>
+                ) : null}
               </div>
-              <div className="flex flex-col gap-2">
-                <Label htmlFor="sellingPrice">{t("sellingPrice")}</Label>
-                <Input
-                  id="sellingPrice"
-                  name="sellingPrice"
-                  type="number"
-                  step="0.01"
-                  min="0"
-                  defaultValue={medicine?.selling_price ?? ""}
-                  required
-                />
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div className="flex flex-col gap-1.5">
+                  <Label htmlFor="genericName" className="text-xs font-semibold text-foreground">{t("genericName")}</Label>
+                  <Input
+                    id="genericName"
+                    name="genericName"
+                    value={genericNameVal}
+                    placeholder="e.g. Paracetamol"
+                    onChange={(e) => setGenericNameVal(e.target.value)}
+                    className="h-10 bg-background border-input text-sm"
+                  />
+                </div>
+                <div className="flex flex-col gap-1.5">
+                  <Label htmlFor="company" className="text-xs font-semibold text-foreground">{t("company")}</Label>
+                  <Input
+                    id="company"
+                    name="company"
+                    value={companyVal}
+                    placeholder="e.g. Micro Labs Ltd"
+                    onChange={(e) => setCompanyVal(e.target.value)}
+                    className="h-10 bg-background border-input text-sm"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div className="flex flex-col gap-1.5">
+                  <Label htmlFor="category" className="text-xs font-semibold text-foreground">{t("category")}</Label>
+                  <Input
+                    id="category"
+                    name="category"
+                    value={categoryVal}
+                    placeholder="e.g. Analgesic / Antipyretic"
+                    onChange={(e) => setCategoryVal(e.target.value)}
+                    className="h-10 bg-background border-input text-sm"
+                  />
+                </div>
+                <div className="flex flex-col gap-1.5">
+                  <div className="flex items-center justify-between">
+                    <Label htmlFor="barcode" className="text-xs font-semibold text-foreground">{t("barcode")}</Label>
+                    <button
+                      type="button"
+                      onClick={handleBarcodeAutoFill}
+                      disabled={isLookingUp || !barcodeVal.trim()}
+                      className="flex items-center gap-1 text-[11px] font-semibold text-primary hover:underline disabled:opacity-50 cursor-pointer"
+                      title="Scan barcode & auto-fetch product details"
+                    >
+                      <Sparkles className="h-3 w-3" />
+                      <span>{isLookingUp ? t("barcodeAutoFillFetching") : t("barcodeAutoFillButton")}</span>
+                    </button>
+                  </div>
+                  <div className="relative">
+                    <Input
+                      id="barcode"
+                      name="barcode"
+                      autoComplete="off"
+                      inputMode="numeric"
+                      value={barcodeVal}
+                      onChange={(e) => setBarcodeVal(e.target.value)}
+                      placeholder={t("barcodePlaceholder")}
+                      className="h-10 bg-background border-input pr-8 text-sm font-mono"
+                    />
+                    {isLookingUp ? (
+                      <Loader2 className="absolute right-2.5 top-3 h-4 w-4 animate-spin text-primary pointer-events-none" />
+                    ) : (
+                      <ScanLine className="absolute right-2.5 top-3 h-4 w-4 text-muted-foreground pointer-events-none" />
+                    )}
+                  </div>
+                </div>
               </div>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-              <div className="flex flex-col gap-2">
-                <Label htmlFor="packSize">{t("packSize")}</Label>
-                <Input
-                  id="packSize"
-                  name="packSize"
-                  type="number"
-                  step="1"
-                  min="1"
-                  value={packSizeVal}
-                  onChange={(e) => setPackSizeVal(e.target.value)}
-                  required
-                />
+            {/* Section 2: Pricing & Tax */}
+            <div className="rounded-xl border border-border/80 bg-card/60 p-4 space-y-4 shadow-xs">
+              <div className="flex items-center gap-2 pb-1 border-b border-border/50 text-xs font-bold uppercase tracking-wider text-primary">
+                <Tag className="h-3.5 w-3.5" />
+                <span>Pricing & Tax Slabs</span>
               </div>
-              <div className="flex flex-col gap-2">
-                <Label htmlFor="unitLabel">{t("unitLabel")}</Label>
-                <Input
-                  id="unitLabel"
-                  name="unitLabel"
-                  placeholder={t("unitLabelPlaceholder")}
-                  value={unitLabelVal}
-                  onChange={(e) => setUnitLabelVal(e.target.value)}
-                  required
-                />
-              </div>
-              <div className="flex flex-col gap-2">
-                <Label htmlFor="reorderLevel">{t("reorderLevel")}</Label>
-                <Input
-                  id="reorderLevel"
-                  name="reorderLevel"
-                  type="number"
-                  step="1"
-                  min="0"
-                  defaultValue={medicine?.reorder_level ?? 0}
-                  required
-                />
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <div className="flex flex-col gap-1.5">
+                  <Label htmlFor="hsnCode" className="text-xs font-semibold text-foreground">{t("hsnCode")}</Label>
+                  <Input
+                    id="hsnCode"
+                    name="hsnCode"
+                    autoComplete="off"
+                    autoCapitalize="characters"
+                    placeholder="e.g. 30049060"
+                    value={hsnCodeVal}
+                    onChange={(e) => setHsnCodeVal(e.target.value)}
+                    className="h-10 bg-background border-input text-sm font-mono"
+                  />
+                </div>
+                <div className="flex flex-col gap-1.5">
+                  <Label htmlFor="gstPercent" className="text-xs font-semibold text-foreground">{t("gstPercent")}</Label>
+                  <Select
+                    name="gstPercent"
+                    value={gstPercentVal}
+                    onValueChange={(val: string | null) => setGstPercentVal(val ?? "5")}
+                  >
+                    <SelectTrigger id="gstPercent" className="h-10 bg-background border-input text-sm">
+                      <SelectValue placeholder={t("gstPercent")}>
+                        {(value: string | null) =>
+                          value ? t(`gstOption${value}`) : t("gstPercent")
+                        }
+                      </SelectValue>
+                    </SelectTrigger>
+                    <SelectContent>
+                      {GST_SLABS.map((slab) => (
+                        <SelectItem key={slab} value={slab}>
+                          {t(`gstOption${slab}`)}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="flex flex-col gap-1.5">
+                  <Label htmlFor="sellingPrice" className="text-xs font-semibold text-foreground">
+                    {t("sellingPrice")} <span className="text-destructive">*</span>
+                  </Label>
+                  <Input
+                    id="sellingPrice"
+                    name="sellingPrice"
+                    type="number"
+                    step="0.01"
+                    min="0"
+                    placeholder="0.00"
+                    defaultValue={medicine?.selling_price ?? ""}
+                    required
+                    className="h-10 bg-background border-input text-sm font-semibold"
+                  />
+                </div>
               </div>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div className="flex flex-col gap-2">
-                <Label htmlFor="secondaryPackSize">{t("secondaryPackSize")}</Label>
-                <Input
-                  id="secondaryPackSize"
-                  name="secondaryPackSize"
-                  type="number"
-                  step="1"
-                  min="0"
-                  placeholder={t("secondaryPackSizePlaceholder")}
-                  defaultValue={medicine?.secondary_pack_size ?? ""}
-                />
+            {/* Section 3: Stock Units & Packaging */}
+            <div className="rounded-xl border border-border/80 bg-card/60 p-4 space-y-4 shadow-xs">
+              <div className="flex items-center gap-2 pb-1 border-b border-border/50 text-xs font-bold uppercase tracking-wider text-primary">
+                <Package className="h-3.5 w-3.5" />
+                <span>Packaging & Inventory Units</span>
               </div>
-              <div className="flex flex-col gap-2">
-                <Label htmlFor="secondaryUnitLabel">{t("secondaryUnitLabel")}</Label>
-                <Input
-                  id="secondaryUnitLabel"
-                  name="secondaryUnitLabel"
-                  placeholder={t("secondaryUnitLabelPlaceholder")}
-                  defaultValue={medicine?.secondary_unit_label ?? ""}
-                />
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <div className="flex flex-col gap-1.5">
+                  <Label htmlFor="packSize" className="text-xs font-semibold text-foreground">
+                    {t("packSize")} <span className="text-destructive">*</span>
+                  </Label>
+                  <Input
+                    id="packSize"
+                    name="packSize"
+                    type="number"
+                    step="1"
+                    min="1"
+                    value={packSizeVal}
+                    onChange={(e) => setPackSizeVal(e.target.value)}
+                    required
+                    className="h-10 bg-background border-input text-sm"
+                  />
+                </div>
+                <div className="flex flex-col gap-1.5">
+                  <Label htmlFor="unitLabel" className="text-xs font-semibold text-foreground">
+                    {t("unitLabel")} <span className="text-destructive">*</span>
+                  </Label>
+                  <Input
+                    id="unitLabel"
+                    name="unitLabel"
+                    placeholder={t("unitLabelPlaceholder")}
+                    value={unitLabelVal}
+                    onChange={(e) => setUnitLabelVal(e.target.value)}
+                    required
+                    className="h-10 bg-background border-input text-sm"
+                  />
+                </div>
+                <div className="flex flex-col gap-1.5">
+                  <Label htmlFor="reorderLevel" className="text-xs font-semibold text-foreground">
+                    {t("reorderLevel")} <span className="text-destructive">*</span>
+                  </Label>
+                  <Input
+                    id="reorderLevel"
+                    name="reorderLevel"
+                    type="number"
+                    step="1"
+                    min="0"
+                    defaultValue={medicine?.reorder_level ?? 0}
+                    required
+                    className="h-10 bg-background border-input text-sm"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-1">
+                <div className="flex flex-col gap-1.5">
+                  <Label htmlFor="secondaryPackSize" className="text-xs font-semibold text-foreground">{t("secondaryPackSize")}</Label>
+                  <Input
+                    id="secondaryPackSize"
+                    name="secondaryPackSize"
+                    type="number"
+                    step="1"
+                    min="0"
+                    placeholder={t("secondaryPackSizePlaceholder")}
+                    defaultValue={medicine?.secondary_pack_size ?? ""}
+                    className="h-10 bg-background border-input text-sm"
+                  />
+                </div>
+                <div className="flex flex-col gap-1.5">
+                  <Label htmlFor="secondaryUnitLabel" className="text-xs font-semibold text-foreground">{t("secondaryUnitLabel")}</Label>
+                  <Input
+                    id="secondaryUnitLabel"
+                    name="secondaryUnitLabel"
+                    placeholder={t("secondaryUnitLabelPlaceholder")}
+                    defaultValue={medicine?.secondary_unit_label ?? ""}
+                    className="h-10 bg-background border-input text-sm"
+                  />
+                </div>
               </div>
             </div>
 
-            <label htmlFor="prescriptionRequired" className="flex items-center gap-2 text-sm pt-1">
+            {/* Section 4: Prescription Compliance Toggle */}
+            <div className="rounded-xl border border-border/80 bg-card/60 p-3.5 flex items-center justify-between gap-3 shadow-xs">
+              <div className="flex items-center gap-3">
+                <ShieldAlert className="h-5 w-5 text-warning shrink-0" />
+                <div className="flex flex-col">
+                  <span className="text-xs font-bold text-foreground">{t("prescriptionRequired")}</span>
+                  <span className="text-[11px] text-muted-foreground">Requires prescription doctor details at POS checkout (Schedule H/H1/X)</span>
+                </div>
+              </div>
               <input
                 id="prescriptionRequired"
                 type="checkbox"
                 name="prescriptionRequired"
                 defaultChecked={medicine?.prescription_required ?? false}
-                className="h-4 w-4 rounded border-input"
+                className="h-5 w-5 rounded border-input text-primary focus:ring-primary/40 cursor-pointer shrink-0"
               />
-              {t("prescriptionRequired")}
-            </label>
+            </div>
 
             {state.error ? (
-              <p className="text-sm text-destructive" role="alert">
+              <p className="text-sm text-destructive font-medium" role="alert">
                 {t(errorKeys[state.error] ?? "errorSaveFailed")}
               </p>
             ) : null}
           </div>
 
-          {/* Sticky Footer */}
-          <DialogFooter className="p-4 sm:px-6 border-t border-border bg-card shrink-0 flex flex-row items-center justify-end gap-2">
-            <Button type="button" variant="outline" onClick={() => setOpen(false)}>
+          {/* Fixed Footer */}
+          <div className="p-4 sm:px-6 border-t border-border bg-card shrink-0 flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-end gap-2 sm:gap-2.5">
+            <Button type="button" variant="outline" className="h-10 px-5 w-full sm:w-auto" onClick={() => setOpen(false)}>
               {tCommon("cancel")}
             </Button>
-            <Button type="submit" disabled={pending}>
+            <Button type="submit" disabled={pending} className="h-10 px-6 font-semibold w-full sm:w-auto cursor-pointer">
               {pending ? tCommon("loading") : tCommon("save")}
             </Button>
-          </DialogFooter>
+          </div>
         </form>
       </DialogContent>
     </Dialog>

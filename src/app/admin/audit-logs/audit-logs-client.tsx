@@ -1,7 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import { ShieldCheck, Search, Filter, Terminal, User, Store, Calendar, Laptop } from "lucide-react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { toast } from "sonner";
+import { Search, Terminal, Store, Calendar } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -49,10 +51,54 @@ function getActionBadgeVariant(action: string): "default" | "secondary" | "destr
   return "outline";
 }
 
-export function AuditLogsClient({ initialLogs }: { initialLogs: AuditLogItem[] }) {
+export function AuditLogsClient({
+  initialLogs,
+  activeRange,
+  activeFrom,
+  activeTo,
+}: {
+  initialLogs: AuditLogItem[];
+  /** Which date range the server already fetched — the source of truth, not
+   * local state, since "Today"/"Last 7 Days"/custom now trigger a real
+   * server re-fetch rather than filtering an already-capped result set. */
+  activeRange: "all" | "today" | "7days" | "custom";
+  activeFrom?: string;
+  activeTo?: string;
+}) {
+  const router = useRouter();
+  const searchParams = useSearchParams();
   const [search, setSearch] = useState("");
   const [actionFilter, setActionFilter] = useState("all");
+  const [showCustomRange, setShowCustomRange] = useState(activeRange === "custom");
+  const [fromDate, setFromDate] = useState(activeFrom ?? "");
+  const [toDate, setToDate] = useState(activeTo ?? "");
   const [selectedLog, setSelectedLog] = useState<AuditLogItem | null>(null);
+
+  function setRange(range: "all" | "today" | "7days") {
+    const params = new URLSearchParams(searchParams.toString());
+    params.delete("from");
+    params.delete("to");
+    if (range === "all") params.delete("range");
+    else params.set("range", range);
+    setShowCustomRange(false);
+    router.push(`?${params.toString()}`);
+  }
+
+  function applyCustomRange() {
+    if (!fromDate || !toDate) {
+      toast.error("Pick both a start and end date");
+      return;
+    }
+    if (fromDate > toDate) {
+      toast.error("Start date must be before end date");
+      return;
+    }
+    const params = new URLSearchParams(searchParams.toString());
+    params.delete("range");
+    params.set("from", fromDate);
+    params.set("to", toDate);
+    router.push(`?${params.toString()}`);
+  }
 
   const filteredLogs = initialLogs.filter((log) => {
     const matchesSearch =
@@ -90,12 +136,44 @@ export function AuditLogsClient({ initialLogs }: { initialLogs: AuditLogItem[] }
         </div>
 
         <div className="flex items-center gap-1.5 flex-wrap">
+          <span className="text-xs font-semibold text-muted-foreground mr-1">Time:</span>
+          <Button
+            variant={activeRange === "all" ? "default" : "outline"}
+            size="sm"
+            onClick={() => setRange("all")}
+          >
+            All Time
+          </Button>
+          <Button
+            variant={activeRange === "today" ? "default" : "outline"}
+            size="sm"
+            onClick={() => setRange("today")}
+          >
+            Today
+          </Button>
+          <Button
+            variant={activeRange === "7days" ? "default" : "outline"}
+            size="sm"
+            onClick={() => setRange("7days")}
+          >
+            Last 7 Days
+          </Button>
+          <Button
+            variant={activeRange === "custom" ? "default" : "outline"}
+            size="sm"
+            onClick={() => setShowCustomRange((prev) => !prev)}
+          >
+            <Calendar className="h-3.5 w-3.5" />
+            Custom Range
+          </Button>
+
+          <span className="text-xs font-semibold text-muted-foreground ml-2 mr-1">Type:</span>
           <Button
             variant={actionFilter === "all" ? "default" : "outline"}
             size="sm"
             onClick={() => setActionFilter("all")}
           >
-            All Logs ({initialLogs.length})
+            All Types ({filteredLogs.length})
           </Button>
           <Button
             variant={actionFilter === "impersonation" ? "default" : "outline"}
@@ -120,6 +198,32 @@ export function AuditLogsClient({ initialLogs }: { initialLogs: AuditLogItem[] }
           </Button>
         </div>
       </div>
+
+      {showCustomRange ? (
+        <div className="flex flex-wrap items-end gap-2 rounded-lg border border-border bg-muted/30 p-3">
+          <div className="flex flex-col gap-1">
+            <span className="text-[11px] font-semibold text-muted-foreground">From</span>
+            <Input
+              type="date"
+              value={fromDate}
+              onChange={(e) => setFromDate(e.target.value)}
+              className="h-8 w-[150px] text-xs"
+            />
+          </div>
+          <div className="flex flex-col gap-1">
+            <span className="text-[11px] font-semibold text-muted-foreground">To</span>
+            <Input
+              type="date"
+              value={toDate}
+              onChange={(e) => setToDate(e.target.value)}
+              className="h-8 w-[150px] text-xs"
+            />
+          </div>
+          <Button size="sm" onClick={applyCustomRange}>
+            Apply Range
+          </Button>
+        </div>
+      ) : null}
 
       <div className="rounded-xl border border-border bg-card overflow-hidden">
         <Table>

@@ -216,7 +216,54 @@ onboards store owners as tenants; shared Postgres schema, `store_id` + RLS isola
   `.error` — this bit two live-test scripts in this session and left orphaned test stores
   in production until caught by an unrelated report query.
 
-## Current status (as of 2026-08-31)
+## Current status (as of 2026-09-03)
+**Admin panel title-duplication fix + Salt Substitute Finder safety fix, 2026-09-03** — asked
+to audit Gemini's admin-panel work from the day before and separately to find "logical
+improvements" app-wide; both turned up real, fixed issues:
+- **Duplicate page titles on 6+ core dashboard pages**: Gemini's admin-panel pass had changed
+  `page-intro.tsx`'s `<h1>` from `sr-only` to visible, to fix a real bug (`admin/layout.tsx`
+  hardcoded one static `AppHeader` subtitle for every `/admin/*` route, so every admin page
+  showed the same stale title) — but `PageIntro` is shared by 21 pages total, and on the other
+  16 (non-admin) dashboard pages, `AppHeader` already shows a correct per-route title via
+  `HeaderTitle` (a client component keyed off `usePathname()`). Result: Inventory, Billing,
+  Purchases, Customers, Suppliers, and Reports each rendered the literal same word twice,
+  stacked (`Nav.inventory` = `Inventory.title` = "Inventory", etc.). **Fixed at the actual root
+  cause, not patched**: reverted `page-intro.tsx`'s h1 back to `sr-only`; extended
+  `header-title.tsx`'s `HeaderTitle` with an `ADMIN_ROUTE_LABELS` table (plain English, matching
+  `admin-sidebar.tsx`'s own nav labels and this app's established Admin.* convention) so admin
+  routes get a real per-page title the same way dashboard routes already do; removed
+  `subtitle={t("title")}` from `admin/layout.tsx` so it falls through to `<HeaderTitle />` like
+  `dashboard/layout.tsx` does. `/admin` itself (which renders its own large "Platform Control
+  Center" heading in the page body) intentionally shows "Overview" in the sticky header instead
+  — same word twice was exactly the bug being fixed.
+- **43 fabricated Mayur medicine rows, deleted** (the 2026-08-31 seed-script incident — see
+  below — left this cleanup deliberately commented out for a human to run). Suraj ran the exact
+  `delete from public.medicines where company = 'PMBJP Jan Aushadhi India' and store_id = 2`
+  statement from the migration file directly in the Supabase SQL editor; verified live
+  afterward — 0 matching rows remain, Mayur's medicine count went 245 → 202 (exactly -43), no
+  orphaned batches/sales/purchases.
+- **Salt Substitute Finder (`substitute-finder-dialog.tsx`) was matching on brand name, not
+  just composition** — a real patient-safety logic bug, not just a style issue. The whole
+  point of this F4/toolbar Billing feature is finding a same-molecule alternative when a
+  medicine is out of stock, but its query was `generic_name.ilike OR name.ilike` on the same
+  search term — a brand-name substring match (e.g. "Crocin" → "Crocin Cold & Flu", which adds
+  a decongestant — a different drug) could surface a same-brand-family variant as if it were a
+  vetted substitute, one click from the cart, with the results table giving zero visual signal
+  for which match was real (a row with no `generic_name` on file at all still showed up,
+  composition column just displaying "—"). Fixed to match on `generic_name` only —
+  `.ilike("generic_name", ...)` — which as a side effect also excludes any row with no
+  generic_name on file (can no longer match at all, rather than appearing unverified). Updated
+  the search placeholder to stop advertising brand-name search. **Not addressed in this pass,
+  flagged for later**: matching is still strength-blind (searching "Paracetamol" still lumps
+  125mg/500mg/650mg together with no dose-adjustment warning) — a real residual risk, but a
+  bigger scoping question (parsing dosage out of free-text `generic_name` reliably) than this
+  fix.
+- **Extracted `formatStockWithPacks` to `lib/utils.ts`** (was a private duplicate-risk copy
+  inside `billing-client.tsx`) and wired the Substitute Finder's stock column to use it too —
+  it already fetched `secondary_pack_size`/`secondary_unit_label` but displayed a flat count,
+  inconsistent with Billing's own search which already shows the box/strip breakdown (a gap
+  flagged, not fixed, in an earlier session).
+
 **Security Hardening Package (2026-08-31), built then self-audited same day** — an
 autonomous session built Password Complexity/Login Rate Limiting/Audit Logging/TOTP MFA,
 claimed a clean build, then a second autonomous audit pass (4 parallel review agents +

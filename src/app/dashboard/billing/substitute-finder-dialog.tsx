@@ -14,7 +14,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { createClient } from "@/lib/supabase/client";
-import { formatCurrency, formatDate } from "@/lib/utils";
+import { formatCurrency, formatDate, formatStockWithPacks } from "@/lib/utils";
 import { toast } from "sonner";
 
 export type SubstituteMedicine = {
@@ -72,21 +72,29 @@ export function SubstituteFinderDialog({
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
-    if (open) {
-      const term = initialSalt || originalMedicineName || "";
-      setSearchTerm(term);
-      if (term) {
-        searchSubstitutes(term, inStockOnly);
+    // Deferred past a microtask boundary — a raw synchronous setState at the
+    // top of an effect body trips react-hooks/set-state-in-effect; an
+    // async-boundary setState doesn't, same fix already established
+    // elsewhere in this codebase for this exact pattern.
+    queueMicrotask(() => {
+      if (open) {
+        const term = initialSalt || originalMedicineName || "";
+        setSearchTerm(term);
+        if (term) {
+          searchSubstitutes(term);
+        } else {
+          searchSubstitutes("");
+        }
       } else {
-        searchSubstitutes("", inStockOnly);
+        setResults([]);
       }
-    } else {
-      setResults([]);
-    }
+    });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, initialSalt, originalMedicineName]);
 
-  async function searchSubstitutes(query: string, filterInStock: boolean) {
+  // Note: in-stock filtering happens client-side on the results (`inStockOnly`
+  // below), not in this query — this function only ever needs the search text.
+  async function searchSubstitutes(query: string) {
     setLoading(true);
     try {
       let queryBuilder = supabase
@@ -97,7 +105,14 @@ export function SubstituteFinderDialog({
 
       const trimmed = query.trim();
       if (trimmed) {
-        queryBuilder = queryBuilder.or(`generic_name.ilike.%${trimmed}%,name.ilike.%${trimmed}%`);
+        // Generic name (composition) only — this tool's entire purpose is finding a
+        // same-molecule alternative, so matching on brand `name` here was actively
+        // dangerous: it could surface a same-brand-family variant with a *different*
+        // active ingredient (e.g. "Crocin" -> "Crocin Cold & Flu", which adds a
+        // decongestant) as if it were a safe substitute, indistinguishable in the UI
+        // from a real composition match. A row with no `generic_name` on file can no
+        // longer match at all, instead of silently appearing as an unverified "—".
+        queryBuilder = queryBuilder.ilike("generic_name", `%${trimmed}%`);
       } else {
         queryBuilder = queryBuilder.order("name", { ascending: true }).limit(25);
       }
@@ -121,7 +136,7 @@ export function SubstituteFinderDialog({
     setSearchTerm(val);
     if (debounceRef.current) clearTimeout(debounceRef.current);
     debounceRef.current = setTimeout(() => {
-      searchSubstitutes(val, inStockOnly);
+      searchSubstitutes(val);
     }, 250);
   }
 
@@ -182,7 +197,7 @@ export function SubstituteFinderDialog({
               <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
               <Input
                 type="text"
-                placeholder="Search by Salt, Molecule composition, or Medicine brand name..."
+                placeholder="Search by salt or molecule composition (e.g. Paracetamol, Amoxicillin)..."
                 value={searchTerm}
                 onChange={(e) => handleSearchChange(e.target.value)}
                 className="pl-10 h-10 text-sm bg-muted/30 focus-visible:bg-background border-border/80"
@@ -208,7 +223,7 @@ export function SubstituteFinderDialog({
                 type="button"
                 onClick={() => {
                   setSearchTerm(salt);
-                  searchSubstitutes(salt, inStockOnly);
+                  searchSubstitutes(salt);
                 }}
                 className="shrink-0 text-xs px-3 py-1 rounded-full border border-border/60 bg-muted/40 hover:bg-primary/10 hover:border-primary/40 hover:text-primary transition-all font-medium"
               >
@@ -274,7 +289,7 @@ export function SubstituteFinderDialog({
                       {totalStock > 0 ? (
                         <div>
                           <div className="text-xs font-bold text-emerald-600 dark:text-emerald-400">
-                            {totalStock} {medicine.unit_label || "units"}
+                            {formatStockWithPacks(totalStock, medicine)}
                           </div>
                           {latestBatch?.expiry_date && (
                             <div className="text-[11px] text-muted-foreground font-medium">

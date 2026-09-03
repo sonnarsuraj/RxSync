@@ -68,6 +68,26 @@ export function formatOptionalText(value: string | null | undefined, fallback = 
   return normalized ? normalized : fallback
 }
 
+/** Renders a flat stock count as "N unit in stock (M box + R unit)" when the
+ * medicine has a secondary/outer pack size on file — e.g. "52 tablet in stock
+ * (5 strip + 2 tablet)". Falls back to a plain count when there's no pack
+ * info, or the stock on hand is less than one full pack. */
+export function formatStockWithPacks(
+  availableStock: number,
+  medicine: { unit_label: string; secondary_pack_size?: number | null; secondary_unit_label?: string | null },
+): string {
+  const packSize = medicine.secondary_pack_size
+  const packLabel = medicine.secondary_unit_label
+  const unitLabel = medicine.unit_label || "units"
+  if (!packSize || packSize <= 1 || !packLabel || availableStock < packSize) {
+    return `${availableStock} ${unitLabel} in stock`
+  }
+  const boxes = Math.floor(availableStock / packSize)
+  const remainder = availableStock % packSize
+  const breakdown = remainder > 0 ? `${boxes} ${packLabel} + ${remainder} ${unitLabel}` : `${boxes} ${packLabel}`
+  return `${availableStock} ${unitLabel} in stock (${breakdown})`
+}
+
 export type PurchaseCostStats = { avg: number; stddev: number; count: number }
 
 // Population stddev (divide by n, not n-1) — this is a descriptive summary of

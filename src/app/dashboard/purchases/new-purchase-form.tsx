@@ -77,7 +77,11 @@ function BoxCostCalculator({
   t,
 }: {
   medicine: Medicine | undefined;
-  onApply: (quantity: string, unitCost: string) => void;
+  onApply: (
+    quantity: string,
+    unitCost: string,
+    boxCalcApplied?: { boxes: number; packLabel: string; boxPrice: number },
+  ) => void;
   t: ReturnType<typeof useTranslations>;
 }) {
   const [open, setOpen] = useState(false);
@@ -90,11 +94,6 @@ function BoxCostCalculator({
 
   const boxesNum = Number(boxes) || 0;
   const boxPriceNum = Number(boxPrice) || 0;
-  // purchase_items.quantity is a DB integer column (check constraint
-  // quantity > 0) and the server-side Zod schema requires z.number().int()
-  // — always round to a whole unit here, even if boxesNum itself is
-  // fractional (e.g. 2.5 strips of 7 tablets), so this can never hand the
-  // Quantity field a value the server will reject.
   const computedQty = Math.round(boxesNum * packSize);
   const computedUnitCost = boxesNum > 0 ? boxPriceNum / (boxesNum * packSize) : 0;
   const canApply = boxesNum > 0 && boxPriceNum > 0 && computedQty > 0;
@@ -165,7 +164,11 @@ function BoxCostCalculator({
             size="sm"
             disabled={!canApply}
             onClick={() => {
-              onApply(String(computedQty), computedUnitCost.toFixed(2));
+              onApply(String(computedQty), computedUnitCost.toFixed(2), {
+                boxes: boxesNum,
+                packLabel,
+                boxPrice: boxPriceNum,
+              });
               setOpen(false);
               reset();
             }}
@@ -190,6 +193,7 @@ type LineItem = {
   schemePercent: string;
   unitCost: string;
   gstPercent: string;
+  boxCalcApplied?: { boxes: number; packLabel: string; boxPrice: number };
 };
 
 function emptyItem(): LineItem {
@@ -698,9 +702,16 @@ export function NewPurchaseForm({
                         />
                         <BoxCostCalculator
                           medicine={medicineList.find((m) => String(m.id) === item.medicineId)}
-                          onApply={(quantity, unitCost) => updateItem(item.key, { quantity, unitCost })}
+                          onApply={(quantity, unitCost, boxCalcApplied) =>
+                            updateItem(item.key, { quantity, unitCost, boxCalcApplied })
+                          }
                           t={t}
                         />
+                        {item.boxCalcApplied ? (
+                          <p className="mt-0.5 text-[9.5px] font-semibold text-primary">
+                            📦 {item.boxCalcApplied.boxes} {item.boxCalcApplied.packLabel} @ ₹{item.boxCalcApplied.boxPrice}/{item.boxCalcApplied.packLabel}
+                          </p>
+                        ) : null}
                       </TableCell>
                       <TableCell className="p-2">
                         <Input
@@ -751,12 +762,21 @@ export function NewPurchaseForm({
                           </p>
                         ) : null}
                         {costOutlier ? (
-                          <p className="mt-0.5 text-[10px] font-medium text-warning">
-                            {t(costOutlier.direction === "higher" ? "costOutlierHigh" : "costOutlierLow", {
-                              percent: costOutlier.percent,
-                              avg: formatCurrency(costOutlier.avg),
-                            })}
-                          </p>
+                          <div className="mt-0.5 flex flex-col gap-0.5 text-[10px] font-medium text-warning">
+                            <span>
+                              {t(costOutlier.direction === "higher" ? "costOutlierHigh" : "costOutlierLow", {
+                                percent: costOutlier.percent,
+                                avg: formatCurrency(costOutlier.avg),
+                              })}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => updateItem(item.key, { unitCost: costOutlier.avg.toFixed(2) })}
+                              className="text-left font-semibold text-primary underline cursor-pointer"
+                            >
+                              Use avg (₹{costOutlier.avg.toFixed(2)})
+                            </button>
+                          </div>
                         ) : null}
                       </TableCell>
                       <TableCell className="p-2 text-right font-medium whitespace-nowrap">

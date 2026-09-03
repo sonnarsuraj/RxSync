@@ -198,11 +198,11 @@ export default async function CustomerDetailPage({
             <p className="text-sm text-muted-foreground">{t("creditBalance")}</p>
             <p
               className={cn(
-                "font-heading text-3xl font-bold",
+                "font-heading text-2xl sm:text-3xl font-bold",
                 hasBalance ? "text-warning" : "text-success",
               )}
             >
-              {formatCurrency(balance)}
+              {balance < 0 ? `Advance Credit: ${formatCurrency(Math.abs(balance))}` : formatCurrency(balance)}
             </p>
             <p className="text-xs text-muted-foreground">
               {balance > 0

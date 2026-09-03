@@ -12,6 +12,47 @@ Full original functional/nonfunctional requirements and AI-assisted build plan: 
 
 Newest first. Each entry: date, decision, why.
 
+### 2026-09-03 — Fixed the admin title-duplication regression at its root cause; narrowed the Salt Substitute Finder to composition-only matching
+
+Two separate asks: audit yesterday's Gemini admin-panel work for mistakes, and separately
+audit the app broadly for "logical improvements." Both surfaced real, now-fixed issues.
+
+**Title duplication**: yesterday's admin-panel pass made `page-intro.tsx`'s `<h1>` visible
+(previously `sr-only`) to fix a genuine bug — `admin/layout.tsx` hardcoded one static
+`AppHeader` subtitle for every `/admin/*` route. But `PageIntro` is shared across 21 pages,
+and the other 16 already show a correct per-route title via `HeaderTitle` (keyed off
+`usePathname()`) — so Inventory/Billing/Purchases/Customers/Suppliers/Reports each started
+rendering their own title twice, stacked. Decided to fix the actual root cause rather than
+special-case `PageIntro` with a new prop: extended `HeaderTitle` to also cover `/admin/*`
+routes (plain English, matching `admin-sidebar.tsx`'s own nav labels — this admin panel is
+established as an intentionally non-localized, single-admin-user surface), removed the
+static subtitle from `admin/layout.tsx` so it falls through to `HeaderTitle` like the main
+dashboard layout does, and reverted `PageIntro`'s h1 back to `sr-only`. Chose this over adding
+a `visibleTitle` prop to `PageIntro` because it makes the admin layout consistent with how
+every other layout in the app already solves "one shared layout, per-route title" — no new
+component API, no risk of the same duplication class recurring elsewhere.
+
+**Salt Substitute Finder matching brand name, not just composition**: found while doing a
+general "logical improvements" pass, not something Gemini touched. The feature's whole
+purpose (F4 shortcut in Billing) is surfacing a same-molecule alternative when a medicine is
+out of stock, but its query matched `generic_name OR name` on the same search term with equal
+weight and no visual distinction in the results table — a brand-name substring match (e.g.
+"Crocin" surfacing "Crocin Cold & Flu", which adds a decongestant) could present a genuinely
+different drug as a vetted substitute, one click from the cart. A result with no
+`generic_name` on file at all still appeared as a candidate, composition column just showing
+"—". Decided to drop brand-name matching entirely rather than try to keep it with a warning
+label — it wasn't finding true generic equivalents anyway (only same-brand-family variants),
+so removing it is a strict safety improvement with no real functionality lost. Updated the
+search placeholder to match (no longer claims brand-name search is supported). **Deliberately
+not attempted in this pass**: strength-aware matching (searching "Paracetamol" still lumps
+125mg/500mg/650mg together) — parsing dosage reliably out of free-text `generic_name` is a
+bigger, riskier scoping question than this fix, flagged for a dedicated look.
+
+Also: the 43 fabricated Mayur medicine rows from the 2026-08-31 seed-script incident (cleanup
+deliberately left commented out for a human to run) were deleted by Suraj directly in the
+Supabase SQL editor; verified live afterward (0 remaining, count dropped by exactly 43, no
+orphaned batches/sales/purchases).
+
 ### 2026-09-02 — Audited a real customer's import sheet against the bulk importer + Add Medicine popup; extended pack-size parsing
 
 Asked to check whether a customer's real Excel sheet (SKM Siddha + Himalaya Nutravedics

@@ -5,22 +5,51 @@ import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { AuditLogsClient, type AuditLogItem } from "./audit-logs-client";
 
-export default async function AdminAuditLogsPage() {
+export default async function AdminAuditLogsPage(props: {
+  searchParams: Promise<{ range?: string; from?: string; to?: string }>;
+}) {
+  const searchParams = await props.searchParams;
   const supabase = await createClient();
 
   const LOG_ROW_LIMIT = 200;
 
-  // Exact total, independent of the row cap — audit_logs grows on every login/
-  // logout, so it will exceed the cap quickly; the header count below should say
-  // so rather than silently implying 200 is the whole history.
-  const { count: totalLogCount } = await supabase
-    .from("audit_logs")
-    .select("id", { count: "exact", head: true });
+  // The "Today"/"Last 7 Days"/custom range filters used to run entirely
+  // client-side over whatever the unfiltered query already fetched — since
+  // that fetch is always capped at LOG_ROW_LIMIT most-recent rows, no
+  // client-side filter could ever reach further back than wherever that cap
+  // happened to land chronologically. "All Time" didn't mean all time, and
+  // a real historical-incident lookup (the actual motivating ask) was
+  // impossible once the platform generated more than ~200 events since
+  // then. Fixed by resolving the range server-side and pushing it into the
+  // query itself via .gte()/.lte(), same pattern as reports/page.tsx's
+  // from/to param handling.
+  const rangeParam = searchParams.range;
+  const fromParam = searchParams.from;
+  const toParam = searchParams.to;
+
+  let dateFrom: string | undefined;
+  let dateTo: string | undefined;
+  if (fromParam && toParam) {
+    dateFrom = `${fromParam}T00:00:00.000Z`;
+    dateTo = `${toParam}T23:59:59.999Z`;
+  } else if (rangeParam === "today") {
+    dateFrom = new Date().toISOString().slice(0, 10) + "T00:00:00.000Z";
+  } else if (rangeParam === "7days") {
+    dateFrom = new Date(new Date().getTime() - 7 * 24 * 60 * 60 * 1000).toISOString();
+  }
+
+  // Exact total for the ACTIVE range (not the all-time grand total) —
+  // otherwise "showing 200 of N" would compare a filtered fetch against an
+  // unfiltered count and always look truncated even when it isn't.
+  let countQuery = supabase.from("audit_logs").select("id", { count: "exact", head: true });
+  if (dateFrom) countQuery = countQuery.gte("created_at", dateFrom);
+  if (dateTo) countQuery = countQuery.lte("created_at", dateTo);
+  const { count: totalLogCount } = await countQuery;
 
   // 1. Query raw audit_logs with store relation. actor_id references auth.users(id),
   // which PostgREST can't embed-join across schemas (relation error) — resolved
   // below via a separate profiles lookup instead.
-  const { data: rawLogs } = await supabase
+  let logsQuery = supabase
     .from("audit_logs")
     .select(`
       id,
@@ -32,9 +61,25 @@ export default async function AdminAuditLogsPage() {
       ip_address,
       details,
       stores (name)
-    `)
+    `);
+  if (dateFrom) logsQuery = logsQuery.gte("created_at", dateFrom);
+  if (dateTo) logsQuery = logsQuery.lte("created_at", dateTo);
+  const { data: rawLogs } = await logsQuery
     .order("created_at", { ascending: false })
-    .limit(LOG_ROW_LIMIT);
+    .limit(LOG_ROW_LIMIT)
+    .returns<
+      {
+        id: string;
+        created_at: string;
+        action: string;
+        actor_id: string | null;
+        store_id: number | null;
+        target_id: string | null;
+        ip_address: string | null;
+        details: Record<string, unknown> | null;
+        stores: { name: string } | null;
+      }[]
+    >();
 
   const logsData = rawLogs || [];
 
@@ -67,7 +112,7 @@ export default async function AdminAuditLogsPage() {
   }
 
   // 3. Map final audit log items cleanly
-  const logs: AuditLogItem[] = logsData.map((row: any) => {
+  const logs: AuditLogItem[] = logsData.map((row) => {
     const profile = row.actor_id ? profileMap.get(row.actor_id) : undefined;
     return {
       id: row.id,
@@ -104,7 +149,12 @@ export default async function AdminAuditLogsPage() {
           ) : null}
         </CardHeader>
         <CardContent className="p-4 sm:p-5">
-          <AuditLogsClient initialLogs={logs} />
+          <AuditLogsClient
+            initialLogs={logs}
+            activeRange={fromParam && toParam ? "custom" : rangeParam === "today" ? "today" : rangeParam === "7days" ? "7days" : "all"}
+            activeFrom={fromParam}
+            activeTo={toParam}
+          />
         </CardContent>
       </Card>
     </div>

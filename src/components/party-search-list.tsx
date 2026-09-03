@@ -31,6 +31,7 @@ export function PartySearchList({
   loading: boolean;
 }) {
   const [query, setQuery] = useState("");
+  const [highlightedIndex, setHighlightedIndex] = useState(0);
   const normalizedQuery = query.trim().toLowerCase();
 
   const filtered = useMemo(() => {
@@ -49,7 +50,24 @@ export function PartySearchList({
         <Input
           type="search"
           value={query}
-          onChange={(e) => setQuery(e.target.value)}
+          onChange={(e) => {
+            setQuery(e.target.value);
+            setHighlightedIndex(0);
+          }}
+          onKeyDown={(e) => {
+            if (filtered.length === 0) return;
+            if (e.key === "ArrowDown") {
+              e.preventDefault();
+              setHighlightedIndex((i) => Math.min(i + 1, filtered.length - 1));
+            } else if (e.key === "ArrowUp") {
+              e.preventDefault();
+              setHighlightedIndex((i) => Math.max(i - 1, 0));
+            } else if (e.key === "Enter") {
+              e.preventDefault();
+              const selected = filtered[highlightedIndex];
+              if (selected) onSelect(selected);
+            }
+          }}
           placeholder={searchPlaceholder}
           className="pl-9"
           autoFocus
@@ -59,26 +77,36 @@ export function PartySearchList({
         {loading ? (
           <p className="px-2 py-6 text-center text-sm text-muted-foreground">{loadingText}</p>
         ) : filtered.length > 0 ? (
-          filtered.map((party) => (
-            <button
-              key={party.id}
-              type="button"
-              onClick={() => onSelect(party)}
-              className="flex items-center justify-between gap-3 rounded-lg px-3 py-2.5 text-left text-sm transition-colors hover:bg-accent"
-            >
-              <div className="min-w-0">
-                <p className="truncate font-medium">{party.name}</p>
-                <p className="truncate text-xs text-muted-foreground">{formatOptionalText(party.phone)}</p>
-              </div>
-              {party.balance > 0 ? (
-                <Badge variant="warning" className="shrink-0">
-                  {formatCurrency(party.balance)}
-                </Badge>
-              ) : (
-                <span className="shrink-0 text-xs text-muted-foreground">{formatCurrency(0)}</span>
-              )}
-            </button>
-          ))
+          filtered.map((party, idx) => {
+            const isHighlighted = idx === highlightedIndex;
+            return (
+              <button
+                key={party.id}
+                type="button"
+                onClick={() => onSelect(party)}
+                onMouseEnter={() => setHighlightedIndex(idx)}
+                className={`flex items-center justify-between gap-3 rounded-lg px-3 py-2.5 text-left text-sm transition-colors cursor-pointer ${
+                  isHighlighted ? "bg-accent text-accent-foreground font-medium" : "hover:bg-accent"
+                }`}
+              >
+                <div className="min-w-0">
+                  <p className="truncate font-medium">{party.name}</p>
+                  <p className="truncate text-xs text-muted-foreground">{formatOptionalText(party.phone)}</p>
+                </div>
+                {party.balance > 0 ? (
+                  <Badge variant="warning" className="shrink-0">
+                    {formatCurrency(party.balance)}
+                  </Badge>
+                ) : party.balance < 0 ? (
+                  <Badge variant="success" className="shrink-0">
+                    Adv: {formatCurrency(Math.abs(party.balance))}
+                  </Badge>
+                ) : (
+                  <span className="shrink-0 text-xs text-muted-foreground">{formatCurrency(0)}</span>
+                )}
+              </button>
+            );
+          })
         ) : (
           <p className="px-2 py-6 text-center text-sm text-muted-foreground">{noResultsText}</p>
         )}

@@ -15,6 +15,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { PasswordStrengthIndicator } from "@/components/password-strength-indicator";
 import { updatePassword, type PasswordFormState } from "@/lib/actions/settings";
 
 const initialState: PasswordFormState = {};
@@ -31,6 +32,7 @@ export function PasswordForm() {
   const tCommon = useTranslations("Common");
   const [showNewPassword, setShowNewPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+  const [newPasswordVal, setNewPasswordVal] = useState("");
   const [state, formAction, pending] = useActionState(updatePassword, initialState);
 
   const prevStateRef = useRef(state);
@@ -41,6 +43,14 @@ export function PasswordForm() {
       if (state.success) {
         toast.success(t("passwordSaved"));
         formRef.current?.reset();
+        // newPassword is now a controlled input (for the live strength
+        // indicator) — the native reset() above resets the DOM value, but
+        // React would just re-render it back to whatever this state still
+        // holds, so it has to be cleared here too. Deferred past a
+        // microtask boundary, not called synchronously in the effect body —
+        // same `react-hooks/set-state-in-effect` fix already established
+        // elsewhere in this codebase for this exact pattern.
+        queueMicrotask(() => setNewPasswordVal(""));
       }
     }
   }, [state, t]);
@@ -60,7 +70,8 @@ export function PasswordForm() {
                 <Input
                   id="newPassword"
                   name="newPassword"
-                  defaultValue={""}
+                  value={newPasswordVal}
+                  onChange={(e) => setNewPasswordVal(e.target.value)}
                   type={showNewPassword ? "text" : "password"}
                   required
                   className="pr-10"
@@ -97,6 +108,7 @@ export function PasswordForm() {
               </div>
             </div>
           </div>
+          <PasswordStrengthIndicator password={newPasswordVal} />
           <p className="text-xs text-muted-foreground">{t("passwordMinLengthHint")}</p>
           {state.error ? (
             <p className="text-sm text-destructive" role="alert">
