@@ -3,6 +3,7 @@
 import { useLocale } from "next-intl";
 import { useTransition } from "react";
 import { useRouter } from "next/navigation";
+import { Languages } from "lucide-react";
 import {
   Select,
   SelectContent,
@@ -13,7 +14,7 @@ import {
 import { locales, localeLabels, type Locale } from "@/i18n/config";
 import { setLocale } from "@/lib/actions/locale";
 
-export function LanguageSwitcher() {
+export function LanguageSwitcher({ compact = false }: { compact?: boolean }) {
   const locale = useLocale();
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
@@ -28,10 +29,21 @@ export function LanguageSwitcher() {
 
   return (
     <Select value={locale} onValueChange={handleChange} disabled={isPending}>
-      <SelectTrigger className="w-[120px]" aria-label="Language">
-        <SelectValue>
-          {(value: string | null) => (value ? localeLabels[value as Locale] : "")}
-        </SelectValue>
+      <SelectTrigger
+        className={
+          compact
+            ? "w-9 h-9 justify-center gap-0 rounded-full border-none bg-transparent p-0 [&>svg]:hidden"
+            : "w-[120px]"
+        }
+        aria-label="Language"
+      >
+        {compact ? (
+          <Languages className="h-4 w-4" />
+        ) : (
+          <SelectValue>
+            {(value: string | null) => (value ? localeLabels[value as Locale] : "")}
+          </SelectValue>
+        )}
       </SelectTrigger>
       <SelectContent>
         {locales.map((code) => (

@@ -9,6 +9,7 @@ import { Label } from "@/components/ui/label";
 import { ShieldCheck, KeyRound, Loader2 } from "lucide-react";
 import { verifyMFALogin, verifyRecoveryCode } from "@/lib/actions/mfa";
 import { signOut } from "@/lib/actions/auth";
+import { isSafeRedirectPath } from "@/lib/utils";
 
 export function MFAChallengeForm({ factorId, next }: { factorId: string; next?: string }) {
   const t = useTranslations("Auth");
@@ -21,7 +22,7 @@ export function MFAChallengeForm({ factorId, next }: { factorId: string; next?: 
   const [recoveryUsed, setRecoveryUsed] = useState(false);
   const [isPending, startTransition] = useTransition();
 
-  const goToDashboard = () => router.push(next && next.startsWith("/") ? next : "/dashboard");
+  const goToDashboard = () => router.push(isSafeRedirectPath(next) ? next : "/dashboard");
 
   const handleSubmitTotp = (e: React.FormEvent) => {
     e.preventDefault();

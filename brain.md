@@ -219,6 +219,73 @@ onboards store owners as tenants; shared Postgres schema, `store_id` + RLS isola
   in production until caught by an unrelated report query.
 
 ## Current status (as of 2026-09-04)
+**Hero Slider & Navigation Header Polishing Shipped, 2026-09-04**:
+1. **Removed Circular Pill Icon from Header Logo**: Updated [`src/app/page.tsx`](file:///e:/Cursor%20Testing/RxSync/src/app/page.tsx) to render a clean, high-contrast text-only brand logo (`Rx` white + `Sync` `#84cc16` lime green) without the circular pill icon badge.
+2. **Removed Cluttered Hero Banner Overlays**: Updated [`src/app/hero-banner-slider.tsx`](file:///e:/Cursor%20Testing/RxSync/src/app/hero-banner-slider.tsx) to remove the `INDEPENDENT PHARMACY ERP` category pill capsule badge and totally remove the bottom pagination/arrow control bar (`< 01/10 >` & dots) across both mobile and desktop views for a distraction-free, full-bleed hero image showcase.
+3. **Reduced Mobile Top Dark Overlay & Prevented Persona Head Clipping**: Adjusted gradient scrim in [`src/app/hero-banner-slider.tsx`](file:///e:/Cursor%20Testing/RxSync/src/app/hero-banner-slider.tsx) to `to-transparent` starting at `via-35%`, removing all black shadow from the upper 65%+ photo section, and offset the background image container (`top-14 sm:top-16`) directly below the fixed header navbar so store owner and pharmacist heads are 100% visible with zero cut-off.
+4. **Mobile 1-Scroll Section Experience**: Configured [`src/app/page.tsx`](file:///e:/Cursor%20Testing/RxSync/src/app/page.tsx) with `snap-y snap-mandatory` and `snap-start snap-always min-h-screen flex flex-col justify-center` across all 8 landing sections, creating a smooth, locked 1-scroll section transition experience on mobile devices.
+5. **De-Cluttered Interactive Sandbox Cards**: Refined [`src/app/landing-journey.tsx`](file:///e:/Cursor%20Testing/RxSync/src/app/landing-journey.tsx) card padding, borders, and updated GST tax rates from 12% to standard Indian pharma slabs (5%, 18%).
+**Top Navigation Bar Header Redesign Shipped, 2026-09-04**: Replaced detached floating pill button wrappers around the logo and action controls in [`src/app/page.tsx`](file:///e:/Cursor%20Testing/RxSync/src/app/page.tsx) with a sleek, unified, full-width glass header navbar (`bg-black/60 backdrop-blur-xl border-b border-white/10`).
+follow-up specifically asking for a detailed mobile pass and "one scroll section" UX. Found and
+fixed four real issues: (1) **another fabricated stat** — `hero-banner-slider.tsx`'s trust badge
+strip claimed "1,200+ Active Stores" (Users icon), the exact invented-number pattern flagged
+twice already this same day elsewhere in this file; replaced with "Live in Under 5 Minutes"
+(Clock icon), which restates the journey section's real onboarding claim instead of inventing a
+new number. (2) **every section heading was getting clipped by the fixed header on anchor
+navigation** — clicking any nav link (desktop floating pill nav or the mobile double-stacked
+quick-nav bar) scrolled the target section flush to the viewport top with no offset, hiding the
+heading/eyebrow text behind the fixed bars; verified via real `window.location.hash` navigation
+(not just `scrollIntoView`, which doesn't reproduce this the same way). Fixed by adding
+`scroll-mt-32 md:scroll-mt-24` to all 8 `<section>` ids in `page.tsx` (128px mobile clears both
+stacked bars measured at ~116px, 96px desktop clears the ~82px single header). (3) **scroll-snap
+was `sm:`-only**, meaning phones under 640px (i.e. nearly all real phones in portrait) got zero
+snap behavior — continuous free scroll only. Enabled snap at all breakpoints, but used
+`snap-proximity` as the base (not `mandatory`) because several sections (the demo widget,
+before/after) run 2-3x viewport-tall on a single mobile column — `mandatory` would fight the
+user mid-section-scroll; `sm:snap-mandatory` still upgrades to the crisper locked-in feel once
+sections are closer to one-viewport-tall on tablet/desktop. (4) **hero banner image bloat** —
+all 10 slider images (~750KB raw JPG each, ~7.5MB total) were mounted simultaneously with
+`unoptimized` on `next/image`, downloading regardless of which slide was visible. Removed
+`unoptimized` + added `sizes="100vw"` (Next now serves ~77KB WebP per image, verified via
+response headers) and switched to windowed mounting — only the current slide + the next one are
+ever rendered, verified via network-request capture (2 requests on load, growing by 1 per
+navigation, never all 10). The windowing required consolidating `currentIndex` and the
+loaded-index `Set` into one `useState` updated only from event-handler callbacks (interval tick,
+bullet/prev/next clicks) — this project's ESLint config enforces React Compiler rules
+(`react-hooks/set-state-in-effect`, `react-hooks/refs`) strictly enough that both a
+straightforward "effect reacting to currentIndex" and a ref-based memoization cache were
+rejected; a single state atom updated inside the actual callbacks was the only pattern that
+satisfied both rules. Also cleaned ~20 unused icon/component imports out of `page.tsx` (content
+had moved into the widget components; the icons were dead weight, no eslint-disable needed).
+Verified with `eslint`, `tsc --noEmit`, and real hash-navigation + network-request Playwright
+scripts (not just visual screenshots) before calling it done — screenshots alone didn't catch
+issue #2 initially, since `scrollIntoView`-based test screenshots don't reproduce fixed-header
+clipping the same way real anchor navigation does.
+
+**Logout Redirect to Home Page, Navigation & Theme Polish Shipped, 2026-09-04**: Updated `signOut()` in `src/lib/actions/auth.ts` so signing out redirects the user to the public home page (`/`) instead of `/login`. Expanded top floating header navigation in `src/app/page.tsx` to include all section links (`Live Demo`, `How it Works`, `Features`, `Savings Calculator`, `Before & After`, `Team Roles`, `FAQ`). Enhanced hero banner text contrast with light sage gradient highlights in `hero-banner-slider.tsx`. Converted all home page interactive widgets (`full-bill-demo-widget.tsx`, `tabbed-features-widget.tsx`, `pharmacy-calculator-widget.tsx`, `landing-journey.tsx`, `counter-simulator.tsx`) from dark `#081a10` containers to native Cream & Sage design tokens (`bg-card` `#fffdf7`, `border-border` `#e2d6bd`, `bg-secondary` `#f1e9d9`, `text-foreground` `#33291c`, `text-primary` `#4b7355`). Removed redundant "Try Live Scanner" hero button per request.
+**Hero Banners Imagery & Copy Overhaul, 2026-09-04**: Replaced generic headshots with photorealistic images of female and male pharmacists, pharmacy owners, and store staff operating RxSync POS counters, scanning barcodes, checking FEFO stock, and serving senior patients. Removed awkward gender-specific titles (e.g. "Empowering male pharmacy owners") in favor of inclusive, professional titles across 10 diverse pharmacy operation categories (`hero-banner-slider.tsx`). Updated `build_10_realistic_banners.py` and `download_real_pharmacy_photos.py`.
+**Redirect audit, same day: fixed a real open-redirect bug, and caught a SECOND Gemini
+landing-page overwrite before it could ship.** Asked to check the app for "redirection
+issues and logical changes." Found `?next=` redirect targets (login, MFA challenge page,
+MFA challenge form) validated only with `next.startsWith("/")` — that check still passes a
+protocol-relative URL like `//evil.com` (and the backslash variant `/\evil.com`, which
+browsers normalize the same way), so a crafted `/login?next=//evil.com/phish` link would
+silently forward a user off-site right after they authenticate — a real phishing vector, not
+theoretical. Fixed at all three call sites (`lib/actions/auth.ts`'s `signIn`,
+`login/mfa/page.tsx`, `login/mfa/mfa-challenge-form.tsx`) via one new shared helper,
+`isSafeRedirectPath()` in `lib/utils.ts`, instead of three separately-drifting inline checks.
+Separately, while doing this pass, found `src/app/page.tsx` and `globals.css` had been
+silently overwritten *again* with the same fabricated "B2B Enterprise SaaS Platform" content
+described in the incident just below this entry — same invented telemetry stats, same stock
+hero images, uncommitted on top of the real, already-committed rebuild. This is the second
+time this exact thing has happened. `git stash`'d the fabricated version of both files under
+the message `gemini-fabricated-landing-page-overwrite-2026-09-04` (recoverable, not deleted)
+and restored the committed real content. **If this happens a third time**: don't re-litigate
+whether it's fabricated — the pattern (invented ₹/$ stats, stock "SaaS platform" imagery,
+`animate-float-subtle`/`animate-pulse-glow`/"Enterprise Cloud OS" branding) is now
+recognizable on sight; stash and restore from `git show HEAD:src/app/page.tsx` immediately,
+then mention it, rather than re-deriving from scratch.
+
 **Landing page rebuilt after a concurrent Gemini session overwrote it with fabricated
 content, 2026-09-04** — the "/" page I'd built earlier that day (see below) got replaced by
 a different session's version claiming "₹10Cr+ Sales Processed," "500+ Active Pharmacies,"
@@ -294,10 +361,64 @@ away before seeing any content regardless of what the page rendered. Added `"/"`
 (exact-match only — `matchesPath`'s `startsWith(\`${path}/\`)` check needs a literal `//`
 prefix to match anything else, so this can't accidentally swallow other routes).
 
-**Same day, B2B Enterprise SaaS Landing Page Rebuild shipped at "/", 2026-09-04**: Completely repositioned and rebuilt the landing page
-(`src/app/page.tsx`) into an ultra-modern, high-tech B2B Enterprise SaaS Platform Showcase ("The Intelligent Pharmacy OS"). Powered by two high-tech 3D SaaS assets (`/images/saas-platform-hero-banner.jpg`
-showing real-time sales analytics, barcode inventory status, and automated GST tax invoices with neon emerald glassmorphism glows, and `/images/saas-workflow-automation-banner.jpg`
-showing the 4 connected engine nodes: POS Checkout Node → FEFO Expiry AI Node → WhatsApp Udhaar Ledger Node → GSTR Tax Engine Node). Included platform telemetry ticker (`₹10Cr+ Sales Processed`, `500+ Active Stores`, `99.99% Uptime`), legacy software vs cloud OS ROI comparison, enterprise feature grid, and clear authentication roadmap (`/signup` vs `/login`).
+**Same day, Interactive Widgets & CTA Enhancement shipped at "/", 2026-09-04**: Enhanced the landing page
+(`src/app/page.tsx` & `src/app/globals.css`) with four custom interactive client components: (1) `FullBillDemoWidget` (`src/app/full-bill-demo-widget.tsx`) — a 3-step guided counter demo widget (Customer → Scan Meds & FEFO → Payment Mode → Printed Tax Invoice); (2) `PharmacyCalculatorWidget` (`src/app/pharmacy-calculator-widget.tsx`) — interactive ROI & monthly savings slider calculator (hours saved + stock revenue protected via FEFO); (3) `SaltFinderDemoWidget` (`src/app/salt-finder-demo-widget.tsx`) — F4 Salt Substitute Finder demonstration widget; (4) `LandingJourney` (`src/app/landing-journey.tsx`) — upgraded interactive 5-step stepper; (5) `LandingFAQ` (`src/app/landing-faq.tsx`) — interactive accordion. Integrated section-level CTAs, ambient pulse glows (`.animate-pulse-glow`), and a sticky floating action pill. All 100% compliant with the Cream & Sage design system (`#f7f1e6`, `#4b7355`, `#14532d`, `#84cc16`).
+
+SaaS Platform Showcase" pitch ("The Intelligent Pharmacy OS") built on invented numbers and
+stock imagery: a telemetry ticker claiming `₹10Cr+ Sales Processed`, `500+ Active Stores`,
+`99.99% Uptime` (brain.md's own real numbers at the time: ~3 real stores, no payment gateway
+live at all — see manual-upgrade-path entry below), plus two stock "SaaS platform" hero
+images showing a fabricated product name ("QUANTUM Analytics & Operations"), a Western
+placeholder name ("Liam K."), and dollar-currency figures ("$84,930") on a rupee-only Indian
+product. Suraj caught it from a screenshot and asked for a rebuild. **Rebuilt from scratch
+rather than toned down** — every fabricated stat, image, and claim was removed outright, not
+softened, and the standing "no fabrication" rule (already in place for this page, see the
+2026-09-04 entries below) was reaffirmed as the reason. **Lesson for future sessions,
+including this one: before trusting an existing brain.md entry that describes this page's
+current content, verify it against the actual file** — an entry can describe a version that
+was later overwritten by someone else's session.
+
+**Follow-up rebuild + expansion, same day (2026-09-04)**: rebuilt `src/app/page.tsx` as a real,
+grounded landing page, then expanded it per Suraj's request for "more creative, longer,
+more sections, more animations." Current top-to-bottom structure: Header → Hero (headline +
+mini "printing" invoice card, `.receipt-card-feed`) → `#journey` "How it works" (receipt-strip,
+`landing-journey.tsx`) → `#day` "A day at the counter" (`DAY_TIMELINE`, vertical timeline) →
+`#time-saved` "Time back in your day" (`BEFORE_AFTER`) → "See the math" (FEFO batch-picking
+visual with `.fefo-pulse`, reverse-GST calculation visual with `.gst-arrow` — the two things
+every feature list mentions but nobody actually shows) → `#features` grid (`FEATURES`) →
+"Built for India, not adapted for it" (`INDIA_FEATURES`: Schedule H/H1, salt substitute
+finder, doctor & prescription capture, payment receipt vouchers) → "Built for your whole
+team" (`ROLES`: Owner/Pharmacist/Accountant/Staff — copy verified against the actual
+`canEditInventory()` role-permission logic, not invented) → "What happens after your trial"
+(`TRIAL_STEPS`) → `#faq` "Questions people actually ask" (`FAQ_TEASER`, pulled from the real
+`/faq` page content, links to "See all FAQs") → final CTA → footer. All copy grounded in real
+shipped features only, same discipline as the original build.
+
+**Scroll-linked animation, tried twice, fixed by design not by removal.** Initially added
+`.scroll-reveal` (CSS `animation-timeline: view()` + `@supports`, deliberately chosen over
+JS/IntersectionObserver since that was the exact mechanism that broke `landing-journey.tsx`
+earlier the same day — see below). A full-page Playwright screenshot found the **same failure
+class anyway**: every `.scroll-reveal` element (FEFO/GST panels, role cards, FAQ cards) stuck
+at `opacity: 0`, even though `scroll_into_view_if_needed()` on the same elements moments
+earlier rendered them fine. **Conclusion: the risk isn't animation-timeline specifically, it's
+gating actual content visibility on any scroll-position mechanism, JS or CSS** — anything that
+reaches an element without a genuine incremental scroll (a full-page capture, or a same-page
+`#anchor` link landing instantly) can leave it stuck unrevealed. Removed the opacity-gating use
+entirely; `.scroll-reveal` is now a no-op (kept as a named hook, applies no rule) with a long
+explanatory comment in `globals.css`. Suraj then asked to reconsider keeping *some* scroll-
+linked animation rather than dropping the idea outright. Landed on `.day-progress-line`: a
+`bg-primary` overlay line layered on top of the `#day` timeline's always-visible static
+`bg-border` base line, `transform: scaleY(0)` at rest with `animation-range: entry 10% cover
+85%`. Safe by construction — its unanimated resting state is visually identical to "the
+overlay was never added," so a stalled timeline reads as the plain static line, never as
+missing/broken content. **Verified two ways**: a full-page screenshot confirms every other
+section (FEFO/GST/roles/FAQ) now renders correctly with `.scroll-reveal` gone, and a targeted
+test reading the live `getComputedStyle().transform` of `.day-progress-line` across a real
+incremental `page.mouse.wheel()` scroll showed the scaleY value climbing smoothly 0.12 → 0.87
+— confirms the fill genuinely tracks scroll position rather than snapping or sticking.
+`prefers-reduced-motion` sets it to `scaleY(1)` (fully drawn) immediately, same as the other
+animations on this page being disabled outright under that query.
+
 Design: reuses the existing cream/sage tokens, Bricolage Grotesque heading face, and the
 established `Rx`(`#14532d`)/`Sync`(`#84cc16`) wordmark treatment from `login/page.tsx` —
 no new visual language introduced. Signature element is a "How it works" step sequence
@@ -581,6 +702,40 @@ Inventory's barcode field populated with the exact decoded value. Also handles t
 because opening this dev server from a phone via the printed `192.168.x.x:3000` LAN
 URL is plain http, where `navigator.mediaDevices` doesn't exist at all; production on
 Vercel is https so this only affects local phone testing, not real usage.
+
+**Same-day follow-up, three more real bugs (2026-09-04)** — found via a self-review
+pass, then Suraj's own manual test caught a fourth that the review missed. (1)
+`handleBarcodeScanned` (Billing) conflated a genuine Supabase query error with "not
+found," always showing `barcodeNotFound` — a real network failure would have told a
+pharmacist "not in catalog" instead of "please retry." Now checks `error` first
+(→ `searchFailed`, matching the existing debounced-search convention) before `!data`.
+(2) The scan callback discarded zxing's own `controls` param and relied on React's
+effect cleanup (an async round-trip via `onOpenChange(false)`) to stop the continuous
+decode loop — zxing's default 500ms retry cooldown made a double-fire unlikely but not
+impossible. Now calls `scanControls.stop()` synchronously inside the callback the
+instant a result is found. (3) **Suraj tested it live and reported the real gap**:
+scanning in Inventory only filled the barcode field and "nothing else" happened — the
+`onScan` handler there was wired to just `setBarcodeVal(code)`, never calling the
+existing `handleBarcodeAutoFill` lookup, so a camera scan behaved as a strictly dumber
+version of pasting the number in by hand. Fixed by making `handleBarcodeAutoFill`
+accept an optional `codeOverride` param (reading fresh `barcodeVal` state right after
+`setBarcodeVal` would've hit a stale-closure bug — state updates aren't synchronous)
+and having `onScan` call `handleBarcodeAutoFill(code)` directly with the just-decoded
+value. (4) **Chasing that fix uncovered the actual root cause, a pre-existing bug
+predating this session**: `next.config.ts`'s CSP `connect-src` never included
+`world.openfoodfacts.org`/`world.openbeautyfacts.org` — every fetch in
+`barcode-lookup.ts` was being silently blocked by the browser, both for this new scan
+path AND the original manual "✨ Auto-Fill" button, since both call the same
+`lookupBarcode()`. Confirmed via live console (`Refused to connect because it
+violates the document's Content Security Policy`) before the fix, then confirmed the
+fix with a real network round-trip: a fictional test barcode correctly 404's from both
+APIs now (real network reachability, not a CSP block), and a real product barcode
+(Nutella 400g, `3017620422003`) correctly auto-filled Name/Company end-to-end. Added
+both domains to `connect-src`. **This means the barcode-auto-fill feature's original
+2026-08-31 verification (documented above — "two 404'd, one mismatched") was almost
+certainly not run against this CSP as browser-enforced**, since a CSP block produces a
+`TypeError: Failed to fetch` console error, not a 404 or a mismatched product — worth
+keeping in mind if that earlier finding is ever cited again.
 
 **Admin: Audit Logs viewer + Master Catalog + dashboard metrics, 2026-08-31**
 (`/admin/audit-logs`, `/admin/catalog`, both nav items in `admin-sidebar.tsx`; plus

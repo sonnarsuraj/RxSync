@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import { createClient } from "@/lib/supabase/server";
+import { isSafeRedirectPath } from "@/lib/utils";
 import { MFAChallengeForm } from "./mfa-challenge-form";
 
 export default async function MFAChallengePage(props: {
@@ -25,7 +26,7 @@ export default async function MFAChallengePage(props: {
 
   // If user doesn't have MFA enrolled or is already at aal2 level, send to dashboard
   if (!totpFactor || assurance?.currentLevel === "aal2") {
-    redirect(searchParams.next && searchParams.next.startsWith("/") ? searchParams.next : "/dashboard");
+    redirect(isSafeRedirectPath(searchParams.next) ? searchParams.next : "/dashboard");
   }
 
   return (

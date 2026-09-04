@@ -16,7 +16,9 @@ const baseCspRules = [
   "style-src 'self' 'unsafe-inline'",
   `img-src 'self' data: blob: ${supabaseOrigin}`,
   "font-src 'self'",
-  `connect-src 'self' ${supabaseOrigin} ${supabaseWsOrigin}`,
+  // Open Food Facts / Open Beauty Facts: the barcode auto-fill lookup
+  // (src/lib/barcode-lookup.ts) fetches these directly from the browser.
+  `connect-src 'self' ${supabaseOrigin} ${supabaseWsOrigin} https://world.openfoodfacts.org https://world.openbeautyfacts.org`,
   "base-uri 'self'",
   "form-action 'self'",
   "object-src 'none'",

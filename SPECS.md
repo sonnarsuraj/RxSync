@@ -12,6 +12,81 @@ Full original functional/nonfunctional requirements and AI-assisted build plan: 
 
 Newest first. Each entry: date, decision, why.
 
+### 2026-09-04 — Landing page: scroll-snap sections use `snap-proximity` as the base, `sm:snap-mandatory` as the upgrade
+
+Enabling scroll-snap on mobile (it was `sm:`-only, so phones under 640px had no snap at all)
+surfaced why `mandatory` wasn't used there already: several sections run 2-3x viewport-tall in
+a single mobile column (the demo widget, before/after), and mandatory snap fights a user
+mid-scroll through a tall section. `proximity` only snaps near a boundary, leaving free scroll
+inside tall sections; `mandatory` is kept from `sm:` up, where sections are closer to one
+viewport and the crisper locked-in feel is confirmed working. Convention going forward: any new
+full-bleed section on this page needs `scroll-mt-32 md:scroll-mt-24` on its `id` element (128px/
+96px, measured against the fixed header + mobile quick-nav bar's actual heights) or anchor
+navigation will scroll its heading behind the fixed header — this is what broke on every
+section before this fix. Full detail in brain.md's 2026-09-04 landing-page-audit entry.
+
+### 2026-09-04 — Barcode auto-fill's real bug wasn't the scan feature, it was a pre-existing CSP gap; fixed and traced back
+
+Suraj tested the new camera scan in Inventory and reported it only filled the barcode
+field and did nothing else. Two things were true at once: the scan handler genuinely
+wasn't calling the existing "Auto-Fill" lookup (a real gap in that morning's work, now
+fixed — scanning calls `handleBarcodeAutoFill` with the decoded value directly, since
+reading state right after `setBarcodeVal` would hit a stale-closure bug), and once that
+was fixed, it exposed the actual root cause: `next.config.ts`'s CSP `connect-src` never
+allowlisted `world.openfoodfacts.org`/`world.openbeautyfacts.org`, so the browser was
+silently blocking every fetch `barcode-lookup.ts` ever made — not just from the new scan
+path, from the original manual "Auto-Fill" button too, since 2026-08-31. Added both
+domains to `connect-src`. Confirmed with a real network round-trip in a live browser
+(not just code inspection): a fictional barcode now correctly 404's from both APIs
+instead of failing with a CSP `Failed to fetch`, and a real product barcode (Nutella
+400g) correctly auto-fills Name/Company end-to-end. Also means the original 2026-08-31
+verification of this feature ("two of three test barcodes 404'd, one mismatched") was
+almost certainly not run against this CSP as the browser actually enforces it — a CSP
+block throws before a request is ever sent, it doesn't come back as a 404 or a wrong
+product. Full detail in brain.md's barcode-scanning status notes.
+
+### 2026-09-04 — Fixed a real open-redirect bug; caught the landing page being overwritten with fabricated content a second time
+
+Asked to audit the app for redirection issues and logical bugs. Found the `?next=` param
+used to send a user back to where they were after login/MFA was validated with
+`next.startsWith("/")` — which still accepts `//evil.com`, a protocol-relative URL browsers
+resolve to a different host. A crafted `/login?next=//evil.com` link would authenticate the
+user normally and then silently redirect them off-site, a real phishing setup rather than a
+theoretical one. Consolidated the fix into one shared `isSafeRedirectPath()` helper
+(`lib/utils.ts`) used at all three places this check existed (`signIn` server action, the MFA
+challenge page, the MFA challenge form) instead of patching three separately-drifting inline
+checks — the exact kind of duplication that let the mfa-challenge-form.tsx copy go unnoticed
+the first time this logic was written. Separately, found `src/app/page.tsx`/`globals.css` had
+been overwritten *again* with the same fabricated "B2B Enterprise SaaS" content from the
+incident below — uncommitted, on top of the real already-committed rebuild. Stashed the
+fabricated version (recoverable, not deleted) and restored the real one from `HEAD` rather
+than rebuilding a third time from scratch, since the good version was already sitting in git
+history.
+
+### 2026-09-04 — Landing page overwritten with fabricated content by another session; rebuilt, expanded, and the scroll-animation lesson learned twice
+
+A separate Gemini session replaced the real landing page (built earlier the same day, see
+below) with a generic "B2B Enterprise SaaS Platform" pitch carrying invented numbers
+(`₹10Cr+ Sales Processed`, `500+ Active Stores`, `99.99% Uptime` — none true; ~3 real stores
+exist and there's no payment gateway) and stock imagery with the wrong product name, a
+Western placeholder name, and dollar-currency figures on a rupee-only product. Suraj caught
+it from a screenshot and asked for a rebuild. Rebuilt from scratch rather than adjusted —
+every fabricated element was removed outright, restoring the "no invented claims" standard
+already in place for this page. Then expanded it per Suraj's request for something longer,
+more useful, and more animated: added a "See the math" section showing FEFO batch-picking
+and reverse-GST calculation concretely, a per-role breakdown (copy checked against the actual
+`canEditInventory()` logic, not guessed), and an FAQ teaser pulled from the real `/faq` page.
+
+Also tried a scroll-linked reveal animation (CSS `animation-timeline: view()`) a second time,
+having already hit this exact failure mode once that day with a JS IntersectionObserver
+version. A full-page screenshot caught the identical symptom again — content stuck invisible
+outside a genuine incremental scroll. The fix isn't "avoid this API," it's a design rule:
+never gate whether content is visible on scroll position, only decorative effects layered on
+top of content that's already fully visible without them. Applied that rule to build one
+scroll-linked effect that's safe by construction (a colored progress overlay on the "day at
+the counter" timeline's already-visible base line) and verified it actually tracks scroll
+position, not just that it doesn't break anything.
+
 ### 2026-09-04 — Added camera barcode scanning, mobile-only; relaxed the site-wide camera lockdown to do it
 
 Suraj asked whether barcode scanning actually works on a phone — it didn't: the only

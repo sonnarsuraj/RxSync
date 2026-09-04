@@ -2,12 +2,13 @@
 
 import React, { useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Store, User, ShieldCheck, CreditCard, Sliders } from "lucide-react";
+import { Store, User, ShieldCheck, CreditCard, Sliders, Users } from "lucide-react";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { ProfileForm } from "./profile-form";
 import { PasswordForm } from "./password-form";
 import { StoreForm } from "./store-form";
 import { PreferencesForm } from "./preferences-form";
+import { TeamManagement } from "./team-management";
 import { MFASettingsSection } from "@/components/mfa-settings-dialog";
 import { type MFAStatus } from "@/lib/actions/mfa";
 
@@ -29,12 +30,14 @@ export function SettingsTabs({
   userEmail,
   store,
   mfaStatus,
+  teamMembers,
   subscriptionNode,
 }: {
   profile: { full_name: string; phone: string | null; role: string };
   userEmail: string;
   store: StoreData;
   mfaStatus: MFAStatus;
+  teamMembers: any[];
   subscriptionNode: React.ReactNode;
 }) {
   const router = useRouter();
@@ -59,6 +62,16 @@ export function SettingsTabs({
             >
               <Store className="w-4 h-4 shrink-0 opacity-90" />
               <span>Pharmacy Store</span>
+            </TabsTrigger>
+          )}
+
+          {store && (
+            <TabsTrigger
+              value="team"
+              className="flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold cursor-pointer transition-all data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-xs"
+            >
+              <Users className="w-4 h-4 shrink-0 opacity-90" />
+              <span>Team &amp; Staff</span>
             </TabsTrigger>
           )}
 
@@ -103,6 +116,12 @@ export function SettingsTabs({
         {store && (
           <TabsContent value="store" className="mt-0 focus-visible:outline-none">
             <StoreForm store={store} />
+          </TabsContent>
+        )}
+
+        {store && (
+          <TabsContent value="team" className="mt-0 focus-visible:outline-none">
+            <TeamManagement members={teamMembers} currentRole={profile.role} />
           </TabsContent>
         )}
 

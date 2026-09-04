@@ -4,6 +4,7 @@ import { createClient } from "@/lib/supabase/server";
 import { getCurrentProfile } from "@/lib/auth/get-profile";
 import { getSubscriptionDisplay } from "@/lib/subscription-status";
 import { getMFAStatus } from "@/lib/actions/mfa";
+import { getStoreTeamMembers } from "@/lib/actions/team";
 import { SettingsTabs } from "./settings-tabs";
 import { SubscriptionCard } from "./subscription-card";
 
@@ -51,6 +52,8 @@ export default async function SettingsPage() {
     if (data) subscription = getSubscriptionDisplay(data);
   }
 
+  const teamMembers = profile.store_id ? await getStoreTeamMembers() : [];
+
   return (
     <div className="mx-auto flex w-full max-w-4xl flex-col gap-6">
       <div>
@@ -63,6 +66,7 @@ export default async function SettingsPage() {
         userEmail={user?.email ?? ""}
         store={store}
         mfaStatus={mfaStatus}
+        teamMembers={teamMembers}
         subscriptionNode={subscription ? <SubscriptionCard subscription={subscription} storeName={store?.name} /> : null}
       />
     </div>

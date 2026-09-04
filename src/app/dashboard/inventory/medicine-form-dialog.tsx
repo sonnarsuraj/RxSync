@@ -158,13 +158,14 @@ export function MedicineFormDialog({
     toast.success(`✨ Auto-filled ${s.name} from Master Catalog!`);
   };
 
-  const handleBarcodeAutoFill = async () => {
-    if (!barcodeVal.trim()) {
+  const handleBarcodeAutoFill = async (codeOverride?: string) => {
+    const code = (codeOverride ?? barcodeVal).trim();
+    if (!code) {
       toast.error(t("barcodeAutoFillEnterFirst"));
       return;
     }
     setIsLookingUp(true);
-    const res = await lookupBarcode(barcodeVal);
+    const res = await lookupBarcode(code);
     setIsLookingUp(false);
     if (res.found && (res.name || res.company)) {
       if (res.name && !nameVal.trim()) setNameVal(res.name);
@@ -295,7 +296,7 @@ export function MedicineFormDialog({
                     <Label htmlFor="barcode" className="text-xs font-semibold text-foreground">{t("barcode")}</Label>
                     <button
                       type="button"
-                      onClick={handleBarcodeAutoFill}
+                      onClick={() => handleBarcodeAutoFill()}
                       disabled={isLookingUp || !barcodeVal.trim()}
                       className="flex items-center gap-1 text-[11px] font-semibold text-primary hover:underline disabled:opacity-50 cursor-pointer"
                       title="Scan barcode & auto-fetch product details"
@@ -520,7 +521,10 @@ export function MedicineFormDialog({
     <BarcodeScannerDialog
       open={scannerOpen}
       onOpenChange={setScannerOpen}
-      onScan={(code) => setBarcodeVal(code)}
+      onScan={(code) => {
+        setBarcodeVal(code);
+        handleBarcodeAutoFill(code);
+      }}
       title={t("scanBarcode")}
       hint={t("scanBarcodeDescription")}
       permissionDeniedMessage={t("cameraPermissionDenied")}

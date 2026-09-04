@@ -6,6 +6,7 @@ import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { logAuditEvent } from "@/lib/audit";
+import { isSafeRedirectPath } from "@/lib/utils";
 
 const signInSchema = z.object({
   email: z.string().trim().email(),
@@ -95,7 +96,7 @@ export async function signIn(
   });
 
   const next = formData.get("next");
-  redirect(typeof next === "string" && next.startsWith("/") ? next : "/");
+  redirect(isSafeRedirectPath(next) ? next : "/");
 }
 
 export async function signOut() {
@@ -111,5 +112,5 @@ export async function signOut() {
     });
   }
   await supabase.auth.signOut();
-  redirect("/login");
+  redirect("/");
 }
