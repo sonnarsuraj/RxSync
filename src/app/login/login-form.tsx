@@ -2,7 +2,7 @@
 
 import { useActionState, useState } from "react";
 import { useTranslations } from "next-intl";
-import { Eye, EyeOff } from "lucide-react";
+import { Eye, EyeOff, Mail, Lock, ArrowRight, ShieldCheck } from "lucide-react";
 import { signIn, type SignInState } from "@/lib/actions/auth";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -19,23 +19,37 @@ export function LoginForm({ next }: { next?: string }) {
   return (
     <form action={formAction} className="flex flex-col gap-4">
       {next ? <input type="hidden" name="next" value={next} /> : null}
-      <div className="flex flex-col gap-2">
-        <Label htmlFor="email">{t("emailLabel")}</Label>
-        <Input
-          key={`email-${state.fields?.email ?? ""}`}
-          id="email"
-          name="email"
-          defaultValue={state.fields?.email ?? ""}
-          type="email"
-          autoComplete="email"
-          placeholder="name@example.com"
-          required
-          className="h-11"
-        />
-      </div>
-      <div className="flex flex-col gap-2">
-        <Label htmlFor="password">{t("passwordLabel")}</Label>
+
+      {/* Email Field */}
+      <div className="flex flex-col gap-1.5">
+        <Label htmlFor="email" className="text-xs font-semibold text-foreground">
+          {t("emailLabel")}
+        </Label>
         <div className="relative">
+          <Mail className="h-4 w-4 text-muted-foreground absolute left-3.5 top-3.5 pointer-events-none" />
+          <Input
+            key={`email-${state.fields?.email ?? ""}`}
+            id="email"
+            name="email"
+            defaultValue={state.fields?.email ?? ""}
+            type="email"
+            autoComplete="email"
+            placeholder="name@example.com"
+            required
+            className="h-11 pl-10 text-xs font-medium border-border/80 bg-background/60 focus:bg-background focus:ring-2 focus:ring-primary/30 transition-all rounded-xl"
+          />
+        </div>
+      </div>
+
+      {/* Password Field */}
+      <div className="flex flex-col gap-1.5">
+        <div className="flex items-center justify-between">
+          <Label htmlFor="password" className="text-xs font-semibold text-foreground">
+            {t("passwordLabel")}
+          </Label>
+        </div>
+        <div className="relative">
+          <Lock className="h-4 w-4 text-muted-foreground absolute left-3.5 top-3.5 pointer-events-none" />
           <Input
             key={`password-${state.fields?.password ?? ""}`}
             id="password"
@@ -45,27 +59,44 @@ export function LoginForm({ next }: { next?: string }) {
             autoComplete="current-password"
             placeholder="••••••••"
             required
-            className="h-11 pr-10"
+            className="h-11 pl-10 pr-10 text-xs font-medium border-border/80 bg-background/60 focus:bg-background focus:ring-2 focus:ring-primary/30 transition-all rounded-xl"
           />
           <button
             type="button"
             onClick={() => setShowPassword((prev) => !prev)}
-            className="absolute right-3 top-3 text-muted-foreground hover:text-foreground transition-colors focus:outline-none"
+            className="absolute right-3.5 top-3.5 text-muted-foreground hover:text-foreground transition-colors focus:outline-none"
             aria-label={showPassword ? "Hide password" : "Show password"}
           >
-            {showPassword ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
+            {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
           </button>
         </div>
       </div>
+
+      {/* Error Output */}
       {state.error ? (
-        <p className="text-sm text-destructive" role="alert">
-          {state.error === "rateLimited"
-            ? t("errorRateLimited")
-            : t("invalidCredentials")}
-        </p>
+        <div className="rounded-xl border border-destructive/30 bg-destructive/10 p-3 text-xs text-destructive font-medium flex items-center gap-2">
+          <span>
+            {state.error === "rateLimited"
+              ? t("errorRateLimited")
+              : t("invalidCredentials")}
+          </span>
+        </div>
       ) : null}
-      <Button type="submit" className="mt-2 h-11 w-full" disabled={pending}>
-        {pending ? tCommon("loading") : t("signInButton")}
+
+      {/* Submit Button */}
+      <Button
+        type="submit"
+        disabled={pending}
+        className="mt-1 h-11 w-full gap-2 rounded-xl font-bold bg-primary hover:bg-primary/90 text-primary-foreground shadow-md shadow-primary/20 cursor-pointer text-xs transition-all"
+      >
+        {pending ? (
+          tCommon("loading")
+        ) : (
+          <>
+            {t("signInButton")}
+            <ArrowRight className="h-4 w-4" />
+          </>
+        )}
       </Button>
     </form>
   );

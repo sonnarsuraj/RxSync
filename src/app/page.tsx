@@ -46,21 +46,13 @@ export default async function Home() {
       {/* Top Header Navigation Bar — unified full-width glass header */}
       <header className="fixed top-0 left-0 right-0 z-50 w-full border-b border-white/10 bg-black/60 backdrop-blur-xl transition-all">
         <div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-3 sm:px-8">
-          {/* Brand Logo & Live Badge */}
+          {/* Brand Logo */}
           <div className="flex items-center gap-3">
             <Link href="/" className="flex items-center gap-2 group">
               <p className="font-heading text-xl sm:text-2xl font-black tracking-tight text-white">
                 Rx<span className="text-[#84cc16]">Sync</span>
               </p>
             </Link>
-
-            <span className="hidden items-center gap-2 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-3 py-1 text-[11px] font-extrabold text-emerald-400 sm:inline-flex backdrop-blur-md shadow-xs">
-              <span className="relative flex h-2 w-2">
-                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
-                <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-400" />
-              </span>
-              Pharmacy ERP 2.0
-            </span>
           </div>
 
           {/* Floating Nav Items */}
@@ -103,14 +95,14 @@ export default async function Home() {
       </header>
 
       {/* ==================== 1. HERO SECTION ==================== */}
-      <section id="hero" className="snap-start snap-always scroll-mt-20 sm:scroll-mt-24 w-full h-screen min-h-screen relative overflow-hidden bg-black">
+      <section id="hero" className="snap-start snap-always scroll-mt-14 sm:scroll-mt-20 w-full h-screen min-h-screen relative overflow-hidden bg-black">
         <HeroBannerSlider />
       </section>
 
       {/* ==================== 2. COMPLETE POS BILL SIMULATOR ==================== */}
-      <section id="demo" className="snap-start snap-always scroll-mt-20 sm:scroll-mt-24 w-full min-h-screen flex flex-col justify-center bg-secondary/40 px-4 py-8 sm:px-10 sm:py-12 border-y border-border/60">
+      <section id="demo" className="snap-start snap-always scroll-mt-14 sm:scroll-mt-20 w-full min-h-screen flex flex-col justify-center bg-secondary/40 px-4 py-8 sm:px-10 sm:py-16 border-y border-border/60">
         <div className="mx-auto w-full max-w-5xl">
-          <div className="mb-4 sm:mb-6 flex flex-col items-center gap-1.5 text-center">
+          <div className="mb-6 flex flex-col items-center gap-1.5 text-center">
             <span className="text-[11px] font-bold uppercase tracking-widest text-primary">
               LIVE INTERACTIVE DEMO
             </span>
@@ -127,7 +119,7 @@ export default async function Home() {
       </section>
 
       {/* ==================== 3. 5-STEP WORKFLOW JOURNEY ==================== */}
-      <section id="journey" className="snap-start snap-always scroll-mt-20 sm:scroll-mt-24 w-full min-h-screen flex flex-col justify-center bg-background px-4 py-8 sm:px-10 sm:py-12">
+      <section id="journey" className="snap-start snap-always scroll-mt-14 sm:scroll-mt-20 w-full min-h-screen flex flex-col justify-center bg-background px-4 py-8 sm:px-10 sm:py-16">
         <div className="mx-auto w-full max-w-4xl flex flex-col items-center">
           <span className="mb-1 text-center text-[11px] font-bold uppercase tracking-widest text-primary">
             SIMPLE ONBOARDING
@@ -144,7 +136,7 @@ export default async function Home() {
       </section>
 
       {/* ==================== 4. TABBED FEATURES MATRIX ==================== */}
-      <section id="features-tabbed" className="snap-start snap-always scroll-mt-20 sm:scroll-mt-24 w-full min-h-screen flex flex-col justify-center bg-secondary/40 px-4 py-8 sm:px-10 sm:py-12 border-y border-border/60">
+      <section id="features-tabbed" className="snap-start snap-always scroll-mt-14 sm:scroll-mt-20 w-full min-h-screen flex flex-col justify-center bg-secondary/40 px-4 py-8 sm:px-10 sm:py-16 border-y border-border/60">
         <div className="mx-auto w-full max-w-6xl">
           <div className="mb-6 sm:mb-8 flex flex-col items-center gap-1.5 text-center">
             <span className="text-[11px] font-bold uppercase tracking-widest text-primary">
@@ -163,7 +155,7 @@ export default async function Home() {
       </section>
 
       {/* ==================== 5. ROI & SAVINGS CALCULATOR ==================== */}
-      <section id="calculator" className="snap-start snap-always scroll-mt-20 sm:scroll-mt-24 w-full min-h-screen flex flex-col justify-center bg-background px-4 py-8 sm:px-10 sm:py-12">
+      <section id="calculator" className="snap-start snap-always scroll-mt-14 sm:scroll-mt-20 w-full min-h-screen flex flex-col justify-center bg-background px-4 py-8 sm:px-10 sm:py-16">
         <div className="mx-auto max-w-6xl w-full">
           <div className="mb-6 sm:mb-8 flex flex-col items-center gap-1.5 text-center">
             <span className="text-[11px] font-bold uppercase tracking-widest text-primary">
@@ -182,7 +174,7 @@ export default async function Home() {
       </section>
 
       {/* ==================== 6. BEFORE VS AFTER COMPARISON ==================== */}
-      <section id="before-after" className="snap-start snap-always scroll-mt-20 sm:scroll-mt-24 w-full min-h-screen flex flex-col justify-center bg-secondary/40 px-4 py-8 sm:px-10 sm:py-12 border-y border-border/60">
+      <section id="before-after" className="snap-start snap-always scroll-mt-14 sm:scroll-mt-20 w-full min-h-screen flex flex-col justify-center bg-secondary/40 px-4 py-8 sm:px-10 sm:py-16 border-y border-border/60">
         <div className="mx-auto max-w-4xl w-full">
           <span className="block mb-1 text-center text-[11px] font-bold uppercase tracking-widest text-primary">
             SIDE-BY-SIDE COMPARISON
@@ -196,7 +188,7 @@ export default async function Home() {
       </section>
 
       {/* ==================== 7. TEAM ROLES & SECURITY ==================== */}
-      <section id="roles" className="snap-start snap-always scroll-mt-20 sm:scroll-mt-24 w-full min-h-screen flex flex-col justify-center bg-background px-4 py-8 sm:px-10 sm:py-12">
+      <section id="roles" className="snap-start snap-always scroll-mt-14 sm:scroll-mt-20 w-full min-h-screen flex flex-col justify-center bg-background px-4 py-8 sm:px-10 sm:py-16">
         <div className="mx-auto max-w-6xl w-full">
           <div className="mb-6 sm:mb-8 flex flex-col items-center gap-1.5 text-center">
             <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-widest text-primary">
@@ -316,7 +308,7 @@ export default async function Home() {
       </section>
 
       {/* ==================== 8. FAQ & TRIAL LAUNCHPAD ==================== */}
-      <section id="faq" className="snap-start snap-always scroll-mt-20 sm:scroll-mt-24 w-full min-h-screen flex flex-col justify-between bg-secondary/40 px-4 pt-10 pb-4 sm:px-10 sm:pt-12 border-t border-border/60">
+      <section id="faq" className="snap-start snap-always scroll-mt-14 sm:scroll-mt-20 w-full min-h-screen flex flex-col justify-between bg-secondary/40 px-4 pt-8 pb-4 sm:px-10 sm:pt-16 border-t border-border/60">
         <div className="mx-auto w-full max-w-4xl flex-1 flex flex-col justify-center gap-6">
           <div className="text-center">
             <span className="text-[11px] font-bold uppercase tracking-widest text-primary">

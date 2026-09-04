@@ -29,9 +29,25 @@ export function PasswordStrengthIndicator({ password }: { password: string }) {
     { key: "hasLower", label: "One lowercase letter (a-z)", met: rules.hasLower },
     { key: "hasNumberOrSymbol", label: "One number or symbol", met: rules.hasNumberOrSymbol },
   ];
+  const metCount = items.filter((item) => item.met).length;
+  const strengthColor =
+    metCount === items.length ? "bg-success" : metCount >= items.length - 1 ? "bg-warning" : "bg-destructive/70";
+  const strengthLabel =
+    metCount === items.length ? "Strong" : metCount >= items.length - 1 ? "Almost there" : "Weak";
 
   return (
-    <div className="flex flex-col gap-1 rounded-lg border border-border bg-muted/40 p-2.5 text-xs animate-in fade-in-50">
+    <div className="flex flex-col gap-1.5 rounded-lg border border-border bg-muted/40 p-2.5 text-xs animate-in fade-in-50">
+      <div className="flex items-center gap-1.5">
+        {items.map((item) => (
+          <div
+            key={item.key}
+            className={cn("h-1.5 flex-1 rounded-full transition-colors duration-300", item.met ? strengthColor : "bg-border")}
+          />
+        ))}
+        <span className={cn("shrink-0 text-[11px] font-semibold", metCount === items.length ? "text-success" : "text-muted-foreground")}>
+          {strengthLabel}
+        </span>
+      </div>
       <p className="font-semibold text-muted-foreground mb-0.5 text-[11px] uppercase tracking-wider">
         Password Requirements:
       </p>

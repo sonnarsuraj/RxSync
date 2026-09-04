@@ -3,12 +3,13 @@
 import { useActionState, useState } from "react";
 import { useTranslations } from "next-intl";
 import Link from "next/link";
-import { Eye, EyeOff } from "lucide-react";
+import { Eye, EyeOff, Store, User, Mail, Phone, Lock, Check, AlertCircle } from "lucide-react";
 import { signUp, type SignUpState } from "@/lib/actions/signup";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { PasswordStrengthIndicator } from "@/components/password-strength-indicator";
+import { cn } from "@/lib/utils";
 
 const initialState: SignUpState = {};
 
@@ -21,13 +22,47 @@ const errorKeys: Record<string, string> = {
   signUpFailed: "errorSignUpFailed",
 };
 
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const PHONE_RE = /^[6-9]\d{9}$/;
+
 export function SignupForm() {
   const t = useTranslations("Auth");
   const tCommon = useTranslations("Common");
+  const [state, formAction, pending] = useActionState(signUp, initialState);
+
+  const [storeName, setStoreName] = useState(state.fields?.storeName ?? "");
+  const [ownerFullName, setOwnerFullName] = useState(state.fields?.ownerFullName ?? "");
+  const [ownerEmail, setOwnerEmail] = useState(state.fields?.ownerEmail ?? "");
+  const [phone, setPhone] = useState(state.fields?.phone ?? "");
   const [passwordVal, setPasswordVal] = useState("");
+  const [confirmPasswordVal, setConfirmPasswordVal] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
-  const [state, formAction, pending] = useActionState(signUp, initialState);
+  const [touched, setTouched] = useState<Record<string, boolean>>({});
+
+  // Server round-trip returns the fields the user typed (minus passwords) so
+  // a failed submission (e.g. duplicate email) doesn't force retyping. Synced
+  // during render (React's documented pattern for "adjusting state when a
+  // prop changes") rather than in an effect, to avoid an extra render pass.
+  const [prevState, setPrevState] = useState(state);
+  if (state !== prevState) {
+    setPrevState(state);
+    if (state.fields) {
+      setStoreName(state.fields.storeName ?? "");
+      setOwnerFullName(state.fields.ownerFullName ?? "");
+      setOwnerEmail(state.fields.ownerEmail ?? "");
+      setPhone(state.fields.phone ?? "");
+    }
+  }
+
+  const markTouched = (field: string) => setTouched((prev) => ({ ...prev, [field]: true }));
+
+  const storeNameValid = storeName.trim().length > 0;
+  const ownerFullNameValid = ownerFullName.trim().length > 0;
+  const emailValid = EMAIL_RE.test(ownerEmail.trim());
+  const phoneValid = phone === "" || PHONE_RE.test(phone);
+  const confirmTouched = touched.confirmPassword || confirmPasswordVal.length > 0;
+  const passwordsMatch = confirmPasswordVal.length > 0 && confirmPasswordVal === passwordVal;
 
   return (
     <form action={formAction} className="flex flex-col gap-4">
@@ -40,59 +75,123 @@ export function SignupForm() {
       </div>
 
       <div className="flex flex-col gap-2">
-        <Label htmlFor="storeName">{t("storeNameLabel")}</Label>
-        <Input
-          key={`storeName-${state.fields?.storeName ?? ""}`}
-          id="storeName"
-          name="storeName"
-          defaultValue={state.fields?.storeName ?? ""}
-          placeholder={t("storeNamePlaceholder")}
-          required
-          className="h-11"
-        />
+        <Label htmlFor="storeName">
+          {t("storeNameLabel")} <span className="text-destructive">*</span>
+        </Label>
+        <div className="relative">
+          <Store className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+          <Input
+            id="storeName"
+            name="storeName"
+            value={storeName}
+            onChange={(e) => setStoreName(e.target.value)}
+            onBlur={() => markTouched("storeName")}
+            placeholder={t("storeNamePlaceholder")}
+            autoFocus
+            required
+            aria-invalid={touched.storeName && !storeNameValid}
+            className="h-11 pl-9 pr-9"
+          />
+          {storeNameValid ? (
+            <Check className="absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-success" />
+          ) : touched.storeName ? (
+            <AlertCircle className="absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-destructive" />
+          ) : null}
+        </div>
+        {touched.storeName && !storeNameValid ? (
+          <p className="text-xs text-destructive">{t("errorRequiredField")}</p>
+        ) : null}
       </div>
       <div className="flex flex-col gap-2">
-        <Label htmlFor="ownerFullName">{t("ownerFullNameLabel")}</Label>
-        <Input
-          key={`ownerFullName-${state.fields?.ownerFullName ?? ""}`}
-          id="ownerFullName"
-          name="ownerFullName"
-          defaultValue={state.fields?.ownerFullName ?? ""}
-          required
-          className="h-11"
-        />
+        <Label htmlFor="ownerFullName">
+          {t("ownerFullNameLabel")} <span className="text-destructive">*</span>
+        </Label>
+        <div className="relative">
+          <User className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+          <Input
+            id="ownerFullName"
+            name="ownerFullName"
+            value={ownerFullName}
+            onChange={(e) => setOwnerFullName(e.target.value)}
+            onBlur={() => markTouched("ownerFullName")}
+            required
+            aria-invalid={touched.ownerFullName && !ownerFullNameValid}
+            className="h-11 pl-9 pr-9"
+          />
+          {ownerFullNameValid ? (
+            <Check className="absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-success" />
+          ) : touched.ownerFullName ? (
+            <AlertCircle className="absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-destructive" />
+          ) : null}
+        </div>
+        {touched.ownerFullName && !ownerFullNameValid ? (
+          <p className="text-xs text-destructive">{t("errorRequiredField")}</p>
+        ) : null}
       </div>
       <div className="flex flex-col gap-2">
-        <Label htmlFor="ownerEmail">{t("emailLabel")}</Label>
-        <Input
-          key={`ownerEmail-${state.fields?.ownerEmail ?? ""}`}
-          id="ownerEmail"
-          name="ownerEmail"
-          defaultValue={state.fields?.ownerEmail ?? ""}
-          type="email"
-          autoComplete="email"
-          placeholder="name@example.com"
-          required
-          className="h-11"
-        />
+        <Label htmlFor="ownerEmail">
+          {t("emailLabel")} <span className="text-destructive">*</span>
+        </Label>
+        <div className="relative">
+          <Mail className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+          <Input
+            id="ownerEmail"
+            name="ownerEmail"
+            value={ownerEmail}
+            onChange={(e) => setOwnerEmail(e.target.value)}
+            onBlur={() => markTouched("ownerEmail")}
+            type="email"
+            autoComplete="email"
+            placeholder="name@example.com"
+            required
+            aria-invalid={touched.ownerEmail && ownerEmail.length > 0 && !emailValid}
+            className="h-11 pl-9 pr-9"
+          />
+          {ownerEmail.length > 0 && emailValid ? (
+            <Check className="absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-success" />
+          ) : touched.ownerEmail && ownerEmail.length > 0 && !emailValid ? (
+            <AlertCircle className="absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-destructive" />
+          ) : null}
+        </div>
+        {touched.ownerEmail && ownerEmail.length === 0 ? (
+          <p className="text-xs text-destructive">{t("errorRequiredField")}</p>
+        ) : touched.ownerEmail && ownerEmail.length > 0 && !emailValid ? (
+          <p className="text-xs text-destructive">{t("invalidEmailHint")}</p>
+        ) : null}
       </div>
       <div className="flex flex-col gap-2">
         <Label htmlFor="phone">{t("phoneLabelOptional")}</Label>
-        <Input
-          key={`phone-${state.fields?.phone ?? ""}`}
-          id="phone"
-          name="phone"
-          type="tel"
-          autoComplete="tel"
-          inputMode="numeric"
-          maxLength={10}
-          defaultValue={state.fields?.phone ?? ""}
-          className="h-11"
-        />
+        <div className="relative">
+          <Phone className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+          <Input
+            id="phone"
+            name="phone"
+            type="tel"
+            autoComplete="tel"
+            inputMode="numeric"
+            maxLength={10}
+            value={phone}
+            onChange={(e) => setPhone(e.target.value.replace(/\D/g, "").slice(0, 10))}
+            onBlur={() => markTouched("phone")}
+            aria-invalid={touched.phone && phone.length > 0 && !phoneValid}
+            className="h-11 pl-9 pr-9"
+          />
+          {phone.length > 0 && phoneValid ? (
+            <Check className="absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-success" />
+          ) : touched.phone && phone.length > 0 && !phoneValid ? (
+            <AlertCircle className="absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-destructive" />
+          ) : null}
+        </div>
+        <p className={cn("text-xs", touched.phone && phone.length > 0 && !phoneValid ? "text-destructive" : "text-muted-foreground")}>
+          {t("phoneHint")}
+        </p>
       </div>
       <div className="flex flex-col gap-2">
-        <Label htmlFor="password">{t("passwordLabel")}</Label>
+        <Label htmlFor="password">
+          {t("passwordLabel")} <span className="text-destructive">*</span>
+        </Label>
         <div className="relative">
+          <Lock className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
           <Input
             id="password"
             name="password"
@@ -101,8 +200,10 @@ export function SignupForm() {
             placeholder="••••••••"
             value={passwordVal}
             onChange={(e) => setPasswordVal(e.target.value)}
+            onBlur={() => markTouched("password")}
             required
-            className="h-11 pr-10"
+            aria-invalid={touched.password && passwordVal.length === 0}
+            className="h-11 pl-9 pr-10"
           />
           <button
             type="button"
@@ -113,19 +214,29 @@ export function SignupForm() {
             {showPassword ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
           </button>
         </div>
+        {touched.password && passwordVal.length === 0 ? (
+          <p className="text-xs text-destructive">{t("errorRequiredField")}</p>
+        ) : null}
         <PasswordStrengthIndicator password={passwordVal} />
       </div>
       <div className="flex flex-col gap-2">
-        <Label htmlFor="confirmPassword">{t("confirmPasswordLabel")}</Label>
+        <Label htmlFor="confirmPassword">
+          {t("confirmPasswordLabel")} <span className="text-destructive">*</span>
+        </Label>
         <div className="relative">
+          <Lock className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
           <Input
             id="confirmPassword"
             name="confirmPassword"
             type={showConfirmPassword ? "text" : "password"}
             autoComplete="new-password"
             placeholder="••••••••"
+            value={confirmPasswordVal}
+            onChange={(e) => setConfirmPasswordVal(e.target.value)}
+            onBlur={() => markTouched("confirmPassword")}
             required
-            className="h-11 pr-10"
+            aria-invalid={confirmTouched && (confirmPasswordVal.length === 0 || !passwordsMatch)}
+            className="h-11 pl-9 pr-10"
           />
           <button
             type="button"
@@ -136,6 +247,14 @@ export function SignupForm() {
             {showConfirmPassword ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
           </button>
         </div>
+        {confirmPasswordVal.length > 0 ? (
+          <p className={cn("flex items-center gap-1 text-xs", passwordsMatch ? "text-success" : "text-destructive")}>
+            {passwordsMatch ? <Check className="h-3.5 w-3.5" /> : <AlertCircle className="h-3.5 w-3.5" />}
+            {passwordsMatch ? t("passwordsMatchHint") : t("errorPasswordsDoNotMatch")}
+          </p>
+        ) : touched.confirmPassword ? (
+          <p className="text-xs text-destructive">{t("errorRequiredField")}</p>
+        ) : null}
       </div>
 
       {state.error ? (
