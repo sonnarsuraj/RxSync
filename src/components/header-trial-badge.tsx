@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { Sparkles, Mail, ArrowRight, Clock, AlertTriangle } from "lucide-react";
+import { Sparkles, Mail, MessageCircle, ArrowRight, Clock, AlertTriangle } from "lucide-react";
 import {
   Dialog,
   DialogContent,
@@ -15,6 +15,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { type SubscriptionDisplay } from "@/lib/subscription-status";
 import { formatDate } from "@/lib/utils";
+import { buildWhatsAppShareUrl, SUPPORT_WHATSAPP_NUMBER } from "@/lib/whatsapp";
 
 interface HeaderTrialBadgeProps {
   subscription: SubscriptionDisplay;
@@ -41,6 +42,11 @@ export function HeaderTrialBadge({ subscription, storeName = "Pharmacy Store", s
     `Hello RxSync Support,\n\nPlease assist in upgrading our store subscription.\nStore Name: ${storeName}\nStore ID: ${storeId || "N/A"}\n\nThank you!`,
   );
   const emailUrl = `mailto:${supportEmail}?subject=${emailSubject}&body=${emailBody}`;
+
+  const whatsappMessage = `Hi RxSync team, I'd like to upgrade "${storeName}" to the Pro plan.${
+    storeId ? ` (Store ID: ${storeId})` : ""
+  }`;
+  const whatsappUrl = buildWhatsAppShareUrl(SUPPORT_WHATSAPP_NUMBER, whatsappMessage);
 
   const handleGoToSettings = () => {
     setOpen(false);
@@ -118,8 +124,17 @@ export function HeaderTrialBadge({ subscription, storeName = "Pharmacy Store", s
 
             <div className="grid grid-cols-1 gap-2.5">
               <a
+                href={whatsappUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="flex items-center justify-center gap-2 rounded-xl bg-success hover:bg-success/90 text-success-foreground font-medium py-2.5 px-4 text-xs transition-colors shadow-xs"
+              >
+                <MessageCircle className="h-4 w-4" />
+                <span>{t("whatsappUpgradeButton")}</span>
+              </a>
+              <a
                 href={emailUrl}
-                className="flex items-center justify-center gap-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-medium py-2.5 px-4 text-xs transition-colors shadow-xs"
+                className="flex items-center justify-center gap-2 rounded-xl border border-border bg-card hover:bg-accent text-foreground font-medium py-2.5 px-4 text-xs transition-colors"
               >
                 <Mail className="h-4 w-4" />
                 <span>{t("emailSupportButton", { email: supportEmail })}</span>

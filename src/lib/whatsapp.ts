@@ -1,3 +1,11 @@
+// Manual trial-to-Pro upgrade path — no payment gateway yet (Razorpay/Stripe
+// deferred), so this is Suraj's real WhatsApp number, used wherever a store
+// owner is offered a way to reach out and upgrade (trial badge dialog,
+// trial-ended page, Settings > Plan & Billing). One shared constant, not a
+// literal repeated per call site — if it ever changes, or a real gateway
+// replaces this path entirely, there's exactly one place to update.
+export const SUPPORT_WHATSAPP_NUMBER = "9272850850";
+
 // India-only normalization: a bare 10-digit mobile number gets the 91 country
 // code prefixed; anything else (already has a country code, has a leading 0,
 // etc.) is passed through digit-stripped as-is.

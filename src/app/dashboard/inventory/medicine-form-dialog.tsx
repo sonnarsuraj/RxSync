@@ -5,6 +5,8 @@ import { useTranslations } from "next-intl";
 import { toast } from "sonner";
 import { Sparkles, ScanLine, Search, Pill, Loader2, Tag, Package, ShieldAlert } from "lucide-react";
 import { useAutoClose } from "@/hooks/use-auto-close";
+import { useIsMobileDevice } from "@/hooks/use-is-mobile-device";
+import { BarcodeScannerDialog } from "@/components/barcode-scanner-dialog";
 import {
   Dialog,
   DialogContent,
@@ -77,10 +79,12 @@ export function MedicineFormDialog({
 }) {
   const t = useTranslations("Inventory");
   const tCommon = useTranslations("Common");
+  const isMobile = useIsMobileDevice();
   const [internalOpen, setInternalOpen] = useState(false);
   const open = controlledOpen ?? internalOpen;
   const setOpen = setControlledOpen ?? setInternalOpen;
 
+  const [scannerOpen, setScannerOpen] = useState(false);
   const [barcodeVal, setBarcodeVal] = useState(medicine?.barcode ?? "");
   const [nameVal, setNameVal] = useState(medicine?.name ?? "");
   const [genericNameVal, setGenericNameVal] = useState(medicine?.generic_name ?? "");
@@ -172,6 +176,7 @@ export function MedicineFormDialog({
   };
 
   return (
+    <>
     <Dialog open={open} onOpenChange={setOpen}>
       {trigger ? <DialogTrigger render={trigger} /> : null}
       <DialogContent className="flex flex-col max-h-[92vh] w-[95vw] sm:max-w-2xl md:max-w-3xl p-0 gap-0 overflow-hidden border-border shadow-2xl rounded-2xl">
@@ -312,6 +317,15 @@ export function MedicineFormDialog({
                     />
                     {isLookingUp ? (
                       <Loader2 className="absolute right-2.5 top-3 h-4 w-4 animate-spin text-primary pointer-events-none" />
+                    ) : isMobile ? (
+                      <button
+                        type="button"
+                        onClick={() => setScannerOpen(true)}
+                        title={t("scanBarcode")}
+                        className="absolute right-1.5 top-1.5 flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground cursor-pointer"
+                      >
+                        <ScanLine className="h-4 w-4" />
+                      </button>
                     ) : (
                       <ScanLine className="absolute right-2.5 top-3 h-4 w-4 text-muted-foreground pointer-events-none" />
                     )}
@@ -502,5 +516,17 @@ export function MedicineFormDialog({
         </form>
       </DialogContent>
     </Dialog>
+
+    <BarcodeScannerDialog
+      open={scannerOpen}
+      onOpenChange={setScannerOpen}
+      onScan={(code) => setBarcodeVal(code)}
+      title={t("scanBarcode")}
+      hint={t("scanBarcodeDescription")}
+      permissionDeniedMessage={t("cameraPermissionDenied")}
+      unavailableMessage={t("cameraUnavailable")}
+      insecureContextMessage={t("cameraRequiresHttps")}
+    />
+    </>
   );
 }

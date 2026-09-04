@@ -4,9 +4,13 @@ import { type NextRequest, NextResponse } from "next/server";
 // Reachable without a session; an already-authenticated visitor gets bounced
 // away from these (no reason to show a logged-in user the login form).
 const AUTH_ONLY_PATHS = ["/login", "/signup"];
-// Reachable regardless of auth state — a logged-in customer re-reading the
-// policy later shouldn't get redirected away from it.
-const ALWAYS_PUBLIC_PATHS = ["/terms", "/privacy", "/refund-policy", "/faq"];
+// Reachable regardless of auth state. "/" is the public marketing/landing
+// page — page.tsx itself still redirects a signed-in visitor onward to
+// their dashboard/admin console, so this only needs to stop the middleware
+// from bouncing a *signed-out* visitor to /login before they ever see it.
+// The rest (/terms etc.) are reachable either way because a logged-in
+// customer re-reading a policy later shouldn't get redirected away from it.
+const ALWAYS_PUBLIC_PATHS = ["/", "/terms", "/privacy", "/refund-policy", "/faq"];
 
 function matchesPath(pathname: string, paths: string[]) {
   return paths.some((path) => pathname === path || pathname.startsWith(`${path}/`));

@@ -3,11 +3,13 @@
 import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { Keyboard, Plus, Sparkles } from "lucide-react";
+import { Keyboard, Plus, ScanLine, Sparkles } from "lucide-react";
 import { toast } from "sonner";
 import { CustomerFormDialog } from "@/app/dashboard/customers/customer-form-dialog";
 import { SubstituteFinderDialog, type SubstituteMedicine } from "./substitute-finder-dialog";
 import { BillingShortcutsDialog } from "./billing-shortcuts-dialog";
+import { BarcodeScannerDialog } from "@/components/barcode-scanner-dialog";
+import { useIsMobileDevice } from "@/hooks/use-is-mobile-device";
 import { buildWhatsAppShareUrl } from "@/lib/whatsapp";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -89,8 +91,10 @@ export function BillingClient({
   const tCommon = useTranslations("Common");
   const router = useRouter();
   const supabase = createClient();
+  const isMobile = useIsMobileDevice();
 
   const [query, setQuery] = useState("");
+  const [scannerOpen, setScannerOpen] = useState(false);
   const [results, setResults] = useState<SearchResult[]>([]);
   const [searching, setSearching] = useState(false);
   const [hasSearched, setHasSearched] = useState(false);
@@ -325,6 +329,35 @@ export function BillingClient({
     setQuery("");
     setResults([]);
     setIsFocused(false);
+  }
+
+  async function handleBarcodeScanned(code: string) {
+    const scanned = code.trim();
+    if (!scanned) return;
+
+    let queryBuilder = supabase
+      .from("medicines")
+      .select("id, name, generic_name, company, unit_label, selling_price, gst_percent, prescription_required, barcode, secondary_pack_size, secondary_unit_label, medicine_batches(id, batch_no, quantity_on_hand, expiry_date, mrp)")
+      .eq("is_active", true)
+      .eq("barcode", scanned);
+
+    if (storeId) {
+      queryBuilder = queryBuilder.eq("store_id", storeId);
+    }
+
+    const { data, error } = await queryBuilder.limit(1).maybeSingle();
+
+    if (error) {
+      toast.error(t("searchFailed"));
+      return;
+    }
+
+    if (!data) {
+      toast.error(t("barcodeNotFound"));
+      return;
+    }
+
+    addMedicineToCart(data);
   }
 
   function updateItem(
@@ -624,8 +657,32 @@ export function BillingClient({
             >
               <Keyboard className="h-4 w-4" />
             </Button>
+
+            {isMobile ? (
+              <Button
+                type="button"
+                variant="outline"
+                size="icon"
+                onClick={() => setScannerOpen(true)}
+                title={t("scanBarcode")}
+                className="h-10 w-10 border-emerald-600/30 text-emerald-700 hover:bg-emerald-50 dark:border-emerald-500/30 dark:text-emerald-400 dark:hover:bg-emerald-950/30"
+              >
+                <ScanLine className="h-4 w-4" />
+              </Button>
+            ) : null}
           </div>
         </div>
+
+        <BarcodeScannerDialog
+          open={scannerOpen}
+          onOpenChange={setScannerOpen}
+          onScan={handleBarcodeScanned}
+          title={t("scanBarcode")}
+          hint={t("scanBarcodeDescription")}
+          permissionDeniedMessage={t("cameraPermissionDenied")}
+          unavailableMessage={t("cameraUnavailable")}
+          insecureContextMessage={t("cameraRequiresHttps")}
+        />
 
         <p className="text-xs text-muted-foreground">{t("searchHelp")}</p>
 

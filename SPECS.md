@@ -12,6 +12,75 @@ Full original functional/nonfunctional requirements and AI-assisted build plan: 
 
 Newest first. Each entry: date, decision, why.
 
+### 2026-09-04 — Added camera barcode scanning, mobile-only; relaxed the site-wide camera lockdown to do it
+
+Suraj asked whether barcode scanning actually works on a phone — it didn't: the only
+scan path was a physical USB/Bluetooth keyboard-wedge scanner typing into a text field,
+which brain.md already flagged as a gap from the original barcode-auto-fill pitch.
+Added real camera-based scanning (`@zxing/browser`) gated to phone/tablet browsers only,
+in both Billing's search bar and Inventory's Add Medicine barcode field — desktop keeps
+the keyboard-wedge-only flow untouched, since that's the realistic counter setup there.
+While verifying it live (not just code review), found the actual reason it would have
+failed on a real phone regardless: `next.config.ts` sets a blanket
+`Permissions-Policy: camera=()` on every route, which blocks camera access at the
+browser level before any permission prompt. Relaxed to `camera=(self)` — still blocks
+any third-party/cross-origin embed, only allows the app's own pages. Verified with a
+real generated EAN-13 image fed into a headless browser's fake camera device: zxing
+decoded it correctly and the value flowed through both existing lookup paths
+end-to-end, not just a UI smoke test.
+
+### 2026-09-04 — Trial-to-Pro upgrade stays manual (no payment gateway yet); WhatsApp, not in-app bank details
+
+Confirmed with Suraj: since there's no Razorpay/Stripe integration yet, upgrading a store
+stays a manual, human-in-the-loop process — customer reaches out, Suraj confirms payment
+happened, then manually flips the store to Pro from `/admin/stores` (that admin action
+already existed). Wired his real WhatsApp number into the two places a customer actually
+hits this decision (the trial badge's upgrade dialog, and the trial-ended page), replacing
+a dead placeholder number that had been removed for exactly this reason on 2026-08-31.
+Suraj also shared his UPI ID and full bank transfer details (account/IFSC/SWIFT) — decided
+not to render any of that into the app itself. A customer-facing page's HTML/JS is visible
+to anyone via view-source, including someone who never intends to pay, and there's no reason
+to expose a personal bank account there when the WhatsApp conversation it starts is already
+the right channel to share payment details directly. If a real gateway gets integrated
+later, this whole manual path (both UI surfaces, plus the admin-side manual activation
+button) gets replaced, not extended.
+
+### 2026-09-04 — Built a real public landing page at "/"; found and fixed a self-inflicted invisible-content bug before shipping it
+
+Asked to replace the bare `/` → `/login` redirect with an actual marketing page showing the
+product's features and onboarding flow "in a graphical presentation," plus an explicit ask
+to make the time-saved/ease-of-use case concretely rather than vaguely. Decided against
+inventing a new visual language for this — reused the already-established cream/sage tokens,
+Bricolage Grotesque heading face, and the exact `Rx`/`Sync` wordmark treatment from the login
+page, so the new page reads as the same product rather than a bolted-on marketing site.
+Chose a "How it works" step sequence styled as a printed receipt strip (perforated edges,
+dotted leaders, monospace captions) as the one distinctive/signature element — it's a direct
+reference to what this product's own daily output actually looks like, not a generic
+numbered-circle timeline. For the time-saved ask specifically, chose a concrete before/after
+comparison (paper register vs. instant lookup, manual GST math vs. auto-calculated, etc.)
+over a fabricated stat like "saves 3 hours a day" — nothing in the app measures that, and
+inventing a number would be a false claim in a real product's own marketing copy.
+
+Required a middleware change, not just a new page: `proxy.ts` redirected any unauthenticated
+request to a non-public path straight to `/login` before the page component ever ran, and
+`/` had never been in the public-paths list (there was no landing page before, so it never
+needed to be). Added `/` to `ALWAYS_PUBLIC_PATHS` — confirmed the existing `matchesPath`
+prefix check can't accidentally over-match other routes from that entry (it requires a
+literal double-slash to match anything besides the exact root).
+
+**Self-caught a real bug via the frontend-design skill's own "screenshot and critique"
+step**: the receipt-strip reveal was originally an IntersectionObserver-gated client
+component — looked fine reasoned about abstractly, but a full-page Playwright screenshot
+came back completely blank (every step stuck at `opacity: 0`), because the observer never
+fired in that capture mode, and a manual scrolled screenshot was still timing-fragile.
+Rewrote it as a plain server component with a pure CSS `@keyframes` stagger instead — no
+JS dependency at all, `animation-fill-mode: both` guarantees it resolves to fully visible on
+its own regardless of scroll timing, and it respects `prefers-reduced-motion` (the JS
+version never did). Re-verified with fresh screenshots (desktop, scrolled, 390px mobile)
+after the fix, not just re-read the code. Deliberately English-only for this first pass —
+translating marketing copy before it's likely to get revised would mean re-translating it;
+flagged as a known gap, not silently skipped.
+
 ### 2026-09-03 — Fixed the admin title-duplication regression at its root cause; narrowed the Salt Substitute Finder to composition-only matching
 
 Two separate asks: audit yesterday's Gemini admin-panel work for mistakes, and separately

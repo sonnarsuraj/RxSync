@@ -63,7 +63,7 @@ export default async function SettingsPage() {
         userEmail={user?.email ?? ""}
         store={store}
         mfaStatus={mfaStatus}
-        subscriptionNode={subscription ? <SubscriptionCard subscription={subscription} /> : null}
+        subscriptionNode={subscription ? <SubscriptionCard subscription={subscription} storeName={store?.name} /> : null}
       />
     </div>
   );

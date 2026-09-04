@@ -1,14 +1,31 @@
 import { getTranslations } from "next-intl/server";
 import { redirect } from "next/navigation";
-import { Clock } from "lucide-react";
+import { Clock, MessageCircle } from "lucide-react";
 import { getCurrentProfile } from "@/lib/auth/get-profile";
+import { createClient } from "@/lib/supabase/server";
 import { signOut } from "@/lib/actions/auth";
 import { Button } from "@/components/ui/button";
+import { buildWhatsAppShareUrl, SUPPORT_WHATSAPP_NUMBER } from "@/lib/whatsapp";
 
 export default async function TrialEndedPage() {
   const t = await getTranslations("Auth");
+  const tCommon = await getTranslations("Common");
   const profile = await getCurrentProfile();
   if (!profile) redirect("/login");
+
+  // "my pharmacy", not "your pharmacy" — this fills a WhatsApp message
+  // written in the customer's own first-person voice ("my trial... has
+  // ended"), so a second-person fallback would read as if addressed to the
+  // wrong side of the conversation.
+  let storeName = "my pharmacy";
+  if (profile.store_id) {
+    const supabase = await createClient();
+    const { data: store } = await supabase.from("stores").select("name").eq("id", profile.store_id).single();
+    if (store?.name) storeName = store.name;
+  }
+
+  const whatsappMessage = `Hi RxSync team, my trial for "${storeName}" has ended and I'd like to upgrade to the Pro plan.`;
+  const whatsappUrl = buildWhatsAppShareUrl(SUPPORT_WHATSAPP_NUMBER, whatsappMessage);
 
   return (
     <div className="flex min-h-screen flex-col items-center justify-center gap-6 bg-background px-4 py-10 text-center">
@@ -21,10 +38,19 @@ export default async function TrialEndedPage() {
           <p className="text-sm text-muted-foreground">{t("trialEndedDescription")}</p>
         </div>
         <a
+          href={whatsappUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="flex w-full items-center justify-center gap-2 rounded-lg bg-success py-2 text-sm font-medium text-success-foreground hover:bg-success/90"
+        >
+          <MessageCircle className="h-4 w-4" />
+          {tCommon("whatsappUpgradeButton")}
+        </a>
+        <a
           href="mailto:support.rxsync@gmail.com?subject=RxSync%20-%20Continue%20after%20trial"
           className="w-full"
         >
-          <Button className="w-full">{t("contactUsButton")}</Button>
+          <Button variant="outline" className="w-full">{t("contactUsButton")}</Button>
         </a>
         <form action={signOut} className="w-full">
           <Button type="submit" variant="outline" className="w-full">

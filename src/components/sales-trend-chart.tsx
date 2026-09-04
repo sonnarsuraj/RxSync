@@ -336,15 +336,15 @@ export function SalesTrendChart({
 
                   {/* X-Axis Label */}
                   <span
-                    className={`text-[10px] font-medium truncate max-w-full h-4 transition-colors ${
-                      isHovered
-                        ? "text-primary font-bold"
-                        : showLabel
-                          ? "text-muted-foreground"
-                          : "text-transparent"
+                    className={`text-[10px] font-medium whitespace-nowrap h-4 transition-colors ${
+                      showLabel
+                        ? isHovered
+                          ? "text-primary font-bold z-10"
+                          : "text-muted-foreground"
+                        : "opacity-0 pointer-events-none"
                     }`}
                   >
-                    {showLabel || isHovered ? point.label : "."}
+                    {showLabel ? point.label : "."}
                   </span>
                 </div>
               );
