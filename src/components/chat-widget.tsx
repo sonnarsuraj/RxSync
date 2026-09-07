@@ -78,14 +78,17 @@ export function ChatWidget({ initialMessages }: { initialMessages: ChatUIMessage
               >
                 <div
                   className={cn(
-                    "max-w-[85%] whitespace-pre-wrap rounded-2xl px-3.5 py-2 text-sm leading-relaxed",
+                    "max-w-[85%] whitespace-pre-wrap rounded-2xl px-3.5 py-2 text-sm leading-relaxed flex flex-col gap-2",
                     message.role === "user"
                       ? "bg-primary text-primary-foreground rounded-br-sm"
                       : "bg-secondary text-foreground rounded-bl-sm",
                   )}
                 >
+                  {/* A single assistant message can carry multiple text parts — one before
+                      a tool call, another after using the tool's result — so each needs
+                      its own block, not concatenation, or they run together with no gap. */}
                   {message.parts.map((part, i) =>
-                    part.type === "text" ? <span key={i}>{part.text}</span> : null,
+                    part.type === "text" ? <p key={i}>{part.text}</p> : null,
                   )}
                 </div>
               </div>

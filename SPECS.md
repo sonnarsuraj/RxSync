@@ -12,6 +12,22 @@ Full original functional/nonfunctional requirements and AI-assisted build plan: 
 
 Newest first. Each entry: date, decision, why.
 
+### 2026-09-07 — Chatbot tools scoped by RLS + explicit store_id, persistence via basic pattern not resumable-streams
+
+Gave the chatbot tool-calling access to live store data (low stock, expiring batches,
+today's sales, a customer's credit balance) and server-side conversation persistence, both
+requested as explicit follow-ups after the initial ship. Two scope decisions worth
+recording: (1) tools query through the same RLS-scoped Supabase client every server action
+in this app already uses, with an explicit `.eq("store_id", storeId)` on top matching
+`dashboard/page.tsx`'s existing convention — deliberately not using the service-role/admin
+client, so a bug in a tool's query logic can't leak another store's data; RLS is the real
+boundary, the app-level filter is defense-in-depth. (2) Persistence uses the AI SDK's basic
+"save messages after each turn" pattern, not its separate resumable-streams feature (which
+needs Redis + a stop endpoint) — the actual requirement was "survive a page refresh," not
+"resume an in-progress generation after a disconnect," so the heavier feature would have
+been unjustified scope. One user's chat history is private to them (RLS on `user_id =
+auth.uid()`), not shared with the rest of their store's staff.
+
 ### 2026-09-07 — In-app AI chatbot pinned to a specific free OpenRouter model, not `openrouter/free`
 
 Built via the Vercel AI SDK (`ai` + `@ai-sdk/react` + `@openrouter/ai-sdk-provider`),

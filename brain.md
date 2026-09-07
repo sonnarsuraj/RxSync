@@ -225,6 +225,68 @@ onboards store owners as tenants; shared Postgres schema, `store_id` + RLS isola
   in production until caught by an unrelated report query.
 
 ## Current status (as of 2026-09-07)
+**Chatbot follow-up, same day: tool-calling into live store data + server-side persistence,
+plus a code-review pass and mobile/usability fixes.** Prompted by user follow-ups after the
+initial ship (below): "check for mistakes", "make it smarter", "check usability", "check
+mobile."
+- **Tools** (`buildTools()` in `src/app/api/chat/route.ts`): `getLowStockItems` (reuses the
+  `v_low_stock` view, same one `dashboard/page.tsx` uses), `getExpiringBatches` (`v_expiring_batches`),
+  `getTodaySalesSummary` (`sales` table, mirrors dashboard's own today-sales query),
+  `searchCustomerBalance` (`customers.credit_balance`, `.ilike` on name/phone). All go
+  through the regular RLS-scoped `createClient()` — store isolation is Postgres RLS
+  (`store_id = private.current_store_id()`), same as every server action in this app — plus
+  an explicit `.eq("store_id", storeId)` on top, matching `dashboard/page.tsx`'s own
+  convention. `stopWhen: isStepCount(5)` so the model can act on tool results instead of
+  stopping after the call. Live-verified: asked "how many sales today" and "anything low on
+  stock" against an empty test store, got back accurate ₹0.00/zero-count answers grounded in
+  real queries, not hallucinated.
+  - **Real TS gotcha hit and fixed**: tools declared inline inside the POST handler (needed —
+    they close over the request's own Supabase client + store_id) don't survive
+    `validateUIMessages`'s generic inference when boxed into the plain `ToolSet` type; fixed
+    by hoisting a `buildTools()` factory to module scope and deriving
+    `type ChatUIMessage = UIMessage<never, UIDataTypes, InferUITools<ChatTools>>` from its
+    `ReturnType`, matching the AI SDK's own documented `InferUITools` pattern
+    (`node_modules/ai/docs/04-ai-sdk-ui/02-chatbot.mdx`).
+- **Persistence**: new `public.chat_conversations` table (migration
+  `20260907130000_chat_conversations.sql`) — one row per user, whole `UIMessage[]` JSONB
+  array upserted after each turn, RLS-scoped to `user_id = auth.uid()` (private per user, not
+  shared across store staff). `src/lib/chat-history.ts`: `getChatHistory()` (loads last 30,
+  called from `dashboard/layout.tsx` alongside its existing store/announcements queries, passed
+  to `<ChatWidget initialMessages={...}>`) and `saveChatMessages()` (caps stored array at 60).
+  Wired via the AI SDK's documented basic-persistence pattern (`toUIMessageStream`'s
+  `originalMessages`/`onEnd`) — **not** the separate resumable-streams feature (that needs
+  Redis, deliberately skipped as overkill for "survive a page refresh"). `result.consumeStream()`
+  + Next's `after()` (`next/server`) around the save, so a client disconnect doesn't cut the
+  generation short or the save get killed once the response stream closes — both are needed
+  together, they cover different failure modes. **Needed `db push` to actually work** — the
+  table didn't exist live until asked-and-approved via AskUserQuestion mid-session (auto-mode
+  doesn't run `db push` on its own, per standing rule); also swept in the still-outstanding
+  `20260907120000_drop_two_factor_auth.sql` from earlier the same day. Live-verified via
+  Playwright: asked two questions, reloaded the page, full conversation (including the tool
+  results) was still there.
+- **Real bug from the code-review pass, fixed**: `route.ts`'s own model fallback
+  (`process.env.OPEN_ROUTER_MODEL || "openrouter/free"`) silently reintroduced the exact
+  `openrouter/free` alias documented as dangerous earlier the same day. Now falls back to
+  `DEFAULT_MODEL` (the real pinned model) instead.
+- **Mobile/usability fixes**: widget positioning now uses `env(safe-area-inset-bottom)` (the
+  existing bottom nav's `pb-safe` class does nothing — not defined anywhere in this codebase,
+  pre-existing bug, flagged not fixed); panel height capped at `min(70dvh,600px)` and
+  `max-h-[calc(100dvh-8rem)]` so it can't overflow a short/landscape viewport; `vh`→`dvh` for
+  on-screen-keyboard robustness. System prompt now names RxSync's actual features (FEFO, GST
+  exports, Schedule H, udhaar, WhatsApp sharing) instead of being generic, plus an explicit
+  plain-text instruction (no markdown — the UI doesn't render it). **UI bug caught in the same
+  live-test pass**: a message with multiple text parts (common with tool-calling — one part
+  before the tool call, another after) rendered concatenated with no separator
+  ("...for you.Here is today's..."); fixed by giving each part its own `<p>` instead of
+  joining `<span>`s.
+- **Findings surfaced but not fixed** (live in the parallel Firebase/Google-Auth work,
+  another session's files — not touched to avoid conflicting mid-edit): Google sign-in
+  failures aren't audit-logged unlike password login; `onboarding.ts` duplicates `signup.ts`'s
+  entire store+profile creation logic; two files independently re-verify auth via a second
+  `getUser()` call; a phone regex duplicated a third time instead of shared. Several other
+  code-review finder angles hit this account's session rate limit mid-run and didn't complete
+  — this pass wasn't fully exhaustive.
+
 **In-app AI chatbot shipped, 2026-09-07** — floating widget (`src/components/chat-widget.tsx`,
 mounted in `dashboard/layout.tsx`, `print:hidden`) via the Vercel AI SDK (`ai` + `@ai-sdk/react`
 + `@openrouter/ai-sdk-provider`, all newly installed). `src/app/api/chat/route.ts`: `streamText`
@@ -3533,6 +3595,8 @@ Root
     │   ├── invoice-pdf.ts        generateInvoicePdfBlob(saleId) — client-only, snapshots the
     │   │                        real invoice page (off-screen iframe) into a PDF via jspdf +
     │   │                        html2canvas-pro; used only by invoice-share-dialog.tsx
+    │   ├── chat-history.ts       getChatHistory/saveChatMessages — server-only, backs the
+    │   │                        chatbot widget's persistence (public.chat_conversations)
     │
     ├── hooks/                   use-auto-close.ts, use-is-mobile-device.ts (UA-sniff via
     │                            useSyncExternalStore, not useEffect+setState — see lint note
