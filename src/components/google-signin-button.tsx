@@ -10,6 +10,26 @@ import { logGoogleSignIn } from "@/lib/actions/auth";
 import { isSafeRedirectPath } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 
+// Races a promise against a timeout so a hung request can never leave the
+// button spinning forever with no feedback — the original promise keeps
+// running in the background either way (there's no real way to cancel a
+// fetch from here), this just stops *waiting* on it after `ms`.
+function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error("timed-out")), ms);
+    promise.then(
+      (value) => {
+        clearTimeout(timer);
+        resolve(value);
+      },
+      (err) => {
+        clearTimeout(timer);
+        reject(err);
+      },
+    );
+  });
+}
+
 function GoogleIcon() {
   return (
     <svg viewBox="0 0 24 24" className="h-4 w-4" aria-hidden="true">
@@ -41,7 +61,12 @@ function GoogleIcon() {
 export function GoogleSignInSection({ next }: { next?: string }) {
   const t = useTranslations("Auth");
   const [pending, setPending] = useState(false);
-  const [error, setError] = useState(false);
+  // "timeout" gets its own message: we know from a real incident that a
+  // timeout here can still mean the sign-in actually succeeded (the session
+  // was set, only this page's own JS never found out) — telling someone
+  // "failed, try again" in that case would send them to retry a signup that
+  // already went through, when refreshing is what they actually need.
+  const [errorKind, setErrorKind] = useState<"none" | "failed" | "timeout">("none");
   // Avoids a double-run under React 18/19 Strict Mode's dev-only
   // mount→unmount→remount, which would otherwise call getRedirectResult()
   // twice for the same pending result.
@@ -55,18 +80,30 @@ export function GoogleSignInSection({ next }: { next?: string }) {
   // needed either way.
   async function completeSignIn(idToken: string) {
     const supabase = createClient();
-    const { error: signInError } = await supabase.auth.signInWithIdToken({
-      provider: "google",
-      token: idToken,
-    });
+    let signInError: { message: string } | null;
+    try {
+      ({ error: signInError } = await withTimeout(
+        supabase.auth.signInWithIdToken({ provider: "google", token: idToken }),
+        12000,
+      ));
+    } catch (raceErr) {
+      if (raceErr instanceof Error && raceErr.message === "timed-out") {
+        // The request may well complete moments later in the background —
+        // this is exactly the incident that showed a refresh can land
+        // someone straight in their dashboard even after the button gave up
+        // waiting. Surfaced as its own error kind, not a hard failure.
+        throw new Error("signin-timed-out");
+      }
+      throw raceErr;
+    }
     if (signInError) throw signInError;
 
     // Best-effort — signInWithIdToken() runs entirely client-side, so this
     // is the only place anything server-side learns the sign-in happened at
-    // all. A logging hiccup shouldn't block the user from getting in, so
-    // it's isolated from the callers' error handling below.
+    // all. A logging hiccup (including a slow serverless cold start) is
+    // isolated from the redirect below, and can't block it past 5s either.
     try {
-      await logGoogleSignIn();
+      await withTimeout(logGoogleSignIn(), 5000);
     } catch (logErr) {
       console.error("Failed to record Google sign-in audit log:", logErr);
     }
@@ -75,6 +112,12 @@ export function GoogleSignInSection({ next }: { next?: string }) {
     // component on the next page sees the freshly-set session cookie
     // immediately, with no stale-RSC-cache edge case to worry about.
     window.location.href = isSafeRedirectPath(next) ? next : "/dashboard";
+  }
+
+  function handleSignInError(err: unknown) {
+    console.error("Google sign-in failed:", err);
+    setErrorKind(err instanceof Error && err.message === "signin-timed-out" ? "timeout" : "failed");
+    setPending(false);
   }
 
   // Picks up the result of signInWithRedirect() (below) after Google sends
@@ -96,16 +139,12 @@ export function GoogleSignInSection({ next }: { next?: string }) {
         setPending(true);
         return completeSignIn(credential.idToken);
       })
-      .catch((err) => {
-        console.error("Google redirect sign-in failed:", err);
-        setError(true);
-        setPending(false);
-      });
+      .catch(handleSignInError);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   async function handleGoogleSignIn() {
-    setError(false);
+    setErrorKind("none");
     setPending(true);
     try {
       const result = await signInWithPopup(firebaseAuth, googleAuthProvider);
@@ -132,16 +171,12 @@ export function GoogleSignInSection({ next }: { next?: string }) {
         try {
           await signInWithRedirect(firebaseAuth, googleAuthProvider);
         } catch (redirectErr) {
-          console.error("Google redirect sign-in failed to start:", redirectErr);
-          setError(true);
-          setPending(false);
+          handleSignInError(redirectErr);
         }
         return;
       }
 
-      console.error("Google sign-in failed:", err);
-      setError(true);
-      setPending(false);
+      handleSignInError(err);
     }
   }
 
@@ -158,9 +193,9 @@ export function GoogleSignInSection({ next }: { next?: string }) {
         {t("continueWithGoogle")}
       </Button>
 
-      {error ? (
+      {errorKind !== "none" ? (
         <div className="rounded-xl border border-destructive/30 bg-destructive/10 p-3 text-xs text-destructive font-medium flex items-center gap-2">
-          <span>{t("errorOAuthFailed")}</span>
+          <span>{errorKind === "timeout" ? t("errorOAuthTimeout") : t("errorOAuthFailed")}</span>
         </div>
       ) : null}
 

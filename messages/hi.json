@@ -151,7 +151,8 @@
     "continueWithGoogle": "Google से जारी रखें",
     "orDivider": "या",
     "errorOAuthFailed": "Google साइन-इन विफल रहा। कृपया फिर से प्रयास करें।",
-    "invalidCredentialsGoogleHint": "अगर आपने पहले Google से साइन अप किया था, तो ऊपर दिए \"Google से जारी रखें\" का उपयोग करें।"
+    "invalidCredentialsGoogleHint": "अगर आपने पहले Google से साइन अप किया था, तो ऊपर दिए \"Google से जारी रखें\" का उपयोग करें।",
+    "errorOAuthTimeout": "इसमें अपेक्षा से अधिक समय लग रहा है। अगर Google ने आपका साइन-इन पहले ही पूरा कर लिया है, तो इस पेज को रीफ्रेश करके देखें — हो सकता है आप पहले से साइन इन हों।"
   },
   "Onboarding": {
     "title": "आखिरी कदम",

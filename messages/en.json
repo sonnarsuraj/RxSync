@@ -151,7 +151,8 @@
     "continueWithGoogle": "Continue with Google",
     "orDivider": "OR",
     "errorOAuthFailed": "Google sign-in failed. Please try again.",
-    "invalidCredentialsGoogleHint": "If you originally signed up with Google, use \"Continue with Google\" above instead."
+    "invalidCredentialsGoogleHint": "If you originally signed up with Google, use \"Continue with Google\" above instead.",
+    "errorOAuthTimeout": "This is taking longer than expected. If Google already confirmed your sign-in, try refreshing this page — you may already be signed in."
   },
   "Onboarding": {
     "title": "One last step",

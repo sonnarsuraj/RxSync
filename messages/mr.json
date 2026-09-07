@@ -151,7 +151,8 @@
     "continueWithGoogle": "Google सह सुरू ठेवा",
     "orDivider": "किंवा",
     "errorOAuthFailed": "Google साइन-इन अयशस्वी झाले. कृपया पुन्हा प्रयत्न करा.",
-    "invalidCredentialsGoogleHint": "जर तुम्ही आधी Google ने साइन अप केले असेल, तर वरील \"Google सह सुरू ठेवा\" वापरा."
+    "invalidCredentialsGoogleHint": "जर तुम्ही आधी Google ने साइन अप केले असेल, तर वरील \"Google सह सुरू ठेवा\" वापरा.",
+    "errorOAuthTimeout": "यासाठी अपेक्षेपेक्षा जास्त वेळ लागत आहे. Google ने तुमचे साइन-इन आधीच पूर्ण केले असल्यास, हे पान रिफ्रेश करून पहा — तुम्ही आधीच साइन इन झाले असाल."
   },
   "Onboarding": {
     "title": "शेवटची पायरी",

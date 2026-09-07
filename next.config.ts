@@ -47,6 +47,15 @@ const securityHeaders = [
   { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
   { key: "Permissions-Policy", value: "camera=(self), microphone=(), geolocation=()" },
   { key: "Strict-Transport-Security", value: "max-age=63072000; includeSubDomains; preload" },
+  // Google Sign-In's popup flow (signInWithPopup) needs the opener (this
+  // page) to keep a live reference to the popup it opened — Firebase uses
+  // window.closed polling plus postMessage to learn the sign-in finished.
+  // The stricter `same-origin` COOP (Next.js/Vercel's default posture)
+  // severs that reference: Google's side completes and the popup closes
+  // fine, but this page never finds out, so the button spins forever.
+  // `same-origin-allow-popups` keeps COOP's cross-origin isolation for
+  // everything else while carving out exactly that one exception.
+  { key: "Cross-Origin-Opener-Policy", value: "same-origin-allow-popups" },
 ];
 
 // The invoice page needs to be frameable by RxSync's own JS: the "Share as
