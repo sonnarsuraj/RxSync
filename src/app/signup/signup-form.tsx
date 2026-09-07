@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { PasswordStrengthIndicator } from "@/components/password-strength-indicator";
+import { GoogleSignInSection } from "@/components/google-signin-button";
 import { cn } from "@/lib/utils";
 
 const initialState: SignUpState = {};
@@ -65,7 +66,10 @@ export function SignupForm() {
   const passwordsMatch = confirmPasswordVal.length > 0 && confirmPasswordVal === passwordVal;
 
   return (
-    <form action={formAction} className="flex flex-col gap-4">
+    <div className="flex flex-col gap-4">
+      <GoogleSignInSection />
+
+      <form action={formAction} className="flex flex-col gap-4">
       {/* Honeypot — hidden from real visitors via CSS, not just display:none
           (some bots skip fields with display:none), left in the tab order
           only for screen-reader-invisible off-screen positioning. */}
@@ -278,6 +282,7 @@ export function SignupForm() {
         </Link>
         .
       </p>
-    </form>
+      </form>
+    </div>
   );
 }

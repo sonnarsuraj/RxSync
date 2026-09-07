@@ -99,6 +99,41 @@ export async function signIn(
   redirect(isSafeRedirectPath(next) ? next : "/");
 }
 
+// Called client-side (google-signin-button.tsx) right after signInWithIdToken()
+// succeeds, before the redirect — signInWithIdToken itself runs entirely in
+// the browser via the Supabase JS client, so nothing server-side ever saw
+// that sign-in happen otherwise, unlike signIn() above which is a server
+// action from the start. Distinguishes an existing owner/staff logging in
+// from a brand-new Google identity about to go through /onboarding, the
+// same way the (now-removed) OAuth-callback route used to.
+export async function logGoogleSignIn() {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  if (!user) return;
+
+  const { data: profile } = await supabase
+    .from("profiles")
+    .select("id")
+    .eq("id", user.id)
+    .maybeSingle();
+
+  const headerList = await headers();
+  const clientIp =
+    headerList.get("x-forwarded-for")?.split(",")[0]?.trim() ||
+    headerList.get("x-real-ip") ||
+    "unknown";
+
+  await logAuditEvent({
+    actorId: user.id,
+    action: profile ? "auth.login_success" : "auth.oauth_signup_started",
+    details: { email: user.email, provider: "google" },
+    ipAddress: clientIp,
+  });
+}
+
 export async function signOut() {
   const supabase = await createClient();
   const {

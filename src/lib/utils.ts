@@ -5,7 +5,7 @@ export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs))
 }
 
-// Validates a `?next=` redirect target from login/MFA. A bare `startsWith("/")`
+// Validates a `?next=` redirect target from login. A bare `startsWith("/")`
 // check still passes a protocol-relative URL like "//evil.com" or "/\evil.com"
 // (browsers normalize a leading backslash to a slash) — either resolves against
 // the current scheme, so a crafted /login?next=//evil.com link would send a user

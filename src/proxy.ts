@@ -49,35 +49,15 @@ export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
   const isAuthOnlyPath = matchesPath(pathname, AUTH_ONLY_PATHS);
   const isAlwaysPublicPath = matchesPath(pathname, ALWAYS_PUBLIC_PATHS);
-  const isMfaPath = pathname.startsWith("/login/mfa");
 
-  if (!isAuthenticated && !isAuthOnlyPath && !isAlwaysPublicPath && !isMfaPath) {
+  if (!isAuthenticated && !isAuthOnlyPath && !isAlwaysPublicPath) {
     const loginUrl = new URL("/login", request.url);
     loginUrl.searchParams.set("next", pathname);
     return NextResponse.redirect(loginUrl);
   }
 
-  if (isAuthenticated) {
-    if (isAuthOnlyPath) {
-      return NextResponse.redirect(new URL("/", request.url));
-    }
-
-    // MFA Challenge enforcement for users with active TOTP factor
-    if (!isMfaPath && !isAlwaysPublicPath) {
-      try {
-        const { data: assurance } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
-        if (assurance && assurance.currentLevel === "aal1" && assurance.nextLevel === "aal2") {
-          const mfaUrl = new URL("/login/mfa", request.url);
-          mfaUrl.searchParams.set("next", pathname);
-          return NextResponse.redirect(mfaUrl);
-        }
-      } catch (err) {
-        // Fail open deliberately — a transient lookup error shouldn't lock every
-        // authenticated user out of the dashboard. Logged so a real outage of this
-        // check (which would otherwise silently skip aal2 enforcement) is visible.
-        console.error("MFA assurance level lookup failed in middleware:", err);
-      }
-    }
+  if (isAuthenticated && isAuthOnlyPath) {
+    return NextResponse.redirect(new URL("/", request.url));
   }
 
   return response;

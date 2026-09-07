@@ -4,6 +4,7 @@ import { useActionState, useState } from "react";
 import { useTranslations } from "next-intl";
 import { Eye, EyeOff, Mail, Lock, ArrowRight, ShieldCheck } from "lucide-react";
 import { signIn, type SignInState } from "@/lib/actions/auth";
+import { GoogleSignInSection } from "@/components/google-signin-button";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -17,7 +18,10 @@ export function LoginForm({ next }: { next?: string }) {
   const [state, formAction, pending] = useActionState(signIn, initialState);
 
   return (
-    <form action={formAction} className="flex flex-col gap-4">
+    <div className="flex flex-col gap-4">
+      <GoogleSignInSection next={next} />
+
+      <form action={formAction} className="flex flex-col gap-4">
       {next ? <input type="hidden" name="next" value={next} /> : null}
 
       {/* Email Field */}
@@ -74,12 +78,19 @@ export function LoginForm({ next }: { next?: string }) {
 
       {/* Error Output */}
       {state.error ? (
-        <div className="rounded-xl border border-destructive/30 bg-destructive/10 p-3 text-xs text-destructive font-medium flex items-center gap-2">
+        <div className="rounded-xl border border-destructive/30 bg-destructive/10 p-3 text-xs text-destructive font-medium flex flex-col gap-1">
           <span>
             {state.error === "rateLimited"
               ? t("errorRateLimited")
               : t("invalidCredentials")}
           </span>
+          {/* Generic tip, shown on every failed password attempt — not
+              conditioned on whether this specific email actually is a
+              Google-only account, so it can't be used to probe which
+              accounts exist or how they authenticate. */}
+          {state.error !== "rateLimited" ? (
+            <span className="font-normal text-muted-foreground">{t("invalidCredentialsGoogleHint")}</span>
+          ) : null}
         </div>
       ) : null}
 
@@ -98,6 +109,7 @@ export function LoginForm({ next }: { next?: string }) {
           </>
         )}
       </Button>
-    </form>
+      </form>
+    </div>
   );
 }

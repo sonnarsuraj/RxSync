@@ -12,6 +12,71 @@ Full original functional/nonfunctional requirements and AI-assisted build plan: 
 
 Newest first. Each entry: date, decision, why.
 
+### 2026-09-07 — In-app AI chatbot pinned to a specific free OpenRouter model, not `openrouter/free`
+
+Built via the Vercel AI SDK (`ai` + `@ai-sdk/react` + `@openrouter/ai-sdk-provider`),
+configured through `OPEN_ROUTER_MODEL`. That env var was originally set to `openrouter/free`,
+which turned out to be a real OpenRouter alias but a dangerous one for a chatbot: it randomly
+routes each request across *every* free model OpenRouter hosts, including non-chat ones —
+live-tested and caught it returning a content-moderation classifier's output ("User Safety:
+safe") instead of an actual reply. Switched to a pinned model (`google/gemma-4-31b-it:free`)
+with an explicit fallback list via `providerOptions.openrouter.models`, since free-tier models
+were also independently confirmed to genuinely rate-limit (429) under light real traffic — the
+fallback isn't defensive-programming theater, it reproduced and fixed a real failure within the
+same test session. Whoever changes `OPEN_ROUTER_MODEL` later should re-verify against
+OpenRouter's live `/api/v1/models` list rather than trusting a remembered model ID — that list
+changes often and this class of failure (wrong model type, not just wrong availability) is easy
+to miss without an actual test message.
+
+### 2026-09-07 — Reversed course: Google Sign-In rebuilt on the Firebase SDK after all
+
+After the Supabase-native build below shipped, Suraj went through the actual setup —
+Supabase's Redirect URLs list plus a separate Google Cloud Console OAuth client with its
+own authorized-redirect-URI entry — and explicitly asked to switch to Firebase instead,
+having weighed the tradeoff discussed at the time (smoother one-time setup + no
+Google-Cloud-Console hop on Firebase's side, vs. keeping everything in one identity
+system). Rebuilt as: Firebase (`signInWithPopup`) handles the Google popup and returns a
+Google ID token client-side, which is then handed to
+`supabase.auth.signInWithIdToken({ provider: 'google', token })` — a direct token
+exchange, not a redirect flow, so no `/auth/callback` route or `proxy.ts` allowlist entry
+is needed at all (both deleted, along with the now-unused `signInWithGoogle` server
+action). `/onboarding` and its `dashboard/layout.tsx` gate needed zero changes — they key
+off Supabase session/profile state, not how the session was created. New requirement this
+introduced: the app's CSP needed `apis.google.com` (script-src), a new `frame-src`
+directive for Firebase's auth-relay iframe, and a few `*.googleapis.com` origins on
+connect-src — none of that existed before since the app had no reason to load
+cross-origin auth UI. See brain.md's 2026-09-07 status entry for the full file list.
+
+### 2026-09-07 — Google Sign-In built on Supabase's native Google OAuth provider, not the Firebase SDK (superseded same day, see entry above)
+
+Suraj had already created a Firebase project and pasted its web SDK config (`initializeApp`
++ `getAnalytics`) as the planned MFA replacement (see the entry below). Firebase Auth is a
+separate identity system from Supabase Auth, and this app's `profiles`/RLS/store-scoping/
+audit-logging all key off `auth.users` — routing Google sign-in through the Firebase SDK
+directly would create users with no `profiles` row and no store, needing a
+`signInWithIdToken` bridge to reconcile the two systems for zero real benefit. Instead: the
+Google OAuth Client ID/Secret that Firebase auto-generated goes straight into Supabase
+Dashboard → Authentication → Providers → Google, so sign-in is `supabase.auth.signInWithOAuth`
+end to end — no `firebase` npm dependency, one identity system, and every existing
+owner/staff account keeps working unchanged (Supabase auto-links a Google identity to an
+existing `auth.users` row by matching email). A brand-new Google email has no `profiles`
+row, so it's routed to a new mandatory `/onboarding` step that collects just the store name
++ phone Google can't supply, then creates the store/profile the same way `signup.ts` does.
+See brain.md's 2026-09-07 status entry for the full file list.
+
+### 2026-09-07 — Removed TOTP MFA (App-Based 2FA) entirely; Firebase Google Auth planned as its replacement
+
+A store owner (kishorrmokashi@gmail.com) enrolled 2FA, signed out, signed back in, and hit
+an infinite `ERR_TOO_MANY_REDIRECTS` loop on `/dashboard` — confirmed via Supabase's own
+audit trail that they never even reached the MFA code-entry screen. Root cause wasn't
+pinned down (live reproduction was blocked by an unrelated dev-environment issue), and
+since the plan is to replace password+TOTP with Firebase Google Auth anyway, the call was
+to remove the feature rather than keep debugging a system about to be replaced. All
+MFA code, UI, and i18n strings deleted; `proxy.ts`'s aal1→aal2 gate removed; the one
+real user's enrolled factor + recovery codes cleaned up directly (unblocks their login
+immediately). See brain.md's 2026-09-07 status entry for the full file list. Firebase
+Google Auth itself is not yet built — that's the next auth work on this project.
+
 ### 2026-09-04 — Landing page: scroll-snap sections use `snap-proximity` as the base, `sm:snap-mandatory` as the upgrade
 
 Enabling scroll-snap on mobile (it was `sm:`-only, so phones under 640px had no snap at all)

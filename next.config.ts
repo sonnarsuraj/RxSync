@@ -8,17 +8,31 @@ const supabaseWsOrigin = supabaseOrigin.replace(/^http/, "ws");
 
 const isDev = process.env.NODE_ENV !== "production";
 
+const firebaseAuthDomain = process.env.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN
+  ? `https://${process.env.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN}`
+  : "";
+
 const baseCspRules = [
   "default-src 'self'",
   // 'unsafe-eval' is only needed in dev (React's dev-mode debugging/HMR uses
   // eval()); production builds never need it, so keep prod strictly without it.
-  `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ""}`,
+  // https://apis.google.com: Firebase Auth's signInWithPopup loads Google's
+  // gapi loader script from here for the Google Sign-In popup flow.
+  `script-src 'self' 'unsafe-inline' https://apis.google.com${isDev ? " 'unsafe-eval'" : ""}`,
   "style-src 'self' 'unsafe-inline'",
   `img-src 'self' data: blob: ${supabaseOrigin}`,
   "font-src 'self'",
+  // Firebase Auth's popup flow opens a hidden same-origin-to-Firebase iframe
+  // (<project>.firebaseapp.com/__/auth/iframe) to relay the sign-in result
+  // back to this page — without this, the popup completes on Google's side
+  // but the promise from signInWithPopup() never resolves.
+  `frame-src 'self' ${firebaseAuthDomain} https://accounts.google.com`,
   // Open Food Facts / Open Beauty Facts: the barcode auto-fill lookup
   // (src/lib/barcode-lookup.ts) fetches these directly from the browser.
-  `connect-src 'self' ${supabaseOrigin} ${supabaseWsOrigin} https://world.openfoodfacts.org https://world.openbeautyfacts.org`,
+  // apis.google.com/www.googleapis.com/identitytoolkit.googleapis.com/
+  // securetoken.googleapis.com: Firebase Auth's REST calls for Google
+  // sign-in and session token refresh.
+  `connect-src 'self' ${supabaseOrigin} ${supabaseWsOrigin} https://world.openfoodfacts.org https://world.openbeautyfacts.org https://apis.google.com https://www.googleapis.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com`,
   "base-uri 'self'",
   "form-action 'self'",
   "object-src 'none'",

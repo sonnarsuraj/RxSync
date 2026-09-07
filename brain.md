@@ -23,6 +23,9 @@ onboards store owners as tenants; shared Postgres schema, `store_id` + RLS isola
 
 ## Stack
 - Next.js 16 (App Router, TS, `src/`) on Vercel · Supabase (Postgres/Auth/Storage) free tier
+- Firebase JS SDK (client-only, `firebase/app` + `firebase/auth`) — Google Sign-In UX only
+  (popup + credential), bridged into Supabase Auth via `signInWithIdToken` so `auth.users`
+  stays the single identity source; no other Firebase product in use
 - React 19 · Tailwind CSS v4 · shadcn/ui built on **Base UI, not Radix** (see gotchas)
 - react-hook-form + zod · recharts · date-fns · next-intl (en/hi/mr, cookie-based) · sonner
 - jspdf + html2canvas-pro (client-only, invoice-pdf.ts, dynamically `import()`-ed inside
@@ -33,6 +36,9 @@ onboards store owners as tenants; shared Postgres schema, `store_id` + RLS isola
   which only the -pro fork can parse
 - @zxing/browser + @zxing/library (camera barcode scanning, mobile-only, dynamically
   `import()`-ed inside barcode-scanner-dialog.tsx — see 2026-09-04 status note)
+- Vercel AI SDK (`ai` + `@ai-sdk/react` + `@openrouter/ai-sdk-provider`) — in-app chatbot
+  (`components/chat-widget.tsx` + `app/api/chat/route.ts`), model via OpenRouter
+  (`OPEN_ROUTER_MODEL` env var), see 2026-09-07 status note before touching model config
 - Cream/sage design system (tokens in `src/app/globals.css`) — never drift to shadcn defaults
 - Supabase project ref `epjayksrocvcafntrqdj`; migrations in `supabase/migrations/`
 - Customer-facing contact email is **`support.rxsync@gmail.com`** (dedicated account,
@@ -218,7 +224,156 @@ onboards store owners as tenants; shared Postgres schema, `store_id` + RLS isola
   `.error` — this bit two live-test scripts in this session and left orphaned test stores
   in production until caught by an unrelated report query.
 
-## Current status (as of 2026-09-04)
+## Current status (as of 2026-09-07)
+**In-app AI chatbot shipped, 2026-09-07** — floating widget (`src/components/chat-widget.tsx`,
+mounted in `dashboard/layout.tsx`, `print:hidden`) via the Vercel AI SDK (`ai` + `@ai-sdk/react`
++ `@openrouter/ai-sdk-provider`, all newly installed). `src/app/api/chat/route.ts`: `streamText`
++ `createUIMessageStreamResponse`/`toUIMessageStream`, auth-gated with `getCurrentProfile()`
+(401 if signed out — defense in depth, `proxy.ts`'s existing matcher already blocks
+unauthenticated requests to any non-public path including this route). Model comes from
+`OPEN_ROUTER_MODEL` env var (currently `google/gemma-4-31b-it:free`, see `.env` comment) with
+`providerOptions.openrouter.models` fallbacks (`minimax/minimax-m3:free`,
+`nvidia/nemotron-3-super-120b-a12b:free`) — **required, not optional**: live-tested and
+confirmed OpenRouter's free-tier models genuinely 429 under real (light!) traffic, shared
+upstream quota. Also confirmed **`openrouter/free` (the value this was originally configured
+with) is a real but dangerous alias** — it randomly routes across *every* free model
+OpenRouter hosts, including non-chat ones (e.g. `nvidia/nemotron-3.5-content-safety:free`, a
+moderation classifier), which produced literal garbage replies like "User Safety: safe" to a
+normal question. Don't reintroduce it. UI: cream/sage themed (bg-card/bg-secondary/bg-primary
+bubbles, font-heading title, rounded-3xl panel), i18n via new `Chat` namespace in
+`messages/{en,hi,mr}.json`, `useChat`'s `status`/`error`/`stop`/`regenerate` all wired
+(input only disables during submitted/streaming, not on error, so a failed send doesn't lock
+the whole widget). Live-verified end-to-end with Playwright against a disposable test
+store/owner (created + deleted via admin API) — screenshots confirmed theme fidelity and both
+the success and error-with-Retry states render correctly.
+
+**Google Sign-In shipped, 2026-09-07** — **on the Firebase SDK, per Suraj's explicit call**
+after seeing what Supabase-native Google OAuth required (Google Cloud Console + Supabase
+dashboard redirect-URL config across two consoles). First built Supabase-native (no
+`firebase` dependency), then rebuilt on Firebase once Suraj weighed the tradeoff and chose
+the smoother one-time setup over keeping everything in one identity system — see SPECS.md's
+2026-09-07 decision log for both entries (the switch and the reason). Firebase Auth is
+still a separate identity system from Supabase Auth (this app's `profiles`/RLS/store-
+scoping/audit-logging all key off `auth.users`), so the bridge is `signInWithIdToken`:
+Firebase handles the Google popup and identity, then its Google **ID token** (not the OAuth
+access token) is handed to `supabase.auth.signInWithIdToken({ provider: 'google', token })`,
+which creates/signs-in a normal Supabase session — everything downstream is unaware Firebase
+was involved at all.
+- **`src/lib/firebase/client.ts`** (new) — Firebase app + `getAuth()` + `GoogleAuthProvider`
+  singleton, guarded with `getApps().length` against Fast-Refresh re-init. Config (apiKey,
+  authDomain, projectId, appId — no analytics/storage/messaging fields, not needed) comes
+  from `NEXT_PUBLIC_FIREBASE_*` env vars, not hardcoded — real values live in `.env`, blank
+  in `.env.example`. Not secret by design (Firebase's own docs: the web config just
+  identifies the project, not a credential).
+- **`LoginForm`** (`src/app/login/login-form.tsx`) — "Continue with Google" is a plain
+  client `onClick` (no server action, no redirect route needed for this flow):
+  `signInWithPopup(firebaseAuth, googleAuthProvider)` → `GoogleAuthProvider
+  .credentialFromResult(result).idToken` → `supabase.auth.signInWithIdToken()` → hard
+  navigate (`window.location.href`, not `router.push`, so middleware/every server component
+  sees the fresh cookie immediately) to `next` or `/dashboard`. `auth/popup-closed-by-user`/
+  `auth/cancelled-popup-request` are treated as a silent no-op, not an error banner.
+- **No `/auth/callback` route exists** — `signInWithIdToken` is a direct token exchange, no
+  redirect round-trip through this app, so the OAuth-code-flow callback route + its
+  `proxy.ts` `ALWAYS_PUBLIC_PATHS` entry + the `signInWithGoogle` server action from the
+  first build were all deleted rather than left dead.
+- **`/onboarding` + `dashboard/layout.tsx` gate are unchanged and still load-bearing** — they
+  only care about Supabase session/profile state, not how the session was created, so the
+  whole "brand-new Google email → mandatory store-name+phone step" design from the first
+  build carried over as-is: `src/app/onboarding/` (`page.tsx`, `onboarding-form.tsx`),
+  `completeOnboarding` (`src/lib/actions/onboarding.ts`, mirrors `signup.ts`'s store+profile
+  creation minus `admin.auth.admin.createUser`), and `dashboard/layout.tsx`'s no-profile
+  branch (`auth.getUser()` → `/onboarding` if a session exists, `/login` if it doesn't).
+- **CSP** (`next.config.ts`): added `https://apis.google.com` to `script-src` (Firebase's
+  gapi loader for the popup flow); new `frame-src` directive (didn't exist before — was
+  implicitly `default-src 'self'`) with the Firebase `authDomain` + `accounts.google.com`
+  (the popup relays its result back via a hidden same-origin-to-Firebase iframe — without
+  this the popup completes on Google's side but `signInWithPopup()`'s promise never
+  resolves); `connect-src` gained `apis.google.com`/`www.googleapis.com`/
+  `identitytoolkit.googleapis.com`/`securetoken.googleapis.com` for Firebase's REST calls.
+  Live-verified via Playwright: clicking the button opens a real popup at
+  `https://rxsync-4e9bb.firebaseapp.com/__/auth/handler?...&providerId=google.com`, no CSP
+  violations in console — confirms the app-side wiring end to end short of an actual Google
+  account login (needs real interactive credentials, can't be scripted headlessly).
+- **Dashboard config done, feature is LIVE — confirmed via a real Google login, 2026-09-07
+  ~12:42 UTC**: Suraj enabled **Supabase Dashboard → Authentication → Sign In/Providers →
+  Google** with the **"Client IDs"** field (the id_token-flow's audience allowlist, *not*
+  the Client ID/Secret pair) set to the Web Client ID Firebase auto-provisioned
+  (`747616378550-3h6ubsv78jjule4gq96dr9v7kvh0ci3k.apps.googleusercontent.com`, noted in
+  `.env` as `WEB_CLIENT_ID` — informational only, nothing in the app code reads that var,
+  the actual config lives in Supabase's dashboard). Verified two ways: (1) a raw probe
+  against `POST .../auth/v1/token?grant_type=id_token` went from `provider_disabled` to
+  `Bad ID token` (wrong error for the right reason — confirms the provider is on and
+  validating) once the Client ID was saved; (2) Suraj signed in for real with
+  `sonnarsuraj7@gmail.com`, an account created 2026-07-13 — confirmed via
+  `admin.auth.admin.listUsers()` that this pre-existing account's `last_sign_in_at` jumped
+  to today with **no new `auth.users` or `profiles` row created**, proving Supabase's
+  email-based auto-linking works for the id_token flow, not just the OAuth-redirect flow
+  (the earlier build's docs-only assumption is now empirically confirmed for existing
+  users). The Redirect URLs (`.../auth/v1/callback`, `localhost:3000/auth/callback`, prod
+  `/auth/callback`) added to Supabase's URL Configuration during the first (Supabase-native)
+  build are **not used by this flow** but are harmless left in place.
+- **Google button added to `/signup` too, 2026-09-07** — it originally only lived on
+  `/login`, which meant a brand-new owner landing on `/signup` (the page literally titled
+  "Start Your 14-Day Free Trial," the natural landing spot from every marketing CTA) had no
+  way to discover the instant-Google-onboarding path at all. Extracted the button + popup/
+  idToken/error-state logic out of `login-form.tsx` into a shared
+  **`src/components/google-signin-button.tsx`** (`GoogleSignInSection`), now used identically
+  by both `login-form.tsx` and `signup-form.tsx` — same component, same behavior either way,
+  since the destination (existing user's dashboard vs. `/onboarding`) is decided entirely
+  server-side by profile existence, not by which page the click came from. `/` (the landing
+  page) needed no change — it only links out to `/login`/`/signup`, doesn't embed either
+  form, so it inherited the fix automatically.
+- **Password ↔ Google are independent, additive sign-in methods, not either/or** — confirmed
+  by reading `src/lib/actions/settings.ts`'s `updatePassword` (calls
+  `supabase.auth.updateUser({ password })` on the current session, no current-password
+  check) and `settings-tabs.tsx` (renders `PasswordForm` unconditionally under Security for
+  every account). So a Google-only user can already set a password from Dashboard →
+  Settings → Security with zero code changes, after which either method signs them into the
+  same account — this was already true before today's work, just not obvious from the UI
+  copy. Reworded `Settings.passwordDescription` (all 3 locales) from "Change the password
+  used to sign in" to make clear it also covers *setting* one for the first time as a
+  Google-user backup, since the old wording read as if a password must already exist.
+- i18n: `Auth.continueWithGoogle`/`orDivider`/`errorOAuthFailed` + a new `Onboarding`
+  namespace + reworded `Settings.passwordDescription`, all three locales (en/hi/mr).
+- **`/onboarding` now asks for the owner's name explicitly, not guessed from Google —
+  Suraj's call, 2026-09-07**: the original build filled `profiles.full_name` from
+  `user.user_metadata.full_name || .name || user.email` — unverified which key Supabase's
+  id_token flow actually populates, *and* wrong on its own terms even if it worked: an owner
+  who signs up with a store/business Gmail that isn't their personal name would silently get
+  a useless value. `onboardingSchema` (`src/lib/actions/onboarding.ts`) now requires
+  `ownerFullName` the same way `signup.ts` does; `onboarding-form.tsx` collects it (reuses
+  `Auth.ownerFullNameLabel`, same field as signup). Google's display name (`full_name`/
+  `name` from `user_metadata`, **never falling back to email** for this — unlike the page's
+  greeting, showing an email address in an editable *name* field would be actively wrong,
+  not just imprecise) is passed down from `onboarding/page.tsx` as `suggestedName`, only a
+  prefill the user can edit or clear, never silently trusted server-side.
+
+**TOTP MFA (App-Based 2FA) fully removed, 2026-09-07** — triggered by a real incident: a
+store owner (kishorrmokashi@gmail.com) enabled 2FA, signed out, signed back in, and hit an
+infinite `ERR_TOO_MANY_REDIRECTS` loop on `/dashboard` before ever reaching the
+`/login/mfa` challenge screen (confirmed via `auth.audit_log_entries`/`public.audit_logs`:
+password login succeeded, then nothing — no MFA verify attempt of any kind was ever
+recorded). Root cause was **not** conclusively isolated (live repro in this dev environment
+was blocked by an unrelated stale-port-3000/slow-filesystem issue, see Dev Environment
+Notes memory) before the decision was made to drop the feature outright rather than keep
+debugging a system about to be replaced. Removed: `src/lib/actions/mfa.ts`,
+`src/components/mfa-settings-dialog.tsx`, `src/app/login/mfa/` (`page.tsx` +
+`mfa-challenge-form.tsx`), the aal1→aal2 gate block in `proxy.ts` (middleware no longer
+imports/calls `supabase.auth.mfa.*` at all — back to a plain authenticated/not-authenticated
+check), the `MFASettingsSection` wiring in `dashboard/settings/page.tsx` +
+`settings-tabs.tsx` (`mfaStatus` prop gone), and all `mfa*`/`recoveryCode*` keys from
+`messages/{en,hi,mr}.json`. DB: migration `20260907120000_drop_two_factor_auth.sql` drops
+`public.mfa_recovery_codes` — **confirmed applied live** (re-checked same day: the table no
+longer exists). Directly cleaned up (not a migration, just data): deleted kishorrmokashi's
+`auth.mfa_factors` row and 10 unused recovery codes via `admin.auth.admin.mfa.deleteFactor`
+— this unblocked their account immediately, even before the code changes deployed, since the
+redirect gate was already conditioned on a verified factor existing. Also re-verified same
+day (post-removal, as part of a mistake-check pass): `auth.mfa_factors` has **zero rows
+platform-wide** — kishorrmokashi was the only user who had ever enrolled, so there's no
+other account left with an orphaned/unmanageable factor. `isSafeRedirectPath()` in
+`lib/utils.ts` stays — still used by the plain
+`/login?next=` flow.
+
 **Authentication Pages Glassmorphic Redesign Shipped, 2026-09-04**:
 1. **Redesigned Login Page (`src/app/login/page.tsx` & `src/app/login/login-form.tsx`)**: Replaced plain container with a glassmorphic card (`backdrop-blur-md bg-card border border-border/80 shadow-xl`), ambient green background glows, top navigation header with integrated language switcher and home link, pill badges ("Pharmacy Store Owner Portal"), input prefix icons (`Mail` & `Lock`), submit button hover states, and micro-trust highlights (`0.2s POS`, `FEFO Expiry`, `GSTR Ready`).
 2. **Redesigned Signup Page (`src/app/signup/page.tsx`)**: Aligned signup with the identical glassmorphic layout, header navigation, ambient background glows, and 256-bit SSL encrypted security footer for a unified auth experience across devices.
@@ -3289,8 +3444,14 @@ Root
     │
     ├── app/
     │   ├── page.tsx, layout.tsx, globals.css, favicon.ico
-    │   ├── login/            page.tsx, login-form.tsx
+    │   ├── api/chat/          route.ts (POST, streamText+OpenRouter, auth-gated — the
+    │   │                      only Route Handler in the app; everything else is Server Actions)
+    │   ├── login/            page.tsx, login-form.tsx (incl. "Continue with Google" button —
+    │   │                      Firebase signInWithPopup bridged to supabase.auth.signInWithIdToken,
+    │   │                      no server route involved, see 2026-09-07 status note)
     │   ├── signup/            page.tsx, signup-form.tsx (public self-serve signup)
+    │   ├── onboarding/        page.tsx, onboarding-form.tsx (mandatory store-name+phone step
+    │   │                      for a brand-new Google sign-in; gated in dashboard/layout.tsx)
     │   ├── trial-ended/       page.tsx · account-suspended/  page.tsx
     │   ├── terms/, privacy/, refund-policy/, faq/   page.tsx each (draft legal content
     │   │     + FAQ; cross-linked via components/legal-page-nav.tsx)
@@ -3330,7 +3491,11 @@ Root
     │                            preferences-form.tsx, store-form.tsx
     │
     ├── components/
-    │   ├── app-header.tsx, dashboard-nav.tsx, feedback-dialog.tsx, header-title.tsx,
+    │   ├── app-header.tsx, chat-widget.tsx (floating AI assistant, dashboard-only),
+    │   │   google-signin-button.tsx (GoogleSignInSection — shared "Continue with Google"
+    │   │   button+divider, used by both login-form.tsx and signup-form.tsx; see
+    │   │   2026-09-07 status note),
+    │   │   dashboard-nav.tsx, feedback-dialog.tsx, header-title.tsx,
     │   │   language-switcher.tsx, legal-page-nav.tsx, metric-card.tsx, page-intro.tsx,
     │   │   sales-trend-chart.tsx, searchable-medicine-select.tsx (generic search+scroll
     │   │   combobox for large client-loaded lists, used by purchases' medicine picker),
@@ -3350,11 +3515,14 @@ Root
     ├── lib/
     │   ├── actions/            Server Actions — admin(-stores), announcements, auth, billing,
     │   │                      customers, expenses (createExpense, updateExpense, deleteExpense),
-    │   │                      locale, medicines (incl. bulkImportMedicines),
+    │   │                      locale, medicines (incl. bulkImportMedicines), onboarding
+    │   │                      (completeOnboarding — Google-signup store/profile creation),
     │   │                      purchase-returns, purchases, reports, sale-returns, settings,
     │   │                      signup (public self-serve, distinct from admin-stores'
     │   │                      admin-only createStore), stock-adjustments, stores, suppliers, ui
     │   ├── auth/                get-profile.ts
+    │   ├── firebase/             client.ts (Google Sign-In only — app+auth+GoogleAuthProvider
+    │   │                        singleton, browser-only, NEXT_PUBLIC_FIREBASE_* env config)
     │   ├── import/               medicine-import-fields.ts (column-matching heuristic, row
     │   │                        shaping — pure/sync, safe for client+server), spreadsheet-parser.ts
     │   │                        (exceljs/papaparse file→rows, browser-only)

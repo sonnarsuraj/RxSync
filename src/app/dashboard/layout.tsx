@@ -9,6 +9,9 @@ import { DashboardNav } from "@/components/dashboard-nav";
 import { TrialBottomBanner } from "@/components/trial-bottom-banner";
 import { ImpersonationBanner } from "./impersonation-banner";
 import { AnnouncementBanner } from "./announcement-banner";
+import { ChatWidget } from "@/components/chat-widget";
+import { getChatHistory } from "@/lib/chat-history";
+import type { ChatUIMessage } from "@/app/api/chat/route";
 
 export default async function DashboardLayout({
   children,
@@ -18,7 +21,17 @@ export default async function DashboardLayout({
   const profile = await getCurrentProfile();
 
   if (!profile) {
-    redirect("/login");
+    // No profile row can mean either "never signed in" or "signed in via
+    // Google but hasn't finished onboarding yet" (a fresh OAuth identity
+    // has no profiles row until /onboarding creates one) — those need
+    // different destinations, or a Google user who bookmarks/refreshes
+    // /dashboard mid-onboarding would bounce to /login, which immediately
+    // redirects an authenticated visitor back to /, landing them nowhere.
+    const supabase = await createClient();
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+    redirect(user ? "/onboarding" : "/login");
   }
 
   const isAdmin = profile.role === "platform_admin";
@@ -34,9 +47,9 @@ export default async function DashboardLayout({
   }
 
   const supabase = await createClient();
-  // These two queries don't depend on each other — fire both at once instead
-  // of paying two sequential round-trips on every single dashboard navigation.
-  const [{ data: store }, { data: announcementsData }] = await Promise.all([
+  // These queries don't depend on each other — fire them all at once instead
+  // of paying sequential round-trips on every single dashboard navigation.
+  const [{ data: store }, { data: announcementsData }, chatHistory] = await Promise.all([
     supabase
       .from("stores")
       .select("name, is_active, subscription_status, plan, trial_ends_at, created_at")
@@ -47,6 +60,7 @@ export default async function DashboardLayout({
       .select("id, title, message, type")
       .eq("is_active", true)
       .order("created_at", { ascending: false }),
+    getChatHistory(profile.id),
   ]);
 
   if (!store && !isImpersonating) {
@@ -90,6 +104,11 @@ export default async function DashboardLayout({
             {children}
           </div>
         </main>
+        <div className="print:hidden">
+          {/* chatHistory was produced and persisted by this same route (route.ts's onEnd),
+              so this is a safe assertion, not a bypass of real type-checking. */}
+          <ChatWidget initialMessages={chatHistory as ChatUIMessage[]} />
+        </div>
         {subscription && store && (
           <TrialBottomBanner
             subscription={subscription}

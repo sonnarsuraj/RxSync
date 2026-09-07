@@ -9,8 +9,6 @@ import { PasswordForm } from "./password-form";
 import { StoreForm } from "./store-form";
 import { PreferencesForm } from "./preferences-form";
 import { TeamManagement } from "./team-management";
-import { MFASettingsSection } from "@/components/mfa-settings-dialog";
-import { type MFAStatus } from "@/lib/actions/mfa";
 
 type StoreData = {
   id: number;
@@ -29,14 +27,12 @@ export function SettingsTabs({
   profile,
   userEmail,
   store,
-  mfaStatus,
   teamMembers,
   subscriptionNode,
 }: {
   profile: { full_name: string; phone: string | null; role: string };
   userEmail: string;
   store: StoreData;
-  mfaStatus: MFAStatus;
   teamMembers: any[];
   subscriptionNode: React.ReactNode;
 }) {
@@ -131,7 +127,6 @@ export function SettingsTabs({
 
         <TabsContent value="security" className="mt-0 focus-visible:outline-none flex flex-col gap-6">
           <PasswordForm />
-          <MFASettingsSection initialStatus={mfaStatus} />
         </TabsContent>
 
         {subscriptionNode && (

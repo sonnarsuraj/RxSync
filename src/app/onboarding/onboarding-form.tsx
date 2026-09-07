@@ -1,0 +1,132 @@
+"use client";
+
+import { useActionState, useState } from "react";
+import { useTranslations } from "next-intl";
+import { Store, User, Phone, Check, AlertCircle } from "lucide-react";
+import { completeOnboarding, type OnboardingState } from "@/lib/actions/onboarding";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { cn } from "@/lib/utils";
+
+const initialState: OnboardingState = {};
+
+const PHONE_RE = /^[6-9]\d{9}$/;
+
+export function OnboardingForm({ suggestedName }: { suggestedName?: string }) {
+  const t = useTranslations("Onboarding");
+  const tAuth = useTranslations("Auth");
+  const tCommon = useTranslations("Common");
+  const [state, formAction, pending] = useActionState(completeOnboarding, initialState);
+
+  const [storeName, setStoreName] = useState(state.fields?.storeName ?? "");
+  // Google's name is only a starting point the user can edit or clear — the
+  // field is still required, so a business/store email with no usable
+  // Google display name just leaves this blank instead of silently guessing.
+  const [ownerFullName, setOwnerFullName] = useState(state.fields?.ownerFullName ?? suggestedName ?? "");
+  const [phone, setPhone] = useState(state.fields?.phone ?? "");
+  const [touched, setTouched] = useState<Record<string, boolean>>({});
+
+  const markTouched = (field: string) => setTouched((prev) => ({ ...prev, [field]: true }));
+  const storeNameValid = storeName.trim().length > 0;
+  const ownerFullNameValid = ownerFullName.trim().length > 0;
+  const phoneValid = phone === "" || PHONE_RE.test(phone);
+
+  return (
+    <form action={formAction} className="flex flex-col gap-4">
+      <div className="flex flex-col gap-2">
+        <Label htmlFor="storeName">
+          {tAuth("storeNameLabel")} <span className="text-destructive">*</span>
+        </Label>
+        <div className="relative">
+          <Store className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+          <Input
+            id="storeName"
+            name="storeName"
+            value={storeName}
+            onChange={(e) => setStoreName(e.target.value)}
+            onBlur={() => markTouched("storeName")}
+            placeholder={tAuth("storeNamePlaceholder")}
+            autoFocus
+            required
+            aria-invalid={touched.storeName && !storeNameValid}
+            className="h-11 pl-9 pr-9"
+          />
+          {storeNameValid ? (
+            <Check className="absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-success" />
+          ) : touched.storeName ? (
+            <AlertCircle className="absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-destructive" />
+          ) : null}
+        </div>
+        {touched.storeName && !storeNameValid ? (
+          <p className="text-xs text-destructive">{tAuth("errorRequiredField")}</p>
+        ) : null}
+      </div>
+
+      <div className="flex flex-col gap-2">
+        <Label htmlFor="ownerFullName">
+          {tAuth("ownerFullNameLabel")} <span className="text-destructive">*</span>
+        </Label>
+        <div className="relative">
+          <User className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+          <Input
+            id="ownerFullName"
+            name="ownerFullName"
+            value={ownerFullName}
+            onChange={(e) => setOwnerFullName(e.target.value)}
+            onBlur={() => markTouched("ownerFullName")}
+            required
+            aria-invalid={touched.ownerFullName && !ownerFullNameValid}
+            className="h-11 pl-9 pr-9"
+          />
+          {ownerFullNameValid ? (
+            <Check className="absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-success" />
+          ) : touched.ownerFullName ? (
+            <AlertCircle className="absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-destructive" />
+          ) : null}
+        </div>
+        {touched.ownerFullName && !ownerFullNameValid ? (
+          <p className="text-xs text-destructive">{tAuth("errorRequiredField")}</p>
+        ) : null}
+      </div>
+
+      <div className="flex flex-col gap-2">
+        <Label htmlFor="phone">{tAuth("phoneLabelOptional")}</Label>
+        <div className="relative">
+          <Phone className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+          <Input
+            id="phone"
+            name="phone"
+            type="tel"
+            autoComplete="tel"
+            inputMode="numeric"
+            maxLength={10}
+            value={phone}
+            onChange={(e) => setPhone(e.target.value.replace(/\D/g, "").slice(0, 10))}
+            onBlur={() => markTouched("phone")}
+            aria-invalid={touched.phone && phone.length > 0 && !phoneValid}
+            className="h-11 pl-9 pr-9"
+          />
+          {phone.length > 0 && phoneValid ? (
+            <Check className="absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-success" />
+          ) : touched.phone && phone.length > 0 && !phoneValid ? (
+            <AlertCircle className="absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-destructive" />
+          ) : null}
+        </div>
+        <p className={cn("text-xs", touched.phone && phone.length > 0 && !phoneValid ? "text-destructive" : "text-muted-foreground")}>
+          {tAuth("phoneHint")}
+        </p>
+      </div>
+
+      {state.error ? (
+        <p className="text-sm text-destructive" role="alert">
+          {t("errorOnboardingFailed")}
+        </p>
+      ) : null}
+
+      <Button type="submit" className="mt-1 h-11 w-full" disabled={pending}>
+        {pending ? tCommon("loading") : t("submitButton")}
+      </Button>
+    </form>
+  );
+}
