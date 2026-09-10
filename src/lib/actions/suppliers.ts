@@ -141,18 +141,16 @@ export async function recordSupplierPayment(
   });
   if (!parsed.success) return { error: firstZodErrorCode(parsed.error), fields };
 
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) return { error: "notAuthenticated", fields };
+  const profile = await getCurrentProfile();
+  if (!profile) return { error: "notAuthenticated", fields };
 
+  const supabase = await createClient();
   const { data: supplier } = await supabase
     .from("suppliers")
     .select("store_id")
     .eq("id", supplierId)
     .single();
-  if (!supplier) return { error: "saveFailed", fields };
+  if (!supplier || supplier.store_id !== profile.store_id) return { error: "saveFailed", fields };
 
   const { error } = await supabase.from("supplier_payable_transactions").insert({
     store_id: supplier.store_id,
@@ -160,7 +158,7 @@ export async function recordSupplierPayment(
     type: "payment",
     amount: -parsed.data.amount,
     note: parsed.data.note || null,
-    created_by: user.id,
+    created_by: profile.id,
   });
 
   if (error) return { error: "saveFailed", fields };

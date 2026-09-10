@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useActionState, useEffect, useState } from "react";
 import { Plus, Pencil } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -68,6 +68,25 @@ export function ExpenseFormDialog({
   useAutoClose(state, () => {
     setOpen(false);
   });
+
+  // category/paymentMode are lifted state in this always-mounted component
+  // (the rest of the form uses defaultValue and Base UI unmounts
+  // DialogContent's children on close, so those reset naturally) — without
+  // this, reopening "Add Expense" after a successful save still showed the
+  // previous entry's category/payment mode, silently mis-categorizing
+  // whatever got saved next. Reset on *open*, not on close, so it's
+  // covered no matter how the previous session ended (save, cancel, Escape).
+  useEffect(() => {
+    if (!open) return;
+    // Deferred past a microtask boundary, not called synchronously in the
+    // effect body — same react-hooks/set-state-in-effect fix already
+    // established elsewhere in this codebase for this exact pattern.
+    queueMicrotask(() => {
+      setCategory(expense?.category || "tea_refreshment");
+      setPaymentMode(expense?.payment_mode || "cash");
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, expense?.id]);
 
   const defaultDate = expense?.expense_date
     ? new Date(expense.expense_date).toISOString().slice(0, 16)

@@ -48,3 +48,21 @@ export const getCurrentProfile = cache(async (skipImpersonation = false): Promis
 export function canEditInventory(role: Profile["role"]) {
   return role === "owner" || role === "pharmacist";
 }
+
+// Server Actions that mutate inventory/stock/purchases/returns must call
+// this themselves — canEditInventory() alone only gates which buttons a
+// page *renders*; it was never independently checked inside the actions,
+// so a staff/accountant session could call them directly (devtools, a
+// modified client bundle) despite the UI hiding the controls.
+export async function requireInventoryEditor(): Promise<Profile | null> {
+  const profile = await getCurrentProfile();
+  if (!profile || !canEditInventory(profile.role)) return null;
+  return profile;
+}
+
+// Expenses are financial record-keeping, not inventory — scoped to
+// owner/accountant/platform_admin (the roles with financial
+// responsibility in this app's model), distinct from canEditInventory.
+export function canManageExpenses(role: Profile["role"]) {
+  return role === "owner" || role === "accountant" || role === "platform_admin";
+}

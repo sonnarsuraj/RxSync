@@ -60,7 +60,7 @@ export default async function DashboardLayout({
       .select("id, title, message, type")
       .eq("is_active", true)
       .order("created_at", { ascending: false }),
-    getChatHistory(profile.id),
+    getChatHistory(profile.id, profile.store_id),
   ]);
 
   if (!store && !isImpersonating) {

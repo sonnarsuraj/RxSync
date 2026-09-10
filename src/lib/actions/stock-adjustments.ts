@@ -4,6 +4,7 @@ import { z } from "zod";
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { firstZodErrorCode } from "@/lib/validators";
+import { requireInventoryEditor } from "@/lib/auth/get-profile";
 
 const REASONS = [
   "opening_stock",
@@ -43,15 +44,10 @@ export async function adjustStock(input: AdjustStockInput): Promise<AdjustStockR
   if (!parsed.success) return { error: firstZodErrorCode(parsed.error) };
   const d = parsed.data;
 
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) return { error: "notAuthenticated" };
-
-  const { data: profile } = await supabase.from("profiles").select("store_id").eq("id", user.id).single();
+  const profile = await requireInventoryEditor();
   if (!profile?.store_id) return { error: "notAuthorized" };
 
+  const supabase = await createClient();
   const { data: adjustmentId, error } = await supabase.rpc("adjust_stock", {
     p_store_id: profile.store_id,
     p_medicine_id: d.medicineId,

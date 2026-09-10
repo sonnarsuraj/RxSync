@@ -77,6 +77,12 @@ export function firstZodErrorCode(error: z.ZodError): string {
   return issue?.message ?? "invalidInput";
 }
 
+// Indian mobile numbers: 10 digits, first digit 6-9. Single source of truth —
+// also used directly by signup-form.tsx/onboarding-form.tsx for live
+// as-you-type validation feedback, instead of each re-declaring its own
+// copy of this pattern.
+export const PHONE_REGEX = /^[6-9]\d{9}$/;
+
 /**
  * Indian mobile numbers: 10 digits, first digit 6-9. Strips spaces/dashes
  * before checking so "98765 43210" and "9876-543-210" both work — people
@@ -86,7 +92,7 @@ export const phoneSchema = z
   .string()
   .trim()
   .transform((v) => v.replace(/[\s-]/g, ""))
-  .refine((v) => v === "" || /^[6-9]\d{9}$/.test(v), {
+  .refine((v) => v === "" || PHONE_REGEX.test(v), {
     message: "invalidPhone",
   })
   .optional();

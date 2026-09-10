@@ -3,8 +3,8 @@
 import { randomBytes } from "node:crypto";
 import { z } from "zod";
 import { revalidatePath } from "next/cache";
-import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { getCurrentProfile } from "@/lib/auth/get-profile";
 import { phoneSchema, gstinSchema, firstZodErrorCode } from "@/lib/validators";
 
 const createStoreSchema = z.object({
@@ -37,22 +37,11 @@ export async function createStore(
   _prevState: CreateStoreState,
   formData: FormData,
 ): Promise<CreateStoreState> {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
-  if (!user) {
+  const callerProfile = await getCurrentProfile();
+  if (!callerProfile) {
     return { error: "notAuthenticated", fields: Object.fromEntries(formData) };
   }
-
-  const { data: callerProfile } = await supabase
-    .from("profiles")
-    .select("role")
-    .eq("id", user.id)
-    .single();
-
-  if (callerProfile?.role !== "platform_admin") {
+  if (callerProfile.role !== "platform_admin") {
     return { error: "notAuthorized", fields: Object.fromEntries(formData) };
   }
 
@@ -94,7 +83,7 @@ export async function createStore(
       gstin: gstin || null,
       phone: phone || null,
       address: address || null,
-      created_by: user.id,
+      created_by: callerProfile.id,
     })
     .select("id")
     .single();

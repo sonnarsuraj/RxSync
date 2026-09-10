@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition, type ComponentProps } from "react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { Keyboard, Plus, ScanLine, Sparkles } from "lucide-react";
@@ -37,6 +37,51 @@ import { createClient } from "@/lib/supabase/client";
 import { cn, formatCurrency, formatStockWithPacks, round2 } from "@/lib/utils";
 
 const NEW_CUSTOMER_VALUE = "__new__";
+
+// Binding a number input's `value` straight to the clamped cart figure (the
+// previous pattern here) fights the cashier mid-edit: clearing the field to
+// retype "5" as "15" briefly computes Number("") === 0, so the DOM value
+// snaps to "0" before the next digit lands, and digits can land in the
+// wrong order. This keeps its own draft string as the source of truth for
+// what's displayed while typing, and only re-syncs from the authoritative
+// (possibly clamped, possibly externally-changed via a +1/-1 button) value
+// once it actually differs — so external changes still show up immediately,
+// but the user's own keystrokes are never overwritten out from under them.
+function CartNumberInput({
+  value,
+  onCommit,
+  ...inputProps
+}: {
+  value: number;
+  onCommit: (next: number) => void;
+} & Omit<ComponentProps<typeof Input>, "value" | "onChange" | "onBlur">) {
+  const [draft, setDraft] = useState(String(value));
+
+  useEffect(() => {
+    // Deferred past a microtask boundary, not called synchronously in the
+    // effect body — same react-hooks/set-state-in-effect fix already
+    // established elsewhere in this codebase for this exact pattern.
+    queueMicrotask(() => setDraft((prev) => (Number(prev) === value ? prev : String(value))));
+  }, [value]);
+
+  return (
+    <Input
+      {...inputProps}
+      type="number"
+      value={draft}
+      onChange={(event) => {
+        const raw = event.target.value;
+        setDraft(raw);
+        if (raw === "") return; // let them clear it without forcing a 0 mid-edit
+        const parsed = Number(raw);
+        if (!Number.isNaN(parsed)) onCommit(parsed);
+      }}
+      onBlur={() => {
+        if (draft === "" || Number.isNaN(Number(draft))) setDraft(String(value));
+      }}
+    />
+  );
+}
 
 type Customer = { id: number; name: string; phone: string | null };
 
@@ -721,17 +766,14 @@ export function BillingClient({
                       </TableCell>
                       <TableCell>
                         <div className="flex flex-col gap-1">
-                          <Input
-                            type="number"
+                          <CartNumberInput
                             min="1"
                             max={item.availableQty}
                             step="1"
                             inputMode="numeric"
                             value={item.quantity}
                             aria-label={`Quantity for ${item.medicineName}`}
-                            onChange={(event) =>
-                              updateItem(item.batchId, "quantity", Number(event.target.value))
-                            }
+                            onCommit={(next) => updateItem(item.batchId, "quantity", next)}
                             className="w-20"
                           />
                           {item.secondaryPackSize && item.secondaryUnitLabel ? (
@@ -765,32 +807,26 @@ export function BillingClient({
                         </div>
                       </TableCell>
                       <TableCell>
-                        <Input
-                          type="number"
+                        <CartNumberInput
                           min="0"
                           max={item.availableQty - item.quantity}
                           step="1"
                           inputMode="numeric"
                           value={item.freeQuantity}
                           aria-label={`Free quantity — ${item.medicineName}`}
-                          onChange={(event) =>
-                            updateItem(item.batchId, "freeQuantity", Number(event.target.value))
-                          }
+                          onCommit={(next) => updateItem(item.batchId, "freeQuantity", next)}
                           className="w-16"
                         />
                       </TableCell>
                       <TableCell>
-                        <Input
-                          type="number"
+                        <CartNumberInput
                           min="0"
                           max="100"
                           step="1"
                           inputMode="numeric"
                           value={item.discountPercent}
                           aria-label={`Discount percent — ${item.medicineName}`}
-                          onChange={(event) =>
-                            updateItem(item.batchId, "discountPercent", Number(event.target.value))
-                          }
+                          onCommit={(next) => updateItem(item.batchId, "discountPercent", next)}
                           className="w-16"
                         />
                       </TableCell>
@@ -978,7 +1014,14 @@ export function BillingClient({
               inputMode="decimal"
               min="0"
               step="0.01"
-              value={effectiveAmountPaid}
+              // Before the cashier touches this field, it must keep showing
+              // effectiveAmountPaid (the live-syncing total as the cart
+              // changes) — amountPaid's raw string state only starts
+              // tracking what's actually typed once touched. Binding
+              // value to effectiveAmountPaid unconditionally (the bug this
+              // replaces) re-parses and reformats on every keystroke,
+              // silently eating a trailing "." or "0" the moment it's typed.
+              value={amountPaidTouched ? amountPaid : effectiveAmountPaid}
               onChange={(event) => {
                 setAmountPaidTouched(true);
                 setAmountPaid(event.target.value);

@@ -1436,7 +1436,19 @@ export function ReportsClient({
               <CardTitle className="text-base">Sale Breakdown</CardTitle>
               <div className="flex items-center gap-2">
                 <Select value={breakdownView} onValueChange={(v) => v && setBreakdownView(v as typeof breakdownView)}>
-                  <SelectTrigger className="w-[180px]"><SelectValue /></SelectTrigger>
+                  <SelectTrigger className="w-[180px]">
+                    <SelectValue>
+                      {(v: string | null) => {
+                        const labels: Record<string, string> = {
+                          product: "Product-wise (Sales)",
+                          company: "Company-wise (Sales)",
+                          area: "Area-wise (Route)",
+                          stockist: "Stockist-wise (Purchases)",
+                        };
+                        return v ? labels[v] : "Product-wise (Sales)";
+                      }}
+                    </SelectValue>
+                  </SelectTrigger>
                   <SelectContent>
                     <SelectItem value="product">Product-wise (Sales)</SelectItem>
                     <SelectItem value="company">Company-wise (Sales)</SelectItem>

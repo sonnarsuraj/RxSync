@@ -3,8 +3,8 @@
 import "server-only";
 import { z } from "zod";
 import { revalidatePath } from "next/cache";
-import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { getCurrentProfile } from "@/lib/auth/get-profile";
 import { phoneSchema, gstinSchema, strongPasswordSchema, firstZodErrorCode } from "@/lib/validators";
 import { logAuditEvent } from "@/lib/audit";
 
@@ -31,22 +31,11 @@ export async function updateStore(
 ): Promise<UpdateStoreState> {
   const rawFields = Object.fromEntries(formData.entries());
   const fields = Object.fromEntries(Object.entries(rawFields).filter(([k]) => !k.startsWith("$")));
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
-  if (!user) {
+  const callerProfile = await getCurrentProfile();
+  if (!callerProfile) {
     return { error: "notAuthenticated", fields };
   }
-
-  const { data: callerProfile } = await supabase
-    .from("profiles")
-    .select("role")
-    .eq("id", user.id)
-    .single();
-
-  if (callerProfile?.role !== "platform_admin") {
+  if (callerProfile.role !== "platform_admin") {
     return { error: "notAuthorized", fields };
   }
 
@@ -84,7 +73,7 @@ export async function updateStore(
   }
 
   await logAuditEvent({
-    actorId: user.id,
+    actorId: callerProfile.id,
     storeId: parsed.data.storeId,
     action: "admin.store_updated",
     targetId: String(parsed.data.storeId),
@@ -124,22 +113,11 @@ export async function updateStoreOwnerPassword(
 ): Promise<ResetPasswordState> {
   const rawFields = Object.fromEntries(formData.entries());
   const fields = Object.fromEntries(Object.entries(rawFields).filter(([k]) => !k.startsWith("$")));
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
-  if (!user) {
+  const callerProfile = await getCurrentProfile();
+  if (!callerProfile) {
     return { error: "notAuthenticated", fields };
   }
-
-  const { data: callerProfile } = await supabase
-    .from("profiles")
-    .select("role")
-    .eq("id", user.id)
-    .single();
-
-  if (callerProfile?.role !== "platform_admin") {
+  if (callerProfile.role !== "platform_admin") {
     return { error: "notAuthorized", fields };
   }
 
@@ -177,7 +155,7 @@ export async function updateStoreOwnerPassword(
   }
 
   await logAuditEvent({
-    actorId: user.id,
+    actorId: callerProfile.id,
     storeId: parsed.data.storeId,
     action: "admin.owner_password_reset",
     targetId: ownerProfile.id,
@@ -194,20 +172,9 @@ export async function updateStoreOwnerPassword(
 export async function quickUpdateStorePlan(storeId: number, plan: "pro" | "free") {
   if (plan !== "pro" && plan !== "free") return { error: "updateFailed" };
 
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
-  if (!user) return { error: "notAuthenticated" };
-
-  const { data: callerProfile } = await supabase
-    .from("profiles")
-    .select("role")
-    .eq("id", user.id)
-    .single();
-
-  if (callerProfile?.role !== "platform_admin") {
+  const callerProfile = await getCurrentProfile();
+  if (!callerProfile) return { error: "notAuthenticated" };
+  if (callerProfile.role !== "platform_admin") {
     return { error: "notAuthorized" };
   }
 
@@ -224,7 +191,7 @@ export async function quickUpdateStorePlan(storeId: number, plan: "pro" | "free"
   if (error) return { error: "updateFailed" };
 
   await logAuditEvent({
-    actorId: user.id,
+    actorId: callerProfile.id,
     storeId,
     action: "admin.quick_plan_update",
     targetId: String(storeId),
@@ -236,20 +203,9 @@ export async function quickUpdateStorePlan(storeId: number, plan: "pro" | "free"
 }
 
 export async function quickToggleStoreActive(storeId: number, isActive: boolean) {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
-  if (!user) return { error: "notAuthenticated" };
-
-  const { data: callerProfile } = await supabase
-    .from("profiles")
-    .select("role")
-    .eq("id", user.id)
-    .single();
-
-  if (callerProfile?.role !== "platform_admin") {
+  const callerProfile = await getCurrentProfile();
+  if (!callerProfile) return { error: "notAuthenticated" };
+  if (callerProfile.role !== "platform_admin") {
     return { error: "notAuthorized" };
   }
 
@@ -268,7 +224,7 @@ export async function quickToggleStoreActive(storeId: number, isActive: boolean)
   if (error) return { error: "updateFailed" };
 
   await logAuditEvent({
-    actorId: user.id,
+    actorId: callerProfile.id,
     storeId,
     action: "admin.quick_status_toggle",
     targetId: String(storeId),

@@ -172,7 +172,7 @@ export function TeamManagement({
 
               <div className="flex items-center gap-2 self-end sm:self-auto">
                 <span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[10px] font-bold ${
-                  member.is_active ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300" : "bg-destructive/10 text-destructive"
+                  member.is_active ? "bg-success/10 text-success" : "bg-destructive/10 text-destructive"
                 }`}>
                   {member.is_active ? <Check className="h-3 w-3" /> : <X className="h-3 w-3" />}
                   {member.is_active ? "Active Login" : "Disabled"}

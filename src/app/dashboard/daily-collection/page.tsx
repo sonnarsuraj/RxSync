@@ -1,6 +1,7 @@
 import { PageIntro } from "@/components/page-intro";
 import { createClient } from "@/lib/supabase/server";
 import { getCurrentProfile } from "@/lib/auth/get-profile";
+import { resolveDateRange } from "@/lib/utils";
 import { DailyCollectionClient } from "./client";
 
 export default async function DailyCollectionPage(props: {
@@ -9,24 +10,7 @@ export default async function DailyCollectionPage(props: {
   const searchParams = await props.searchParams;
   const fromParam = typeof searchParams.from === "string" ? searchParams.from : undefined;
   const toParam = typeof searchParams.to === "string" ? searchParams.to : undefined;
-
-  let startDate: Date;
-  let endDate: Date;
-  let validDays = 1;
-
-  if (fromParam && toParam) {
-    startDate = new Date(`${fromParam}T00:00:00.000Z`);
-    endDate = new Date(`${toParam}T23:59:59.999Z`);
-    const diffMs = endDate.getTime() - startDate.getTime();
-    validDays = Math.max(1, Math.ceil(diffMs / (1000 * 60 * 60 * 24)));
-  } else {
-    const days = searchParams.days ? parseInt(searchParams.days as string, 10) : 1;
-    validDays = isNaN(days) || days <= 0 ? 1 : days;
-    endDate = new Date();
-    startDate = new Date();
-    startDate.setDate(startDate.getDate() - (validDays - 1));
-    startDate.setHours(0, 0, 0, 0);
-  }
+  const { startDate, endDate, validDays } = resolveDateRange(searchParams, 1);
 
   const startDateISO = startDate.toISOString();
   const endDateISO = endDate.toISOString();

@@ -1,7 +1,7 @@
 import { PageIntro } from "@/components/page-intro";
 import { MetricCard } from "@/components/metric-card";
 import { createClient } from "@/lib/supabase/server";
-import { getCurrentProfile } from "@/lib/auth/get-profile";
+import { getCurrentProfile, canManageExpenses } from "@/lib/auth/get-profile";
 import { ExpensesClient } from "./expenses-client";
 import { CATEGORY_LABELS, type ExpenseRecord } from "./expense-form-dialog";
 import { ReceiptText, Banknote, QrCode, PieChart } from "lucide-react";
@@ -50,7 +50,7 @@ export default async function ExpensesPage(props: {
     ? (CATEGORY_LABELS as any)[topCatKey]?.en || topCatKey
     : "None";
 
-  const canManage = profile?.role === "owner" || profile?.role === "pharmacist" || profile?.role === "accountant" || profile?.role === "staff" || profile?.role === "platform_admin";
+  const canManage = profile ? canManageExpenses(profile.role) : false;
 
   return (
     <div className="space-y-6">

@@ -129,18 +129,16 @@ export async function recordPayment(
   });
   if (!parsed.success) return { error: firstZodErrorCode(parsed.error), fields };
 
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) return { error: "notAuthenticated", fields };
+  const profile = await getCurrentProfile();
+  if (!profile) return { error: "notAuthenticated", fields };
 
+  const supabase = await createClient();
   const { data: customer } = await supabase
     .from("customers")
     .select("store_id")
     .eq("id", customerId)
     .single();
-  if (!customer) return { error: "saveFailed", fields };
+  if (!customer || customer.store_id !== profile.store_id) return { error: "saveFailed", fields };
 
   const { data: insertedTx, error } = await supabase
     .from("customer_credit_transactions")
@@ -150,7 +148,7 @@ export async function recordPayment(
       type: "payment",
       amount: -parsed.data.amount,
       note: parsed.data.note || null,
-      created_by: user.id,
+      created_by: profile.id,
     })
     .select("id")
     .single();

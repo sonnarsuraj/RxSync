@@ -4,6 +4,7 @@ import { z } from "zod";
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { firstZodErrorCode } from "@/lib/validators";
+import { requireInventoryEditor } from "@/lib/auth/get-profile";
 
 function revalidateStockAffectedPaths(supplierId?: number) {
   revalidatePath("/dashboard/purchases");
@@ -91,14 +92,10 @@ export async function createPurchase(
   if (!parsed.success) return { error: firstZodErrorCode(parsed.error) };
   const { supplierId, invoiceNumber, purchaseDate, items, amountPaid, isGstInclusive } = parsed.data;
 
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) return { error: "notAuthenticated" };
-
-  const { data: profile } = await supabase.from("profiles").select("store_id").eq("id", user.id).single();
+  const profile = await requireInventoryEditor();
   if (!profile?.store_id) return { error: "notAuthorized" };
+
+  const supabase = await createClient();
 
   const { data: purchaseId, error } = await supabase.rpc("create_purchase", {
     p_store_id: profile.store_id,
@@ -127,14 +124,10 @@ export async function updatePurchase(
   if (!parsed.success) return { error: firstZodErrorCode(parsed.error) };
   const { purchaseId, supplierId, invoiceNumber, purchaseDate, items, amountPaid, isGstInclusive } = parsed.data;
 
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) return { error: "notAuthenticated" };
-
-  const { data: profile } = await supabase.from("profiles").select("store_id").eq("id", user.id).single();
+  const profile = await requireInventoryEditor();
   if (!profile?.store_id) return { error: "notAuthorized" };
+
+  const supabase = await createClient();
 
   const { error } = await supabase.rpc("update_purchase", {
     p_purchase_id: purchaseId,
@@ -170,14 +163,10 @@ export async function updatePurchaseMetadata(
   if (!parsed.success) return { error: firstZodErrorCode(parsed.error) };
   const { purchaseId, supplierId, invoiceNumber, purchaseDate } = parsed.data;
 
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) return { error: "notAuthenticated" };
-
-  const { data: profile } = await supabase.from("profiles").select("store_id").eq("id", user.id).single();
+  const profile = await requireInventoryEditor();
   if (!profile?.store_id) return { error: "notAuthorized" };
+
+  const supabase = await createClient();
 
   // Fetch the current supplier before the RPC runs, so both the old and new
   // supplier's detail pages (payable balance shown on each) get revalidated
@@ -208,14 +197,10 @@ export async function updatePurchaseMetadata(
 export async function deletePurchase(
   purchaseId: number,
 ): Promise<DeletePurchaseResult> {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) return { error: "notAuthenticated" };
-
-  const { data: profile } = await supabase.from("profiles").select("store_id").eq("id", user.id).single();
+  const profile = await requireInventoryEditor();
   if (!profile?.store_id) return { error: "notAuthorized" };
+
+  const supabase = await createClient();
 
   const { data: purchase } = await supabase.from("purchases").select("supplier_id").eq("id", purchaseId).single();
 

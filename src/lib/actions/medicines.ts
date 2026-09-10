@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { medicineSchema, firstZodErrorCode, type MedicineInput } from "@/lib/validators";
 import { normalizeText } from "@/lib/import/medicine-import-fields";
+import { requireInventoryEditor } from "@/lib/auth/get-profile";
 
 /**
  * Both `medicines_store_barcode_key` and `medicines_store_name_key` raise the
@@ -72,6 +73,7 @@ export async function createMedicine(
 ): Promise<MedicineFormState> {
   const rawFields = Object.fromEntries(formData.entries());
   const fields = Object.fromEntries(Object.entries(rawFields).filter(([k]) => !k.startsWith("$")));
+  if (!(await requireInventoryEditor())) return { error: "saveFailed", fields };
   const parsed = parseMedicineForm(formData);
   if (!parsed.success) return { error: "invalidInput", fields };
   const d = parsed.data;
@@ -151,6 +153,8 @@ export async function updateMedicine(
 ): Promise<MedicineFormState> {
   const rawFields = Object.fromEntries(formData.entries());
   const fields = Object.fromEntries(Object.entries(rawFields).filter(([k]) => !k.startsWith("$")));
+  const profile = await requireInventoryEditor();
+  if (!profile) return { error: "saveFailed", fields };
   const parsed = parseMedicineForm(formData);
   if (!parsed.success) return { error: "invalidInput", fields };
   const d = parsed.data;
@@ -159,7 +163,8 @@ export async function updateMedicine(
   const { error } = await supabase
     .from("medicines")
     .update(toMedicineRow(d))
-    .eq("id", medicineId);
+    .eq("id", medicineId)
+    .eq("store_id", profile.store_id);
 
   if (error) {
     const violation = uniqueViolationField(error);
@@ -174,11 +179,15 @@ export async function updateMedicine(
 }
 
 export async function deactivateMedicine(medicineId: number) {
+  const profile = await requireInventoryEditor();
+  if (!profile) return { error: "deleteFailed" };
+
   const supabase = await createClient();
   const { error } = await supabase
     .from("medicines")
     .update({ is_active: false })
-    .eq("id", medicineId);
+    .eq("id", medicineId)
+    .eq("store_id", profile.store_id);
   revalidatePath("/dashboard/inventory");
   return { error: error ? "deleteFailed" : undefined };
 }
@@ -194,6 +203,7 @@ export type BulkImportResult = {
   stockFailed: { rowNumber: number; name: string }[];
   skippedDuplicates: { rowNumber: number; name: string }[];
   skippedInvalid: { rowNumber: number; reason: string }[];
+  error?: string;
 };
 
 type StockInfo = { quantity: number; cost: number; mrp: number; batchNo: string; expiryDate: string };
@@ -228,6 +238,12 @@ export async function bulkImportMedicines(
   rows: BulkImportRow[],
   openingStockExpiry?: string,
 ): Promise<BulkImportResult> {
+  const profile = await requireInventoryEditor();
+  if (!profile) {
+    return { imported: 0, stockAdded: 0, stockFailed: [], skippedDuplicates: [], skippedInvalid: [], error: "forbidden" };
+  }
+  const storeId = profile.store_id;
+
   const supabase = await createClient();
 
   const fallbackBatchNo = `IMPORT-${new Date().toISOString().slice(0, 10).replace(/-/g, "")}`;
@@ -260,7 +276,8 @@ export async function bulkImportMedicines(
   const { data: existing } = await supabase
     .from("medicines")
     .select("id, name, barcode, generic_name, company, category, hsn_code")
-    .eq("is_active", true);
+    .eq("is_active", true)
+    .eq("store_id", storeId);
 
   const existingMap = new Map<string, { id: number; generic_name: string | null; company: string | null; category: string | null; hsn_code: string | null }>();
   const existingNames = new Set<string>();
@@ -272,14 +289,6 @@ export async function bulkImportMedicines(
     existingMap.set(nameKey, m);
     if (m.barcode) existingBarcodes.add(m.barcode);
   });
-
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  const { data: profile } = user
-    ? await supabase.from("profiles").select("store_id").eq("id", user.id).single()
-    : { data: null };
-  const storeId = profile?.store_id ?? null;
 
   async function createOpeningStockBatch(medicineId: number, stock: StockInfo) {
     if (!storeId) return false;
@@ -301,6 +310,13 @@ export async function bulkImportMedicines(
   const toInsert: typeof candidates = [];
   const seenNamesInBatch = new Set<string>();
   const seenBarcodesInBatch = new Set<string>();
+  // Deferred, not awaited inline — a 500-row import with 200 duplicate
+  // rows previously paid 200 sequential network round-trips just for this
+  // loop (metadata update + opening-stock RPC, one row at a time) before
+  // even reaching the bulk insert below. Each row here is independent
+  // (different medicine id, no shared state), so they're collected and
+  // run concurrently in batches after the loop instead.
+  const duplicateSideEffects: (() => Promise<void>)[] = [];
 
   for (const candidate of candidates) {
     const nameKey = normalizeText(candidate.data.name);
@@ -314,19 +330,21 @@ export async function bulkImportMedicines(
         if (!existingRec.company && candidate.data.company) updates.company = candidate.data.company;
         if (!existingRec.hsn_code && candidate.data.hsnCode) updates.hsn_code = candidate.data.hsnCode;
 
-        if (Object.keys(updates).length > 0) {
-          await supabase.from("medicines").update(updates).eq("id", existingRec.id);
-        }
-
-        // Smart Merge Stock: Add opening stock batch to the existing medicine if present
-        if (candidate.stock) {
-          const ok = await createOpeningStockBatch(existingRec.id, candidate.stock);
-          if (ok) {
-            stockAdded++;
-          } else {
-            stockFailed.push({ rowNumber: candidate.rowNumber, name: candidate.data.name });
+        duplicateSideEffects.push(async () => {
+          if (Object.keys(updates).length > 0) {
+            await supabase.from("medicines").update(updates).eq("id", existingRec.id);
           }
-        }
+
+          // Smart Merge Stock: Add opening stock batch to the existing medicine if present
+          if (candidate.stock) {
+            const ok = await createOpeningStockBatch(existingRec.id, candidate.stock);
+            if (ok) {
+              stockAdded++;
+            } else {
+              stockFailed.push({ rowNumber: candidate.rowNumber, name: candidate.data.name });
+            }
+          }
+        });
       }
 
       skippedDuplicates.push({ rowNumber: candidate.rowNumber, name: candidate.data.name });
@@ -342,6 +360,15 @@ export async function bulkImportMedicines(
     }
 
     toInsert.push(candidate);
+  }
+
+  // Capped concurrency (not a single unbounded Promise.all) so a huge
+  // import doesn't fire hundreds of simultaneous connections at Supabase's
+  // pooler at once — 20 in flight at a time is a comfortable middle ground
+  // between "500 sequential round-trips" and "500 all at once".
+  const CONCURRENCY = 20;
+  for (let i = 0; i < duplicateSideEffects.length; i += CONCURRENCY) {
+    await Promise.all(duplicateSideEffects.slice(i, i + CONCURRENCY).map((run) => run()));
   }
 
   if (toInsert.length === 0) {
@@ -360,19 +387,25 @@ export async function bulkImportMedicines(
       insertedByName.set(normalizeText(m.name), m.id);
     });
 
-    for (const candidate of toInsert) {
-      if (!candidate.stock) continue;
-      const medicineId = insertedByName.get(normalizeText(candidate.data.name));
-      if (!medicineId) {
-        stockFailed.push({ rowNumber: candidate.rowNumber, name: candidate.data.name });
-        continue;
-      }
-      const ok = await createOpeningStockBatch(medicineId, candidate.stock);
-      if (ok) {
-        stockAdded++;
-      } else {
-        stockFailed.push({ rowNumber: candidate.rowNumber, name: candidate.data.name });
-      }
+    const newStockSideEffects = toInsert
+      .filter((candidate) => candidate.stock)
+      .map((candidate) => async () => {
+        const medicineId = insertedByName.get(normalizeText(candidate.data.name));
+        if (!medicineId) {
+          stockFailed.push({ rowNumber: candidate.rowNumber, name: candidate.data.name });
+          return;
+        }
+        const ok = await createOpeningStockBatch(medicineId, candidate.stock!);
+        if (ok) {
+          stockAdded++;
+        } else {
+          stockFailed.push({ rowNumber: candidate.rowNumber, name: candidate.data.name });
+        }
+      });
+
+    // Same capped-concurrency approach as the duplicate-merge loop above.
+    for (let i = 0; i < newStockSideEffects.length; i += CONCURRENCY) {
+      await Promise.all(newStockSideEffects.slice(i, i + CONCURRENCY).map((run) => run()));
     }
   }
 

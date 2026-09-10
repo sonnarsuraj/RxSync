@@ -90,7 +90,7 @@ export function RecordPaymentDialog({
         {isSuccess ? (
           <div className="flex flex-col gap-5 py-2">
             <DialogHeader className="text-center sm:text-left">
-              <div className="mx-auto sm:mx-0 flex h-12 w-12 items-center justify-center rounded-full bg-emerald-100 text-emerald-600 dark:bg-emerald-950/50 dark:text-emerald-400 mb-2">
+              <div className="mx-auto sm:mx-0 flex h-12 w-12 items-center justify-center rounded-full bg-success/10 text-success mb-2">
                 <CheckCircle2 className="h-6 w-6" />
               </div>
               <DialogTitle className="text-xl">Payment Recorded Successfully!</DialogTitle>
@@ -112,7 +112,7 @@ export function RecordPaymentDialog({
                     <span className="font-semibold text-foreground">{customerName}</span>
                   </div>
                 )}
-                <div className="flex justify-between text-sm font-bold text-emerald-700 dark:text-emerald-400 pt-1 border-t border-dashed border-primary/20">
+                <div className="flex justify-between text-sm font-bold text-success pt-1 border-t border-dashed border-primary/20">
                   <span>Amount Received:</span>
                   <span>{formatCurrency(state.amount || 0)}</span>
                 </div>

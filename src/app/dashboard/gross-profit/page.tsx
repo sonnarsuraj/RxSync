@@ -2,6 +2,8 @@ import { getTranslations } from "next-intl/server";
 import { PageIntro } from "@/components/page-intro";
 import { createClient } from "@/lib/supabase/server";
 import { getCurrentProfile } from "@/lib/auth/get-profile";
+import { computeLineGst } from "@/lib/gst-calculations";
+import { resolveDateRange } from "@/lib/utils";
 import { GrossProfitClient } from "./client";
 
 export default async function GrossProfitPage(props: {
@@ -10,24 +12,7 @@ export default async function GrossProfitPage(props: {
   const searchParams = await props.searchParams;
   const fromParam = typeof searchParams.from === "string" ? searchParams.from : undefined;
   const toParam = typeof searchParams.to === "string" ? searchParams.to : undefined;
-
-  let startDate: Date;
-  let endDate: Date;
-  let validDays = 7;
-
-  if (fromParam && toParam) {
-    startDate = new Date(`${fromParam}T00:00:00.000Z`);
-    endDate = new Date(`${toParam}T23:59:59.999Z`);
-    const diffMs = endDate.getTime() - startDate.getTime();
-    validDays = Math.max(1, Math.ceil(diffMs / (1000 * 60 * 60 * 24)));
-  } else {
-    const days = searchParams.days ? parseInt(searchParams.days as string, 10) : 7;
-    validDays = isNaN(days) || days <= 0 ? 7 : days;
-    endDate = new Date();
-    startDate = new Date();
-    startDate.setDate(startDate.getDate() - (validDays - 1));
-    startDate.setHours(0, 0, 0, 0);
-  }
+  const { startDate, endDate, validDays } = resolveDateRange(searchParams, 7);
 
   const t = await getTranslations("Reports");
   const profile = await getCurrentProfile();
@@ -46,8 +31,24 @@ export default async function GrossProfitPage(props: {
     query = query.eq("sales.store_id", profile.store_id);
   }
 
-  const { data: saleItemsBreakdown } = await query
-    .returns<
+  let expensesQuery = supabase
+    .from("expenses")
+    .select("amount")
+    .gte("expense_date", startDate.toISOString())
+    .lte("expense_date", endDate.toISOString());
+
+  if (profile?.store_id) {
+    expensesQuery = expensesQuery.eq("store_id", profile.store_id);
+  }
+
+  // Independent tables (sale_items vs expenses), fired together — this used
+  // to be two sequential round-trips (expensesQuery awaited on its own,
+  // ~100 lines of sale_items processing later) with nothing between them
+  // actually depending on the earlier query, matching the batching already
+  // done on reports/page.tsx and daily-collection/page.tsx for the same
+  // report-page family.
+  const [{ data: saleItemsBreakdown }, { data: expensesData }] = await Promise.all([
+    query.returns<
       {
         sale_id: number;
         quantity: number;
@@ -59,7 +60,9 @@ export default async function GrossProfitPage(props: {
         medicines: { name: string; company: string | null } | null;
         medicine_batches: { purchase_price: number } | null;
       }[]
-    >();
+    >(),
+    expensesQuery.returns<{ amount: number }[]>(),
+  ]);
 
   // qty is total physical units that left the shelf (paid + free) — matches
   // how stock is actually deducted in create_sale. Revenue stays
@@ -95,26 +98,21 @@ export default async function GrossProfitPage(props: {
   let totalRevenue = 0;
   let totalCost = 0;
 
-  const PRICING_FORMULA_CUTOVER = new Date("2026-07-16T00:00:00Z");
-
   for (const item of saleItemsBreakdown ?? []) {
-    const isOldEra = new Date(item.sales.sale_date) < PRICING_FORMULA_CUTOVER;
-    let lineInclusive: number;
-    let lineTaxable: number;
-    if (isOldEra) {
-      lineTaxable = item.quantity * item.unit_price * (1 - item.discount_percent / 100);
-      lineInclusive = lineTaxable * (1 + item.gst_percent / 100);
-    } else {
-      lineInclusive = item.quantity * item.unit_price * (1 - item.discount_percent / 100);
-      lineTaxable = lineInclusive / (1 + item.gst_percent / 100);
-    }
+    const { lineInclusive, lineTaxable } = computeLineGst(item, item.sales.sale_date);
 
     // Cost is charged for every unit that left the shelf — quantity AND
     // free_quantity — not just the paid quantity revenue is based on. A free
     // unit still cost the store money to stock; leaving it out of COGS here
     // would silently overstate margin every time staff give a free item.
-    const cost = (item.quantity + item.free_quantity) * (item.medicine_batches?.purchase_price ?? 0);
-    const costTaxable = cost / (1 + item.gst_percent / 100);
+    // medicine_batches.purchase_price is now always stored GST-exclusive
+    // (see the 2026-09-10 normalize-purchase-price migration) — no division
+    // needed here anymore. Batches created before that migration shipped
+    // aren't backfilled (a deliberate call — see that migration's header),
+    // so COGS on sales from an untouched pre-fix batch may still be
+    // slightly off; this self-corrects as older batches are naturally
+    // replaced by new purchases.
+    const costTaxable = (item.quantity + item.free_quantity) * (item.medicine_batches?.purchase_price ?? 0);
     const profit = lineTaxable - costTaxable;
 
     const productName = item.medicines?.name ?? "Unknown";
@@ -193,17 +191,6 @@ export default async function GrossProfitPage(props: {
   const toSortedProfit = (map: Map<string, PeriodProfitData>) =>
     Array.from(map.values()).sort((a, b) => (a.period < b.period ? 1 : -1));
 
-  let expensesQuery = supabase
-    .from("expenses")
-    .select("amount")
-    .gte("expense_date", startDate.toISOString())
-    .lte("expense_date", endDate.toISOString());
-
-  if (profile?.store_id) {
-    expensesQuery = expensesQuery.eq("store_id", profile.store_id);
-  }
-
-  const { data: expensesData } = await expensesQuery.returns<{ amount: number }[]>();
   const totalExpenses = (expensesData || []).reduce((acc, curr) => acc + Number(curr.amount), 0);
 
   const grossProfitTotal = totalRevenue - totalCost;

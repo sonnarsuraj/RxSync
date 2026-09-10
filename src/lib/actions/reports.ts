@@ -1,39 +1,7 @@
 "use server";
 
 import { createClient } from "@/lib/supabase/server";
-
-// Reverse-GST math flips on this date (see brain.md's standing conventions):
-// pre-cutover sales stored unit_price EXCLUSIVE of GST (tax added on top);
-// post-cutover sales store it INCLUSIVE (tax backed out of unit_price). A
-// GST filing export has to get this exactly right per sale — reports/page.tsx
-// uses the identical cutover and branch for the same reason.
-const PRICING_FORMULA_CUTOVER = new Date("2026-07-16T00:00:00Z");
-
-type GstLineItem = {
-  quantity: number;
-  unit_price: number;
-  discount_percent: number | null;
-  gst_percent: number | null;
-};
-
-function computeLineGst(item: GstLineItem, saleDate: string) {
-  const gstRate = item.gst_percent || 0;
-  const qty = item.quantity;
-  const price = item.unit_price;
-  const disc = item.discount_percent || 0;
-  const isOldEra = new Date(saleDate) < PRICING_FORMULA_CUTOVER;
-
-  let lineInclusive: number;
-  let lineTaxable: number;
-  if (isOldEra) {
-    lineTaxable = qty * price * (1 - disc / 100);
-    lineInclusive = lineTaxable * (1 + gstRate / 100);
-  } else {
-    lineInclusive = qty * price * (1 - disc / 100);
-    lineTaxable = lineInclusive / (1 + gstRate / 100);
-  }
-  return { lineInclusive, lineTaxable, lineGst: lineInclusive - lineTaxable };
-}
+import { computeLineGst, type GstLineItem } from "@/lib/gst-calculations";
 
 // A checkout-level discount (sales.discount_amount, the "Discount (₹ or %)"
 // field on the Billing screen) reduces every line proportionally, exactly

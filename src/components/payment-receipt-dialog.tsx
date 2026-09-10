@@ -248,7 +248,7 @@ export function PaymentReceiptDialog({
                   <span>Period:</span>
                   <span>{fyPeriod}</span>
                 </div>
-                <div className="flex justify-between text-sm font-bold text-emerald-700 dark:text-emerald-400 pt-1 border-t border-dashed border-primary/20">
+                <div className="flex justify-between text-sm font-bold text-success pt-1 border-t border-dashed border-primary/20">
                   <span>Credit / Received:</span>
                   <span>{formatCurrency(amount)}</span>
                 </div>

@@ -165,6 +165,16 @@ export async function POST(req: Request) {
   if (!profile) {
     return new Response("Unauthorized", { status: 401 });
   }
+  // A platform_admin who isn't currently impersonating a store has
+  // profile.store_id === null — every tool below does `if (storeId) ...eq(...)`,
+  // silently skipping the store filter and falling through to the
+  // platform_admin_all RLS policies, which have no per-tenant restriction at
+  // all. Every tool's description promises "for this store"; with no store
+  // in context there is no safe query to run, so refuse instead of
+  // aggregating every tenant's data into one answer.
+  if (!profile.store_id) {
+    return new Response("No store selected — impersonate a store first.", { status: 403 });
+  }
 
   const { messages }: { messages: ChatUIMessage[] } = await req.json();
   const supabase = await createClient();
@@ -173,7 +183,22 @@ export async function POST(req: Request) {
 
   // Stored history can predate a change to a tool's name/schema, so validate before
   // handing it to the model rather than assuming persisted tool-call shapes still match.
-  const validatedMessages = await validateUIMessages<ChatUIMessage>({ messages, tools });
+  // A future tool rename/schema change would otherwise make this throw for every
+  // subsequent request from anyone whose persisted history references the old shape —
+  // a silent, permanent per-user 500 with no self-healing path, since the client just
+  // resends the same now-invalid history on retry. Falls back to re-validating only the
+  // newest message (a fresh user turn, never itself stale) so the conversation can
+  // continue; the resulting save overwrites the poisoned stored row going forward.
+  let validatedMessages: ChatUIMessage[];
+  try {
+    validatedMessages = await validateUIMessages<ChatUIMessage>({ messages, tools });
+  } catch (err) {
+    console.error("Chat history failed validation, discarding older messages:", err);
+    const lastMessage = messages[messages.length - 1];
+    validatedMessages = lastMessage
+      ? await validateUIMessages<ChatUIMessage>({ messages: [lastMessage], tools })
+      : [];
+  }
 
   const result = streamText({
     model: openrouter(process.env.OPEN_ROUTER_MODEL || DEFAULT_MODEL),
@@ -213,6 +238,14 @@ export async function POST(req: Request) {
     stream: toUIMessageStream({
       stream: result.stream,
       originalMessages: validatedMessages,
+      // Default onError only returns a generic client message with no logging
+      // at all — a mid-stream upstream failure (OpenRouter 429 despite the
+      // fallback list, a network drop) would otherwise vanish with zero
+      // server-side trace of what happened or to whom.
+      onError: (error) => {
+        console.error("Chat stream error:", error);
+        return "Something went wrong. Please try again.";
+      },
       onEnd: ({ messages: finalMessages }) => {
         // Persisting after the response has been sent — after() keeps this work alive
         // on Vercel even once the stream itself has finished/the client disconnected.

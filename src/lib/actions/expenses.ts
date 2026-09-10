@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
+import { getCurrentProfile, canManageExpenses } from "@/lib/auth/get-profile";
 import { expenseSchema, firstZodErrorCode } from "@/lib/validators";
 
 export type ExpenseFormState = {
@@ -30,20 +31,11 @@ export async function createExpense(
     return { error: firstZodErrorCode(parsed.error), fields };
   }
 
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) return { error: "notAuthenticated", fields };
-
-  const { data: profile } = await supabase
-    .from("profiles")
-    .select("store_id")
-    .eq("id", user.id)
-    .single();
-
+  const profile = await getCurrentProfile();
   if (!profile?.store_id) return { error: "storeNotFound", fields };
+  if (!canManageExpenses(profile.role)) return { error: "saveFailed", fields };
 
+  const supabase = await createClient();
   const { error } = await supabase.from("expenses").insert({
     store_id: profile.store_id,
     title: parsed.data.title,
@@ -52,7 +44,7 @@ export async function createExpense(
     payment_mode: parsed.data.paymentMode,
     expense_date: parsed.data.expenseDate,
     note: parsed.data.note || null,
-    created_by: user.id,
+    created_by: profile.id,
   });
 
   if (error) {
@@ -87,12 +79,11 @@ export async function updateExpense(
     return { error: firstZodErrorCode(parsed.error), fields };
   }
 
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) return { error: "notAuthenticated", fields };
+  const profile = await getCurrentProfile();
+  if (!profile?.store_id) return { error: "notAuthenticated", fields };
+  if (!canManageExpenses(profile.role)) return { error: "saveFailed", fields };
 
+  const supabase = await createClient();
   const { error } = await supabase
     .from("expenses")
     .update({
@@ -104,7 +95,8 @@ export async function updateExpense(
       note: parsed.data.note || null,
       updated_at: new Date().toISOString(),
     })
-    .eq("id", expenseId);
+    .eq("id", expenseId)
+    .eq("store_id", profile.store_id);
 
   if (error) {
     console.error("Failed to update expense:", error);
@@ -118,13 +110,12 @@ export async function updateExpense(
 }
 
 export async function deleteExpense(expenseId: number): Promise<{ success: boolean; error?: string }> {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) return { success: false, error: "notAuthenticated" };
+  const profile = await getCurrentProfile();
+  if (!profile?.store_id) return { success: false, error: "notAuthenticated" };
+  if (!canManageExpenses(profile.role)) return { success: false, error: "deleteFailed" };
 
-  const { error } = await supabase.from("expenses").delete().eq("id", expenseId);
+  const supabase = await createClient();
+  const { error } = await supabase.from("expenses").delete().eq("id", expenseId).eq("store_id", profile.store_id);
   if (error) {
     console.error("Failed to delete expense:", error);
     return { success: false, error: "deleteFailed" };

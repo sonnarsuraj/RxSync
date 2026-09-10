@@ -1,13 +1,13 @@
 "use server";
 
 import { redirect } from "next/navigation";
+import { headers } from "next/headers";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { provisionOwnerStore } from "@/lib/store-provisioning";
 import { phoneSchema, strongPasswordSchema, firstZodErrorCode } from "@/lib/validators";
 import { logAuditEvent } from "@/lib/audit";
-
-const TRIAL_DAYS = 14;
 
 const signUpSchema = z
   .object({
@@ -56,7 +56,36 @@ export async function signUp(_prevState: SignUpState, formData: FormData): Promi
 
   const { storeName, ownerFullName, ownerEmail, phone, password } = parsed.data;
 
+  const headerList = await headers();
+  const clientIp =
+    headerList.get("x-forwarded-for")?.split(",")[0]?.trim() ||
+    headerList.get("x-real-ip") ||
+    "unknown";
+
   const admin = createAdminClient();
+
+  // Reuses auth.ts's login rate limiter as-is — no honeypot-equivalent
+  // covers a scripted client that fills every field convincingly, and
+  // unlike login this had no throttle at all (create_and_record_login_attempt
+  // per its own name is login-shaped, but functionally it's just "track
+  // failed/successful attempts by email+ip over a 15-minute window," which
+  // fits signup abuse just as well: repeated store creation from one
+  // source trips the same 5-attempt threshold). p_check_only so this pass
+  // itself never counts as an attempt.
+  const { data: preCheck } = await admin.rpc("check_and_record_login_attempt", {
+    p_email: ownerEmail,
+    p_ip: clientIp,
+    p_check_only: true,
+  });
+
+  if (preCheck?.[0]?.is_blocked) {
+    await logAuditEvent({
+      action: "auth.signup_rate_limited",
+      details: { ownerEmail },
+      ipAddress: clientIp,
+    });
+    return { error: "rateLimited", fields };
+  }
 
   const { data: createdUser, error: createUserError } = await admin.auth.admin.createUser({
     email: ownerEmail,
@@ -66,42 +95,36 @@ export async function signUp(_prevState: SignUpState, formData: FormData): Promi
   });
 
   if (createUserError || !createdUser.user) {
+    await admin.rpc("check_and_record_login_attempt", {
+      p_email: ownerEmail,
+      p_ip: clientIp,
+      p_success: false,
+    });
     return { error: "emailInUse", fields };
   }
 
-  const trialEndsAt = new Date();
-  trialEndsAt.setDate(trialEndsAt.getDate() + TRIAL_DAYS);
-
-  const { data: store, error: storeError } = await admin
-    .from("stores")
-    .insert({
-      name: storeName,
-      phone: phone || null,
-      subscription_status: "trial",
-      trial_ends_at: trialEndsAt.toISOString(),
-      created_by: createdUser.user.id,
-    })
-    .select("id")
-    .single();
-
-  if (storeError || !store) {
-    await admin.auth.admin.deleteUser(createdUser.user.id);
-    return { error: "signUpFailed", fields };
-  }
-
-  const { error: profileError } = await admin.from("profiles").insert({
-    id: createdUser.user.id,
-    store_id: store.id,
-    role: "owner",
-    full_name: ownerFullName,
-    phone: phone || null,
+  const provisionResult = await provisionOwnerStore({
+    userId: createdUser.user.id,
+    storeName,
+    ownerFullName,
+    phone,
   });
 
-  if (profileError) {
+  if (!provisionResult.success) {
     await admin.auth.admin.deleteUser(createdUser.user.id);
-    await admin.from("stores").delete().eq("id", store.id);
     return { error: "signUpFailed", fields };
   }
+
+  const store = { id: provisionResult.storeId };
+
+  // Clears any prior failed attempts for this email/ip, same as a
+  // successful login does — a few earlier typos shouldn't leave someone
+  // sitting artificially close to the threshold after they do succeed.
+  await admin.rpc("check_and_record_login_attempt", {
+    p_email: ownerEmail,
+    p_ip: clientIp,
+    p_success: true,
+  });
 
   // Sign the new owner in immediately (the regular SSR client, so the
   // session cookie actually lands in the browser) instead of making them

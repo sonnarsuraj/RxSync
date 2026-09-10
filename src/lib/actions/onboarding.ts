@@ -4,10 +4,9 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { provisionOwnerStore } from "@/lib/store-provisioning";
 import { phoneSchema, firstZodErrorCode } from "@/lib/validators";
 import { logAuditEvent } from "@/lib/audit";
-
-const TRIAL_DAYS = 14;
 
 const onboardingSchema = z.object({
   storeName: z.string().trim().min(1),
@@ -21,9 +20,10 @@ export type OnboardingState = {
 };
 
 // Completes account setup for a brand-new Google sign-in (dashboard/layout.tsx's no-profile
-// branch sends anyone with a session but no `profiles` row here). Mirrors signup.ts's
-// store+profile creation — just without admin.auth.admin.createUser, since the auth user
-// already exists from Firebase/signInWithIdToken.
+// branch sends anyone with a session but no `profiles` row here). Shares its store+profile
+// creation with signup.ts via provisionOwnerStore() — the only difference is this path
+// skips admin.auth.admin.createUser, since the auth user already exists from
+// Firebase/signInWithIdToken.
 export async function completeOnboarding(
   _prevState: OnboardingState,
   formData: FormData,
@@ -67,37 +67,18 @@ export async function completeOnboarding(
     redirect("/");
   }
 
-  const trialEndsAt = new Date();
-  trialEndsAt.setDate(trialEndsAt.getDate() + TRIAL_DAYS);
-
-  const { data: store, error: storeError } = await admin
-    .from("stores")
-    .insert({
-      name: storeName,
-      phone: phone || null,
-      subscription_status: "trial",
-      trial_ends_at: trialEndsAt.toISOString(),
-      created_by: user.id,
-    })
-    .select("id")
-    .single();
-
-  if (storeError || !store) {
-    return { error: "onboardingFailed", fields };
-  }
-
-  const { error: profileError } = await admin.from("profiles").insert({
-    id: user.id,
-    store_id: store.id,
-    role: "owner",
-    full_name: ownerFullName,
-    phone: phone || null,
+  const provisionResult = await provisionOwnerStore({
+    userId: user.id,
+    storeName,
+    ownerFullName,
+    phone,
   });
 
-  if (profileError) {
-    await admin.from("stores").delete().eq("id", store.id);
+  if (!provisionResult.success) {
     return { error: "onboardingFailed", fields };
   }
+
+  const store = { id: provisionResult.storeId };
 
   await logAuditEvent({
     actorId: user.id,

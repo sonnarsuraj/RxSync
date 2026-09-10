@@ -2,6 +2,8 @@ import { getTranslations } from "next-intl/server";
 import { PageIntro } from "@/components/page-intro";
 import { createClient } from "@/lib/supabase/server";
 import { getCurrentProfile } from "@/lib/auth/get-profile";
+import { computeLineGst } from "@/lib/gst-calculations";
+import { resolveDateRange } from "@/lib/utils";
 import { ReportsClient } from "./reports-client";
 
 export default async function ReportsPage(props: {
@@ -10,24 +12,7 @@ export default async function ReportsPage(props: {
   const searchParams = await props.searchParams;
   const fromParam = typeof searchParams.from === "string" ? searchParams.from : undefined;
   const toParam = typeof searchParams.to === "string" ? searchParams.to : undefined;
-
-  let startDate: Date;
-  let endDate: Date;
-  let validDays = 7;
-
-  if (fromParam && toParam) {
-    startDate = new Date(`${fromParam}T00:00:00.000Z`);
-    endDate = new Date(`${toParam}T23:59:59.999Z`);
-    const diffMs = endDate.getTime() - startDate.getTime();
-    validDays = Math.max(1, Math.ceil(diffMs / (1000 * 60 * 60 * 24)));
-  } else {
-    const days = searchParams.days ? parseInt(searchParams.days as string, 10) : 7;
-    validDays = isNaN(days) || days <= 0 ? 7 : days;
-    endDate = new Date();
-    startDate = new Date();
-    startDate.setDate(startDate.getDate() - (validDays - 1));
-    startDate.setHours(0, 0, 0, 0);
-  }
+  const { startDate, endDate, validDays } = resolveDateRange(searchParams, 7);
 
   const startDateISO = startDate.toISOString();
   const endDateISO = endDate.toISOString();
@@ -385,29 +370,16 @@ export default async function ReportsPage(props: {
   let totalRevenue = 0;
   let totalCost = 0;
 
-  // Sales before 2026-07-16 were created by the pre-reverse-calc create_sale,
-  // which treated unit_price as EXCLUSIVE of GST (tax added on top) — see
-  // brain.md. Using the post-16-July "unit_price is inclusive" formula on
-  // those rows would understate revenue/profit, so branch on sale_date.
-  const PRICING_FORMULA_CUTOVER = new Date("2026-07-16T00:00:00Z");
-
   const companyDetailMap = new Map<string, { totalQty: number; totalFreeQty: number; totalRev: number; products: Map<string, { qty: number; freeQty: number; rev: number }> }>();
 
   for (const item of saleItemsBreakdown ?? []) {
-    const isOldEra = new Date(item.sales.sale_date) < PRICING_FORMULA_CUTOVER;
-    let lineInclusive: number;
-    let lineTaxable: number;
-    if (isOldEra) {
-      lineTaxable = item.quantity * item.unit_price * (1 - item.discount_percent / 100);
-      lineInclusive = lineTaxable * (1 + item.gst_percent / 100);
-    } else {
-      lineInclusive = item.quantity * item.unit_price * (1 - item.discount_percent / 100);
-      lineTaxable = lineInclusive / (1 + item.gst_percent / 100);
-    }
+    const { lineInclusive, lineTaxable } = computeLineGst(item, item.sales.sale_date);
     // Cost covers every unit that left the shelf (paid + free) — a free unit
     // still cost the store money, matching the same fix in gross-profit/page.tsx.
-    const cost = (item.quantity + item.free_quantity) * (item.medicine_batches?.purchase_price ?? 0);
-    const costTaxable = cost / (1 + item.gst_percent / 100);
+    // medicine_batches.purchase_price is now always GST-exclusive (see the
+    // 2026-09-10 normalize-purchase-price migration) — no division needed;
+    // see gross-profit/page.tsx's identical comment for the pre-fix-batch caveat.
+    const costTaxable = (item.quantity + item.free_quantity) * (item.medicine_batches?.purchase_price ?? 0);
     const profit = lineTaxable - costTaxable;
 
     const productName = item.medicines?.name ?? "Unknown";

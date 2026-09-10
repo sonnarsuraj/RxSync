@@ -15,6 +15,40 @@ export function isSafeRedirectPath(path: unknown): path is string {
   return typeof path === "string" && path.startsWith("/") && !/^\/[\\/]/.test(path)
 }
 
+// Shared by every report page's date-range filter (reports, gross-profit,
+// ledger, daily-collection) — was byte-for-byte copy-pasted 4 times before
+// this, differing only in defaultDays (7 vs 1), risking a fix (e.g. a
+// timezone edge case) landing in some copies and silently not others.
+// searchParams is the loose `{ [key: string]: string | string[] | undefined }`
+// shape every one of those pages' props already declares.
+export function resolveDateRange(
+  searchParams: { from?: unknown; to?: unknown; days?: unknown },
+  defaultDays: number,
+): { startDate: Date; endDate: Date; validDays: number } {
+  const fromParam = typeof searchParams.from === "string" ? searchParams.from : undefined
+  const toParam = typeof searchParams.to === "string" ? searchParams.to : undefined
+
+  let startDate: Date
+  let endDate: Date
+  let validDays: number
+
+  if (fromParam && toParam) {
+    startDate = new Date(`${fromParam}T00:00:00.000Z`)
+    endDate = new Date(`${toParam}T23:59:59.999Z`)
+    const diffMs = endDate.getTime() - startDate.getTime()
+    validDays = Math.max(1, Math.ceil(diffMs / (1000 * 60 * 60 * 24)))
+  } else {
+    const days = searchParams.days ? parseInt(searchParams.days as string, 10) : defaultDays
+    validDays = isNaN(days) || days <= 0 ? defaultDays : days
+    endDate = new Date()
+    startDate = new Date()
+    startDate.setDate(startDate.getDate() - (validDays - 1))
+    startDate.setHours(0, 0, 0, 0)
+  }
+
+  return { startDate, endDate, validDays }
+}
+
 const inrFormatter = new Intl.NumberFormat("en-IN", {
   style: "currency",
   currency: "INR",

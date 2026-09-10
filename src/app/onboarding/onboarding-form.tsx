@@ -7,11 +7,10 @@ import { completeOnboarding, type OnboardingState } from "@/lib/actions/onboardi
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { PHONE_REGEX } from "@/lib/validators";
 import { cn } from "@/lib/utils";
 
 const initialState: OnboardingState = {};
-
-const PHONE_RE = /^[6-9]\d{9}$/;
 
 export function OnboardingForm({ suggestedName }: { suggestedName?: string }) {
   const t = useTranslations("Onboarding");
@@ -30,7 +29,7 @@ export function OnboardingForm({ suggestedName }: { suggestedName?: string }) {
   const markTouched = (field: string) => setTouched((prev) => ({ ...prev, [field]: true }));
   const storeNameValid = storeName.trim().length > 0;
   const ownerFullNameValid = ownerFullName.trim().length > 0;
-  const phoneValid = phone === "" || PHONE_RE.test(phone);
+  const phoneValid = phone === "" || PHONE_REGEX.test(phone);
 
   return (
     <form action={formAction} className="flex flex-col gap-4">

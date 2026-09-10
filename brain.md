@@ -111,6 +111,25 @@ onboards store owners as tenants; shared Postgres schema, `store_id` + RLS isola
   life-saving), 5% (standard medicines), 18% (supplements/equipment). `gstPercent` inputs are
   locked to a `<Select>` of exactly these three, not a free number — a free field previously
   let real typos (10%, 12%) into the live catalog.
+- **Billing/subscription gating is enforced at the DB layer, not just the UI redirect**
+  (migration `20260910090849_enforce_billing_gate_on_writes.sql`, written 2026-09-10 —
+  NOT YET PUSHED, needs Suraj's `db push`). `private.store_in_good_standing(store_id)`
+  mirrors `getAccountAccessBlock()` (`src/lib/auth/account-access.ts`) exactly — only
+  `trial` (unexpired) and `active`, both also requiring `is_active`, pass. A shared
+  `BEFORE INSERT OR UPDATE OR DELETE` trigger (`private.enforce_store_good_standing()`)
+  is attached to every tenant business table — `chat_conversations`, `customers`,
+  `customer_credit_transactions`, `expenses`, `medicine_batches`, `medicines`, `profiles`,
+  `purchases`, `purchase_returns`, `sales`, `sale_returns`, `stock_adjustments`,
+  `suppliers`, `supplier_payable_transactions` — blocking writes to a row whose store
+  isn't in good standing, closing the gap where a suspended/trial-ended store's Server
+  Actions or RPCs (`create_sale`, `create_purchase`, `adjust_stock`, etc.) still worked
+  fine when called directly (curl, saved request), since the UI-level redirect was the
+  only gate. Bypassed for `service_role` and platform admins, same pattern as
+  `enforce_profile_update_rules`/`enforce_store_update_rules`. Deliberately excludes
+  `audit_logs` (must stay writable to log the suspension itself), `feedback` (a
+  suspended customer must still be able to complain/dispute), and `stores` (already has
+  its own dedicated trigger for the sensitive fields; cosmetic ones stay editable). New
+  tenant tables should get this trigger too — check this list when adding one.
 - `customers.credit_balance` (receivables) and `suppliers.payable_balance` (payables, Phase 1
   of the stockist feature set) both work identically: an `AFTER INSERT` trigger on their ledger
   table (`customer_credit_transactions` / `supplier_payable_transactions`) is the only thing

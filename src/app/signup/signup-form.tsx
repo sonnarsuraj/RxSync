@@ -10,6 +10,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { PasswordStrengthIndicator } from "@/components/password-strength-indicator";
 import { GoogleSignInSection } from "@/components/google-signin-button";
+import { PHONE_REGEX } from "@/lib/validators";
 import { cn } from "@/lib/utils";
 
 const initialState: SignUpState = {};
@@ -21,10 +22,10 @@ const errorKeys: Record<string, string> = {
   passwordsDoNotMatch: "errorPasswordsDoNotMatch",
   emailInUse: "errorEmailInUse",
   signUpFailed: "errorSignUpFailed",
+  rateLimited: "errorRateLimited",
 };
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const PHONE_RE = /^[6-9]\d{9}$/;
 
 export function SignupForm() {
   const t = useTranslations("Auth");
@@ -61,7 +62,7 @@ export function SignupForm() {
   const storeNameValid = storeName.trim().length > 0;
   const ownerFullNameValid = ownerFullName.trim().length > 0;
   const emailValid = EMAIL_RE.test(ownerEmail.trim());
-  const phoneValid = phone === "" || PHONE_RE.test(phone);
+  const phoneValid = phone === "" || PHONE_REGEX.test(phone);
   const confirmTouched = touched.confirmPassword || confirmPasswordVal.length > 0;
   const passwordsMatch = confirmPasswordVal.length > 0 && confirmPasswordVal === passwordVal;
 

@@ -119,6 +119,34 @@ export function MedicineFormDialog({
     }
   }, [state, onCreated]);
 
+  // These fields are lifted out of the form (needed for the Master Catalog
+  // suggestions/barcode auto-fill to write into them), so the form's own
+  // key-based remount below doesn't reset them — without this, reopening
+  // "Add Medicine" for a different product after a successful save left
+  // the previous product's name/company/GST%/pack-size/barcode still
+  // showing, silently carried into whatever gets saved next. Reset on
+  // *open* (same pattern as stock-adjustment-dialog.tsx), not on close —
+  // covers every way the dialog can end (save, cancel, Escape) in one place.
+  useEffect(() => {
+    if (!open) return;
+    // Deferred past a microtask boundary, not called synchronously in the
+    // effect body — same react-hooks/set-state-in-effect fix already
+    // established elsewhere in this codebase for this exact pattern.
+    queueMicrotask(() => {
+      setBarcodeVal(medicine?.barcode ?? "");
+      setNameVal(medicine?.name ?? "");
+      setGenericNameVal(medicine?.generic_name ?? "");
+      setCompanyVal(medicine?.company ?? "");
+      setCategoryVal(medicine?.category ?? "");
+      setHsnCodeVal(medicine?.hsn_code ?? "");
+      setGstPercentVal(String(medicine?.gst_percent ?? 5));
+      setPackSizeVal(String(medicine?.pack_size ?? 1));
+      setUnitLabelVal(medicine?.unit_label ?? "unit");
+      setShowSuggestions(false);
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, medicine?.id]);
+
   const handleNameChange = (val: string) => {
     setNameVal(val);
 
