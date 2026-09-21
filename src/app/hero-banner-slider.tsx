@@ -286,7 +286,7 @@ export function HeroBannerSlider() {
         <div className="flex flex-wrap items-center gap-3 sm:gap-5 pt-3 text-xs font-semibold text-gray-300 border-t border-white/15 w-full mt-1">
           <div className="flex items-center gap-1.5">
             <ShieldCheck className="h-4 w-4 text-primary" />
-            <span>100% GST Compliant</span>
+            <span>GST Invoicing Built-in</span>
           </div>
           <div className="flex items-center gap-1.5">
             <Clock className="h-4 w-4 text-primary" />
@@ -343,7 +343,7 @@ export function HeroBannerSlider() {
             <div className="flex items-center gap-5 pt-4 text-xs font-semibold text-gray-300 border-t border-white/15 w-full max-w-md mt-1">
               <div className="flex items-center gap-2">
                 <ShieldCheck className="h-4 w-4 text-primary" />
-                <span>100% GST Compliant</span>
+                <span>GST Invoicing Built-in</span>
               </div>
               <div className="flex items-center gap-2">
                 <Clock className="h-4 w-4 text-primary" />

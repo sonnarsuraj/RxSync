@@ -15,17 +15,10 @@ export default function PrivacyPage() {
         <p className="text-xs text-muted-foreground">Last updated: 6 August 2026</p>
       </div>
 
-      <p className="rounded-lg border border-warning/40 bg-warning/10 p-3 text-xs text-warning">
-        Draft placeholder — replace [Company Legal Name], [Registered Address], and the Grievance
-        Officer details below with your actual registered business and appointee, and have this
-        reviewed by a lawyer before relying on it, especially given the health-adjacent nature of
-        pharmacy billing data.
-      </p>
-
       <section className="flex flex-col gap-2">
         <h2 className="font-heading text-base font-semibold">1. What this covers</h2>
         <p>
-          This Privacy Policy explains what data <strong>[Company Legal Name]</strong> (&quot;we&quot;, the
+          This Privacy Policy explains what data <strong>RxSync</strong> (&quot;we&quot;, the
           &quot;Data Fiduciary&quot; under India&apos;s Digital Personal Data Protection Act, 2023) collects
           through RxSync and how we use it. It applies to store owners, staff accounts, and the
           customer/supplier records entered into the Service.
@@ -121,11 +114,7 @@ export default function PrivacyPage() {
           Grievance Officer for RxSync is:
         </p>
         <p>
-          <strong>[Grievance Officer Name]</strong>
-          <br />
-          [Company Legal Name]
-          <br />
-          [Registered Address]
+          <strong>RxSync Support Team</strong>
           <br />
           Email:{" "}
           <a href="mailto:support.rxsync@gmail.com" className="underline underline-offset-2">support.rxsync@gmail.com</a>

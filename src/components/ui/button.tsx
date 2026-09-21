@@ -2,6 +2,7 @@
 
 import { Button as ButtonPrimitive } from "@base-ui/react/button"
 import { cva, type VariantProps } from "class-variance-authority"
+import { Loader2 } from "lucide-react"
 
 import { cn } from "@/lib/utils"
 
@@ -49,17 +50,32 @@ function Button({
   "data-slot": dataSlot,
   nativeButton,
   render,
+  loading,
+  disabled,
+  children,
   ...props
-}: ButtonPrimitive.Props & VariantProps<typeof buttonVariants> & { "data-slot"?: string }) {
-  const isNative = nativeButton ?? (render ? false : true);
+}: ButtonPrimitive.Props &
+  VariantProps<typeof buttonVariants> & {
+    "data-slot"?: string
+    // Shows a spinner and disables the button — the standard affordance for
+    // a Server Action in flight, so a tap doesn't look like a no-op while
+    // the request is on the wire. Only affects the native-button path;
+    // pass your own pending indicator when composing via `render`.
+    loading?: boolean
+  }) {
+  const isNative = nativeButton ?? (render ? false : true)
   return (
     <ButtonPrimitive
       data-slot={dataSlot || "button"}
       nativeButton={isNative}
       render={render}
+      disabled={disabled || loading}
       className={cn(buttonVariants({ variant, size, className }))}
       {...props}
-    />
+    >
+      {loading ? <Loader2 className="animate-spin" /> : null}
+      {children}
+    </ButtonPrimitive>
   )
 }
 

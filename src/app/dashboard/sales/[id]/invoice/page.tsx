@@ -1,3 +1,5 @@
+import Link from "next/link";
+import { Receipt } from "lucide-react";
 import { notFound } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { formatCurrency, formatDate, numberToWords } from "@/lib/utils";
@@ -177,6 +179,12 @@ export default async function InvoicePage(props: { params: Promise<{ id: string 
           <div className="flex items-center gap-2 pt-2 border-t border-gray-100">
             <ReturnItemsDialog saleId={sale.id} items={returnableItems} />
             <PrintButton />
+            <Link
+              href={`/dashboard/sales/${sale.id}/invoice/receipt`}
+              className="inline-flex items-center gap-2 rounded-md border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50"
+            >
+              <Receipt className="h-4 w-4" /> Thermal Receipt
+            </Link>
           </div>
         </div>
 
@@ -303,6 +311,12 @@ export default async function InvoicePage(props: { params: Promise<{ id: string 
           <div className="flex items-center gap-2 ml-auto">
             <ReturnItemsDialog saleId={sale.id} items={returnableItems} />
             <PrintButton />
+            <Link
+              href={`/dashboard/sales/${sale.id}/invoice/receipt`}
+              className="inline-flex items-center gap-2 rounded-md border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50"
+            >
+              <Receipt className="h-4 w-4" /> Thermal Receipt
+            </Link>
           </div>
         </div>
 

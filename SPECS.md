@@ -12,6 +12,37 @@ Full original functional/nonfunctional requirements and AI-assisted build plan: 
 
 Newest first. Each entry: date, decision, why.
 
+### 2026-09-21 — Marketing/legal copy: removed the "100% GST Compliant" claim outright and hid legal-page placeholders, rather than softening either
+
+A customer's AI-generated review of RxSync flagged the unqualified "100% GST Compliant" claim
+and the visible `[Company Legal Name]`/`[Registered Address]` bracket placeholders on
+privacy/terms as real risks. Suraj's call on both: remove the GST claim entirely (not soften
+it — "we are not GST yet" in the sense that the platform hasn't had this independently
+verified) and stop showing the placeholder brackets rather than leaving them visible until
+real registered-business details exist. Chose "RxSync" as the operating name in the legal
+pages (true, it's the real product name) over inventing a fake legal entity name, and
+collapsed the Grievance Officer block to an email-only contact rather than a fabricated name —
+both still need real values filled in eventually for genuine compliance, this only stopped the
+pages from visibly announcing they're incomplete. Also picked up three of the review's other
+flagged gaps that were both doable and important within the current stack same day: a
+pharmacist-facing FEFO batch override in Billing, an 80mm thermal-receipt print route
+(previously only A4 existed), and audit logging on purchase edit/delete (previously
+untracked). Full technical detail and the list of what was reviewed-but-deliberately-not-built
+this pass (bulk import beyond medicines, PO/GRN, payment gateway, granular permissions, etc.)
+is in brain.md's 2026-09-21 Current status entry.
+
+### 2026-09-21 — Fixed nav "click confusion" via Suspense-split layout + loading.tsx, not a Cache Components migration
+
+Diagnosed why mobile taps felt unresponsive: no `loading.tsx` existed anywhere in the app,
+and `dashboard/layout.tsx`'s `cookies()`-backed auth/store lookup blocks every sibling
+navigation under it — documented Next.js behavior without Cache Components enabled. Chose
+the additive fix (split the layout's non-gating queries into Suspense boundaries, add
+per-route loading skeletons, add instant tap feedback via `useLinkStatus`, add a reusable
+`loading` prop on `Button`) over enabling Cache Components / restructuring around Suspense
+for the gating queries themselves — the latter would mean rearchitecting the exact code path
+that enforces the billing/suspension gate, a much larger and riskier change than this
+complaint warranted. Full technical breakdown in brain.md's Current status.
+
 ### 2026-09-07 — Chatbot tools scoped by RLS + explicit store_id, persistence via basic pattern not resumable-streams
 
 Gave the chatbot tool-calling access to live store data (low stock, expiring batches,

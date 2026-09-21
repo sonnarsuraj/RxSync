@@ -4,22 +4,16 @@
       <stop offset="0%" stop-color="#14532d"/>
       <stop offset="100%" stop-color="#0a2e18"/>
     </linearGradient>
-    <linearGradient id="lime-accent" x1="0%" y1="0%" x2="100%" y2="100%">
+    <linearGradient id="parrot-green" x1="0%" y1="0%" x2="100%" y2="100%">
       <stop offset="0%" stop-color="#a3e635"/>
       <stop offset="100%" stop-color="#84cc16"/>
     </linearGradient>
   </defs>
 
-  <!-- Background Squircle -->
   <rect width="512" height="512" rx="128" fill="url(#rx-bg)"/>
-  <rect x="16" y="16" width="480" height="480" rx="112" fill="none" stroke="#ffffff" stroke-width="12" stroke-opacity="0.15"/>
 
-  <!-- Typography Monogram Rx in White + Lime Sync -->
-  <g fill="#ffffff">
-    <!-- Capital R -->
-    <path d="M 100 130 H 220 C 265 130 295 155 295 195 C 295 235 265 260 220 260 H 160 V 380 H 100 V 130 Z M 160 178 V 212 H 215 C 235 212 245 204 245 195 C 245 186 235 178 215 178 H 160 Z M 185 245 L 275 380 H 208 L 140 275 H 170 Z"/>
-    <!-- Lime Sync Accent Badge -->
-    <path d="M 285 220 L 375 380 H 315 L 260 275 L 290 220 Z" fill="url(#lime-accent)"/>
-    <path d="M 370 220 L 255 380 H 195 L 310 220 Z" fill="url(#lime-accent)"/>
-  </g>
+  <text x="256" y="300" font-family="system-ui, -apple-system, Arial, sans-serif" font-weight="900"
+        font-size="220" fill="url(#parrot-green)" text-anchor="middle" letter-spacing="-4">Rx</text>
+  <text x="256" y="382" font-family="system-ui, -apple-system, Arial, sans-serif" font-weight="700"
+        font-size="80" fill="url(#parrot-green)" text-anchor="middle" letter-spacing="2">Sync</text>
 </svg>

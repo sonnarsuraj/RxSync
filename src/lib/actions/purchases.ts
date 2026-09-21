@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { firstZodErrorCode } from "@/lib/validators";
 import { requireInventoryEditor } from "@/lib/auth/get-profile";
+import { logAuditEvent } from "@/lib/audit";
 
 function revalidateStockAffectedPaths(supplierId?: number) {
   revalidatePath("/dashboard/purchases");
@@ -149,6 +150,14 @@ export async function updatePurchase(
     return { error: "saveFailed" };
   }
 
+  await logAuditEvent({
+    actorId: profile.id,
+    storeId: profile.store_id,
+    action: "purchase.updated",
+    targetId: String(purchaseId),
+    details: { supplierId, invoiceNumber: invoiceNumber || null, itemCount: items.length },
+  });
+
   revalidateStockAffectedPaths(supplierId);
   return {};
 }
@@ -202,7 +211,11 @@ export async function deletePurchase(
 
   const supabase = await createClient();
 
-  const { data: purchase } = await supabase.from("purchases").select("supplier_id").eq("id", purchaseId).single();
+  const { data: purchase } = await supabase
+    .from("purchases")
+    .select("supplier_id, invoice_number, purchase_date, total")
+    .eq("id", purchaseId)
+    .single();
 
   const { error } = await supabase.rpc("delete_purchase", {
     p_purchase_id: purchaseId,
@@ -216,6 +229,21 @@ export async function deletePurchase(
     }
     return { error: "saveFailed" };
   }
+
+  // purchase row no longer exists after this point — capture what it was
+  // before deletion, since this is the only record that it ever happened.
+  await logAuditEvent({
+    actorId: profile.id,
+    storeId: profile.store_id,
+    action: "purchase.deleted",
+    targetId: String(purchaseId),
+    details: {
+      supplierId: purchase?.supplier_id ?? null,
+      invoiceNumber: purchase?.invoice_number ?? null,
+      purchaseDate: purchase?.purchase_date ?? null,
+      total: purchase?.total ?? null,
+    },
+  });
 
   revalidateStockAffectedPaths(purchase?.supplier_id);
   return {};

@@ -1,0 +1,60 @@
+"use client";
+
+import * as Sentry from "@sentry/nextjs";
+import { useEffect } from "react";
+
+// Only fires if the ROOT layout itself throws — everything else in this app
+// has its own error.tsx/notFound() boundaries. Deliberately plain (inline
+// styles, no Tailwind/next-intl dependency): this replaces the root layout
+// entirely when active, so it can't lean on anything that layout normally
+// provides (globals.css, the i18n provider) without risking a second
+// failure on top of the first.
+export default function GlobalError({
+  error,
+}: {
+  error: Error & { digest?: string };
+}) {
+  useEffect(() => {
+    Sentry.captureException(error);
+  }, [error]);
+
+  return (
+    <html lang="en">
+      <body
+        style={{
+          margin: 0,
+          minHeight: "100vh",
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "center",
+          fontFamily: "system-ui, sans-serif",
+          background: "#f7f1e6",
+          color: "#33291c",
+        }}
+      >
+        <div style={{ textAlign: "center", padding: "2rem" }}>
+          <h1 style={{ fontSize: "1.25rem", fontWeight: 700, marginBottom: "0.5rem" }}>
+            Something went wrong
+          </h1>
+          <p style={{ color: "#5b5140", marginBottom: "1.5rem" }}>
+            We&apos;ve been notified and are looking into it. Please try again.
+          </p>
+          <button
+            onClick={() => window.location.reload()}
+            style={{
+              background: "#4b7355",
+              color: "#fff",
+              border: "none",
+              borderRadius: "9999px",
+              padding: "0.6rem 1.5rem",
+              fontWeight: 600,
+              cursor: "pointer",
+            }}
+          >
+            Reload page
+          </button>
+        </div>
+      </body>
+    </html>
+  );
+}

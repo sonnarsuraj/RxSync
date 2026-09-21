@@ -41,7 +41,7 @@ const BANNERS = [
   {
     id: "reports",
     title: "CA-Ready GSTR-1 & 3B Reports",
-    desc: "Export 100% GST-compliant financial returns instantly for your CA.",
+    desc: "Export GSTR-ready sales & tax summaries instantly for your CA.",
     src: "/images/saas-platform-hero-banner.jpg",
     tag: "GSTR Reports",
     icon: FileSpreadsheet,

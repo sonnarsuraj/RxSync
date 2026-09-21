@@ -15,19 +15,13 @@ export default function TermsPage() {
         <p className="text-xs text-muted-foreground">Last updated: 6 August 2026</p>
       </div>
 
-      <p className="rounded-lg border border-warning/40 bg-warning/10 p-3 text-xs text-warning">
-        Draft placeholder — replace [Company Legal Name], [Registered Address], and [City] below with
-        your actual registered business details, and have this reviewed by a lawyer before relying on
-        it. Grounded in what RxSync actually does today, but this is not a substitute for legal advice.
-      </p>
-
       <section className="flex flex-col gap-2">
         <h2 className="font-heading text-base font-semibold">1. Who this agreement is with</h2>
         <p>
           These Terms of Service (&quot;Terms&quot;) govern access to and use of RxSync (&quot;Service&quot;),
-          operated by <strong>[Company Legal Name]</strong>, <strong>[Registered Address]</strong>
-          (&quot;we&quot;, &quot;us&quot;). By creating an account or using the Service, you (&quot;Customer&quot;,
-          &quot;you&quot;) agree to these Terms on behalf of yourself and the pharmacy or business you represent.
+          operated by <strong>RxSync</strong> (&quot;we&quot;, &quot;us&quot;). By creating an account or using
+          the Service, you (&quot;Customer&quot;, &quot;you&quot;) agree to these Terms on behalf of yourself and
+          the pharmacy or business you represent.
         </p>
       </section>
 
@@ -95,7 +89,7 @@ export default function TermsPage() {
         <h2 className="font-heading text-base font-semibold">8. Intellectual property</h2>
         <p>
           The Service — its software, design, branding, and underlying technology — is owned by
-          [Company Legal Name] and protected by applicable intellectual property law. These Terms grant
+          RxSync and protected by applicable intellectual property law. These Terms grant
           you a limited, non-exclusive, non-transferable right to use the Service for your own business
           operations; they do not transfer any ownership of the Service to you. Customer Data remains
           yours, as described in Section 4.
@@ -115,7 +109,7 @@ export default function TermsPage() {
       <section className="flex flex-col gap-2">
         <h2 className="font-heading text-base font-semibold">10. Indemnification</h2>
         <p>
-          You agree to indemnify and hold [Company Legal Name] harmless from any claim, loss, or
+          You agree to indemnify and hold RxSync harmless from any claim, loss, or
           expense (including reasonable legal fees) arising from your use of the Service in violation of
           these Terms, your Customer Data, or your breach of applicable law — including pharmacy
           licensing, drug sale regulations, and tax obligations, which remain entirely your
@@ -146,7 +140,7 @@ export default function TermsPage() {
         <p>
           These Terms are governed by the laws of India. Any dispute will first be attempted to be
           resolved through good-faith discussion; if unresolved within 30 days, either party may pursue
-          it in the courts of [City], India, which have exclusive jurisdiction.
+          it in the competent courts of India, which have exclusive jurisdiction.
         </p>
       </section>
 

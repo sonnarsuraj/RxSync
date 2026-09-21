@@ -113,7 +113,7 @@ onboards store owners as tenants; shared Postgres schema, `store_id` + RLS isola
   let real typos (10%, 12%) into the live catalog.
 - **Billing/subscription gating is enforced at the DB layer, not just the UI redirect**
   (migration `20260910090849_enforce_billing_gate_on_writes.sql`, written 2026-09-10 —
-  NOT YET PUSHED, needs Suraj's `db push`). `private.store_in_good_standing(store_id)`
+  confirmed live 2026-09-21, see status note). `private.store_in_good_standing(store_id)`
   mirrors `getAccountAccessBlock()` (`src/lib/auth/account-access.ts`) exactly — only
   `trial` (unexpired) and `active`, both also requiring `is_active`, pass. A shared
   `BEFORE INSERT OR UPDATE OR DELETE` trigger (`private.enforce_store_good_standing()`)
@@ -243,8 +243,218 @@ onboards store owners as tenants; shared Postgres schema, `store_id` + RLS isola
   `.error` — this bit two live-test scripts in this session and left orphaned test stores
   in production until caught by an unrelated report query.
 
-## Current status (as of 2026-09-07)
-**Chatbot follow-up, same day: tool-calling into live store data + server-side persistence,
+## Current status (as of 2026-09-21)
+**Migration history drift resolved + a real billing-page hydration bug fixed, same day** —
+follow-up to the gap-review pass below, after Suraj approved pushing the 4 pending 2026-09-10
+migrations.
+- **`db push` failed partway** (`20260910074204_fix_credit_limit_race_and_store_rls.sql`:
+  `ERROR: policy "stores_update_own_owner" for table "stores" already exists`). Rather than
+  editing the migration's SQL to work around it, **verified live schema state directly first**
+  (`pg` npm package + `SUPABASE_DB_URL`, not just the CLI's own error message) — this is
+  exactly the "migration applied out-of-band, CLI history never updated" drift this file's own
+  standing gotcha warns about. Confirmed via `pg_policy`/`pg_proc`/`pg_trigger` queries that
+  **all 3 remaining migrations' actual effects were already fully live** (the
+  `stores_update_own_owner` policy's USING/CHECK exprs matched byte-for-byte; `create_sale`
+  already had the credit-limit `for update` lock; `create_purchase`/`update_purchase` already
+  had the `v_unit_cost_exclusive` normalization; all 14 `*_enforce_good_standing` triggers from
+  the billing-gate migration already existed) — someone had already applied this content
+  directly, same pattern as the 2026-08-31 security-hardening incident. Fixed correctly per
+  the standing playbook: `supabase migration repair --status applied` for the 3 versions
+  (bookkeeping-only, does not re-run SQL), then re-ran `migration list` and confirmed **all 51
+  local migrations now show local == remote, zero mismatches**. Nothing was blindly re-applied
+  against a schema that already had it.
+- **Billing cart hydration mismatch, real bug caught from a live user-reported React error**
+  (not a self-review find this time — Suraj hit it directly): `billing-client.tsx`'s `cart`
+  state initializer branched on `typeof window !== "undefined"` to restore a saved cart from
+  `sessionStorage` — meaning SSR always rendered "Cart is empty" but a client with a
+  previously-saved cart hydrated straight into a populated `<Table>`, a textbook
+  server/client-branch hydration mismatch (confirmed via the exact React error signature).
+  Fixed by always starting `cart` at `[]` on every render path, restoring from
+  `sessionStorage` in a `useEffect` after mount instead (same `queueMicrotask` deferral this
+  file's `CartNumberInput` already uses, to satisfy `react-hooks/set-state-in-effect`) — with a
+  `cartHydrated` **state** flag (not a ref — a ref would flip synchronously within the same
+  effect-flush pass and still let the sibling persist-effect fire with the stale pre-restore
+  `cart`, momentarily overwriting the saved cart with `[]` in storage; state only becomes
+  visible on the next render, which is what actually prevents that race) guarding the
+  persist-to-storage effect from writing before the restore effect has actually applied.
+  Live-verified via Playwright reproducing the exact repro condition (add to cart, fresh
+  navigation to `/dashboard/billing` with a non-empty saved cart already in sessionStorage) —
+  zero hydration-related console/page errors afterward, cart still correctly restored (1 row).
+
+**Customer-research gap review acted on, 2026-09-21** — Suraj shared a customer's AI-generated
+"Problems & Doubts" list about RxSync (40 questions spanning offline billing, migration,
+medicine-master-data, compliance, printing, pricing, etc.); reviewed each against the actual
+code (not from memory) and then built the ones that were both genuinely doable and important
+within the current stack:
+- **FEFO batch override in Billing** (`billing-client.tsx`) — `addMedicineToCart` still
+  auto-picks the earliest-expiry batch by default (unchanged), but the cart row's Expiry cell
+  is now a `Select` (`switchCartItemBatch`, `loadBatchOptionsForMedicine`, lazy-fetched on
+  open) letting the cashier pick a different in-stock batch for that medicine — merges into an
+  existing cart line for the target batch if one's already there, clamps qty/free-qty to the
+  new batch's stock. Answers the reviewer's #10 ("can the pharmacist override FEFO") — there
+  was previously no way to do this at all. Live-verified end to end via Playwright against a
+  disposable test store (2 batches, switched selection, confirmed cart row updates correctly,
+  no duplicate row).
+- **80mm thermal-receipt printing** — new route `sales/[id]/invoice/receipt/` (`page.tsx` +
+  `print-button.tsx`), a compact monospace receipt distinct from the existing A4 tax invoice,
+  own `@page { size: 80mm auto; margin: 2mm 3mm; }`. **Not a print-mode toggle on the existing
+  A4 page** — `@page` size can't be conditionally scoped by a class/media query in standard
+  CSS, so this needed its own route, same pattern as the A4 invoice and the customer
+  payment-receipt voucher each having their own unconditional `@page` rule. Linked from both
+  invoice-page toolbars ("Thermal Receipt" button) and from Billing's post-checkout success
+  toast (now the *primary* action for a no-phone customer — the A4 invoice is one tap away via
+  a `cancel`-slot secondary button — since a thermal roll is the more common at-counter print).
+  Answers reviewer #28 (no printer format matched what most Indian pharmacy counters actually
+  use — only A4/PDF existed before). **Real caveat, not silently assumed working**: verified
+  on-screen render + math via Playwright against a real `create_sale`d test sale (correct
+  qty/free/discount/batch/CGST/SGST/total), but `size: 80mm auto` (the continuous-roll-height
+  keyword) is **not honored by headless Chromium's `printToPDF`/CDP path** even with
+  `preferCSSPageSize` — confirmed by isolating it: a bare `@page { size: 80mm auto }` still
+  produces Letter-size PDF output, while `@page { size: 80mm 200mm }` (two explicit lengths)
+  correctly produces 80mm width. This is specifically a headless-PDF-export limitation, not
+  necessarily how an interactive browser's real Print dialog/driver handles a continuous
+  roll (Chrome's Print Preview has separately documented `auto`-height support for receipt
+  printers) — but that path needs an actual physical thermal printer to confirm, which
+  couldn't be tested in this environment. If a real printer test shows blank trailing paper or
+  wrong sizing, switch to an explicit `size: 80mm <fixed-mm>` instead of `auto`.
+- **Purchase edit/delete now audit-logged** (`lib/actions/purchases.ts`: `updatePurchase`,
+  `deletePurchase`) via the existing `logAuditEvent` helper (already used by
+  auth/admin/settings, just never wired into purchases). Real gap, not cosmetic:
+  `purchases.user_id` is a single column set at creation and never updated on edit, and
+  `deletePurchase` removes the row entirely — before this, a purchase edited or deleted by
+  someone other than its original creator left **no record that it happened at all**.
+  `deletePurchase` now fetches supplier/invoice/date/total before the RPC call specifically so
+  the audit row captures what was deleted (nothing to look up afterward). Stock adjustments and
+  sales were checked too and don't have this gap — `stock_adjustments.created_by` is
+  insert-only/immutable (no update/delete path exists), and sales can't be deleted at all (return-
+  only, matching real credit-note practice) — so both already have a complete, un-editable
+  record via their own row; adding a parallel audit-log entry for either would be redundant.
+- **Removed the unqualified "100% GST Compliant" marketing claim** (`hero-banner-slider.tsx`
+  x2 trust badges, `hero-showcase.tsx` x1 card description) per Suraj's explicit call — not
+  softened, replaced with factual capability claims ("GST Invoicing Built-in" / "Export
+  GSTR-ready sales & tax summaries instantly for your CA") that don't assert a compliance
+  status this app hasn't had verified.
+- **Legal pages (`privacy/page.tsx`, `terms/page.tsx`) no longer show raw `[Company Legal
+  Name]`/`[Registered Address]`/`[City]`/`[Grievance Officer Name]` bracket placeholders or
+  the orange "Draft placeholder" warning box** — per Suraj's call, since the real registered
+  business details don't exist yet and showing the brackets to a real visitor (exactly the
+  kind of person who'd be doing this same due-diligence read) looked worse than not having
+  them. Replaced with **RxSync** as the operating name (true — it's the actual product name,
+  not a fabricated legal entity) and the Grievance Officer block collapsed to a support-email
+  contact only (no invented officer name). `terms/page.tsx`'s jurisdiction clause now reads
+  "competent courts of India" instead of naming a placeholder city. **Still a real gap, just
+  no longer a visibly broken one**: whoever finalizes the actual registered entity name/address
+  should update these sections for real — genuine IT Act/DPDP Act compliance still needs an
+  actual named Grievance Officer eventually, this only removed the placeholder-shaped tell.
+- **Reviewed but deliberately not built this pass** (bigger, need a scoping/sequencing
+  decision or an external dependency, not just code): customer/supplier/opening-balance bulk
+  import, Purchase Order→GRN workflow, AI-assisted supplier-invoice entry, granular
+  per-employee permissions, a pharmacist-authorization gate for Schedule H sales, dose-aware
+  Salt Substitute matching, payment gateway integration. Full reasoning for what's doable vs.
+  what needs a data partnership/GSP registration/staffing (not code) is in this session's chat,
+  not re-derived here — ask Suraj if picking this back up.
+- Verified: `tsc --noEmit` clean, `eslint` clean on every touched file, all three live-tested
+  via Playwright against disposable test stores/data (created + cleaned up via admin API,
+  confirmed deleted afterward — same discipline as this file's other live-test entries).
+
+**Browser tab icon replaced (went through 5 iterations), 2026-09-21** — final state: **back
+to a filled background** — the standard brand dark-green squircle (`#14532d`→`#0a2e18`) with
+**"Rx" large + "Sync" small underneath**, both in the app's lime/parrot-green gradient
+(`#a3e635`→`#84cc16`). Live in `public/icon.svg` / `src/app/icon.svg` + a regenerated 6-size
+`src/app/favicon.ico`. This exact design is iteration 3 restored verbatim — see that entry
+below for the source file. **Trying a transparent-background + border-only variant
+(iteration 4) was a mistake**: Suraj called it "boring" and "not readable" — a thin light
+line has weak contrast against a real browser tab bar's light-gray chrome, which the mock
+dark/checkered test backgrounds used to sanity-check it didn't reveal. **Lesson: don't
+re-verify a revert-to-known-good with a fresh round of screenshots/guessing — when a
+specific already-built state is being restored (not a new design), just restore that exact
+file and confirm once.**
+- **Iteration 1 (self-designed, rejected on sight)**: a mortar-and-pestle mark on the exact
+  brand palette. Suraj didn't like it.
+- **Iteration 2 (his pick from a shown gallery)**: rather than guess again, published every
+  candidate — the original "R" monogram that was live before this whole thread, the rejected
+  mortar-pestle, and ~23 unused alternates from an earlier never-finalized design pass
+  (emerald pill, sync cross, shield-cross, caduceus, wordmark variants, etc., still sitting in
+  `public/icons/` for reference) — as a Claude Artifact gallery with real-size tab mockups for
+  each. He picked `optionD-rxsync-shield-pulse.svg` ("Shield Pulse Wordmark"), which shipped
+  briefly with a known flagged flaw: the wordmark was illegible at real 16px tab size.
+- **Iteration 3**: his own exact "Rx big / Sync small, parrot green" spec, on the standard
+  filled dark-green squircle background — superseded iteration 2. **This is the current
+  design, restored as iteration 5 after iteration 4 was rejected.**
+- **Iteration 4 (rejected — "boring" and "not readable")**: same text mark, background
+  removed per a follow-up instruction, replaced with a transparent canvas + sharp-square
+  green border. Low contrast in real conditions; reverted.
+- **Iteration 5 (current)** = iteration 3, restored.
+**Lesson: when a visual/branding choice isn't fully specified, show real options (an Artifact
+gallery, not text descriptions) before picking one myself** — unprompted unilateral picks
+got rejected; showing actual options, and later just building an exact spec verbatim, both
+landed on the first try.
+
+**Mobile "click confusion" root-caused + fixed, 2026-09-21** — Suraj reported that on mobile,
+tapping a nav link or a button gave no visible feedback until the destination either loaded
+or the action's result appeared, leaving it unclear whether a tap registered. Root cause:
+**zero `loading.tsx` files existed anywhere in the app**, and `dashboard/layout.tsx` (shared
+across every `/dashboard/*` route) does a `cookies()`-backed auth/profile/store lookup
+directly in its body with no Suspense boundary — per Next 16's own docs
+(`linking-and-navigating.md`, `instant-navigation.md`), a layout like this is the entry point
+for every sibling client-side navigation under it, and without Cache Components
+(`cacheComponents` is **not** enabled in this project's `next.config.ts`), the entire
+navigation blocks on that layout resolving before anything — including a child route's
+`loading.tsx` — can render. Fixed with four additive changes, none of which touch the
+auth/billing-gate redirect logic or its ordering:
+1. **`src/app/dashboard/layout.tsx`**: pulled the `platform_announcements` and
+   `getChatHistory` queries out of the layout's blocking `Promise.all` into two small
+   Suspense-wrapped async components (`AnnouncementsSection`, `ChatWidgetSection`) — neither
+   gates a redirect decision, unlike the `stores` row lookup (billing/suspension gate), which
+   stays synchronous exactly as before. Cuts 2 of 3 blocking DB round trips off *every single*
+   dashboard navigation.
+2. **`loading.tsx` added to all 15 `/dashboard/*` route segments + `/dashboard` itself + all
+   6 `/admin/*` segments**, rendering a shared `src/components/dashboard-loading-skeleton.tsx`
+   (`DashboardLoadingSkeleton` generic list/table shape, `DashboardHomeSkeleton` bespoke for
+   the metric-card/chart home page). Live-verified via Playwright with CDP network throttling:
+   under an aggressive 50kbps/800ms-latency profile the skeleton correctly appears (confirmed
+   via `[data-slot="skeleton"]`, ~14s in); under a realistic ~400kbps/150ms "Fast 3G" profile
+   the whole nav completes in ~1.3s, fast enough that React skips the fallback entirely —
+   expected framework behavior, not a bug.
+3. **`src/components/dashboard-nav.tsx`**: every nav `<Link>` (mobile bottom nav, mobile
+   sheet, desktop sidebar, collapsed-sidebar dropdown) now wraps its children in a new
+   `NavLinkFeedback` component (`useLinkStatus()` + a `display:contents` span so layout is
+   unaffected) that dims+pulses the instant a tap registers, independent of how long the
+   destination takes to actually resolve — Playwright-confirmed the class flips within
+   ~150ms of click, before any network response. Also gave the two inline sign-out buttons
+   (previously a bare `onClick={() => signOut()}` with zero pending state) a
+   `useTransition`-backed spinner.
+4. **`src/components/ui/button.tsx`**: added a `loading?: boolean` prop (spinner + auto
+   `disabled`) so Server-Action buttons anywhere in the app can get consistent pending
+   feedback without hand-rolling it — most existing call sites (~29 files) still use their
+   own ad hoc `disabled={isPending}` with no visual change and were **not** retrofitted in
+   this pass (scope/risk tradeoff), but the primitive now exists for new and future call
+   sites. Retrofitted `medicine-row-actions.tsx`'s deactivate-confirm dialog as the flagship
+   example — which also surfaced a real bug: `handleDeactivate` called
+   `setConfirmOpen(false)` *before* the async action ran, so the dialog (and any pending
+   affordance on it) vanished immediately regardless of how long the request actually took;
+   now it stays open through the request (Cancel + Confirm both disabled, spinner on
+   Confirm) and only closes on success, staying open with a toast on failure.
+
+**Deliberately not done, flagged for later**: making `dashboard/layout.tsx`'s own gating
+queries (`getCurrentProfile`, the `stores` row) non-blocking would need either Cache
+Components (`cacheComponents: true`, currently off) or restructuring the redirect logic
+around Suspense boundaries — riskier since it's the exact function enforcing the
+billing/suspension gate (see the DB-level enforcement note above) — left as a real, separate
+future project rather than rushed into this pass. If nav still feels slow after this, that
+gating lookup (auth + one `stores` SELECT) is the next thing to profile.
+
+**Verification**: `tsc --noEmit` clean; `eslint` clean on every changed file (one
+pre-existing, unrelated `react-hooks/set-state-in-effect` finding in
+`dashboard-nav.tsx`'s sidebar-collapse effect, not touched by this change, left as-is). Live
+end-to-end via Playwright against two disposable accounts created through the real `/signup`
+flow (not admin-seeded). **Cleanup still pending**: deleting those test accounts was blocked
+by the auto-mode permission classifier (mass-delete against the live DB) — `NavTest Store *`
+(`rxsync.navtest.1789974637@example.com`) and two `StreamTest Store *`
+(`rxsync.streamtest.*@example.com`) still exist live and need manual deletion via the admin
+panel or an explicitly-approved cleanup pass.
+
+**Chatbot follow-up, 2026-09-07: tool-calling into live store data + server-side persistence,
 plus a code-review pass and mobile/usability fixes.** Prompted by user follow-ups after the
 initial ship (below): "check for mistakes", "make it smarter", "check usability", "check
 mobile."
@@ -2097,8 +2307,8 @@ signed URL for a real uploaded file, both succeeded). Two related fixes:
   mount for every row — a long feedback list shouldn't mint signed URLs it'll never use.
 - **Admin reply attachments are new**: `feedback.reply_attachment_path`/
   `reply_attachment_mime_type` columns (migration `20260807100000_feedback_reply_
-  attachment_and_user_view.sql`, **not yet pushed — needs `npx supabase db push`
-  approval**). Same insert-lock pattern as the `20260806150000` fix — a store user's own
+  attachment_and_user_view.sql`, applied live — confirmed via `supabase migration list`
+  2026-09-21). Same insert-lock pattern as the `20260806150000` fix — a store user's own
   ticket insert must not be able to pre-seed a fake reply attachment either. Admin
   uploads into the *ticket's* store folder, not their own (platform admins have no
   `store_id`, so the existing same-store-only storage insert policy would never match
@@ -3511,14 +3721,24 @@ Root
 │       20260721114131_fix_returns_concurrent_over_return.sql (post-launch polish fix)
 │       20260803123000_medicine_name_unique_per_store.sql (closes an import/add-medicine
 │                                                            duplicate-name race)
-│       20260803150000_batch_cost_reflects_purchase_discount.sql — NOT YET APPLIED LIVE,
-│                                                            needs Suraj to `db push` (see
-│                                                            status note near end of file)
+│       20260803150000_batch_cost_reflects_purchase_discount.sql (applied live)
 │       20260805092554_self_serve_signup_trial.sql (adds stores.trial_ends_at — applied live)
 │       ... (list not exhaustive past this point — several more migrations shipped
 │                                                            2026-08-06/07, see status log above)
-│       20260807130000_harden_purchase_rpcs_role_check.sql — written, NOT YET APPLIED
-│                                                            LIVE, needs Suraj to `db push`
+│       20260807130000_harden_purchase_rpcs_role_check.sql (applied live)
+│       ... (48 files total as of 2026-09-21 — full chronological list: `ls supabase/migrations/`)
+│       20260910064655_fix_profile_privilege_escalation.sql       — WRITTEN, NOT YET
+│       20260910074204_fix_credit_limit_race_and_store_rls.sql    — PUSHED LIVE. Verified
+│       20260910074935_normalize_purchase_price_to_gst_exclusive.sql — via `supabase migration
+│       20260910090849_enforce_billing_gate_on_writes.sql         — list --db-url` 2026-09-21:
+│                                                            all 4 show empty `remote`. These are
+│                                                            real fixes sitting inert on prod,
+│                                                            not routine — #1 closes a
+│                                                            self-serve privilege-escalation hole,
+│                                                            #4 closes the billing/suspension-gate
+│                                                            bypass documented above. Surface to
+│                                                            Suraj for `db push`, don't push
+│                                                            unprompted (standing auto-mode rule).
 │
 └── src/
     ├── proxy.ts              Next 16's middleware.ts equivalent (renamed per framework convention)
@@ -3556,8 +3776,10 @@ Root
     │       ├── suppliers/       page.tsx, suppliers-client.tsx (search), supplier-form-dialog.tsx,
     │       │                    supplier-row-actions.tsx, record-supplier-payment-dialog.tsx, [id]/page.tsx
     │       ├── expenses/        page.tsx, expenses-client.tsx, expense-form-dialog.tsx, delete-expense-button.tsx (Store Expense Tracker)
-    │       ├── sales/           [id]/invoice/page.tsx, [id]/invoice/print-button.tsx,
-    │       │                    [id]/invoice/return-items-dialog.tsx
+    │       ├── sales/           [id]/invoice/page.tsx (A4 tax invoice), [id]/invoice/print-button.tsx,
+    │       │                    [id]/invoice/return-items-dialog.tsx, [id]/invoice/receipt/page.tsx
+    │       │                    (80mm thermal-roll receipt, separate @page rule — see 2026-09-21
+    │       │                    status note), [id]/invoice/receipt/print-button.tsx
     │       ├── credit-notes/    sale/[id]/page.tsx, purchase/[id]/page.tsx (printable, reuse
     │       │                    the sales invoice's PrintButton, linked from Reports)
     │       ├── reports/         page.tsx, reports-client.tsx (Daily sales, All Invoices,

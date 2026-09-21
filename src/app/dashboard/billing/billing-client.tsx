@@ -118,6 +118,14 @@ type CartItem = {
   prescriptionRequired: boolean;
 };
 
+type BatchOption = {
+  id: number;
+  batch_no: string | null;
+  expiry_date: string;
+  quantity_on_hand: number;
+  mrp: number | null;
+};
+
 function getAvailableStock(medicine: SearchResult): number {
   const todayStr = new Date().toISOString().slice(0, 10);
   return (medicine.medicine_batches ?? [])
@@ -145,21 +153,47 @@ export function BillingClient({
   const [hasSearched, setHasSearched] = useState(false);
   const [isFocused, setIsFocused] = useState(false);
   const [highlightedIndex, setHighlightedIndex] = useState(0);
-  const [cart, setCart] = useState<CartItem[]>(() => {
-    if (typeof window !== "undefined") {
+  // Starts empty on every render path (server AND the client's first
+  // render) — reading sessionStorage inside the initializer made the
+  // client's first render depend on `typeof window`, which is exactly the
+  // hydration-mismatch pattern React warns about: SSR always sees `[]`, but
+  // a client with a previously-saved cart would hydrate non-empty, so the
+  // server-rendered "cart is empty" markup didn't match the client's first
+  // paint (caught live 2026-09-21 — a real "Cart is empty" vs populated
+  // <Table> hydration error on /dashboard/billing). Restored after mount
+  // instead, once there's no server render left to mismatch against.
+  const [cart, setCart] = useState<CartItem[]>([]);
+  const [cartHydrated, setCartHydrated] = useState(false);
+
+  useEffect(() => {
+    // Deferred past a microtask boundary, not called synchronously in the
+    // effect body — same react-hooks/set-state-in-effect fix already
+    // established elsewhere in this file (see CartNumberInput above).
+    queueMicrotask(() => {
       try {
         const saved = sessionStorage.getItem("rxsync_billing_cart");
-        if (saved) return JSON.parse(saved);
+        if (saved) setCart(JSON.parse(saved));
       } catch (e) {
         console.error("Failed to parse cart from sessionStorage", e);
       }
-    }
-    return [];
-  });
+      setCartHydrated(true);
+    });
+  }, []);
 
   useEffect(() => {
+    // Guards against overwriting the still-unread saved cart with this
+    // component's initial `[]` on the very first effect pass, before the
+    // restore effect above (which runs first, same pass) has actually
+    // applied — its setCart() call only takes effect on the next render.
+    if (!cartHydrated) return;
     sessionStorage.setItem("rxsync_billing_cart", JSON.stringify(cart));
-  }, [cart]);
+  }, [cart, cartHydrated]);
+  // FEFO auto-picks the earliest-expiring batch on add (see addMedicineToCart),
+  // but a pharmacist sometimes needs to override that — e.g. dispensing from a
+  // later batch because the earliest one's strip is already opened, or the
+  // customer specifically wants the longer-dated one. Populated lazily, keyed
+  // by medicineId, the first time that row's batch selector is opened.
+  const [batchOptionsByMedicine, setBatchOptionsByMedicine] = useState<Record<number, BatchOption[]>>({});
   const [customerId, setCustomerId] = useState<string>("");
   const [customerList, setCustomerList] = useState(customers);
   const [addCustomerOpen, setAddCustomerOpen] = useState(false);
@@ -376,6 +410,56 @@ export function BillingClient({
     setIsFocused(false);
   }
 
+  async function loadBatchOptionsForMedicine(medicineId: number) {
+    const todayStr = new Date().toISOString().slice(0, 10);
+    const { data, error } = await supabase
+      .from("medicine_batches")
+      .select("id, batch_no, expiry_date, quantity_on_hand, mrp")
+      .eq("medicine_id", medicineId)
+      .gt("quantity_on_hand", 0)
+      .gte("expiry_date", todayStr)
+      .order("expiry_date", { ascending: true });
+
+    if (error || !data) return;
+    setBatchOptionsByMedicine((prev) => ({ ...prev, [medicineId]: data }));
+  }
+
+  function switchCartItemBatch(item: CartItem, newBatchId: number) {
+    if (newBatchId === item.batchId) return;
+    const target = (batchOptionsByMedicine[item.medicineId] ?? []).find((b) => b.id === newBatchId);
+    if (!target) return;
+
+    setCart((prev) => {
+      const withoutOld = prev.filter((row) => row.batchId !== item.batchId);
+      const existingTargetRow = withoutOld.find((row) => row.batchId === newBatchId);
+
+      // The target batch may already be its own cart line (e.g. added
+      // separately earlier) — merge into it instead of creating a duplicate.
+      if (existingTargetRow) {
+        const mergedQty = Math.min(existingTargetRow.quantity + item.quantity, target.quantity_on_hand);
+        return withoutOld.map((row) =>
+          row.batchId === newBatchId ? { ...row, quantity: mergedQty } : row,
+        );
+      }
+
+      const clampedQty = Math.min(item.quantity, target.quantity_on_hand);
+      const clampedFree = Math.min(item.freeQuantity, Math.max(0, target.quantity_on_hand - clampedQty));
+
+      return [
+        ...withoutOld,
+        {
+          ...item,
+          batchId: target.id,
+          expiryDate: target.expiry_date,
+          availableQty: target.quantity_on_hand,
+          mrp: Number(target.mrp ?? item.mrp),
+          quantity: clampedQty,
+          freeQuantity: clampedFree,
+        },
+      ];
+    });
+  }
+
   async function handleBarcodeScanned(code: string) {
     const scanned = code.trim();
     if (!scanned) return;
@@ -553,12 +637,22 @@ export function BillingClient({
             label: "WhatsApp Bill",
             onClick: () => window.open(buildWhatsAppShareUrl(selCustomer.phone!, waMsg), "_blank"),
           },
+          cancel: {
+            label: "Print Receipt",
+            onClick: () => window.open(`/dashboard/sales/${result.saleId}/invoice/receipt`, "_blank"),
+          },
           duration: 8000,
         });
       } else {
+        // Thermal receipt is the primary action — the common at-counter
+        // print (a 58/80mm roll), not the full A4 tax invoice.
         toast.success(t("saleCompleted"), {
           action: {
-            label: "Print Invoice",
+            label: "Print Receipt",
+            onClick: () => window.open(`/dashboard/sales/${result.saleId}/invoice/receipt`, "_blank"),
+          },
+          cancel: {
+            label: "A4 Invoice",
             onClick: () => window.open(`/dashboard/sales/${result.saleId}/invoice`, "_blank"),
           },
           duration: 5000,
@@ -760,9 +854,42 @@ export function BillingClient({
                         ) : null}
                       </TableCell>
                       <TableCell className="text-xs font-mono">
-                        <span className={cn(isExpiringSoon && "font-semibold text-destructive")}>
-                          {item.expiryDate}
-                        </span>
+                        <Select
+                          value={String(item.batchId)}
+                          onValueChange={(value) => value && switchCartItemBatch(item, Number(value))}
+                          onOpenChange={(open) => {
+                            if (open) loadBatchOptionsForMedicine(item.medicineId);
+                          }}
+                        >
+                          <SelectTrigger
+                            size="sm"
+                            aria-label={`Change batch for ${item.medicineName}`}
+                            className={cn(
+                              "h-auto w-auto gap-1 border-none bg-transparent p-0 font-mono text-xs shadow-none hover:bg-muted/60",
+                              isExpiringSoon && "font-semibold text-destructive",
+                            )}
+                          >
+                            <SelectValue>{() => item.expiryDate}</SelectValue>
+                          </SelectTrigger>
+                          <SelectContent>
+                            {(
+                              batchOptionsByMedicine[item.medicineId] ?? [
+                                {
+                                  id: item.batchId,
+                                  batch_no: null,
+                                  expiry_date: item.expiryDate,
+                                  quantity_on_hand: item.availableQty,
+                                  mrp: item.mrp,
+                                },
+                              ]
+                            ).map((b) => (
+                              <SelectItem key={b.id} value={String(b.id)}>
+                                {b.expiry_date}
+                                {b.batch_no ? ` · ${b.batch_no}` : ""} · {b.quantity_on_hand} {item.unitLabel}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
                       </TableCell>
                       <TableCell>
                         <div className="flex flex-col gap-1">

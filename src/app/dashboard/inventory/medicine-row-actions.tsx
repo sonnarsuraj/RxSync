@@ -38,10 +38,17 @@ export function MedicineRowActions({ medicine }: { medicine: NonNullable<Medicin
   const [confirmOpen, setConfirmOpen] = useState(false);
 
   function handleDeactivate() {
-    setConfirmOpen(false);
+    // Stay open through the request (Cancel/Confirm disabled, spinner on
+    // Confirm) instead of closing immediately — closing before the action
+    // resolves left the click looking like a no-op on a slow connection,
+    // with only a toast (or nothing, on success) appearing afterward.
     startTransition(async () => {
       const result = await deactivateMedicine(medicine.id);
-      if (result.error) toast.error(t("errorDeleteFailed"));
+      if (result.error) {
+        toast.error(t("errorDeleteFailed"));
+      } else {
+        setConfirmOpen(false);
+      }
     });
   }
 
@@ -91,8 +98,8 @@ export function MedicineRowActions({ medicine }: { medicine: NonNullable<Medicin
             <AlertDialogDescription>{t("confirmDeactivate")}</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>{tCommon("cancel")}</AlertDialogCancel>
-            <AlertDialogAction variant="destructive" onClick={handleDeactivate}>
+            <AlertDialogCancel disabled={isPending}>{tCommon("cancel")}</AlertDialogCancel>
+            <AlertDialogAction variant="destructive" loading={isPending} onClick={handleDeactivate}>
               {t("deactivate")}
             </AlertDialogAction>
           </AlertDialogFooter>

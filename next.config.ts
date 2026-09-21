@@ -1,10 +1,18 @@
 import type { NextConfig } from "next";
 import createNextIntlPlugin from "next-intl/plugin";
+import { withSentryConfig } from "@sentry/nextjs/config";
 
 const supabaseOrigin = process.env.NEXT_PUBLIC_SUPABASE_URL
   ? new URL(process.env.NEXT_PUBLIC_SUPABASE_URL).origin
   : "";
 const supabaseWsOrigin = supabaseOrigin.replace(/^http/, "ws");
+
+// Derived from the DSN itself rather than a hardcoded *.sentry.io guess —
+// robust to whichever region/format Sentry issues (self-hosted, EU/US
+// ingest, etc.). Empty string is a harmless no-op src-list entry when unset.
+const sentryIngestOrigin = process.env.NEXT_PUBLIC_SENTRY_DSN
+  ? new URL(process.env.NEXT_PUBLIC_SENTRY_DSN).origin
+  : "";
 
 const isDev = process.env.NODE_ENV !== "production";
 
@@ -32,7 +40,7 @@ const baseCspRules = [
   // apis.google.com/www.googleapis.com/identitytoolkit.googleapis.com/
   // securetoken.googleapis.com: Firebase Auth's REST calls for Google
   // sign-in and session token refresh.
-  `connect-src 'self' ${supabaseOrigin} ${supabaseWsOrigin} https://world.openfoodfacts.org https://world.openbeautyfacts.org https://apis.google.com https://www.googleapis.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com`,
+  `connect-src 'self' ${supabaseOrigin} ${supabaseWsOrigin} https://world.openfoodfacts.org https://world.openbeautyfacts.org https://apis.google.com https://www.googleapis.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com ${sentryIngestOrigin}`,
   "base-uri 'self'",
   "form-action 'self'",
   "object-src 'none'",
@@ -101,4 +109,16 @@ const nextConfig: NextConfig = {
 
 const withNextIntl = createNextIntlPlugin();
 
-export default withNextIntl(nextConfig);
+// Outermost wrapper per Sentry's own convention. org/project/authToken are
+// only needed for source-map upload at build time (readable stack traces in
+// the Sentry UI) — all three are optional-safe: unset just skips that
+// upload step with a console note, the app itself builds and runs either
+// way. authToken deliberately has no NEXT_PUBLIC_ prefix (it's a real
+// secret, unlike the DSN) and must never be committed to .env.example with
+// a real value.
+export default withSentryConfig(withNextIntl(nextConfig), {
+  org: process.env.SENTRY_ORG,
+  project: process.env.SENTRY_PROJECT,
+  authToken: process.env.SENTRY_AUTH_TOKEN,
+  silent: !process.env.CI,
+});

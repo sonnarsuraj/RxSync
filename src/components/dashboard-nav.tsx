@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import Link from "next/link";
+import { useEffect, useState, useTransition } from "react";
+import Link, { useLinkStatus } from "next/link";
 import { usePathname } from "next/navigation";
 import { useTranslations } from "next-intl";
 import {
@@ -23,6 +23,7 @@ import {
   BookOpen,
   Banknote,
   ReceiptText,
+  Loader2,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import {
@@ -98,6 +99,23 @@ function getInitial(name?: string) {
   return (name?.trim()?.[0] ?? "?").toUpperCase();
 }
 
+// Dashboard routes are all dynamic (auth-gated, DB-backed), so a tap can sit
+// waiting on a server round trip with the old screen still fully visible —
+// exactly what reads as "did my tap register?" on a slow mobile connection.
+// useLinkStatus flips true the instant a Link is clicked and false once the
+// navigation commits, independent of how long the destination page itself
+// takes — this is the immediate "yes, got it" feedback; loading.tsx files
+// per-route handle the rest of the wait once navigation is underway.
+// `display: contents` keeps this invisible to the parent's flex layout.
+function NavLinkFeedback({ children }: { children: React.ReactNode }) {
+  const { pending } = useLinkStatus();
+  return (
+    <span className={cn("contents transition-opacity", pending && "opacity-50 animate-pulse")}>
+      {children}
+    </span>
+  );
+}
+
 function getChildrenFor(
   key: string,
   canRecordSupplierPayment: boolean,
@@ -143,6 +161,7 @@ export function DashboardNav({
   const [isCollapsed, setIsCollapsed] = useState(false);
   const [quickPayment, setQuickPayment] = useState<QuickPaymentKind | null>(null);
   const [expandedOverrides, setExpandedOverrides] = useState<Record<string, boolean>>({});
+  const [isSigningOut, startSignOut] = useTransition();
 
   useEffect(() => {
     const saved = localStorage.getItem("sidebar-collapsed");
@@ -171,8 +190,10 @@ export function DashboardNav({
                 isActive ? "text-primary" : "text-muted-foreground"
               )}
             >
-              <Icon className="h-5 w-5" />
-              <span className="text-[10px] font-medium">{t(link.key)}</span>
+              <NavLinkFeedback>
+                <Icon className="h-5 w-5" />
+                <span className="text-[10px] font-medium">{t(link.key)}</span>
+              </NavLinkFeedback>
             </Link>
           );
         })}
@@ -245,7 +266,7 @@ export function DashboardNav({
                                       : "text-muted-foreground hover:bg-muted"
                                   )}
                                 >
-                                  {child.label}
+                                  <NavLinkFeedback>{child.label}</NavLinkFeedback>
                                 </Link>
                               ) : (
                                 <button
@@ -278,8 +299,10 @@ export function DashboardNav({
                             : "text-foreground hover:bg-muted"
                         )}
                       >
-                        <Icon className="h-4 w-4" />
-                        {t(link.key)}
+                        <NavLinkFeedback>
+                          <Icon className="h-4 w-4" />
+                          {t(link.key)}
+                        </NavLinkFeedback>
                       </Link>
                     );
                   })}
@@ -297,15 +320,22 @@ export function DashboardNav({
                       : "text-foreground hover:bg-muted"
                   )}
                 >
-                  <Settings className="h-4 w-4" />
-                  {tCommon("settings")}
+                  <NavLinkFeedback>
+                    <Settings className="h-4 w-4" />
+                    {tCommon("settings")}
+                  </NavLinkFeedback>
                 </Link>
                 <button
                   type="button"
-                  onClick={() => signOut()}
-                  className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-semibold text-destructive"
+                  disabled={isSigningOut}
+                  onClick={() => startSignOut(() => signOut())}
+                  className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-semibold text-destructive disabled:opacity-50"
                 >
-                  <LogOut className="h-4 w-4" />
+                  {isSigningOut ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : (
+                    <LogOut className="h-4 w-4" />
+                  )}
                   {tCommon("signOut")}
                 </button>
               </div>
@@ -388,7 +418,7 @@ export function DashboardNav({
                         {children.map((child) =>
                           child.kind === "link" ? (
                             <DropdownMenuItem key={child.href} render={<Link href={child.href} />}>
-                              {child.label}
+                              <NavLinkFeedback>{child.label}</NavLinkFeedback>
                             </DropdownMenuItem>
                           ) : (
                             <DropdownMenuItem key={child.quickPayment} onClick={() => setQuickPayment(child.quickPayment)}>
@@ -441,7 +471,7 @@ export function DashboardNav({
                                   : "text-muted-foreground hover:text-foreground"
                               )}
                             >
-                              {child.label}
+                              <NavLinkFeedback>{child.label}</NavLinkFeedback>
                             </Link>
                           ) : (
                             <button
@@ -472,8 +502,10 @@ export function DashboardNav({
                         : "text-muted-foreground hover:bg-sidebar-accent hover:text-foreground"
                     )}
                   >
-                    <Icon className="h-4 w-4 shrink-0" />
-                    {!isCollapsed && t(link.key)}
+                    <NavLinkFeedback>
+                      <Icon className="h-4 w-4 shrink-0" />
+                      {!isCollapsed && t(link.key)}
+                    </NavLinkFeedback>
                   </Link>
                 );
               })}
@@ -492,8 +524,10 @@ export function DashboardNav({
                   : "text-muted-foreground hover:bg-sidebar-accent hover:text-foreground"
               )}
             >
-              <Settings className="h-4 w-4 shrink-0" />
-              {!isCollapsed && tCommon("settings")}
+              <NavLinkFeedback>
+                <Settings className="h-4 w-4 shrink-0" />
+                {!isCollapsed && tCommon("settings")}
+              </NavLinkFeedback>
             </Link>
           </div>
         </div>
@@ -512,14 +546,16 @@ export function DashboardNav({
           </div>
           <button
             type="button"
-            onClick={() => signOut()}
+            disabled={isSigningOut}
+            onClick={() => startSignOut(() => signOut())}
             title={isCollapsed ? tCommon("signOut") : undefined}
             className={cn(
-              "rounded-lg border border-sidebar-border py-1.5 transition-colors hover:bg-sidebar-accent hover:text-foreground flex items-center justify-center",
+              "rounded-lg border border-sidebar-border py-1.5 transition-colors hover:bg-sidebar-accent hover:text-foreground flex items-center justify-center gap-1.5 disabled:opacity-50",
               isCollapsed ? "px-0 text-muted-foreground" : "text-[11.5px] font-semibold text-muted-foreground"
             )}
           >
-            {isCollapsed ? <LogOut className="h-4 w-4" /> : tCommon("signOut")}
+            {isSigningOut && <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin" />}
+            {isCollapsed ? (isSigningOut ? null : <LogOut className="h-4 w-4" />) : tCommon("signOut")}
           </button>
         </div>
       </nav>

@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import { cookies } from "next/headers";
 import { getCurrentProfile, canEditInventory } from "@/lib/auth/get-profile";
@@ -12,6 +13,29 @@ import { AnnouncementBanner } from "./announcement-banner";
 import { ChatWidget } from "@/components/chat-widget";
 import { getChatHistory } from "@/lib/chat-history";
 import type { ChatUIMessage } from "@/app/api/chat/route";
+
+// This layout re-runs on every client-side navigation inside /dashboard (it
+// reads cookies()/auth on each request, so Next can't cache it) — anything
+// awaited directly in the layout body blocks EVERY nav click app-wide until
+// it resolves. Announcements and chat history don't gate anything (unlike
+// the store lookup below, which the billing/suspension redirect depends
+// on), so they're fetched in their own Suspense-wrapped components instead
+// of the top-level Promise.all, cutting two of three blocking DB round
+// trips off of every single navigation.
+async function AnnouncementsSection() {
+  const supabase = await createClient();
+  const { data } = await supabase
+    .from("platform_announcements")
+    .select("id, title, message, type")
+    .eq("is_active", true)
+    .order("created_at", { ascending: false });
+  return <AnnouncementBanner announcements={data || []} />;
+}
+
+async function ChatWidgetSection({ profileId, storeId }: { profileId: string; storeId: number | null }) {
+  const chatHistory = await getChatHistory(profileId, storeId);
+  return <ChatWidget initialMessages={chatHistory as ChatUIMessage[]} />;
+}
 
 export default async function DashboardLayout({
   children,
@@ -47,21 +71,11 @@ export default async function DashboardLayout({
   }
 
   const supabase = await createClient();
-  // These queries don't depend on each other — fire them all at once instead
-  // of paying sequential round-trips on every single dashboard navigation.
-  const [{ data: store }, { data: announcementsData }, chatHistory] = await Promise.all([
-    supabase
-      .from("stores")
-      .select("name, is_active, subscription_status, plan, trial_ends_at, created_at")
-      .eq("id", profile.store_id)
-      .single(),
-    supabase
-      .from("platform_announcements")
-      .select("id, title, message, type")
-      .eq("is_active", true)
-      .order("created_at", { ascending: false }),
-    getChatHistory(profile.id, profile.store_id),
-  ]);
+  const { data: store } = await supabase
+    .from("stores")
+    .select("name, is_active, subscription_status, plan, trial_ends_at, created_at")
+    .eq("id", profile.store_id)
+    .single();
 
   if (!store && !isImpersonating) {
     redirect(accessBlockRedirectPath("suspended"));
@@ -77,7 +91,6 @@ export default async function DashboardLayout({
     }
   }
 
-  const announcements = announcementsData || [];
   const subscription = store ? getSubscriptionDisplay(store) : null;
   const impersonationExpiresAt = isImpersonating
     ? (await cookies()).get("impersonated_store_expires_at")?.value ?? null
@@ -96,7 +109,9 @@ export default async function DashboardLayout({
       <div className="flex flex-1 flex-col overflow-hidden">
         <div className="print:hidden flex flex-col">
           {isImpersonating && <ImpersonationBanner expiresAt={impersonationExpiresAt} />}
-          <AnnouncementBanner announcements={announcements} />
+          <Suspense fallback={null}>
+            <AnnouncementsSection />
+          </Suspense>
           <AppHeader />
         </div>
         <main className="flex-1 overflow-y-auto bg-background p-4 sm:p-5 lg:p-6 print:p-0 print:overflow-visible">
@@ -105,9 +120,9 @@ export default async function DashboardLayout({
           </div>
         </main>
         <div className="print:hidden">
-          {/* chatHistory was produced and persisted by this same route (route.ts's onEnd),
-              so this is a safe assertion, not a bypass of real type-checking. */}
-          <ChatWidget initialMessages={chatHistory as ChatUIMessage[]} />
+          <Suspense fallback={null}>
+            <ChatWidgetSection profileId={profile.id} storeId={profile.store_id} />
+          </Suspense>
         </div>
         {subscription && store && (
           <TrialBottomBanner
