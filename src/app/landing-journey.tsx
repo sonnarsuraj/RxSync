@@ -57,7 +57,7 @@ const STEPS = [
     label: "Counter Billing",
     badge: "FEFO Scanner",
     title: "4. Fast Counter POS & FEFO",
-    desc: "Scan barcodes, auto-calculate 12% GST reverse math, and auto-select oldest expiry batch.",
+    desc: "Scan barcodes, auto-calculate GST reverse math, and auto-select the earliest-expiring batch.",
     icon: ScanBarcode,
   },
   {
@@ -419,7 +419,7 @@ export function LandingJourney() {
                       <CheckCircle2 className="h-4 w-4 text-emerald-600 dark:text-emerald-400 shrink-0" /> Instant Access Granted
                     </span>
                     <p className="text-xs text-muted-foreground leading-relaxed">
-                      Your store environment is ready. Pre-loaded with standard Indian GST tax slabs (5%, 18%) and sample medicine catalog.
+                      Your store environment is ready — GST is auto-calculated at the correct 0%/5%/18% slab per medicine as you build your own catalog.
                     </p>
                   </div>
                 </div>

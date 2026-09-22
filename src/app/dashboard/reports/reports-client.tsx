@@ -225,10 +225,15 @@ function printScheduleHRegister(records: ScheduleHRecord[], storeInfo: StoreInfo
 // layout. Shared by the Stock Statement tab (all medicines) and the Company
 // Wise tab's drill-down (medicines scoped to one company), so both can never
 // silently drift out of sync in layout.
-function StockStatementTable({ rows, showCompany = true }: { rows: StockStatementRow[]; showCompany?: boolean }) {
+function StockStatementTable({ rows, showCompany = true, costVisible = true }: { rows: StockStatementRow[]; showCompany?: boolean; costVisible?: boolean }) {
   if (rows.length === 0) {
     return <div className="px-6 pb-6 text-sm text-muted-foreground">No stock activity for this period.</div>;
   }
+  // Value columns here are at-cost (purchase_price), unlike Issue Value
+  // (what was billed) — masked to "Hidden" rather than a misleading ₹0.00
+  // for a role without cost visibility (RX-006 fix). A single render is
+  // always one role, so this never mixes real and masked rows.
+  const formatCost = (value: number) => (costVisible ? formatCurrency(value) : "Hidden");
 
   const totalOpeningQty = rows.reduce((sum, r) => sum + r.openingQty, 0);
   const totalOpeningValue = rows.reduce((sum, r) => sum + r.openingValue, 0);
@@ -270,16 +275,16 @@ function StockStatementTable({ rows, showCompany = true }: { rows: StockStatemen
             <TableCell className="font-medium">{row.name}</TableCell>
             {showCompany && <TableCell className="text-muted-foreground">{row.company}</TableCell>}
             <TableCell className="text-right text-muted-foreground border-l border-border">{row.openingQty}</TableCell>
-            <TableCell className="text-right text-muted-foreground">{formatCurrency(row.openingValue)}</TableCell>
+            <TableCell className="text-right text-muted-foreground">{formatCost(row.openingValue)}</TableCell>
             <TableCell className="text-right text-muted-foreground border-l border-border">{row.receiptQty > 0 ? `+${row.receiptQty}` : "—"}</TableCell>
-            <TableCell className="text-right text-muted-foreground">{row.receiptValue > 0 ? formatCurrency(row.receiptValue) : "—"}</TableCell>
+            <TableCell className="text-right text-muted-foreground">{row.receiptValue > 0 ? formatCost(row.receiptValue) : "—"}</TableCell>
             <TableCell className="text-right text-warning font-medium border-l border-border">
               {row.issueQty > 0 ? `−${row.issueQty}` : "—"}
               {row.issueFreeQty > 0 ? <span className="ml-1 text-xs font-normal">({row.issueFreeQty} free)</span> : null}
             </TableCell>
             <TableCell className="text-right">{formatCurrency(row.issueValue)}</TableCell>
             <TableCell className="text-right font-semibold border-l border-border">{row.closingQty}</TableCell>
-            <TableCell className="text-right font-semibold">{formatCurrency(row.closingValue)}</TableCell>
+            <TableCell className="text-right font-semibold">{formatCost(row.closingValue)}</TableCell>
             <TableCell className="text-right border-l border-border">
               {row.dumpQty > 0 ? <span className="text-destructive font-medium">{row.dumpQty}</span> : "—"}
             </TableCell>
@@ -290,16 +295,16 @@ function StockStatementTable({ rows, showCompany = true }: { rows: StockStatemen
         <TableRow className="font-semibold bg-muted/50 border-t-2 border-border">
           <TableCell colSpan={showCompany ? 2 : 1} className="font-bold">Total</TableCell>
           <TableCell className="text-right font-bold border-l border-border">{totalOpeningQty}</TableCell>
-          <TableCell className="text-right font-bold">{formatCurrency(totalOpeningValue)}</TableCell>
+          <TableCell className="text-right font-bold">{formatCost(totalOpeningValue)}</TableCell>
           <TableCell className="text-right font-bold border-l border-border">{totalReceiptQty > 0 ? `+${totalReceiptQty}` : "—"}</TableCell>
-          <TableCell className="text-right font-bold">{totalReceiptValue > 0 ? formatCurrency(totalReceiptValue) : "—"}</TableCell>
+          <TableCell className="text-right font-bold">{totalReceiptValue > 0 ? formatCost(totalReceiptValue) : "—"}</TableCell>
           <TableCell className="text-right font-bold border-l border-border">
             {totalIssueQty > 0 ? `−${totalIssueQty}` : "—"}
             {totalIssueFreeQty > 0 ? <span className="ml-1 text-xs font-normal">({totalIssueFreeQty} free)</span> : null}
           </TableCell>
           <TableCell className="text-right font-bold">{formatCurrency(totalIssueValue)}</TableCell>
           <TableCell className="text-right font-bold border-l border-border">{totalClosingQty}</TableCell>
-          <TableCell className="text-right font-bold">{formatCurrency(totalClosingValue)}</TableCell>
+          <TableCell className="text-right font-bold">{formatCost(totalClosingValue)}</TableCell>
           <TableCell className="text-right font-bold border-l border-border">
             {totalDumpQty > 0 ? <span className="text-destructive font-bold">{totalDumpQty}</span> : "—"}
           </TableCell>
@@ -329,6 +334,7 @@ export function ReportsClient({
   storeInfo = null,
   fromParam,
   toParam,
+  costVisible = true,
 }: {
   days: number;
   salesData: SalesData;
@@ -356,6 +362,14 @@ export function ReportsClient({
   storeInfo?: StoreInfo | null;
   fromParam?: string;
   toParam?: string;
+  // Whether this role can see purchase_price-derived figures — v_medicine_batches
+  // already returns null cost to the query for an unauthorized role (RX-006 fix,
+  // 2026-09-22), so stockStatement's cost-based Value fields are already 0 by the
+  // time they reach this component; this flag exists purely so the UI shows an
+  // explicit "hidden" indicator instead of a misleading ₹0.00 (never a second
+  // security boundary — the DB grant is the real one). A single request is always
+  // one role, never mixed, so this is one flag for the whole table, not per-row.
+  costVisible?: boolean;
 }) {
   const t = useTranslations("Reports");
   const router = useRouter();
@@ -666,6 +680,10 @@ export function ReportsClient({
     return { headers, rows };
   }, [previewData, previewType]);
 
+  // Same masking-display rule as StockStatementTable's formatCost — cost
+  // columns in the exported CSV shouldn't show a literal "0.00" either.
+  const csvCost = (value: number) => (costVisible ? value.toFixed(2) : "Hidden");
+
   const downloadCSV = (type: "sales" | "lowStock" | "expiring" | "stockStatement") => {
     let csvContent = "data:text/csv;charset=utf-8,";
 
@@ -687,7 +705,7 @@ export function ReportsClient({
     } else if (type === "stockStatement") {
       csvContent += "Medicine,Company,Opening Qty,Opening Value,Receipt Qty,Receipt Value,Issue Qty,Of Which Free,Issue Value,Closing Qty,Closing Value,Dump Qty\n";
       filteredStockStatement.forEach((row) => {
-        csvContent += `"${row.name}","${row.company}","${row.openingQty}","${row.openingValue.toFixed(2)}","${row.receiptQty}","${row.receiptValue.toFixed(2)}","${row.issueQty}","${row.issueFreeQty}","${row.issueValue.toFixed(2)}","${row.closingQty}","${row.closingValue.toFixed(2)}","${row.dumpQty}"\n`;
+        csvContent += `"${row.name}","${row.company}","${row.openingQty}","${csvCost(row.openingValue)}","${row.receiptQty}","${csvCost(row.receiptValue)}","${row.issueQty}","${row.issueFreeQty}","${row.issueValue.toFixed(2)}","${row.closingQty}","${csvCost(row.closingValue)}","${row.dumpQty}"\n`;
       });
       const tOpQty = filteredStockStatement.reduce((sum, r) => sum + r.openingQty, 0);
       const tOpVal = filteredStockStatement.reduce((sum, r) => sum + r.openingValue, 0);
@@ -699,7 +717,7 @@ export function ReportsClient({
       const tCloQty = filteredStockStatement.reduce((sum, r) => sum + r.closingQty, 0);
       const tCloVal = filteredStockStatement.reduce((sum, r) => sum + r.closingValue, 0);
       const tDumpQty = filteredStockStatement.reduce((sum, r) => sum + r.dumpQty, 0);
-      csvContent += `"TOTAL","","${tOpQty}","${tOpVal.toFixed(2)}","${tRecQty}","${tRecVal.toFixed(2)}","${tIssQty}","${tIssFree}","${tIssVal.toFixed(2)}","${tCloQty}","${tCloVal.toFixed(2)}","${tDumpQty}"\n`;
+      csvContent += `"TOTAL","","${tOpQty}","${csvCost(tOpVal)}","${tRecQty}","${csvCost(tRecVal)}","${tIssQty}","${tIssFree}","${tIssVal.toFixed(2)}","${tCloQty}","${csvCost(tCloVal)}","${tDumpQty}"\n`;
     }
 
     const encodedUri = encodeURI(csvContent);
@@ -727,14 +745,14 @@ export function ReportsClient({
       const compRows = stockStatement.filter((r) => r.company === compName);
       if (compRows.length === 0) return;
       compRows.forEach((r) => {
-        rows.push([compName, r.name, r.openingQty, r.openingValue.toFixed(2), r.receiptQty, r.receiptValue.toFixed(2), r.issueQty, r.issueFreeQty, r.issueValue.toFixed(2), r.closingQty, r.closingValue.toFixed(2), r.dumpQty]);
+        rows.push([compName, r.name, r.openingQty, csvCost(r.openingValue), r.receiptQty, csvCost(r.receiptValue), r.issueQty, r.issueFreeQty, r.issueValue.toFixed(2), r.closingQty, csvCost(r.closingValue), r.dumpQty]);
       });
       rows.push([
         compName, "Subtotal",
-        compRows.reduce((s, r) => s + r.openingQty, 0), compRows.reduce((s, r) => s + r.openingValue, 0).toFixed(2),
-        compRows.reduce((s, r) => s + r.receiptQty, 0), compRows.reduce((s, r) => s + r.receiptValue, 0).toFixed(2),
+        compRows.reduce((s, r) => s + r.openingQty, 0), csvCost(compRows.reduce((s, r) => s + r.openingValue, 0)),
+        compRows.reduce((s, r) => s + r.receiptQty, 0), csvCost(compRows.reduce((s, r) => s + r.receiptValue, 0)),
         compRows.reduce((s, r) => s + r.issueQty, 0), compRows.reduce((s, r) => s + r.issueFreeQty, 0), compRows.reduce((s, r) => s + r.issueValue, 0).toFixed(2),
-        compRows.reduce((s, r) => s + r.closingQty, 0), compRows.reduce((s, r) => s + r.closingValue, 0).toFixed(2),
+        compRows.reduce((s, r) => s + r.closingQty, 0), csvCost(compRows.reduce((s, r) => s + r.closingValue, 0)),
         compRows.reduce((s, r) => s + r.dumpQty, 0),
       ]);
     });
@@ -1203,7 +1221,7 @@ export function ReportsClient({
                           downloadRows(
                             `rxsync_brand_${selectedCompany.replace(/\s+/g, "_")}_stock_statement.csv`,
                             ["Medicine", "Opening Qty", "Opening Value", "Receipt Qty", "Receipt Value", "Issue Qty", "Of Which Free", "Issue Value", "Closing Qty", "Closing Value", "Dump Qty"],
-                            compStockRows.map((r) => [r.name, r.openingQty, r.openingValue.toFixed(2), r.receiptQty, r.receiptValue.toFixed(2), r.issueQty, r.issueFreeQty, r.issueValue.toFixed(2), r.closingQty, r.closingValue.toFixed(2), r.dumpQty])
+                            compStockRows.map((r) => [r.name, r.openingQty, csvCost(r.openingValue), r.receiptQty, csvCost(r.receiptValue), r.issueQty, r.issueFreeQty, r.issueValue.toFixed(2), r.closingQty, csvCost(r.closingValue), r.dumpQty])
                           );
                         }
                       }
@@ -1245,7 +1263,7 @@ export function ReportsClient({
                             {totalFree > 0 ? ` (+${totalFree} free)` : ""} sold · {formatCurrency(totalRev)}
                           </span>
                         </div>
-                        <StockStatementTable rows={compRows} showCompany={false} />
+                        <StockStatementTable rows={compRows} showCompany={false} costVisible={costVisible} />
                       </div>
                     );
                   })}
@@ -1359,7 +1377,7 @@ export function ReportsClient({
                         </div>
                       </div>
 
-                      <StockStatementTable rows={stockStatement.filter((r) => r.company === activeComp.company)} showCompany={false} />
+                      <StockStatementTable rows={stockStatement.filter((r) => r.company === activeComp.company)} showCompany={false} costVisible={costVisible} />
                     </div>
                   );
                 })()
@@ -1712,7 +1730,7 @@ export function ReportsClient({
                   Showing {filteredStockStatement.length} of {stockStatement.length} items — {stockStatement.length - filteredStockStatement.length} with no stock movement this period (no purchase, sale, return, adjustment, or dump) are hidden. Turn off &quot;Transaction Only&quot; to see everything.
                 </p>
               )}
-              <StockStatementTable rows={filteredStockStatement} />
+              <StockStatementTable rows={filteredStockStatement} costVisible={costVisible} />
             </CardContent>
           </Card>
         </TabsContent>

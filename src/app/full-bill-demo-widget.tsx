@@ -47,6 +47,19 @@ interface CartItem extends Medicine {
   qty: number;
 }
 
+// Matches the real invoice-number format (create_sale RPC: 'INV-' ||
+// YYYYMMDD || '-0001') using today's actual date, not a static string —
+// the previous hardcoded "INV-20260904-001" drifted further from today's
+// real date every day this page was viewed, visibly contradicting the
+// live date shown right next to it on the printed-receipt screen.
+function demoInvoiceNumber() {
+  const d = new Date();
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return `INV-${y}${m}${day}-0001`;
+}
+
 export function FullBillDemoWidget() {
   const [selectedCustomer, setSelectedCustomer] = useState(CUSTOMERS[0]);
   const [cart, setCart] = useState<CartItem[]>([
@@ -128,7 +141,7 @@ export function FullBillDemoWidget() {
             Reset Demo
           </Button>
           <span className="font-mono text-xs text-muted-foreground bg-secondary px-2.5 py-1 rounded-lg border border-border">
-            #INV-20260904-001
+            #{demoInvoiceNumber()}
           </span>
         </div>
       </div>
@@ -359,7 +372,7 @@ export function FullBillDemoWidget() {
               <p className="font-heading text-base font-extrabold text-[#14532d]">RxSync Demo Pharmacy</p>
               <p className="text-[11px] text-muted-foreground">GSTIN: 27AAAAA0000A1Z5 · License: MH-12345</p>
               <p className="font-mono text-[10px] text-muted-foreground mt-1">
-                Receipt #INV-20260904-001 · {new Date().toLocaleDateString()}
+                Receipt #{demoInvoiceNumber()} · {new Date().toLocaleDateString()}
               </p>
             </div>
 

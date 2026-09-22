@@ -66,3 +66,14 @@ export async function requireInventoryEditor(): Promise<Profile | null> {
 export function canManageExpenses(role: Profile["role"]) {
   return role === "owner" || role === "accountant" || role === "platform_admin";
 }
+
+// Mirrors private.can_view_purchase_cost() in the database exactly (RX-006
+// fix, 2026-09-22 migrations) — v_medicine_batches.purchase_price is
+// already null at the DB layer for any other role, so this is purely for
+// the app to know when to gate a whole cost/margin-derived page (Gross
+// Profit) or swap a masked-cost cell's display from a misleading ₹0.00 to
+// an explicit "hidden" indicator (Stock Valuation), not a second security
+// boundary — the real one is the database grant.
+export function canViewPurchaseCost(role: Profile["role"]) {
+  return role === "owner" || role === "pharmacist" || role === "accountant" || role === "platform_admin";
+}

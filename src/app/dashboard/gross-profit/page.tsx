@@ -1,7 +1,8 @@
+import { redirect } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import { PageIntro } from "@/components/page-intro";
 import { createClient } from "@/lib/supabase/server";
-import { getCurrentProfile } from "@/lib/auth/get-profile";
+import { getCurrentProfile, canViewPurchaseCost } from "@/lib/auth/get-profile";
 import { computeLineGst } from "@/lib/gst-calculations";
 import { resolveDateRange } from "@/lib/utils";
 import { GrossProfitClient } from "./client";
@@ -16,12 +17,25 @@ export default async function GrossProfitPage(props: {
 
   const t = await getTranslations("Reports");
   const profile = await getCurrentProfile();
+  // Every figure on this page is profit/margin, derived from cost data that's
+  // now masked to null at the DB layer for this role (RX-006 fix) — showing
+  // the page with a silently-zeroed cost would render an inflated, wrong
+  // margin instead of just a missing number, worse than not showing it at
+  // all. Redirect rather than render a misleading page.
+  if (!profile || !canViewPurchaseCost(profile.role)) {
+    redirect("/dashboard");
+  }
   const supabase = await createClient();
 
+  // batch_id only, not an embedded medicine_batches(purchase_price) — see
+  // reports/page.tsx's identical comment (RX-006 fix, 2026-09-22 migration):
+  // that column is masked to non-cost-visible roles via v_medicine_batches,
+  // and PostgREST embeds don't resolve through views. Fetched separately
+  // below and merged in JS by batch_id.
   let query = supabase
     .from("sale_items")
     .select(
-      "sale_id, quantity, free_quantity, unit_price, discount_percent, gst_percent, sales!inner(sale_number, sale_date, status, customers(area)), medicines(name, company), medicine_batches(purchase_price)",
+      "sale_id, batch_id, quantity, free_quantity, unit_price, discount_percent, gst_percent, sales!inner(sale_number, sale_date, status, customers(area)), medicines(name, company)",
     )
     .eq("sales.status", "completed")
     .gte("sales.sale_date", startDate.toISOString())
@@ -51,6 +65,7 @@ export default async function GrossProfitPage(props: {
     query.returns<
       {
         sale_id: number;
+        batch_id: number | null;
         quantity: number;
         free_quantity: number;
         unit_price: number;
@@ -58,11 +73,27 @@ export default async function GrossProfitPage(props: {
         gst_percent: number;
         sales: { sale_number: string | null; sale_date: string; status: string; customers: { area: string | null } | null };
         medicines: { name: string; company: string | null } | null;
-        medicine_batches: { purchase_price: number } | null;
       }[]
     >(),
     expensesQuery.returns<{ amount: number }[]>(),
   ]);
+
+  // purchase_price per batch for the COGS calc below — see reports/page.tsx's
+  // identical comment. Comes back null for roles without cost visibility.
+  const breakdownBatchIds = Array.from(
+    new Set((saleItemsBreakdown ?? []).map((item) => item.batch_id).filter((id): id is number => id !== null)),
+  );
+  const batchCostById = new Map<number, number>();
+  if (breakdownBatchIds.length > 0) {
+    const { data: batchCosts } = await supabase
+      .from("v_medicine_batches")
+      .select("id, purchase_price")
+      .in("id", breakdownBatchIds)
+      .returns<{ id: number; purchase_price: number | null }[]>();
+    for (const row of batchCosts ?? []) {
+      if (row.purchase_price !== null) batchCostById.set(row.id, row.purchase_price);
+    }
+  }
 
   // qty is total physical units that left the shelf (paid + free) — matches
   // how stock is actually deducted in create_sale. Revenue stays
@@ -112,7 +143,7 @@ export default async function GrossProfitPage(props: {
     // so COGS on sales from an untouched pre-fix batch may still be
     // slightly off; this self-corrects as older batches are naturally
     // replaced by new purchases.
-    const costTaxable = (item.quantity + item.free_quantity) * (item.medicine_batches?.purchase_price ?? 0);
+    const costTaxable = (item.quantity + item.free_quantity) * (item.batch_id !== null ? (batchCostById.get(item.batch_id) ?? 0) : 0);
     const profit = lineTaxable - costTaxable;
 
     const productName = item.medicines?.name ?? "Unknown";

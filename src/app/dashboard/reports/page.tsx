@@ -1,7 +1,7 @@
 import { getTranslations } from "next-intl/server";
 import { PageIntro } from "@/components/page-intro";
 import { createClient } from "@/lib/supabase/server";
-import { getCurrentProfile } from "@/lib/auth/get-profile";
+import { getCurrentProfile, canViewPurchaseCost } from "@/lib/auth/get-profile";
 import { computeLineGst } from "@/lib/gst-calculations";
 import { resolveDateRange } from "@/lib/utils";
 import { ReportsClient } from "./reports-client";
@@ -27,7 +27,12 @@ export default async function ReportsPage(props: {
   let lowStockQuery = supabase.from("v_low_stock").select("medicine_id, name, unit_label, reorder_level, total_quantity_on_hand").order("total_quantity_on_hand");
   let expiringQuery = supabase.from("v_expiring_batches").select("batch_id, medicine_id, medicine_name, batch_no, expiry_date, quantity_on_hand, days_to_expiry").lte("days_to_expiry", 90).order("days_to_expiry");
   let recentSalesQuery = supabase.from("sales").select("id, sale_number, sale_date, total, payment_mode, customers(name)").eq("status", "completed").gte("sale_date", startDateISO).lte("sale_date", endDateISO).order("sale_date", { ascending: false });
-  let saleItemsBreakdownQuery = supabase.from("sale_items").select("quantity, free_quantity, unit_price, discount_percent, gst_percent, sales!inner(sale_date, status, customers(area)), medicines(name, company), medicine_batches(purchase_price)").eq("sales.status", "completed").gte("sales.sale_date", startDateISO).lte("sales.sale_date", endDateISO);
+  // batch_id only, not an embedded medicine_batches(purchase_price) — that
+  // column is masked to non-cost-visible roles via v_medicine_batches (RX-006
+  // fix), and PostgREST embeds only resolve through real FK relationships on
+  // tables, not views. purchase_price is fetched separately below and merged
+  // in JS by batch_id instead.
+  let saleItemsBreakdownQuery = supabase.from("sale_items").select("batch_id, quantity, free_quantity, unit_price, discount_percent, gst_percent, sales!inner(sale_date, status, customers(area)), medicines(name, company)").eq("sales.status", "completed").gte("sales.sale_date", startDateISO).lte("sales.sale_date", endDateISO);
   let purchasesInRangeQuery = supabase.from("purchases").select("total, purchase_date, suppliers(name)").gte("purchase_date", startDateStr).lte("purchase_date", endDateStr);
   let saleReturnsQuery = supabase.from("sale_returns").select("id, return_number, return_date, total_refund, reason, sales(id, sale_number)").gte("return_date", startDateISO).lte("return_date", endDateISO).order("return_date", { ascending: false });
   let purchaseReturnsQuery = supabase.from("purchase_returns").select("id, return_number, return_date, total_credit, reason, purchases(id, invoice_number)").gte("return_date", startDateISO).lte("return_date", endDateISO).order("return_date", { ascending: false });
@@ -40,7 +45,9 @@ export default async function ReportsPage(props: {
   // every movement type below back out of it. company is pulled alongside
   // name on each so the tab can be grouped either way without a second round
   // of queries.
-  let currentStockQuery = supabase.from("medicine_batches").select("quantity_on_hand, purchase_price, medicines(name, company)");
+  // v_medicine_batches, not the base table directly — masks purchase_price
+  // to non-cost-visible roles (RX-006 fix, see the 2026-09-22 migration).
+  let currentStockQuery = supabase.from("v_medicine_batches").select("quantity_on_hand, purchase_price, medicines(name, company)");
   let purchasedInRangeQuery = supabase.from("purchase_items").select("quantity, free_quantity, medicines(name, company), purchases!inner(purchase_date, store_id)").gte("purchases.purchase_date", startDateStr).lte("purchases.purchase_date", endDateStr);
   let saleReturnItemsQuery = supabase.from("sale_return_items").select("quantity, medicines(name, company), sale_returns!inner(return_date, store_id)").gte("sale_returns.return_date", startDateISO).lte("sale_returns.return_date", endDateISO);
   let purchaseReturnItemsQuery = supabase.from("purchase_return_items").select("quantity, medicines(name, company), purchase_returns!inner(return_date, store_id)").gte("purchase_returns.return_date", startDateISO).lte("purchase_returns.return_date", endDateISO);
@@ -99,6 +106,7 @@ export default async function ReportsPage(props: {
     >(),
     saleItemsBreakdownQuery.returns<
       {
+        batch_id: number | null;
         quantity: number;
         free_quantity: number;
         unit_price: number;
@@ -106,7 +114,6 @@ export default async function ReportsPage(props: {
         gst_percent: number;
         sales: { sale_date: string; status: string; customers: { area: string | null } | null };
         medicines: { name: string; company: string | null } | null;
-        medicine_batches: { purchase_price: number } | null;
       }[]
     >(),
     purchasesInRangeQuery.returns<{ total: number; purchase_date: string; suppliers: { name: string } | null }[]>(),
@@ -143,6 +150,26 @@ export default async function ReportsPage(props: {
     >(),
     storeId ? supabase.from("stores").select("id, name, gstin, address, phone").eq("id", storeId).maybeSingle() : Promise.resolve({ data: null }),
   ]);
+
+  // purchase_price per batch for saleItemsBreakdown's COGS calc below —
+  // fetched separately via v_medicine_batches (see that query's comment
+  // above) rather than an embed, then merged here by batch_id. Comes back
+  // null for roles without cost visibility, same as if the embed had
+  // returned a masked value.
+  const breakdownBatchIds = Array.from(
+    new Set((saleItemsBreakdown ?? []).map((item) => item.batch_id).filter((id): id is number => id !== null)),
+  );
+  const batchCostById = new Map<number, number>();
+  if (breakdownBatchIds.length > 0) {
+    const { data: batchCosts } = await supabase
+      .from("v_medicine_batches")
+      .select("id, purchase_price")
+      .in("id", breakdownBatchIds)
+      .returns<{ id: number; purchase_price: number | null }[]>();
+    for (const row of batchCosts ?? []) {
+      if (row.purchase_price !== null) batchCostById.set(row.id, row.purchase_price);
+    }
+  }
 
   // Last-purchased supplier per low-stock medicine, so the Low Stock tab can
   // offer a one-click "Reorder from X" action instead of just a bare alert.
@@ -379,7 +406,7 @@ export default async function ReportsPage(props: {
     // medicine_batches.purchase_price is now always GST-exclusive (see the
     // 2026-09-10 normalize-purchase-price migration) — no division needed;
     // see gross-profit/page.tsx's identical comment for the pre-fix-batch caveat.
-    const costTaxable = (item.quantity + item.free_quantity) * (item.medicine_batches?.purchase_price ?? 0);
+    const costTaxable = (item.quantity + item.free_quantity) * (item.batch_id !== null ? (batchCostById.get(item.batch_id) ?? 0) : 0);
     const profit = lineTaxable - costTaxable;
 
     const productName = item.medicines?.name ?? "Unknown";
@@ -649,6 +676,7 @@ export default async function ReportsPage(props: {
         storeInfo={storeInfo ?? null}
         fromParam={fromParam}
         toParam={toParam}
+        costVisible={profile ? canViewPurchaseCost(profile.role) : false}
       />
     </div>
   );

@@ -22,11 +22,11 @@ const TABS = [
     label: "FEFO & Expiry",
     icon: PackageSearch,
     badge: "Zero Stock Waste",
-    title: "Oldest Batches Always Billed First",
+    title: "Earliest-Expiring Batches Always Billed First",
     description:
       "When a medicine has multiple batches on your shelf, RxSync automatically selects the batch expiring soonest. You never accidentally sell fresh stock while old stock quietly expires on the shelf.",
     points: [
-      "Auto-picks oldest batch on barcode scan",
+      "Auto-picks the soonest-to-expire batch on barcode scan",
       "Low stock & 30-day expiry warnings on dashboard",
       "Bulk import whole medicine list from Excel",
     ],

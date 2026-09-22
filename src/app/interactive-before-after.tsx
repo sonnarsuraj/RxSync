@@ -28,7 +28,7 @@ const COMPARISON_ROWS = [
     id: "fefo",
     category: "Batch Selection",
     before: "Retype invoice format, batch numbers, and expiry dates manually.",
-    after: "FEFO algorithm automatically picks the oldest expiring batch every time.",
+    after: "FEFO algorithm automatically picks the earliest-expiring batch every time.",
   },
   {
     id: "gst",
@@ -38,8 +38,10 @@ const COMPARISON_ROWS = [
   },
 ];
 
+type FilterMode = "all" | "udhaar" | "gst" | "fefo";
+
 export function InteractiveBeforeAfter() {
-  const [filterMode, setFilterMode] = useState<"all" | "udhaar" | "gst" | "fefo">("all");
+  const [filterMode, setFilterMode] = useState<FilterMode>("all");
 
   const filteredRows = filterMode === "all" 
     ? COMPARISON_ROWS 
@@ -59,16 +61,18 @@ export function InteractiveBeforeAfter() {
 
         {/* Filter Category Segmented Control */}
         <div className="flex items-center gap-1 bg-secondary/80 p-1 rounded-xl border border-border overflow-x-auto no-scrollbar">
-          {[
-            { id: "all", label: "All (5)" },
-            { id: "udhaar", label: "Udhaar" },
-            { id: "gst", label: "GST & Tax" },
-            { id: "fefo", label: "FEFO & Expiry" },
-          ].map((tab) => (
+          {(
+            [
+              { id: "all", label: "All (5)" },
+              { id: "udhaar", label: "Udhaar" },
+              { id: "gst", label: "GST & Tax" },
+              { id: "fefo", label: "FEFO & Expiry" },
+            ] satisfies { id: FilterMode; label: string }[]
+          ).map((tab) => (
             <button
               key={tab.id}
               type="button"
-              onClick={() => setFilterMode(tab.id as any)}
+              onClick={() => setFilterMode(tab.id)}
               className={`px-3 py-1 text-xs font-bold rounded-lg transition-all whitespace-nowrap cursor-pointer ${
                 filterMode === tab.id
                   ? "bg-primary text-primary-foreground shadow-xs"

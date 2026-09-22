@@ -243,7 +243,112 @@ onboards store owners as tenants; shared Postgres schema, `store_id` + RLS isola
   `.error` — this bit two live-test scripts in this session and left orphaned test stores
   in production until caught by an unrelated report query.
 
-## Current status (as of 2026-09-21)
+## Current status (as of 2026-09-22)
+**RX-006 mistake-check pass, same day: caught and fixed 2 real bugs in my own RX-006 fix** —
+Suraj asked to check for mistakes after RX-006 shipped. Live-testing as all 4 roles (not just
+re-reading the migration) surfaced two real issues the first pass missed:
+- **The masking view alone didn't block the raw-table bypass** — RX-006's actual threat model
+  (a `staff` session reading `purchase_price` directly, not through the app). Verified live:
+  `medicine_batches` had a pre-existing blanket table-level `GRANT SELECT` to `authenticated`
+  from the original schema, and a column-level `REVOKE` doesn't override a separate table-level
+  grant that already covers that column — so `staff` could still bypass `v_medicine_batches`
+  entirely with a raw query. Fixed with a second migration
+  (`20260922093000_fix_purchase_cost_mask_raw_table_bypass.sql`): revokes the blanket table
+  grant, re-grants column-level SELECT on every column except `purchase_price`, and switches
+  the view from `security_invoker=true` to definer-style (a security_invoker view needs the
+  *invoker* to hold their own column privilege — since all app roles share one Postgres
+  `authenticated` role, revoking the column from it would've broken the view for owner too, not
+  just staff). Definer-style means RLS no longer applies automatically, so the view now
+  replicates store scoping manually in its own WHERE clause. Re-verified against all 4 roles
+  directly against the live DB after this fix: owner/pharmacist/accountant get the real value
+  through the view, `staff` gets null, and **the raw table query now returns `permission
+  denied` for every role**, forcing everyone through the view. `service_role` and the
+  SECURITY DEFINER RPCs (`create_sale`/`create_purchase`/`adjust_stock`) confirmed unaffected
+  (they run as their owner, not the caller — verified live, not just reasoned about) — a real
+  end-to-end staff checkout through the actual app still works.
+- **Masked cost showed as a misleading ₹0.00, not "hidden"** — `purchase_price: null` from the
+  view was silently defaulting to `0` through the existing `?? 0` arithmetic, so Stock
+  Valuation's Value columns and Gross Profit's entire profit/margin figures rendered as
+  plausible-looking but wrong numbers for `staff` (e.g. a real 28.6% margin would've shown as
+  100%, worse than just hiding it — an inflated number could be acted on). Fixed two ways: (1)
+  added `canViewPurchaseCost()` (mirrors `private.can_view_purchase_cost()` exactly) to
+  `get-profile.ts`; Gross Profit's page now redirects `staff`/roles without cost visibility to
+  `/dashboard` outright, since profit/margin has no sensible "partially shown" state once cost
+  is masked. (2) Reports' Stock Statement (on-screen table + CSV export, all 3 export
+  functions) now shows "Hidden" instead of ₹0.00 for the cost-derived Value columns
+  specifically — Issue Value (revenue/what-was-billed, not cost) is deliberately left
+  unmasked, staff legitimately need to see that. `costVisible` is one flag for the whole
+  render, not per-row — a single request is always one role, never mixed.
+- Verified end-to-end via Playwright against a disposable 4-role test store (one login per
+  role): staff sees "Hidden" cost cells and gets redirected off Gross Profit; owner sees
+  unchanged real numbers (₹3,333.00 opening value, ₹14.29 gross profit — matched exactly what
+  the underlying test data should produce); zero console errors on any page for any role.
+  `tsc`/`eslint`/`next build` all clean (pre-existing, unrelated `any`-type/unused-var findings
+  in `reports-client.tsx`'s GSTR-export code confirmed via `git diff` not touched by this pass).
+
+**External QA review of landing-page demo widgets acted on, 2026-09-22** — Suraj shared 6
+findings (RX-001..RX-006) from an outside technical review of the marketing site's interactive
+demos. Checked each against the real implementation (not the demo) before touching anything;
+fixed the ones that were genuine bugs/inaccuracies, left the ones that were already correct
+alone, and flagged the one real open question rather than rushing a fix that could break
+billing.
+- **RX-002 confirmed a real bug, fixed**: `batches-dialog.tsx` (Inventory → Batches) computed
+  `isExpired` as `new Date(batch.expiry_date) < new Date()` — comparing a date-only value
+  (parses to that day's midnight) against the full current timestamp, so a batch expiring
+  **today** read as already "Expired" the moment it was past midnight. Contradicts both
+  `create_sale`'s own `< current_date` check and `addMedicineToCart`'s `.gte("expiry_date",
+  todayStr)` filter, which both correctly still allow selling on the exact expiry date — this
+  dialog was the one place in the app with the mismatch. Fixed to compare date strings
+  (`todayStr`/`in30DaysStr`), matching the convention already used everywhere else.
+- **RX-001/RX-005 confirmed copy-only, not implementation bugs** — the real FEFO logic
+  correctly orders by `expiry_date ascending` (not purchase/manufacture date), and
+  `gstPercent` is validated to exactly `[0, 5, 18]` both client- and server-side
+  (`lib/validators.ts`, shared by the single-add form and the bulk importer). But several
+  marketing spots said "oldest batch" instead of "earliest-expiring batch" (imprecise —
+  reads like FIFO, not FEFO) and two spots advertised only "5%, 18%" GST slabs, silently
+  dropping the real 0% (nil-rated) slab. Fixed the copy in `tabbed-features-widget.tsx`,
+  `landing-journey.tsx`, `interactive-before-after.tsx`. Also fixed while in
+  `landing-journey.tsx`: the onboarding-success demo step claimed a **12% GST rate**
+  (mathematically impossible in the live system — only 0/5/18% have ever been valid) and
+  claimed onboarding "pre-loads... a sample medicine catalog," which `signup.ts` doesn't
+  actually do (a new store starts with zero medicines) — reworded to describe what onboarding
+  actually does.
+- **`admin/catalog/catalog-client.tsx`'s GST Slabs stat card was silently undercounting**:
+  displayed only `gst5Count / gst18Count`, meaning any platform-wide medicine tagged at the
+  real 0% slab was invisible in this breakdown. Added `gst0Count`, now shows all three.
+- **RX-003 (GST reverse-calc in the billing demo) verified correct, not a bug**: the demo's
+  `gstAmount = subtotal * (5/105)` is algebraically identical to `create_sale`'s real
+  `taxable = inclusive / (1 + gst%/100); gst = inclusive - taxable` for a 5% slab — both
+  correctly treat the medicine's price as GST-inclusive and back the tax out, the established,
+  deliberately-chosen, heavily-tested convention (see Standing Conventions above). No change
+  needed; confirmed the demo accurately models real behavior.
+- **RX-004 (static demo invoice number) fixed**: `full-bill-demo-widget.tsx` hardcoded
+  `#INV-20260904-001` next to a live `{new Date().toLocaleDateString()}` — drifting further
+  from the real displayed date every day the page was viewed. Now derives the number from
+  today's date via `demoInvoiceNumber()`, matching the real `create_sale` format
+  (`INV-YYYYMMDD-0001`).
+- **RX-006 (role permissions) — real, not-yet-closed gap identified, deliberately NOT
+  hot-fixed**: verified `purchases_select`/`purchase_items_select`/`medicine_batches_select`
+  RLS policies scope only by `store_id`, with **no role restriction on reads** — meaning
+  `unit_cost`/`purchase_price` (wholesale cost data) is reachable by a `staff`-role session via
+  a direct Supabase query even though the Purchases *page* is hidden from that role in the UI.
+  Writes ARE properly role-gated at both the RLS and RPC layer (confirmed via
+  `20260807130000_harden_purchase_rpcs_role_check.sql` — a prior QA pass already closed the
+  equivalent write-side gap for `create_purchase`/`update_purchase`/`delete_purchase`).
+  **Not fixed this pass because there's no cheap fix**: Postgres RLS is row-level, not
+  column-level, and this app's roles are a `profiles.role` column value, not distinct Postgres
+  roles — so tightening `medicine_batches_select` to `can_edit_inventory()` (the obvious first
+  instinct) would also block `staff`/`accountant` from reading `quantity_on_hand`/`mrp`/
+  `expiry_date` during billing, breaking checkout for exactly the roles who need to bill. The
+  real fix needs a view that exposes only the non-sensitive columns for billing reads while
+  restricting the base table's sensitive columns — a deliberate design task, not a one-line
+  policy edit. Flagged to Suraj rather than guessed at.
+- Verified: `tsc --noEmit` clean, `eslint` clean on every touched file (two unrelated
+  pre-existing errors noticed in files this pass touched — `catalog-client.tsx`'s
+  `setCurrentPage` effect and `interactive-before-after.tsx`'s one `any` type — confirmed via
+  `git diff` neither was introduced by this pass, left alone, not this pass's scope), full
+  `next build` clean.
+
 **Migration history drift resolved + a real billing-page hydration bug fixed, same day** —
 follow-up to the gap-review pass below, after Suraj approved pushing the 4 pending 2026-09-10
 migrations.

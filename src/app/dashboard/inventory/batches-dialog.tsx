@@ -81,8 +81,17 @@ export function BatchesDialog({
     }
   }
 
-  const today = new Date();
-  const in30Days = new Date(today.getTime() + 30 * 24 * 60 * 60 * 1000);
+  // Date-string comparison, not `new Date() < new Date()` — the latter compares
+  // full timestamps, so a batch expiring today (parsed as that date's midnight)
+  // reads as already "expired" the moment it's past midnight, contradicting
+  // both create_sale's own `< current_date` check and addMedicineToCart's
+  // `.gte("expiry_date", todayStr)` filter, which both correctly still allow
+  // selling a batch on its exact expiry date. Found verifying an external
+  // review's expiry-boundary concern (2026-09-22) — this dialog was the one
+  // place in the app with the time-of-day mismatch.
+  const now = new Date();
+  const todayStr = now.toISOString().slice(0, 10);
+  const in30DaysStr = new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
 
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
@@ -114,14 +123,13 @@ export function BatchesDialog({
                 </TableHeader>
                 <TableBody>
                   {batches.map((batch) => {
-                    const expiry = new Date(batch.expiry_date);
-                    const isExpired = expiry < today;
-                    const isExpiringSoon = !isExpired && expiry <= in30Days;
+                    const isExpired = batch.expiry_date < todayStr;
+                    const isExpiringSoon = !isExpired && batch.expiry_date <= in30DaysStr;
                     return (
                       <TableRow key={batch.id}>
                         <TableCell>{batch.batch_no}</TableCell>
                         <TableCell>
-                          {expiry.toLocaleDateString()}{" "}
+                          {new Date(batch.expiry_date).toLocaleDateString()}{" "}
                           {isExpired ? (
                             <Badge variant="destructive">{t("expired")}</Badge>
                           ) : isExpiringSoon ? (

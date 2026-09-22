@@ -99,9 +99,12 @@ export function CatalogClient({
     });
   }, [medicines, searchQuery, selectedGst, selectedCategory]);
 
-  // Reset to Page 1 whenever search query or filters change
+  // Reset to Page 1 whenever search query or filters change. Deferred past a
+  // microtask boundary, not called synchronously in the effect body — same
+  // react-hooks/set-state-in-effect fix already established elsewhere in
+  // this codebase (see billing-client.tsx's CartNumberInput).
   useEffect(() => {
-    setCurrentPage(1);
+    queueMicrotask(() => setCurrentPage(1));
   }, [searchQuery, selectedGst, selectedCategory, pageSize]);
 
   const totalItems = filteredMedicines.length;
@@ -117,6 +120,7 @@ export function CatalogClient({
 
   const uniqueCompanies = useMemo(() => new Set(medicines.map((m) => m.company).filter(Boolean)).size, [medicines]);
   const uniqueCategories = useMemo(() => new Set(medicines.map((m) => m.category).filter(Boolean)).size, [medicines]);
+  const gst0Count = useMemo(() => medicines.filter((m) => Number(m.gst_percent) === 0).length, [medicines]);
   const gst5Count = useMemo(() => medicines.filter((m) => Number(m.gst_percent) === 5).length, [medicines]);
   const gst18Count = useMemo(() => medicines.filter((m) => Number(m.gst_percent) === 18).length, [medicines]);
 
@@ -175,8 +179,8 @@ export function CatalogClient({
         <Card>
           <CardContent className="p-4 flex items-center justify-between">
             <div>
-              <p className="text-xs text-muted-foreground font-medium">GST Slabs (5% / 18%)</p>
-              <p className="text-2xl font-bold font-heading">{gst5Count} / {gst18Count}</p>
+              <p className="text-xs text-muted-foreground font-medium">GST Slabs (0% / 5% / 18%)</p>
+              <p className="text-2xl font-bold font-heading">{gst0Count} / {gst5Count} / {gst18Count}</p>
             </div>
             <div className="h-10 w-10 rounded-xl bg-amber-500/10 text-amber-600 flex items-center justify-center">
               <Tag className="h-5 w-5" />
