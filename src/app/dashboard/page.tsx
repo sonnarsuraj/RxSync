@@ -7,7 +7,8 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { MetricCard } from "@/components/metric-card";
 import { SalesTrendChart } from "@/components/sales-trend-chart";
 import { MedicineFormDialog } from "@/app/dashboard/inventory/medicine-form-dialog";
-import { getCurrentProfile } from "@/lib/auth/get-profile";
+import { ImportMedicinesDialog } from "@/app/dashboard/inventory/import-medicines-dialog";
+import { getCurrentProfile, canEditInventory } from "@/lib/auth/get-profile";
 import { createClient } from "@/lib/supabase/server";
 import { formatCurrency, formatDateTime } from "@/lib/utils";
 import { cookies } from "next/headers";
@@ -21,6 +22,7 @@ function greetingKey(hour: number) {
 
 export default async function DashboardPage() {
   const t = await getTranslations("Dashboard");
+  const tInv = await getTranslations("Inventory");
   const profile = await getCurrentProfile();
   const supabase = await createClient();
 
@@ -41,7 +43,7 @@ export default async function DashboardPage() {
   let expiringItemsQuery = supabase.from("v_expiring_batches").select("batch_id, medicine_name, days_to_expiry").lte("days_to_expiry", 30).order("days_to_expiry").limit(5);
   let recentSalesQuery = supabase.from("sales").select("id, sale_number, sale_date, total, payment_mode, customer_id, customers(name)").order("sale_date", { ascending: false }).limit(5);
   let medicineCountQuery = supabase.from("medicines").select("*", { count: "exact", head: true });
-  let supplierCountQuery = supabase.from("suppliers").select("*", { count: "exact", head: true });
+  let stockBatchCountQuery = supabase.from("medicine_batches").select("*", { count: "exact", head: true }).gt("quantity_on_hand", 0);
   let purchaseCountQuery = supabase.from("purchases").select("*", { count: "exact", head: true });
   let totalSalesCountQuery = supabase.from("sales").select("*", { count: "exact", head: true });
 
@@ -55,7 +57,7 @@ export default async function DashboardPage() {
     expiringItemsQuery = expiringItemsQuery.eq("store_id", storeId);
     recentSalesQuery = recentSalesQuery.eq("store_id", storeId);
     medicineCountQuery = medicineCountQuery.eq("store_id", storeId);
-    supplierCountQuery = supplierCountQuery.eq("store_id", storeId);
+    stockBatchCountQuery = stockBatchCountQuery.eq("store_id", storeId);
     purchaseCountQuery = purchaseCountQuery.eq("store_id", storeId);
     totalSalesCountQuery = totalSalesCountQuery.eq("store_id", storeId);
   }
@@ -70,7 +72,7 @@ export default async function DashboardPage() {
     { data: expiringItems },
     { data: recentSales },
     { count: medicineCount },
-    { count: supplierCount },
+    { count: stockBatchCount },
     { count: purchaseCount },
     { count: totalSalesCount },
   ] = await Promise.all([
@@ -93,7 +95,7 @@ export default async function DashboardPage() {
       }[]
     >(),
     medicineCountQuery,
-    supplierCountQuery,
+    stockBatchCountQuery,
     purchaseCountQuery,
     totalSalesCountQuery,
   ]);
@@ -119,21 +121,67 @@ export default async function DashboardPage() {
     };
   });
 
-  const hasSupplier = (supplierCount ?? 0) > 0;
   const hasMedicine = (medicineCount ?? 0) > 0;
   const hasPurchase = (purchaseCount ?? 0) > 0;
+  // Stock can arrive without a purchase (Excel import with opening stock),
+  // and a store that sold out of a recorded purchase still has stocked up —
+  // either one completes the "opening stock" step, so an import-first store
+  // isn't nagged to record a purchase (or add a supplier) it doesn't need.
+  const hasStock = (stockBatchCount ?? 0) > 0 || hasPurchase;
   const hasSale = (totalSalesCount ?? 0) > 0;
 
   const cookieStore = await cookies();
   const skipOnboarding = cookieStore.get("rxsync_skip_onboarding")?.value === "1";
-  const isNewStore = (!hasSupplier || !hasMedicine || !hasPurchase || !hasSale) && !skipOnboarding;
+  const isNewStore = (!hasMedicine || !hasStock || !hasSale) && !skipOnboarding;
   const needsAttention = (lowStockCount ?? 0) + (expiringCount ?? 0) > 0;
 
+  // Same gate the Inventory/Purchases pages use for their add/import buttons —
+  // staff and accountant accounts still see the checklist but get a plain link.
+  const canEdit = profile ? canEditInventory(profile.role) : false;
+
+  const startLink = (href: string) => (
+    <Button size="sm" render={<Link href={href} />} nativeButton={false} className="w-full justify-between">
+      {t("checklistStart")} <ArrowRight className="h-3 w-3 ml-2" />
+    </Button>
+  );
+
   const steps = [
-    { key: "checklistSupplier", href: "/dashboard/suppliers", done: hasSupplier, title: "Add Supplier", desc: "Start by adding a distributor" },
-    { key: "checklistMedicine", href: "/dashboard/inventory", done: hasMedicine, title: "Add Medicine", desc: "Add inventory details" },
-    { key: "checklistPurchase", href: "/dashboard/purchases/new", done: hasPurchase, title: "Purchase Stock", desc: "Create your first purchase" },
-    { key: "checklistSale", href: "/dashboard/billing", done: hasSale, title: "Start Billing", desc: "Make your first sale!" },
+    {
+      key: "checklistMedicine",
+      descKey: "checklistMedicineDesc",
+      done: hasMedicine,
+      actions: canEdit ? (
+        <div className="flex flex-col gap-2">
+          <MedicineFormDialog trigger={<Button size="sm" className="w-full">{t("quickActionInventory")}</Button>} />
+          <ImportMedicinesDialog trigger={<Button size="sm" variant="outline" className="w-full">{tInv("importMedicines")}</Button>} />
+        </div>
+      ) : (
+        startLink("/dashboard/inventory")
+      ),
+    },
+    {
+      key: "checklistPurchase",
+      descKey: "checklistPurchaseDesc",
+      done: hasStock,
+      actions: canEdit ? (
+        <div className="flex flex-col gap-2">
+          <Button size="sm" render={<Link href="/dashboard/purchases/new" />} nativeButton={false} className="w-full">
+            {t("quickActionPurchase")}
+          </Button>
+          <Button size="sm" variant="outline" render={<Link href="/dashboard/suppliers" />} nativeButton={false} className="w-full">
+            {t("checklistAddSupplier")}
+          </Button>
+        </div>
+      ) : (
+        startLink("/dashboard/purchases")
+      ),
+    },
+    {
+      key: "checklistSale",
+      descKey: "checklistSaleDesc",
+      done: hasSale,
+      actions: startLink("/dashboard/billing"),
+    },
   ];
 
   const activeStepIndex = steps.findIndex(s => !s.done);
@@ -196,10 +244,10 @@ export default async function DashboardPage() {
       {isNewStore ? (
         <Card className="border-primary/20 bg-primary/5 relative">
           <CardHeader className="pb-3 flex flex-row items-center justify-between">
-            <CardTitle className="text-base text-primary font-bold tracking-tight">Welcome to RxSync! Let&apos;s get you set up.</CardTitle>
+            <CardTitle className="text-base text-primary font-bold tracking-tight">{t("checklistWelcome")}</CardTitle>
             <form action={dismissOnboarding}>
               <Button type="submit" variant="ghost" size="sm" className="h-8 text-xs text-muted-foreground hover:text-foreground">
-                Skip
+                {t("checklistSkip")}
               </Button>
             </form>
           </CardHeader>
@@ -220,15 +268,13 @@ export default async function DashboardPage() {
                         <Circle className="h-5 w-5 text-muted-foreground" />
                       )}
                       <span className={`text-sm font-semibold ${isPast ? 'text-muted-foreground line-through' : isActive ? 'text-foreground' : 'text-muted-foreground'}`}>
-                        {item.title}
+                        {t(item.key)}
                       </span>
                     </div>
                     {isActive && (
                       <div className="pl-7 pr-2">
-                        <p className="text-xs text-muted-foreground mb-3">{item.desc}</p>
-                        <Button size="sm" render={<Link href={item.href} />} nativeButton={false} className="w-full justify-between">
-                          Start <ArrowRight className="h-3 w-3 ml-2" />
-                        </Button>
+                        <p className="text-xs text-muted-foreground mb-3">{t(item.descKey)}</p>
+                        {item.actions}
                       </div>
                     )}
                   </div>

@@ -12,6 +12,46 @@ Full original functional/nonfunctional requirements and AI-assisted build plan: 
 
 Newest first. Each entry: date, decision, why.
 
+### 2026-09-24 — Verification emails get an animated GIF header, not CSS-only animation
+
+The first version of the code email was plain text with no motion. Asked to make it "more
+creative and interactive," the honest constraint is that email clients don't run JavaScript
+and Gmail specifically strips `<style>`-based CSS animation on render — so a GIF is the only
+motion guaranteed to actually play across clients, with CSS animation layered on top purely as
+a bonus for clients that do allow it (Apple/iOS/Samsung Mail). Built the GIF with a small
+Playwright+Pillow pipeline (`scripts/email-banner/`) rather than a design tool, so the exact
+animation is code-reviewable and regenerable. Embedded it via `cid:` (inline attachment) rather
+than a hosted image URL, so the email doesn't depend on a public site URL or image host existing.
+
+### 2026-09-24 — Email verification is mandatory and code-based, sent by the app through Gmail SMTP rather than Supabase's mailer
+
+Self-signup used to mark every email as already confirmed, which (with no password reset and
+Google auto-linking by email) allowed pre-registering someone else's address. Suraj required
+verification to be mandatory. Chose a typed code over a link because owners open email on
+phones, where a link often opens in the mail app's in-app browser and drops the session. Chose
+to generate codes with Supabase's admin API and send them ourselves through the support Gmail
+account (App Password) instead of configuring Supabase's SMTP: Supabase's built-in mailer only
+reaches team members, its email templates and hourly caps live in a dashboard nobody can review
+in the repo, and the mailbox and password were already available. Costs: an 8-digit code (the
+project's OTP length setting), a ~500 emails/day Gmail ceiling until a domain and a proper email
+service exist, and our own rate limiting since Supabase's email limits no longer apply. A repeat
+signup for a still-unverified address takes the abandoned account over, so registering an address
+first can't lock its real owner out.
+
+### 2026-09-24 — Removed the landing Savings Calculator instead of relabelling it; checklist is 3 steps with Excel import
+
+Following "do not keep any fake details", a landing-wide audit found the Savings Calculator's
+outputs were built entirely from invented coefficients (3 min vs 45 s per bill, 1.5% of revenue
+"protected", 12% Udhaar "recovery"), the hero slides promised features that don't exist
+(refill alerts, UPI QR codes, dosage guidance) and outcomes nobody measured (60% shorter
+queues, 3x faster collection, "trusted by"), and the GST/Schedule H copy overstated exports
+that are CSV/JSON and a register that is printed. Rewrote what could be stated truthfully and
+removed the calculator section outright — a "savings" widget with no measured basis can't be
+made honest by rewording. The first-run checklist went from supplier → medicine → purchase →
+sale to medicine (add or Excel import) → opening stock → sale, because the Excel import already
+brings opening stock and forcing a supplier and a purchase on an import-first store was the
+wrong path.
+
 ### 2026-09-24 — Signup/login/landing-journey copy may only state what the code verifiably does
 
 Suraj asked whether new-owner self-registration is easy, then said "do not keep any fake

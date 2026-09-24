@@ -143,6 +143,7 @@ export async function createMedicine(
   }
 
   revalidatePath("/dashboard/inventory");
+  revalidatePath("/dashboard");
   return { success: data };
 }
 
@@ -373,6 +374,7 @@ export async function bulkImportMedicines(
 
   if (toInsert.length === 0) {
     revalidatePath("/dashboard/inventory");
+    revalidatePath("/dashboard");
     return { imported: 0, stockAdded, stockFailed, skippedDuplicates, skippedInvalid };
   }
 
@@ -410,6 +412,7 @@ export async function bulkImportMedicines(
   }
 
   revalidatePath("/dashboard/inventory");
+  revalidatePath("/dashboard");
 
   return {
     imported: error ? 0 : inserted?.length ?? 0,

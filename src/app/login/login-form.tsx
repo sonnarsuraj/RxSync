@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState, useState } from "react";
+import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { Eye, EyeOff, Mail, Lock, ArrowRight, ShieldCheck } from "lucide-react";
 import { signIn, type SignInState } from "@/lib/actions/auth";
@@ -51,6 +52,12 @@ export function LoginForm({ next }: { next?: string }) {
           <Label htmlFor="password" className="text-xs font-semibold text-foreground">
             {t("passwordLabel")}
           </Label>
+          <Link
+            href="/forgot-password"
+            className="text-xs font-semibold text-primary hover:underline underline-offset-2"
+          >
+            {t("forgotLink")}
+          </Link>
         </div>
         <div className="relative">
           <Lock className="h-4 w-4 text-muted-foreground absolute left-3.5 top-3.5 pointer-events-none" />
@@ -69,7 +76,7 @@ export function LoginForm({ next }: { next?: string }) {
             type="button"
             onClick={() => setShowPassword((prev) => !prev)}
             className="absolute right-3.5 top-3.5 text-muted-foreground hover:text-foreground transition-colors focus:outline-none"
-            aria-label={showPassword ? "Hide password" : "Show password"}
+            aria-label={showPassword ? t("hidePassword") : t("showPassword")}
           >
             {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
           </button>

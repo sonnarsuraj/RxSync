@@ -19,7 +19,6 @@ import { LandingJourney } from "./landing-journey";
 import { LandingFAQ } from "./landing-faq";
 import { HeroBannerSlider } from "./hero-banner-slider";
 import { FullBillDemoWidget } from "./full-bill-demo-widget";
-import { PharmacyCalculatorWidget } from "./pharmacy-calculator-widget";
 import { TabbedFeaturesWidget } from "./tabbed-features-widget";
 import { InteractiveBeforeAfter } from "./interactive-before-after";
 
@@ -28,7 +27,6 @@ const NAV_LINKS = [
   { href: "#demo", label: "Live Demo" },
   { href: "#journey", label: "How it Works" },
   { href: "#features-tabbed", label: "Features" },
-  { href: "#calculator", label: "Savings Calculator" },
   { href: "#before-after", label: "Before & After" },
   { href: "#roles", label: "Team Roles" },
   { href: "#faq", label: "FAQ" },
@@ -154,25 +152,6 @@ export default async function Home() {
         </div>
       </section>
 
-      {/* ==================== 5. ROI & SAVINGS CALCULATOR ==================== */}
-      <section id="calculator" className="snap-start snap-always scroll-mt-14 sm:scroll-mt-20 w-full min-h-screen flex flex-col justify-center bg-background px-4 py-8 sm:px-10 sm:py-16">
-        <div className="mx-auto max-w-6xl w-full">
-          <div className="mb-6 sm:mb-8 flex flex-col items-center gap-1.5 text-center">
-            <span className="text-[11px] font-bold uppercase tracking-widest text-primary">
-              FINANCIAL RECOVERY
-            </span>
-            <h2 className="font-heading text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
-              Calculate Monthly Time & Stock Savings
-            </h2>
-            <p className="max-w-lg text-xs sm:text-sm text-muted-foreground">
-              Adjust the sliders to match your daily bill count and see your store&apos;s estimated monthly savings.
-            </p>
-          </div>
-
-          <PharmacyCalculatorWidget />
-        </div>
-      </section>
-
       {/* ==================== 6. BEFORE VS AFTER COMPARISON ==================== */}
       <section id="before-after" className="snap-start snap-always scroll-mt-14 sm:scroll-mt-20 w-full min-h-screen flex flex-col justify-center bg-secondary/40 px-4 py-8 sm:px-10 sm:py-16 border-y border-border/60">
         <div className="mx-auto max-w-4xl w-full">
@@ -273,7 +252,7 @@ export default async function Home() {
                 </div>
               </div>
               <ul className="flex flex-col gap-1.5 pt-3 border-t border-border/60 text-[11px] font-medium text-foreground">
-                <li className="flex items-center gap-1.5"><Check className="h-3.5 w-3.5 text-primary font-bold" /> GSTR-1 & 3B Excel Exports</li>
+                <li className="flex items-center gap-1.5"><Check className="h-3.5 w-3.5 text-primary font-bold" /> GSTR-1 & 3B CSV/JSON Exports</li>
                 <li className="flex items-center gap-1.5"><Check className="h-3.5 w-3.5 text-primary font-bold" /> Supplier Payables Ledger</li>
                 <li className="flex items-center gap-1.5"><Check className="h-3.5 w-3.5 text-primary font-bold" /> P&L & Collection Audits</li>
               </ul>
@@ -324,7 +303,7 @@ export default async function Home() {
           {/* Clean Launchpad Card */}
           <div className="mx-auto flex w-full max-w-3xl flex-col items-center gap-4 rounded-3xl border border-primary/20 bg-card px-6 py-6 text-center shadow-md">
             <h3 className="font-heading text-xl font-bold tracking-tight text-foreground">
-              Set Up Your Pharmacy in Under 2 Minutes
+              Start Your 14-Day Free Trial
             </h3>
             <div className="flex flex-wrap items-center justify-center gap-4 text-xs font-medium text-muted-foreground">
               <span className="flex items-center gap-1">

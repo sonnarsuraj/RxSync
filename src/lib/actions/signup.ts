@@ -3,11 +3,14 @@
 import { redirect } from "next/navigation";
 import { headers } from "next/headers";
 import { z } from "zod";
-import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { provisionOwnerStore } from "@/lib/store-provisioning";
 import { phoneSchema, strongPasswordSchema, firstZodErrorCode } from "@/lib/validators";
 import { logAuditEvent } from "@/lib/audit";
+import { recordSuccess } from "@/lib/auth/attempt-limiter";
+import { findAuthUserByEmail } from "@/lib/auth/find-user";
+import { issueEmailCode } from "@/lib/auth/email-codes";
+import { markCodeSent, setPendingEmail } from "@/lib/auth/pending-email";
 
 const signUpSchema = z
   .object({
@@ -27,6 +30,51 @@ export type SignUpState = {
   error?: string;
   fields?: any;
 };
+
+type NewOwner = {
+  password: string;
+  storeName: string;
+  ownerFullName: string;
+  phone?: string | null;
+};
+
+// An account that never verified its email can't sign in, so it holds no data
+// beyond the store row created at signup. A repeated signup for the same
+// address takes it over (new password, new names) instead of failing with
+// "email in use" — otherwise anyone could lock a real owner out of their own
+// address just by registering it first. Returns the store id, or null on failure.
+async function reclaimUnverifiedAccount(
+  admin: ReturnType<typeof createAdminClient>,
+  userId: string,
+  owner: NewOwner,
+): Promise<number | null> {
+  const { error: updateError } = await admin.auth.admin.updateUserById(userId, {
+    password: owner.password,
+    user_metadata: { full_name: owner.ownerFullName },
+  });
+  if (updateError) return null;
+
+  const { data: profile } = await admin.from("profiles").select("store_id").eq("id", userId).maybeSingle();
+  if (profile?.store_id) {
+    await admin
+      .from("stores")
+      .update({ name: owner.storeName, phone: owner.phone || null })
+      .eq("id", profile.store_id);
+    await admin
+      .from("profiles")
+      .update({ full_name: owner.ownerFullName, phone: owner.phone || null })
+      .eq("id", userId);
+    return profile.store_id;
+  }
+
+  const provisioned = await provisionOwnerStore({
+    userId,
+    storeName: owner.storeName,
+    ownerFullName: owner.ownerFullName,
+    phone: owner.phone,
+  });
+  return provisioned.success ? provisioned.storeId : null;
+}
 
 export async function signUp(_prevState: SignUpState, formData: FormData): Promise<SignUpState> {
   const rawFields = Object.fromEntries(formData.entries());
@@ -54,7 +102,8 @@ export async function signUp(_prevState: SignUpState, formData: FormData): Promi
     return { error: firstZodErrorCode(parsed.error), fields };
   }
 
-  const { storeName, ownerFullName, ownerEmail, phone, password } = parsed.data;
+  const { storeName, ownerFullName, phone, password } = parsed.data;
+  const ownerEmail = parsed.data.ownerEmail.toLowerCase();
 
   const headerList = await headers();
   const clientIp =
@@ -87,72 +136,82 @@ export async function signUp(_prevState: SignUpState, formData: FormData): Promi
     return { error: "rateLimited", fields };
   }
 
+  const owner: NewOwner = { password, storeName, ownerFullName, phone };
+  const recordFailure = () =>
+    admin.rpc("check_and_record_login_attempt", { p_email: ownerEmail, p_ip: clientIp, p_success: false });
+
+  // Created unverified: the email must be confirmed with a code before this
+  // account can sign in (Supabase itself refuses password login until then).
   const { data: createdUser, error: createUserError } = await admin.auth.admin.createUser({
     email: ownerEmail,
     password,
-    email_confirm: true,
+    email_confirm: false,
     user_metadata: { full_name: ownerFullName },
   });
 
+  let storeId: number;
+
   if (createUserError || !createdUser.user) {
-    await admin.rpc("check_and_record_login_attempt", {
-      p_email: ownerEmail,
-      p_ip: clientIp,
-      p_success: false,
-    });
-    // Only a real duplicate should say "email already in use" — a weak
-    // password rejected by Supabase, an outage, or a rate limit used to be
-    // reported the same way, sending the user to check an email that was fine.
-    if (createUserError?.code === "email_exists" || createUserError?.code === "user_already_exists") {
+    const isDuplicate =
+      createUserError?.code === "email_exists" || createUserError?.code === "user_already_exists";
+
+    if (!isDuplicate) {
+      // Only a real duplicate should say "email already in use" — a weak
+      // password rejected by Supabase, an outage, or a rate limit used to be
+      // reported the same way, sending the user to check an email that was fine.
+      await recordFailure();
+      return { error: createUserError?.code === "weak_password" ? "passwordWeak" : "signUpFailed", fields };
+    }
+
+    const existing = await findAuthUserByEmail(admin, ownerEmail);
+    if (!existing || existing.email_confirmed_at) {
+      await recordFailure();
       return { error: "emailInUse", fields };
     }
-    if (createUserError?.code === "weak_password") {
-      return { error: "passwordWeak", fields };
+
+    const reclaimedStoreId = await reclaimUnverifiedAccount(admin, existing.id, owner);
+    if (reclaimedStoreId === null) {
+      await recordFailure();
+      return { error: "signUpFailed", fields };
     }
-    return { error: "signUpFailed", fields };
+    storeId = reclaimedStoreId;
+  } else {
+    const provisionResult = await provisionOwnerStore({
+      userId: createdUser.user.id,
+      storeName,
+      ownerFullName,
+      phone,
+    });
+
+    if (!provisionResult.success) {
+      await admin.auth.admin.deleteUser(createdUser.user.id);
+      return { error: "signUpFailed", fields };
+    }
+    storeId = provisionResult.storeId;
   }
 
-  const provisionResult = await provisionOwnerStore({
-    userId: createdUser.user.id,
-    storeName,
-    ownerFullName,
-    phone,
-  });
-
-  if (!provisionResult.success) {
-    await admin.auth.admin.deleteUser(createdUser.user.id);
-    return { error: "signUpFailed", fields };
+  // The account exists but can't be used until the code below is entered. If
+  // the email can't be sent right now (mailbox limit, outage) the account stays,
+  // and submitting the form again retries the send via the takeover path above.
+  const sent = await issueEmailCode(admin, ownerEmail, "verify");
+  if (!sent.ok) {
+    return { error: "verificationEmailFailed", fields };
   }
 
-  const store = { id: provisionResult.storeId };
-
-  // These three don't depend on each other, so they run together instead of
-  // as three sequential round trips while the new owner waits on the button:
-  // - clears any prior failed attempts for this email/ip, same as a
-  //   successful login does — a few earlier typos shouldn't leave someone
-  //   sitting artificially close to the threshold after they do succeed;
-  // - signs the new owner in immediately (the regular SSR client, so the
-  //   session cookie actually lands in the browser) instead of making them
-  //   re-enter the password they just chose;
-  // - records the signup (logAuditEvent swallows its own errors).
-  const supabase = await createClient();
-  const [, { error: signInError }] = await Promise.all([
-    admin.rpc("check_and_record_login_attempt", {
-      p_email: ownerEmail,
-      p_ip: clientIp,
-      p_success: true,
-    }),
-    supabase.auth.signInWithPassword({ email: ownerEmail, password }),
+  // Clears any prior failed attempts for this email/ip, same as a successful
+  // login does — a few earlier typos shouldn't leave someone sitting
+  // artificially close to the threshold after they do succeed.
+  await Promise.all([
+    recordSuccess(admin, ownerEmail, clientIp),
     logAuditEvent({
-      actorId: createdUser.user.id,
-      storeId: store.id,
-      action: "auth.signup_completed",
+      storeId,
+      action: "auth.signup_pending_verification",
       details: { storeName, ownerEmail },
+      ipAddress: clientIp,
     }),
   ]);
-  if (signInError) {
-    redirect("/login");
-  }
 
-  redirect("/dashboard");
+  await setPendingEmail(ownerEmail);
+  await markCodeSent();
+  redirect("/verify-email");
 }

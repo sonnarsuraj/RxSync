@@ -3,7 +3,7 @@ import { type NextRequest, NextResponse } from "next/server";
 
 // Reachable without a session; an already-authenticated visitor gets bounced
 // away from these (no reason to show a logged-in user the login form).
-const AUTH_ONLY_PATHS = ["/login", "/signup"];
+const AUTH_ONLY_PATHS = ["/login", "/signup", "/verify-email", "/forgot-password", "/reset-password"];
 // Reachable regardless of auth state. "/" is the public marketing/landing
 // page — page.tsx itself still redirects a signed-in visitor onward to
 // their dashboard/admin console, so this only needs to stop the middleware

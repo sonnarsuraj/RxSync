@@ -23,6 +23,7 @@ const errorKeys: Record<string, string> = {
   emailInUse: "errorEmailInUse",
   signUpFailed: "errorSignUpFailed",
   rateLimited: "errorRateLimited",
+  verificationEmailFailed: "errorVerificationEmailFailed",
 };
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;

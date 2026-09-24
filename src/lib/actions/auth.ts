@@ -7,6 +7,8 @@ import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { logAuditEvent } from "@/lib/audit";
 import { isSafeRedirectPath } from "@/lib/utils";
+import { issueEmailCode } from "@/lib/auth/email-codes";
+import { markCodeSent, secondsUntilResend, setPendingEmail } from "@/lib/auth/pending-email";
 
 const signInSchema = z.object({
   email: z.string().trim().email(),
@@ -62,6 +64,20 @@ export async function signIn(
 
   const supabase = await createClient();
   const { data: authData, error } = await supabase.auth.signInWithPassword(parsed.data);
+
+  // Supabase only reports this after the password itself was correct, so it is
+  // safe to act on: the account exists but its email was never verified. Send
+  // them to the code screen (with a fresh code unless one just went out)
+  // instead of a misleading "incorrect password".
+  if (error?.code === "email_not_confirmed") {
+    const email = parsed.data.email.toLowerCase();
+    await setPendingEmail(email);
+    if ((await secondsUntilResend()) === 0) {
+      const result = await issueEmailCode(admin, email, "verify");
+      if (result.ok) await markCodeSent();
+    }
+    redirect("/verify-email");
+  }
 
   if (error || !authData?.user) {
     console.error("Login error:", error?.message);

@@ -17,7 +17,7 @@ const BANNERS = [
   {
     id: "inventory",
     title: "Smart FEFO Inventory & Expiry Control",
-    desc: "Track every strip to its expiry date & prevent dead-stock losses.",
+    desc: "Track batches and expiry dates so near-expiry stock is easier to spot.",
     src: "/images/pharmacist-inventory-smart.jpg",
     tag: "Stock Control",
     icon: PackageSearch,

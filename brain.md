@@ -44,9 +44,13 @@ onboards store owners as tenants; shared Postgres schema, `store_id` + RLS isola
 - Customer-facing contact email is **`support.rxsync@gmail.com`** (dedicated account,
   not Suraj's personal one) — used in every `mailto:` link across the app (trial-ended,
   account-suspended, terms, privacy, refund-policy, subscription upgrade CTAs). Use this
-  for any new contact link; don't reintroduce a personal address. Gmail App Password +
-  Supabase SMTP wiring for this address (so it can also send signup-confirmation/
-  password-reset auth emails) is still pending — not yet configured.
+  for any new contact link; don't reintroduce a personal address. The same mailbox now
+  *sends* the verification and password-reset code emails: the app itself connects to Gmail
+  SMTP with a Gmail App Password (`src/lib/email.ts`, nodemailer) — Supabase's own SMTP/email
+  templates are **not** used and need no configuration. Env var: `GMAIL_APP_PASSWORD`
+  (the local `.env` uses lowercase `gmail_app_password`; code reads both, but Vercel env
+  names are case-sensitive so use the uppercase one there); optional `GMAIL_SMTP_USER`.
+  Gmail's cap is roughly 500 emails/day.
 
 ## Standing conventions (don't re-decide these)
 - New tenant tables always get `store_id DEFAULT private.current_store_id()`.
@@ -256,7 +260,9 @@ DSN's origin at build time) and optional `SENTRY_ORG`/`SENTRY_PROJECT`/`SENTRY_A
 IDs and no `.map` files are publicly served, since Sentry deletes maps after upload by default;
 the local `.env` SENTRY_* lines have spaces around `=`, which dotenv tolerates but which made a
 masking grep miss the token and print it — never print `.env` lines, parse with `@next/env` and
-report lengths instead). Unset DSN =
+report lengths instead). That token was printed into a chat transcript on 2026-09-24; Suraj
+chose to keep it (couldn't create a new one) — it's an org:ci token, i.e. source-map/release
+upload only. Sentry already holds one build-created release for the rxsync project. Unset DSN =
 Sentry is a silent no-op. Tracing sampled at 10% in production. `.env` and Vercel must both
 carry the DSN — they don't sync, and Vercel only applies a changed env var on the next deploy.
 **Gotcha that cost ~2 hours**: the DSN was copied from a *different* Sentry project than the
@@ -265,6 +271,146 @@ misdiagnosed it as new-project propagation delay; the tell was that the last num
 the project ID and it didn't match the `project=` param in the Sentry UI URL. Always compare
 those two before assuming a delay. Fixed by copying the DSN from Settings → Projects → rxsync →
 Client Keys (DSN). Verified against production: all requests now 200 with the new key/project.
+
+**Verification/reset emails redesigned — animated GIF header + CSS-animated code tiles,
+2026-09-24** — Suraj: "make this more creative and interactive and animations" after seeing the
+plain-text code email live in his inbox. Real constraint: email clients run no JS and Gmail
+strips `<style>` animation entirely, so motion is layered, not assumed: an **animated GIF**
+banner (works in every client, embedded `cid:` so no image hosting/public URL needed) plus a
+**CSS animation enhancement** (digit tiles pop in staggered, step rows rise in, the "copy code"
+chip pulses 3×) that only shows in clients that allow it (Apple/iOS/Samsung Mail) — Gmail just
+renders the finished state, which is still a real improvement over the old plain layout.
+- **`src/lib/email-template.ts`** (new, pure — no Next/Node imports, so it's previewable/testable
+  standalone): builds the full HTML+text email. Digit tiles are generated **from the actual code
+  length** (`code.split("")`), not hardcoded to 6 or 8 — screenshotted both a 6- and 8-digit
+  code to confirm the layout doesn't break either way (this project's Supabase OTP length is 8).
+  `@media (prefers-color-scheme: dark)` block for dark-mode mail clients;
+  `@media (prefers-reduced-motion: reduce)` disables the CSS animations. A hidden preheader
+  string (with a long zero-width padding trick) controls the inbox-list preview text instead of
+  leaking the email's own visible copy.
+- **`scripts/email-banner/`** (new, dev-only, not part of the app or CI): `banner.html` is the
+  actual animated scene (wordmark shine-sweep, a pulsing ECG line under it, a tilting/bobbing
+  capsule, floating specks) driven by a `setFrame(t)` function; `generate.py` drives it headless
+  with Playwright frame-by-frame, assembles a looping GIF with Pillow, and writes it as a base64
+  TS constant to **`src/lib/email-banner.ts`** (generated, do-not-edit-by-hand) so the serverless
+  bundle embeds it directly — no `fs.readFileSync` at request time, which serverless bundlers can
+  drop. Re-run `python scripts/email-banner/generate.py` after editing `banner.html`.
+  **Size discipline mattered**: first attempt (30 frames, dithered, 160-colour palette) was
+  823 KB — way too heavy for an email. Root cause: per-frame dither noise differs on every
+  frame, which defeats GIF's between-frame delta compression. Fixed by disabling dithering
+  entirely and cutting to 18 frames / 64 colours → **167 KB**, a real quality/size trade in
+  the frame count and palette size that a future edit to `banner.html` should preserve (don't
+  reintroduce dithering casually). `scripts/email-banner/send_test.mjs` sends a real
+  `[design check]`-prefixed email through Gmail SMTP for checking in an actual client — one-off
+  manual tool, not wired into any build step.
+- **`src/lib/email.ts`** now imports the template + banner and attaches the GIF inline
+  (`contentDisposition: "inline"`, referenced via `cid:rxsync-banner"` in the HTML) — no change
+  to its public API (`sendCodeEmail`), so `email-codes.ts`/the verify/reset actions didn't change.
+- **Verified**: rendered all 4 locale×kind combinations to standalone HTML and screenshotted them
+  (desktop width, phone width mid-animation and settled, dark mode, 6-digit code, Hindi, Marathi)
+  — text, RTL-safe layout, and animation staggering all confirmed visually, not just "it
+  compiled." Sent one real email through live Gmail SMTP to `support.rxsync@gmail.com` to confirm
+  the `cid:` inline GIF actually attaches/renders through Gmail's real pipeline, not just a local
+  browser preview. `tsc`/`eslint` clean on all new files.
+
+**Mandatory email verification (code) + forgot-password, 2026-09-24** — Suraj's call: verification
+is mandatory, by **code** (not link), sent from the support Gmail. New owners are created
+**unverified** (`email_confirm: false`), are **not** signed in, and land on `/verify-email` to
+enter the emailed code; Supabase itself then refuses password login until verified
+(`email_not_confirmed`, tested), so the gate is server-side, not just a screen.
+- **How codes work**: the app generates them with the Auth admin API
+  (`generateLink` `magiclink` for verify, `recovery` for reset → `email_otp`) and emails them
+  itself via nodemailer + Gmail SMTP (`src/lib/email.ts`; bilingual en/hi/mr, follows the
+  `locale` cookie). Supabase's mailer/templates/SMTP are unused. Entry is
+  `verifyOtp({ type: "email" })` for verify and `type: "recovery"` for reset — **both
+  confirmed against the live project with throwaway accounts before building**, including
+  resending a code to an existing unverified user, wrong code → `otp_expired`, and a reset
+  invalidating the old password. **The project's OTP length is 8 digits, not 6** (a Supabase
+  Auth setting) — the UI accepts 6–10 digits and never hardcodes a length.
+- **Files**: `src/lib/actions/{verify-email,password-reset}.ts`, `src/lib/auth/{pending-email,
+  find-user,email-codes,attempt-limiter}.ts`, `src/lib/email.ts`, `src/components/auth-shell.tsx`,
+  pages `src/app/{verify-email,forgot-password,reset-password}/` (all i18n en/hi/mr, 34 new `Auth`
+  keys), `signup.ts` and `auth.ts` (`signIn` sends an unverified user with a correct password to
+  the code screen), a "Forgot password?" link on login, and the three routes added to
+  `proxy.ts`'s `AUTH_ONLY_PATHS`. New deps: `nodemailer`, `@types/nodemailer`.
+- **Design decisions**: (1) A repeat signup for an address whose account is still unverified
+  **takes that account over** (new password/names, new code) instead of "email in use" —
+  otherwise anyone could lock a real owner out of their own address by registering it first;
+  a *verified* address still says "may already be in use". (2) The password reset for an
+  unknown email shows the same screen as for a real one (no account probing). (3) A "verify" code
+  is only ever sent to an *unverified* account, because it would also work as a sign-in code.
+  (4) Wrong codes and code *sends* reuse the login rate limiter (`check_and_record_login_attempt`)
+  under the real email / `resend:<email>` keys — 5 per 15 min per email **or IP**, so 5 sends
+  from one IP also blocks that IP's logins for 15 minutes (existing property of that RPC);
+  plus a 60 s resend cooldown cookie. (5) Reset ends the user's other sessions
+  (`signOut({ scope: "others" })`). (6) `findAuthUserByEmail` pages through `listUsers` (no
+  lookup-by-email in the admin API) — fine now, replace with a DB lookup function before the
+  user count reaches the tens of thousands.
+- **Deploy order matters**: set **`GMAIL_APP_PASSWORD` in Vercel (uppercase) before deploying**,
+  or every new signup fails with "couldn't send the verification email" (the account is kept and
+  a retry takes it over, so nothing is lost — signups are just blocked until it's set). Existing
+  users are unaffected (all 19 already confirmed; Google users are verified by Google).
+- **Verified**: 24 browser/API checks against the real Supabase project — signup lands on the code
+  screen and can't reach `/dashboard`, unverified password login blocked, takeover reuses the same
+  auth user and updates the store name and password, wrong code errors, right code signs in to the
+  dashboard checklist, verified address can't be taken over, forgot-password → reset signs in and
+  changes the password, unknown-email reset looks identical, Hindi screens. Gmail SMTP login
+  confirmed. Codes were entered from `generateLink` (the inbox can't be read from here); 3 real
+  emails went to `support.rxsync+chk…@gmail.com` — **Suraj confirmed all 3 arrived** (2
+  verification + 1 reset, subject/body render correctly, 8-digit codes; screenshot showed a
+  trash icon beside the sender, so those were in Trash/deleted on his side, not a delivery
+  problem). That test only proves the account can mail *itself*; **inbox-vs-spam for other
+  providers (Gmail/Outlook/Yahoo) is still untested — do one real signup from a different
+  address after deploying.** He also added the App Password to Vercel; env-var changes only
+  apply on the **next deploy**, and the name must be uppercase `GMAIL_APP_PASSWORD`. Test
+  account/store/rows deleted (users back to 19). `tsc` clean; eslint findings are all
+  pre-existing.
+
+**Landing-page claims audit + first-run checklist redesign, 2026-09-24** — Suraj said "use your
+smartness" for the landing page's "1-click"/"Excel exports" wording and for the checklist not
+mentioning Excel import (he also asked for *mandatory* email verification — explanation given
+first, **not built yet**, see below). Every landing claim was grepped against the code:
+- **Removed**: the whole Savings Calculator section + its nav item — every output came from
+  invented coefficients labelled "based on real pharmacy operations" (3 min vs 45 s per bill,
+  1.5% of revenue "protected", 12% Udhaar "recovery"). `src/app/pharmacy-calculator-widget.tsx`
+  is now **unused but still on disk** (deleting it was blocked by the permission classifier —
+  delete it by hand or ask). Rebuild only as an "edit your own assumptions" estimator.
+- **Hero slides** lost: "0.2s", "cut queue times by 60%", "3x faster", "instant UPI payment QR
+  codes" (no QR generation exists — UPI is only a payment-mode label), "medication dosage
+  guidance", "automatic monthly prescription refill alerts / personalized health accounts" (no
+  refill feature anywhere), "Trusted by independent pharmacies across India", "multi-chain
+  pharmacies", "store-wise sales analytics", "wireless barcode scanners", "purchase orders"
+  (the app records purchase *entries*), plus the "Under 2 Minutes" timing claim.
+- **Feature tabs / FAQ**: GST tab now says GSTR-1 (JSON/CSV) + GSTR-3B (CSV), not "1-click
+  Excel"; "GSTIN validation on customer & supplier invoices" was **false** (no customer/supplier
+  GSTIN is captured anywhere — the reports page itself says GSTR-1 B2B stays empty) → "store
+  GSTIN format-checked on save"; Schedule H is a *printable* register (`printScheduleHRegister`
+  popup, not an export) and "inspection-ready" is gone; "Zero Stock Waste / No Lost Sales /
+  Faster Cash Flow" badges → descriptive ones; "always billed first" → "picked first by
+  default" (a batch override exists). FAQ no longer says "GST-compliant ledgers", "generate
+  filings" (RxSync does not file returns) or "no other user can ever see your data" (platform
+  admins can open a store via impersonation); import is described as upload → map → preview →
+  import, not "1-click"; trial end → "contact us to move to a paid plan".
+- **Dashboard first-run checklist** (`dashboard/page.tsx`) is now 3 steps — *Add your medicines*
+  → *Add your opening stock* → *first sale*. Step 1 offers **Add medicine** and **Import from
+  Excel** (the import already brings opening stock, cost, batch, expiry); step 2 completes when
+  a purchase exists **or any batch has stock** (`hasStock`), so an import-first store is never
+  nagged for a supplier/purchase it doesn't need — Supplier is no longer a step, an "Add a
+  supplier" button sits inside step 2. Owners/pharmacists (`canEditInventory`) get the action
+  buttons, other roles a plain Start link. The supplier-count query was replaced by a
+  `medicine_batches` count (`quantity_on_hand > 0`), same number of queries. All checklist text
+  is now i18n (en/hi/mr) — the keys existed but the page hardcoded English.
+  `createMedicine`/`bulkImportMedicines` now also `revalidatePath("/dashboard")`, so the
+  checklist ticks over immediately (verified live); before they only refreshed
+  `/dashboard/inventory`. Also added the missing hi/mr `Nav.categoryCounter/Contacts/Finance`
+  (sidebar headings showed raw key names; found via Next's dev "Issues" badge).
+- **Verified**: 37 landing/copy/checklist browser checks + 9 step-advance checks (en/hi/mr),
+  a real signup through the parallelised `signUp` (landed on `/dashboard`), then the disposable
+  account, store, medicine and audit rows were deleted (auth users back to 19); `tsc` clean;
+  eslint shows only pre-existing warnings/`any`s.
+- **Email verification — BUILT the same day, see the "Mandatory email verification" entry
+  above** (facts recorded there: "Confirm email" was already ON, all 19 existing accounts
+  were already confirmed, so nobody was locked out).
 
 **Self-register flow reviewed + fixed, 2026-09-24** — Suraj asked whether new-owner signup is
 easy, then added "do not keep any fake details". The form itself is good (Google first, 6
@@ -310,14 +456,11 @@ grep for the feature before writing the sentence** (see SPECS.md 2026-09-24).
   "Loading…"); signup page copy and the password show/hide aria-labels moved to `Auth` i18n
   keys in en/hi/mr (`signupTrialBadge`, `signupBackToHome`, `signupHeading`,
   `signupSubheading`, `footerDataNote`, `creatingAccount`, `showPassword`, `hidePassword`).
-- **Open, not fixed (needs Suraj's call)**: no self-service forgot-password (only a platform
-  admin can reset, via `admin/store-row-actions`; the login form's password label row has an
-  empty slot where the link would go); emails are never verified (`email_confirm: true` plus
-  Google auto-link-by-email is a plausible account pre-hijack — untested), both need a
-  decision on custom SMTP/verification; the first-run dashboard checklist (supplier → medicine →
-  purchase → sale) never mentions Excel import, which already supports opening stock, cost,
-  batch and expiry; the marketing landing (`page.tsx`, `tabbed-features-widget.tsx`) still says
-  "Excel exports"/"1-click" for GSTR files that are CSV/JSON — outside this pass's scope.
+- **Was open, all fixed later the same day**: no self-service forgot-password, and emails were
+  never verified (`email_confirm: true` plus Google auto-link-by-email was a plausible account
+  pre-hijack) — both now done, see the "Mandatory email verification" entry above; the
+  checklist-never-mentions-Excel-import gap and the landing "Excel exports"/"1-click" wording
+  were fixed in the "Landing-page claims audit + first-run checklist redesign" entry.
 
 **RX-006 mistake-check pass, 2026-09-22: caught and fixed 2 real bugs in my own RX-006 fix** —
 Suraj asked to check for mistakes after RX-006 shipped. Live-testing as all 4 roles (not just
@@ -3930,7 +4073,13 @@ Root
     │   ├── login/            page.tsx, login-form.tsx (incl. "Continue with Google" button —
     │   │                      Firebase signInWithPopup bridged to supabase.auth.signInWithIdToken,
     │   │                      no server route involved, see 2026-09-07 status note)
-    │   ├── signup/            page.tsx, signup-form.tsx (public self-serve signup)
+    │   ├── signup/            page.tsx, signup-form.tsx (public self-serve signup; creates an
+    │   │                      UNVERIFIED account and redirects to /verify-email)
+    │   ├── verify-email/      page.tsx, verify-email-form.tsx (enter the emailed code, resend with
+    │   │                      60 s cooldown) · forgot-password/ · reset-password/ (same pattern;
+    │   │                      all three share components/auth-shell.tsx; actions in
+    │   │                      lib/actions/{verify-email,password-reset}.ts, helpers in lib/auth/,
+    │   │                      email sending in lib/email.ts — see 2026-09-24 status note)
     │   ├── onboarding/        page.tsx, onboarding-form.tsx (mandatory store-name+phone step
     │   │                      for a brand-new Google sign-in; gated in dashboard/layout.tsx)
     │   ├── trial-ended/       page.tsx · account-suspended/  page.tsx

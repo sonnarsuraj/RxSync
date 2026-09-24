@@ -11,23 +11,23 @@ interface FAQItem {
 const FAQ_DATA: FAQItem[] = [
   {
     q: "What happens when my 14-day trial ends?",
-    a: "Access pauses until you choose to subscribe. Nothing is charged automatically because we never ask for credit card or payment details during trial setup.",
+    a: "Access pauses until you contact us to move to a paid plan. Nothing is charged automatically because we never ask for credit card or payment details during trial setup.",
   },
   {
     q: "Can I bring in my existing medicine list from Excel?",
-    a: "Yes — the RxSync Inventory module includes an automatic 1-click Excel/CSV importer. It matches columns, validates GST rates, and previews items before saving.",
+    a: "Yes — the Inventory page has an Excel/CSV importer. You upload your file, match its columns to RxSync's fields (including opening stock, cost, batch and expiry), and preview the rows before importing.",
   },
   {
     q: "Can I give a free sample medicine on a bill, or record bonus stock from suppliers?",
-    a: "Yes to both — RxSync supports 100% free schemes (e.g. Buy 10 Get 1 Free) while preserving exact stock levels and margin calculations without corrupting accounting.",
+    a: "Yes to both — you can add free units on a sale and record free (bonus) quantity from a supplier on a purchase. Free units leave stock like any other and their cost is counted in your profit reports.",
   },
   {
     q: "Is my pharmacy data safe and isolated from other stores?",
-    a: "Yes — every store operates with database-level multi-tenant isolation and strict Row Level Security (RLS). No other store or user can ever see your stock, sales, or customer data.",
+    a: "Each store's data is kept separate from every other store at the database level using Row Level Security (RLS), so other stores cannot see your stock, sales or customers. RxSync platform administrators can open a store for support.",
   },
   {
-    q: "Does RxSync generate GSTR-1 and GSTR-3B filings?",
-    a: "Yes — all sales and purchases generate GST-compliant ledgers. You can export complete B2B/B2C monthly summary Excel sheets formatted specifically for your CA.",
+    q: "Can I get GSTR-1 and GSTR-3B data out of RxSync?",
+    a: "Yes — download GSTR-1 as a JSON file (or B2C and HSN summaries as CSV) and a GSTR-3B summary as CSV to hand to your CA. RxSync does not file returns for you, and GSTR-1 B2B stays empty because customer GSTINs are not captured yet.",
   },
 ];
 

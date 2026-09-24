@@ -1,0 +1,108 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  html, body { margin: 0; background: #0a2e18; }
+  #stage {
+    position: relative; width: 560px; height: 150px; overflow: hidden;
+    background: linear-gradient(135deg, #14532d 0%, #0a2e18 100%);
+    font-family: "Arial Black", "Segoe UI Black", Arial, sans-serif;
+  }
+  #glow {
+    position: absolute; right: -70px; top: -90px; width: 280px; height: 280px; border-radius: 50%;
+    background: radial-gradient(circle, rgba(163, 230, 53, 0.16), rgba(163, 230, 53, 0) 62%);
+  }
+  .word {
+    position: absolute; left: 34px; top: 30px; font-size: 56px; letter-spacing: -1px; line-height: 1;
+    color: #ffffff; white-space: nowrap;
+  }
+  .word b { color: #a3e635; font-weight: 900; }
+  #shine {
+    color: #ffffff;
+    -webkit-mask-image: linear-gradient(100deg, transparent 0%, #000 50%, transparent 100%);
+    -webkit-mask-size: 70px 100%; -webkit-mask-repeat: no-repeat; -webkit-mask-position: -200px 0;
+  }
+  #shine b { color: #ffffff; }
+  #sub {
+    position: absolute; left: 37px; top: 96px; font-family: Arial, sans-serif; font-weight: 700;
+    font-size: 11px; letter-spacing: 4px; color: rgba(255, 255, 255, 0.62);
+  }
+  svg { position: absolute; left: 0; top: 0; }
+  #pill { position: absolute; left: 432px; top: 40px; width: 84px; height: 32px; }
+  #pill .body { position: absolute; inset: 0; border-radius: 16px; overflow: hidden; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35); }
+  #pill .a { position: absolute; left: 0; top: 0; width: 50%; height: 100%; background: linear-gradient(180deg, #d9f99d, #84cc16); }
+  #pill .b { position: absolute; right: 0; top: 0; width: 50%; height: 100%; background: linear-gradient(180deg, #ffffff, #dfe8da); }
+  #pill .hl { position: absolute; left: 10px; right: 10px; top: 5px; height: 4px; border-radius: 2px; background: rgba(255, 255, 255, 0.55); }
+  .dot { position: absolute; border-radius: 50%; background: rgba(217, 249, 157, 0.55); }
+  .plus { position: absolute; color: rgba(217, 249, 157, 0.7); font-family: Arial, sans-serif; font-weight: 700; line-height: 1; }
+</style>
+</head>
+<body>
+<div id="stage">
+  <div id="glow"></div>
+  <div class="word" id="word">Rx<b>Sync</b></div>
+  <div class="word" id="shine">Rx<b>Sync</b></div>
+  <div id="sub">PHARMACY ERP</div>
+  <svg width="560" height="150" viewBox="0 0 560 150">
+    <path id="ecgFaint" fill="none" stroke="rgba(163,230,53,0.30)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"
+      d="M0 122 H300 L312 122 L322 100 L334 144 L346 82 L358 122 H440 L450 112 L460 122 H560"/>
+    <path id="ecgHot" fill="none" stroke="#d9f99d" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"
+      style="filter: drop-shadow(0 0 5px #a3e635)"
+      d="M0 122 H300 L312 122 L322 100 L334 144 L346 82 L358 122 H440 L450 112 L460 122 H560"/>
+  </svg>
+  <div id="pill"><div class="body"><div class="a"></div><div class="b"></div><div class="hl"></div></div></div>
+</div>
+<script>
+  const N_PARTICLES = 9;
+  const stage = document.getElementById("stage");
+  const particles = [];
+  // Deterministic layout so every frame render is identical run to run.
+  for (let i = 0; i < N_PARTICLES; i++) {
+    const el = document.createElement(i % 3 === 0 ? "div" : "div");
+    const isPlus = i % 3 === 1;
+    el.className = isPlus ? "plus" : "dot";
+    if (isPlus) { el.textContent = "+"; el.style.fontSize = (12 + (i % 3) * 3) + "px"; }
+    else { const s = 3 + (i % 4); el.style.width = s + "px"; el.style.height = s + "px"; }
+    stage.appendChild(el);
+    particles.push({ el, x: 250 + ((i * 53) % 290), speed: 1 + (i % 2), phase: (i * 0.137) % 1 });
+  }
+
+  const hot = document.getElementById("ecgHot");
+  const faint = document.getElementById("ecgFaint");
+  const L = faint.getTotalLength();
+  const DASH = 120;
+  hot.style.strokeDasharray = DASH + " " + (L + 400);
+
+  const shine = document.getElementById("shine");
+  const pill = document.getElementById("pill");
+
+  function setFrame(t) {
+    // ECG highlight sweeps the whole line once per loop.
+    const s = t * (L + DASH);
+    hot.style.strokeDashoffset = String(DASH - s);
+
+    // Shine passes over the wordmark in the first ~45% of the loop.
+    const st = (t - 0.10) / 0.45;
+    const sx = st >= 0 && st <= 1 ? -80 + st * 340 : -300;
+    shine.style.webkitMaskPosition = sx + "px 0";
+
+    // Capsule: gentle tilt and bob (whole cycles, so the loop is seamless).
+    const tilt = -18 + Math.sin(t * 2 * Math.PI) * 9;
+    const bob = Math.sin(t * 2 * Math.PI + 1) * 4;
+    pill.style.transform = "translateY(" + bob + "px) rotate(" + tilt + "deg)";
+
+    // Floating specks drift upward and fade in/out.
+    for (const p of particles) {
+      const u = (t * p.speed + p.phase) % 1;
+      const y = 165 - u * 190;
+      p.el.style.left = p.x + "px";
+      p.el.style.top = y + "px";
+      p.el.style.opacity = String(Math.sin(u * Math.PI));
+    }
+  }
+  window.setFrame = setFrame;
+  setFrame(0);
+</script>
+</body>
+</html>

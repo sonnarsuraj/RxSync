@@ -53,7 +53,7 @@ export function InteractiveMathWidget() {
         </div>
 
         <p className="text-xs leading-relaxed text-muted-foreground">
-          ✓ Zero expired medicine loss · Automated barcode batch linking.
+          ✓ The earliest-expiring batch is picked first when you bill.
         </p>
       </div>
 

@@ -33,7 +33,7 @@ const BANNERS = [
     title: "Your counter, your stock, your GST —",
     highlight: "in perfect sync.",
     subtitle:
-      "Bill with 1-tap barcode scanning in 0.2s, auto-select FEFO batches before expiry, and print GST tax invoices instantly.",
+      "Bill with barcode scanning, auto-select the earliest-expiring batch, and print GST tax invoices.",
     src: "/images/real-human-hero-1.jpg",
     mobileSrc: "/images/real-human-hero-mobile-1.jpg",
     icon: Zap,
@@ -43,9 +43,9 @@ const BANNERS = [
     id: "pos-male",
     tag: "02. Rajesh (Pharmacy Owner)",
     title: "Empowering independent retail pharmacies with —",
-    highlight: "lightning POS speed.",
+    highlight: "a simple billing counter.",
     subtitle:
-      "Seamless barcode billing, inventory deduction, and instant UPI payment QR codes right at your checkout counter.",
+      "Barcode billing with stock deducted automatically as you sell, right at your checkout counter.",
     src: "/images/real-human-hero-2.jpg",
     mobileSrc: "/images/real-human-hero-mobile-2.jpg",
     icon: Store,
@@ -55,9 +55,9 @@ const BANNERS = [
     id: "udhaar-woman",
     tag: "03. Ananya & Patient (Customer Care)",
     title: "Delight your customers with —",
-    highlight: "instant prescription bills.",
+    highlight: "clear printed bills.",
     subtitle:
-      "Build customer trust with clear printed tax invoices, medication dosage guidance, and seamless checkout.",
+      "Give customers clear printed GST tax invoices, and keep each regular customer's udhaar balance in one place.",
     src: "/images/real-human-hero-3.jpg",
     mobileSrc: "/images/real-human-hero-mobile-3.jpg",
     icon: HeartHandshake,
@@ -66,10 +66,10 @@ const BANNERS = [
   {
     id: "counter-man",
     tag: "04. Leo (Counter Express)",
-    title: "Zero-error barcode scanning & —",
+    title: "Barcode scanning & —",
     highlight: "FEFO batch selection.",
     subtitle:
-      "Automatically pick earliest expiring stock first, prevent dead stock, and cut counter queue times by 60%.",
+      "The earliest-expiring batch is picked first at billing, and low-stock and expiry warnings show on your dashboard.",
     src: "/images/real-human-hero-4.jpg",
     mobileSrc: "/images/real-human-hero-mobile-4.jpg",
     icon: ShieldCheck,
@@ -81,7 +81,7 @@ const BANNERS = [
     title: "Manage your pharmacy from anywhere —",
     highlight: "on your smartphone.",
     subtitle:
-      "Real-time stock alerts, daily sales dashboards, and purchase orders right in the palm of your hand.",
+      "Low-stock and expiry alerts, daily sales figures, and purchase entries, all from your phone's browser.",
     src: "/images/real-human-hero-5.jpg",
     mobileSrc: "/images/real-human-hero-mobile-5.jpg",
     icon: Smartphone,
@@ -91,9 +91,9 @@ const BANNERS = [
     id: "multistore-team",
     tag: "06. Aarav & Neha (Pharmacy Team)",
     title: "Connect your entire pharmacy team —",
-    highlight: "in real time.",
+    highlight: "with role-based access.",
     subtitle:
-      "Collaborative inventory management, store-wise sales analytics, and multi-staff role permissions.",
+      "Give each staff member their own login as owner, pharmacist, accountant or staff, with access based on their role.",
     src: "/images/real-human-hero-6.jpg",
     mobileSrc: "/images/real-human-hero-mobile-6.jpg",
     icon: Users,
@@ -102,10 +102,10 @@ const BANNERS = [
   {
     id: "senior-manager",
     tag: "07. Sarah (WhatsApp Khata)",
-    title: "Zero paper khata books, 100% digital —",
+    title: "Keep your khata digital —",
     highlight: "udhaar collection.",
     subtitle:
-      "Send automated payment links & digital receipt vouchers via WhatsApp in 1 click to collect customer dues 3x faster.",
+      "Track each customer's udhaar balance, print payment receipt vouchers, and send a payment reminder on WhatsApp.",
     src: "/images/real-human-hero-7.jpg",
     mobileSrc: "/images/real-human-hero-mobile-7.jpg",
     icon: MessageCircle,
@@ -114,10 +114,10 @@ const BANNERS = [
   {
     id: "senior-citizen-care",
     tag: "08. Dr. Ramesh (Senior Mgr)",
-    title: "Dedicated care for chronic patients with —",
-    highlight: "refill reminders.",
+    title: "Keep your Schedule H records —",
+    highlight: "in one place.",
     subtitle:
-      "Automatic monthly prescription refill alerts, Schedule H drug registers, and personalized health accounts.",
+      "Record the prescribing doctor on Schedule H and H1 sales, and print your Schedule H register from Reports.",
     src: "/images/real-human-hero-8.jpg",
     mobileSrc: "/images/real-human-hero-mobile-8.jpg",
     icon: PackageSearch,
@@ -129,7 +129,7 @@ const BANNERS = [
     title: "Turn any tablet or phone into a —",
     highlight: "mobile checkout counter.",
     subtitle:
-      "Bill customers anywhere on your store floor or home delivery with wireless barcode scanners & thermal printers.",
+      "Bill customers from a tablet or phone, with barcode scanning and thermal receipt printing.",
     src: "/images/real-human-hero-9.jpg",
     mobileSrc: "/images/real-human-hero-mobile-9.jpg",
     icon: ScanBarcode,
@@ -138,10 +138,10 @@ const BANNERS = [
   {
     id: "pharmacy-team-all",
     tag: "10. RxSync Store Network",
-    title: "Trusted by independent pharmacies —",
-    highlight: "across India.",
+    title: "Built for independent pharmacies —",
+    highlight: "in India.",
     subtitle:
-      "From single retail medicine counters to multi-chain pharmacies, RxSync drives speed, accuracy, and higher profit.",
+      "From a single retail counter to a team with several staff logins, RxSync keeps stock, billing and udhaar in one place.",
     src: "/images/real-human-hero-10.jpg",
     mobileSrc: "/images/real-human-hero-mobile-10.jpg",
     icon: UserCheck,
