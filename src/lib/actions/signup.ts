@@ -7,7 +7,6 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { provisionOwnerStore } from "@/lib/store-provisioning";
 import { phoneSchema, strongPasswordSchema, firstZodErrorCode } from "@/lib/validators";
 import { logAuditEvent } from "@/lib/audit";
-import { recordSuccess } from "@/lib/auth/attempt-limiter";
 import { findAuthUserByEmail } from "@/lib/auth/find-user";
 import { issueEmailCode } from "@/lib/auth/email-codes";
 import { markCodeSent, setPendingEmail } from "@/lib/auth/pending-email";
@@ -198,20 +197,21 @@ export async function signUp(_prevState: SignUpState, formData: FormData): Promi
     return { error: "verificationEmailFailed", fields };
   }
 
-  // Clears any prior failed attempts for this email/ip, same as a successful
-  // login does — a few earlier typos shouldn't leave someone sitting
-  // artificially close to the threshold after they do succeed.
-  await Promise.all([
-    recordSuccess(admin, ownerEmail, clientIp),
-    logAuditEvent({
-      storeId,
-      action: "auth.signup_pending_verification",
-      details: { storeName, ownerEmail },
-      ipAddress: clientIp,
-    }),
-  ]);
+  // Deliberately does NOT call recordSuccess here: nothing has actually been
+  // proven yet at this point (no code entered, no login) — this endpoint is
+  // public and unauthenticated, so treating "submitted the signup form" as a
+  // rate-limiter "success" would let anyone wipe their own IP's failed-login
+  // history on demand (check_and_record_login_attempt clears by email OR ip),
+  // laundering a brute-force attempt against a real account from the same IP.
+  // The real success signal is completing verification — recorded there instead.
+  await logAuditEvent({
+    storeId,
+    action: "auth.signup_pending_verification",
+    details: { storeName, ownerEmail },
+    ipAddress: clientIp,
+  });
 
-  await setPendingEmail(ownerEmail);
-  await markCodeSent();
+  await setPendingEmail("verify", ownerEmail);
+  await markCodeSent("verify");
   redirect("/verify-email");
 }

@@ -6,7 +6,7 @@ import { ResetPasswordForm } from "./reset-password-form";
 
 export default async function ResetPasswordPage() {
   const t = await getTranslations("Auth");
-  const email = await getPendingEmail();
+  const email = await getPendingEmail("reset");
 
   return (
     <AuthShell

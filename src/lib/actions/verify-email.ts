@@ -27,7 +27,7 @@ export type VerifyState = {
 };
 
 async function resolveEmail(formData: FormData): Promise<string | null> {
-  const candidate = (await getPendingEmail()) ?? formData.get("email");
+  const candidate = (await getPendingEmail("verify")) ?? formData.get("email");
   const parsed = emailSchema.safeParse(candidate);
   return parsed.success ? parsed.data : null;
 }
@@ -52,7 +52,7 @@ export async function verifyEmailCode(_prevState: VerifyState, formData: FormDat
   }
 
   await recordSuccess(admin, email, ip);
-  await clearPendingEmail();
+  await clearPendingEmail("verify");
   await logAuditEvent({
     actorId: data.user.id,
     action: "auth.email_verified",
@@ -66,7 +66,7 @@ export async function verifyEmailCode(_prevState: VerifyState, formData: FormDat
 export async function resendVerificationCode(_prevState: VerifyState, formData: FormData): Promise<VerifyState> {
   const email = await resolveEmail(formData);
   if (!email) return { error: "emailRequired" };
-  if ((await secondsUntilResend()) > 0) return { error: "resendTooSoon" };
+  if ((await secondsUntilResend("verify")) > 0) return { error: "resendTooSoon" };
 
   const ip = await getClientIp();
   const admin = createAdminClient();
@@ -84,7 +84,7 @@ export async function resendVerificationCode(_prevState: VerifyState, formData: 
   }
 
   await recordAttempt(admin, sendKey, ip);
-  await setPendingEmail(email);
-  await markCodeSent();
+  await setPendingEmail("verify", email);
+  await markCodeSent("verify");
   return { notice: "codeSent" };
 }

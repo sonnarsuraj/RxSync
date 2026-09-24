@@ -49,17 +49,17 @@ export async function requestPasswordReset(
 
   // Within the resend cooldown for this same address the previous code is still
   // valid, so skip the send and go straight to the code screen.
-  const withinCooldown = (await getPendingEmail()) === email && (await secondsUntilResend()) > 0;
+  const withinCooldown = (await getPendingEmail("reset")) === email && (await secondsUntilResend("reset")) > 0;
   if (!withinCooldown) {
     const result = await issueEmailCode(admin, email, "reset");
     if (!result.ok && result.reason === "sendFailed") return { error: "sendFailed" };
     // "userNotFound" falls through on purpose: the response must look the same
     // whether or not the address has an account.
     await recordAttempt(admin, sendKey, ip);
-    await markCodeSent();
+    await markCodeSent("reset");
   }
 
-  await setPendingEmail(email);
+  await setPendingEmail("reset", email);
   await logAuditEvent({ action: "auth.password_reset_requested", details: { email }, ipAddress: ip });
   redirect("/reset-password");
 }
@@ -68,7 +68,7 @@ export async function resetPassword(
   _prevState: PasswordResetState,
   formData: FormData,
 ): Promise<PasswordResetState> {
-  const parsedEmail = emailSchema.safeParse((await getPendingEmail()) ?? formData.get("email"));
+  const parsedEmail = emailSchema.safeParse((await getPendingEmail("reset")) ?? formData.get("email"));
   if (!parsedEmail.success) return { error: "emailRequired" };
   const email = parsedEmail.data;
 
@@ -97,6 +97,12 @@ export async function resetPassword(
 
   const { error: updateError } = await supabase.auth.updateUser({ password: parsed.data.password });
   if (updateError) {
+    // verifyOtp() above already started a real session (that's how it proves the
+    // code was right) — if the password update then fails, sign back out rather
+    // than leave that session live. Otherwise the user is authenticated on
+    // /reset-password, which proxy.ts's AUTH_ONLY_PATHS then redirects away from
+    // on their very next submit, breaking the retry this error message asks for.
+    await supabase.auth.signOut();
     return { error: updateError.code === "same_password" ? "samePassword" : "resetFailed" };
   }
 
@@ -104,7 +110,7 @@ export async function resetPassword(
   // The code proved mailbox ownership; end any other session that may have been
   // signed in with the old password.
   await supabase.auth.signOut({ scope: "others" });
-  await clearPendingEmail();
+  await clearPendingEmail("reset");
   await logAuditEvent({
     actorId: data.user.id,
     action: "auth.password_reset_completed",

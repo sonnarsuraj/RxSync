@@ -248,6 +248,89 @@ onboards store owners as tenants; shared Postgres schema, `store_id` + RLS isola
   in production until caught by an unrelated report query.
 
 ## Current status (as of 2026-09-24)
+**Multi-agent code-review pass on the verification/reset flow, 2026-09-24** — Suraj said "check
+for mistakes" after the OTP + forgot-password work shipped. Ran the `code-review` skill (9
+finder agents across correctness/removed-behavior/reuse/efficiency/language-pitfalls/security/
+conventions angles) against `HEAD~2..HEAD`, then personally verified every claim against the
+actual current code (not the agents' word) before touching anything, and re-verified live via
+Playwright after each fix — same discipline as every other change this session.
+- **Fixed (4), all live-tested**:
+  1. `signup.ts` no longer calls `recordSuccess()` right after issuing the verification email.
+     It used to — meaning literally anyone could submit the public signup form (no
+     verification needed, no login, nothing proven) and, via `check_and_record_login_attempt`'s
+     `delete ... where email = p_email OR ip_address = p_ip` clear-on-success, wipe their own
+     IP's entire failed-login history — a free way to launder an in-progress brute-force
+     attempt against a real account from the same IP. Multiple review agents independently
+     converged on this; confirmed by reading the migration SQL directly
+     (`20260831130000_security_audit_and_rate_limiting.sql:155-159`).
+  2. `auth.ts`'s `signIn`, `email_not_confirmed` branch (an unverified account with the
+     *correct* password) sent a fresh code gated only by `secondsUntilResend()` — which reads
+     a cookie the client controls. A script that just doesn't send the cookie back got an
+     unthrottled resend every request: an email-bombing vector. Now gated by the same
+     `isBlocked`/`recordAttempt` (`resend:<email>` key) that `resendVerificationCode` already
+     used — closes it while a normal first-time login still gets its code (verified live).
+  3. `password-reset.ts`'s `resetPassword`: `verifyOtp({type:"recovery"})` establishes a real
+     session as soon as the code checks out — that's how it proves the code was right — but if
+     the follow-up `updateUser({password})` then failed (confirmed reproducible via the
+     `same_password` case: resetting to the password you already have), the function returned
+     an error *without* signing that session back out. The user was left authenticated on
+     `/reset-password`, which is in `proxy.ts`'s `AUTH_ONLY_PATHS` — their very next submit (the
+     retry the error message itself asks for) got redirected away by middleware before the
+     server action even ran. **Reproduced live end-to-end, then fixed** (`signOut()` on
+     `updateError`) **and re-verified live**: same-password attempt now shows the error and
+     stays on the page; a real retry right after succeeds normally.
+  4. `src/lib/auth/pending-email.ts` used one shared cookie pair for both the verify-email and
+     forgot/reset-password flows. Two flows in the same browser — not a contrived edge case on
+     this app, which targets shared pharmacy-counter devices — silently clobbered each other:
+     whichever flow's `setPendingEmail` ran last "won," so the first person's correct code
+     failed as "invalid" against the wrong address. Scoped into per-flow cookies
+     (`rxsync_pending_email_verify`/`_reset`, `rxsync_code_sent_at_verify`/`_reset`); every
+     caller across `signup.ts`, `auth.ts`, `verify-email.ts`, `password-reset.ts`, and both
+     `page.tsx` files updated to pass `"verify"`/`"reset"` explicitly. Also fixed in the same
+     file: `clearPendingEmail`'s `.delete(name)` didn't reapply `path:"/"`, which per
+     `@edge-runtime/cookies`' own types isn't guaranteed to match the original `Set-Cookie` for
+     deletion — now passes `{name, path:"/"}` explicitly. **Live-verified**: a forgot-password
+     request for a second address mid-signup no longer disturbs the first signup's pending code.
+  5. `dashboard-nav.tsx`: **unrelated UI bug reported separately in the same conversation** (a
+     screenshot from production) — the collapsed-sidebar expand/collapse toggle visually
+     overlapped the active Dashboard icon pill below it. Measured live via Playwright
+     (`bounding_box()`): only an 8px gap at the 64px collapsed width, which the toggle's
+     rounded shape + shadow read as true overlap. Fixed by giving the collapsed nav-items list
+     more top clearance (`mt-4` instead of `mt-1`, collapsed-only) — re-measured live, gap is
+     now 20px, confirmed visually via screenshot.
+- **Deliberately NOT fixed — flagged, needs Suraj's call, not unilateral**:
+  - The same RPC's IP-wide clear-on-success (item 1's root cause) also fires on a *legitimate*
+    completed email verification or password reset, not just the now-closed premature-signup
+    path — completing verification for a disposable email you control is still a slower way to
+    launder the same attack. Properly closing this means changing
+    `check_and_record_login_attempt`'s SQL (shared with plain login, needs a new migration to
+    the live DB) — flagged, not touched.
+  - `reclaimUnverifiedAccount` (signup.ts) overwrites an unverified account's password and
+    store/profile fields with **zero proof of mailbox ownership**, before any code is verified —
+    deliberate, to stop someone permanently locking a victim out by pre-registering their
+    email (see the original design note in the function's own comment). The flip side: anyone
+    who knows a still-pending email can grief/hijack it before the real owner verifies. No
+    fix keeps both properties; this is a trade-off call, not a bug to silently patch.
+- **Reported but not acted on (low severity / cosmetic, for a future pass)**: `resendVerificationCode`'s
+  response isn't byte-identical between "exists but send failed" (error) and "doesn't
+  exist/already verified" (notice) — a narrow enumeration signal; response-timing differs
+  between a known and unknown email on reset/resend (an early return vs. a real outbound send)
+  — a generic, usually-accepted trade-off for this kind of feature; `findAuthUserByEmail` throws
+  unhandled on a transient Admin API error with no try/catch at either call site; the email
+  banner's base64 GIF is decoded into a Buffer on every single send instead of once at module
+  load; duplicated email/code zod schemas and `getClientIp` parsing across
+  `verify-email.ts`/`password-reset.ts`/`auth.ts`/`signup.ts`; duplicated show/hide-password and
+  OTP-input markup across the login/signup/verify/reset forms; `login/page.tsx` and
+  `signup/page.tsx` never adopted the new shared `auth-shell.tsx` despite it being built to
+  share exactly that layout; `pharmacy-calculator-widget.tsx` is still unused dead code
+  (deletion still blocked by the permission classifier).
+- **Verified**: every fix above was reproduced against the real Supabase project with
+  disposable accounts (not assumed from reading code), including the specific `samePassword`
+  retry scenario for fix #3 and a genuine cross-flow collision for fix #4; all test
+  accounts/stores deleted afterward. `tsc --noEmit` clean; eslint shows only the same 3
+  pre-existing findings from earlier in the session (the sidebar-collapse effect, two
+  `fields?: any` signatures) — nothing new.
+
 **Sentry error monitoring live in production, 2026-09-24** — `@sentry/nextjs` v10 (free
 Developer tier), hand-wired rather than via the Sentry wizard: `src/instrumentation.ts`
 (register + `onRequestError`), `src/instrumentation-client.ts`, `src/sentry.server.config.ts`,

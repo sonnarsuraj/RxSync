@@ -9,6 +9,7 @@ import { logAuditEvent } from "@/lib/audit";
 import { isSafeRedirectPath } from "@/lib/utils";
 import { issueEmailCode } from "@/lib/auth/email-codes";
 import { markCodeSent, secondsUntilResend, setPendingEmail } from "@/lib/auth/pending-email";
+import { isBlocked, recordAttempt } from "@/lib/auth/attempt-limiter";
 
 const signInSchema = z.object({
   email: z.string().trim().email(),
@@ -71,10 +72,18 @@ export async function signIn(
   // instead of a misleading "incorrect password".
   if (error?.code === "email_not_confirmed") {
     const email = parsed.data.email.toLowerCase();
-    await setPendingEmail(email);
-    if ((await secondsUntilResend()) === 0) {
+    await setPendingEmail("verify", email);
+    // secondsUntilResend() alone isn't a real gate — it reads a cookie the
+    // client controls, so a script that just doesn't send it back would get
+    // a fresh email on every request. isBlocked/recordAttempt (the same
+    // resend:<email> key resendVerificationCode uses) is the actual limit.
+    const sendKey = `resend:${email}`;
+    if ((await secondsUntilResend("verify")) === 0 && !(await isBlocked(admin, sendKey, clientIp))) {
       const result = await issueEmailCode(admin, email, "verify");
-      if (result.ok) await markCodeSent();
+      if (result.ok) {
+        await recordAttempt(admin, sendKey, clientIp);
+        await markCodeSent("verify");
+      }
     }
     redirect("/verify-email");
   }

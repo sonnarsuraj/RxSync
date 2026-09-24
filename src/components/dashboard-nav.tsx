@@ -379,7 +379,12 @@ export function DashboardNav({
           </button>
         </div>
 
-        <div className="flex flex-1 flex-col gap-3 overflow-y-auto text-[13px] mt-1">
+        {/* Collapsed mode needs more clearance than expanded: the expand/collapse
+            toggle is an absolutely-positioned circle poking out of the header's
+            bottom-right corner, and at the 64px collapsed width it visually
+            crowds the first (often active/colored) nav icon with only mt-1 —
+            confirmed via a real screenshot, not just spacing math. */}
+        <div className={cn("flex flex-1 flex-col gap-3 overflow-y-auto text-[13px]", isCollapsed ? "mt-4" : "mt-1")}>
           {navSections.map((sec, secIdx) => (
             <div key={sec.categoryKey} className="flex flex-col gap-0.5">
               {!isCollapsed ? (

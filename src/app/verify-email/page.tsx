@@ -6,8 +6,8 @@ import { VerifyEmailForm } from "./verify-email-form";
 
 export default async function VerifyEmailPage() {
   const t = await getTranslations("Auth");
-  const email = await getPendingEmail();
-  const initialCooldown = await secondsUntilResend();
+  const email = await getPendingEmail("verify");
+  const initialCooldown = await secondsUntilResend("verify");
 
   return (
     <AuthShell

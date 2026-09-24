@@ -36,7 +36,31 @@ in the repo, and the mailbox and password were already available. Costs: an 8-di
 project's OTP length setting), a ~500 emails/day Gmail ceiling until a domain and a proper email
 service exist, and our own rate limiting since Supabase's email limits no longer apply. A repeat
 signup for a still-unverified address takes the abandoned account over, so registering an address
-first can't lock its real owner out.
+first can't lock its real owner out. Wrong codes and code *sends* reuse the existing login
+rate limiter (`check_and_record_login_attempt`, under the real email / `resend:<email>` keys)
+rather than a new limiter — reusing tested infra over building a second one, accepting its
+existing cross-feature side effect: the RPC blocks on email OR ip, so repeated sends/wrong
+codes from one IP also lock that IP out of logging in for 15 minutes.
+
+### 2026-09-24 — Code-review pass on the verification/reset flow: closed 4 real gaps, deliberately left 2 as flagged trade-offs
+
+"Check for mistakes" (multi-agent code review) on `HEAD~2..HEAD` converged, independently and
+repeatedly, on the same handful of issues — strong signal they were real. Fixed: signup no
+longer calls `recordSuccess` before anything is proven (it let anyone wipe their own IP's
+failed-login history via the shared RPC's OR-based clear, just by submitting the public signup
+form — no verification required); the sign-in `email_not_confirmed` resend is now rate-limited
+server-side instead of trusting a client-supplied cookie; a failed password update after a
+correct reset code no longer leaves the user authenticated-but-stuck (it was signing them in via
+`verifyOtp` before confirming `updateUser` succeeded, and `proxy.ts`'s auth-only-path gate then
+blocked their retry — reproduced live, then fixed and re-verified); the verify and reset flows'
+pending-email cookie is now scoped per-flow instead of one shared cookie, since two flows on one
+browser is a realistic scenario here (shared pharmacy-counter devices), not just a multi-tab
+edge case. Deliberately NOT changed: the shared rate-limiter RPC's IP-wide clear-on-success
+(pre-existing, also used by plain login — fixing it means a migration to shared auth infra,
+which needs Suraj's sign-off, not a unilateral change) and `reclaimUnverifiedAccount`'s
+before-proof overwrite (a deliberate trade-off — the alternative reopens the original
+permanent-lockout problem verification was built to close). Both are live exposures, just not
+fixed in this pass — see the code-review findings for exact detail.
 
 ### 2026-09-24 — Removed the landing Savings Calculator instead of relabelling it; checklist is 3 steps with Excel import
 
