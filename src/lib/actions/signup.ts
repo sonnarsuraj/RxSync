@@ -100,7 +100,16 @@ export async function signUp(_prevState: SignUpState, formData: FormData): Promi
       p_ip: clientIp,
       p_success: false,
     });
-    return { error: "emailInUse", fields };
+    // Only a real duplicate should say "email already in use" — a weak
+    // password rejected by Supabase, an outage, or a rate limit used to be
+    // reported the same way, sending the user to check an email that was fine.
+    if (createUserError?.code === "email_exists" || createUserError?.code === "user_already_exists") {
+      return { error: "emailInUse", fields };
+    }
+    if (createUserError?.code === "weak_password") {
+      return { error: "passwordWeak", fields };
+    }
+    return { error: "signUpFailed", fields };
   }
 
   const provisionResult = await provisionOwnerStore({
@@ -117,30 +126,33 @@ export async function signUp(_prevState: SignUpState, formData: FormData): Promi
 
   const store = { id: provisionResult.storeId };
 
-  // Clears any prior failed attempts for this email/ip, same as a
-  // successful login does — a few earlier typos shouldn't leave someone
-  // sitting artificially close to the threshold after they do succeed.
-  await admin.rpc("check_and_record_login_attempt", {
-    p_email: ownerEmail,
-    p_ip: clientIp,
-    p_success: true,
-  });
-
-  // Sign the new owner in immediately (the regular SSR client, so the
-  // session cookie actually lands in the browser) instead of making them
-  // re-enter the password they just chose.
+  // These three don't depend on each other, so they run together instead of
+  // as three sequential round trips while the new owner waits on the button:
+  // - clears any prior failed attempts for this email/ip, same as a
+  //   successful login does — a few earlier typos shouldn't leave someone
+  //   sitting artificially close to the threshold after they do succeed;
+  // - signs the new owner in immediately (the regular SSR client, so the
+  //   session cookie actually lands in the browser) instead of making them
+  //   re-enter the password they just chose;
+  // - records the signup (logAuditEvent swallows its own errors).
   const supabase = await createClient();
-  const { error: signInError } = await supabase.auth.signInWithPassword({ email: ownerEmail, password });
+  const [, { error: signInError }] = await Promise.all([
+    admin.rpc("check_and_record_login_attempt", {
+      p_email: ownerEmail,
+      p_ip: clientIp,
+      p_success: true,
+    }),
+    supabase.auth.signInWithPassword({ email: ownerEmail, password }),
+    logAuditEvent({
+      actorId: createdUser.user.id,
+      storeId: store.id,
+      action: "auth.signup_completed",
+      details: { storeName, ownerEmail },
+    }),
+  ]);
   if (signInError) {
     redirect("/login");
   }
-
-  await logAuditEvent({
-    actorId: createdUser.user.id,
-    storeId: store.id,
-    action: "auth.signup_completed",
-    details: { storeName, ownerEmail },
-  });
 
   redirect("/dashboard");
 }

@@ -24,6 +24,7 @@ export default async function OnboardingPage() {
   }
 
   const t = await getTranslations("Onboarding");
+  const tAuth = await getTranslations("Auth");
   // Google's display name is only a convenience prefill for the form field
   // below (Suraj's call: some owners use a store/business email that
   // doesn't carry their real name, so the form always asks explicitly
@@ -64,7 +65,7 @@ export default async function OnboardingPage() {
         <p>© {new Date().getFullYear()} RxSync Pharmacy ERP</p>
         <div className="flex items-center gap-2 font-medium">
           <ShieldCheck className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
-          <span>256-Bit Encrypted Portal</span>
+          <span>{tAuth("footerDataNote")}</span>
         </div>
       </footer>
     </div>

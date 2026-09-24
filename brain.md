@@ -243,8 +243,83 @@ onboards store owners as tenants; shared Postgres schema, `store_id` + RLS isola
   `.error` — this bit two live-test scripts in this session and left orphaned test stores
   in production until caught by an unrelated report query.
 
-## Current status (as of 2026-09-22)
-**RX-006 mistake-check pass, same day: caught and fixed 2 real bugs in my own RX-006 fix** —
+## Current status (as of 2026-09-24)
+**Sentry error monitoring live in production, 2026-09-24** — `@sentry/nextjs` v10 (free
+Developer tier), hand-wired rather than via the Sentry wizard: `src/instrumentation.ts`
+(register + `onRequestError`), `src/instrumentation-client.ts`, `src/sentry.server.config.ts`,
+`src/sentry.edge.config.ts`, `src/app/global-error.tsx`, and `next.config.ts` wrapped with
+`withSentryConfig` (import from `@sentry/nextjs/config`, not `@sentry/nextjs` — the old path is
+deprecated). Don't run the wizard: it would try to recreate these files. Config is env-driven:
+`NEXT_PUBLIC_SENTRY_DSN` (client-safe; also drives the CSP `connect-src` entry, derived from the
+DSN's origin at build time) and optional `SENTRY_ORG`/`SENTRY_PROJECT`/`SENTRY_AUTH_TOKEN`
+(source-map upload only — set in Vercel prod as of 2026-09-24; prod chunks carry Sentry debug
+IDs and no `.map` files are publicly served, since Sentry deletes maps after upload by default;
+the local `.env` SENTRY_* lines have spaces around `=`, which dotenv tolerates but which made a
+masking grep miss the token and print it — never print `.env` lines, parse with `@next/env` and
+report lengths instead). Unset DSN =
+Sentry is a silent no-op. Tracing sampled at 10% in production. `.env` and Vercel must both
+carry the DSN — they don't sync, and Vercel only applies a changed env var on the next deploy.
+**Gotcha that cost ~2 hours**: the DSN was copied from a *different* Sentry project than the
+one being viewed, so every event got `403 event submission rejected with_reason: ProjectId`. I
+misdiagnosed it as new-project propagation delay; the tell was that the last number in a DSN is
+the project ID and it didn't match the `project=` param in the Sentry UI URL. Always compare
+those two before assuming a delay. Fixed by copying the DSN from Settings → Projects → rxsync →
+Client Keys (DSN). Verified against production: all requests now 200 with the new key/project.
+
+**Self-register flow reviewed + fixed, 2026-09-24** — Suraj asked whether new-owner signup is
+easy, then added "do not keep any fake details". The form itself is good (Google first, 6
+fields, live validation, auto sign-in, lands on `/dashboard`); the surrounding copy and a few
+behaviours were not. **Standing rule from this: any number, timing, compliance statement or
+feature name in marketing/auth-flow copy must be backed by something verified in the code —
+grep for the feature before writing the sentence** (see SPECS.md 2026-09-24).
+- **Fabricated claims removed**: signup page ("Instant 30-Second Account Setup", "Pre-configured
+  … 200,000+ medicine database" — no such database exists, a new store starts with zero
+  medicines and the admin "Master Drug Catalog" is just all stores' own `medicines`),
+  "256-Bit Encrypted Portal" on signup/login/onboarding footers (now `Auth.footerDataNote`:
+  each store's data is kept separate — true via RLS), login chip "0.2s POS" → "GST Billing" and
+  "GSTR Ready" → "GSTR Exports" (avoids implying filing-readiness, per the 2026-09-21 GST-claim
+  decision). `landing-journey.tsx`: step copy rewritten; demo no longer has a Drug License
+  field (**the product has no DL field** — store settings hold GSTIN, address, phone, invoice
+  title/footer/notes, bank details, signature URL only), and the fake Store ID, "Verified"
+  badge, "Complies with Drugs & Cosmetics Act 1945", "1420 Items / 0 Errors" and ₹ monthly
+  totals are gone; step 5 now lists the real export types (`getGSTRReportCSV`: b2b, b2c, hsn,
+  gstr3b, docissue, plus `getGSTR1JsonExport`) — they are CSV/JSON, not Excel. Demo default
+  store name is now "Sharma Medical Store" (was "Sanjiwani Chemists & Medicos", which reads
+  like a real business). The step-4 POS demo still uses sample medicines, now labelled
+  "(sample data)". Also fixed the admin announcement quick-fill templates
+  (`admin/announcements/add-announcement-dialog.tsx`), which would have published invented
+  facts to every store: "POS billing will remain active offline" (**there is no offline mode**),
+  a "Pro: 20% annual discount / multi-counter billing / automated reorder alerts" offer (a `pro`
+  plan flag exists, none of those did — template deleted), and a "Drug License … Store
+  Settings … billing lockouts" alert (no such setting or lockout). Also removed the never-
+  measured "Live in Under 5 Minutes" (hero chip, now "14-Day Free Trial") and "first printed
+  bill in under 5 minutes" (landing journey subtitle) timing claims. (An older entry below says
+  the "5 minutes" line was a "real onboarding claim" — it was never timed; superseded.)
+  **Verified** via Playwright: 31/31 copy checks across en/hi/mr signup, login and the landing
+  demo, and the pending button (spinner + "Creating your account…" + disabled) with the POST
+  held and aborted so no account was created; `tsc --noEmit` clean; eslint on the changed
+  files shows only warnings/errors that already existed (`fields?: any` in signup.ts, unused
+  icon imports in the landing files).
+- **`signup.ts`**: only `email_exists`/`user_already_exists` now report "email already in use";
+  `weak_password` → `passwordWeak`; anything else → `signUpFailed` (previously *every*
+  `createUser` failure said the email was in use). The rate-limit success record,
+  `signInWithPassword` and the audit log now run in one `Promise.all` instead of three
+  sequential round trips; the `auth.signup_completed` audit event is now recorded even if the
+  follow-up sign-in fails (before, only after it succeeded).
+- **Signup UX**: submit uses `Button loading` + "Creating your account…" (was a bare
+  "Loading…"); signup page copy and the password show/hide aria-labels moved to `Auth` i18n
+  keys in en/hi/mr (`signupTrialBadge`, `signupBackToHome`, `signupHeading`,
+  `signupSubheading`, `footerDataNote`, `creatingAccount`, `showPassword`, `hidePassword`).
+- **Open, not fixed (needs Suraj's call)**: no self-service forgot-password (only a platform
+  admin can reset, via `admin/store-row-actions`; the login form's password label row has an
+  empty slot where the link would go); emails are never verified (`email_confirm: true` plus
+  Google auto-link-by-email is a plausible account pre-hijack — untested), both need a
+  decision on custom SMTP/verification; the first-run dashboard checklist (supplier → medicine →
+  purchase → sale) never mentions Excel import, which already supports opening stock, cost,
+  batch and expiry; the marketing landing (`page.tsx`, `tabbed-features-widget.tsx`) still says
+  "Excel exports"/"1-click" for GSTR files that are CSV/JSON — outside this pass's scope.
+
+**RX-006 mistake-check pass, 2026-09-22: caught and fixed 2 real bugs in my own RX-006 fix** —
 Suraj asked to check for mistakes after RX-006 shipped. Live-testing as all 4 roles (not just
 re-reading the migration) surfaced two real issues the first pass missed:
 - **The masking view alone didn't block the raw-table bypass** — RX-006's actual threat model
@@ -2287,7 +2362,7 @@ rest as open decisions (see SPECS.md decision log for full detail):
 **Still open before the public launch is actually promoted** (see SPECS.md for the full
 readiness assessment): payment gateway integration + real plan enforcement (currently
 "contact us" is the only path past trial expiry), Supabase upgraded off free tier for
-real backups, error monitoring (Sentry or equivalent), app-level rate limiting on
+real backups, error monitoring (DONE 2026-09-24 — Sentry, see status note), app-level rate limiting on
 login/signup (Supabase's own GoTrue throttling is the only protection today),
 signup email verification (`email_confirm: true` auto-confirms — anyone can sign up
 with an email they don't own and get a working trial instantly), no automated test

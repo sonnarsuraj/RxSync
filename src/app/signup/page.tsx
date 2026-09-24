@@ -1,6 +1,6 @@
 import { getTranslations } from "next-intl/server";
 import Link from "next/link";
-import { ShieldCheck, ArrowLeft, Rocket, CheckCircle2 } from "lucide-react";
+import { ShieldCheck, ArrowLeft } from "lucide-react";
 import { LanguageSwitcher } from "@/components/language-switcher";
 import { SignupForm } from "./signup-form";
 
@@ -21,7 +21,7 @@ export default async function SignupPage() {
           </p>
           <span className="hidden sm:inline-flex items-center gap-1 rounded-full bg-emerald-500/10 px-2.5 py-0.5 text-[10px] font-extrabold text-emerald-700 dark:text-emerald-400 border border-emerald-500/20">
             <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
-            14-Day Free Trial
+            {t("signupTrialBadge")}
           </span>
         </Link>
 
@@ -30,7 +30,7 @@ export default async function SignupPage() {
             href="/"
             className="hidden sm:inline-flex items-center gap-1 text-xs font-semibold text-muted-foreground hover:text-foreground transition-colors"
           >
-            <ArrowLeft className="h-3.5 w-3.5" /> Back to Home
+            <ArrowLeft className="h-3.5 w-3.5" /> {t("signupBackToHome")}
           </Link>
           <div className="flex items-center gap-1">
             <LanguageSwitcher compact />
@@ -43,16 +43,11 @@ export default async function SignupPage() {
         <div className="rounded-3xl border border-border/80 bg-card p-6 sm:p-8 shadow-xl shadow-primary/5 flex flex-col gap-5 backdrop-blur-md relative overflow-hidden">
           {/* Top Brand Tagline */}
           <div className="flex flex-col items-center gap-2 text-center border-b border-border/60 pb-4">
-            <div className="inline-flex items-center gap-1.5 rounded-full border border-primary/20 bg-primary/10 px-3 py-1 text-[10px] font-bold text-primary uppercase tracking-wider">
-              <Rocket className="h-3.5 w-3.5" />
-              Instant 30-Second Account Setup
-            </div>
-
             <h1 className="font-heading text-2xl font-bold tracking-tight text-foreground">
-              Start Your 14-Day Free Trial
+              {t("signupHeading")}
             </h1>
             <p className="text-xs text-muted-foreground max-w-[320px]">
-              No credit card required. Pre-configured with Indian pharma GST settings & 200,000+ medicine database.
+              {t("signupSubheading")}
             </p>
           </div>
 
@@ -76,7 +71,7 @@ export default async function SignupPage() {
         <p>© {new Date().getFullYear()} RxSync Pharmacy ERP</p>
         <div className="flex items-center gap-2 font-medium">
           <ShieldCheck className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
-          <span>256-Bit Encrypted Portal</span>
+          <span>{t("footerDataNote")}</span>
         </div>
       </footer>
     </div>

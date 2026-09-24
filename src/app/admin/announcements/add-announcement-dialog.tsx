@@ -22,26 +22,20 @@ const TEMPLATES = [
   {
     label: "🚀 Feature Release",
     type: "success",
-    title: "New Feature: Automated GSTR-1 Excel & JSON Export!",
-    message: "You can now export GSTR-1 B2B & B2C tax reports directly under Reports -> Tax Reports for seamless GST filing.",
+    title: "GST export files are available in Reports",
+    message: "You can download GSTR-1 (as JSON, or B2B and B2C as CSV) along with HSN and GSTR-3B summaries from the Reports page, to share with your CA.",
   },
   {
     label: "⚠️ System Maintenance",
     type: "warning",
     title: "Scheduled System Maintenance Notice",
-    message: "RxSync platform will undergo routine database optimization on Sunday between 2:00 AM and 3:00 AM IST. POS billing will remain active offline.",
+    message: "RxSync may be briefly unavailable during planned maintenance. Please finish any open bills beforehand.",
   },
   {
-    label: "💎 Pro Special Offer",
-    type: "info",
-    title: "Upgrade to RxSync Pro - 20% Annual Discount!",
-    message: "Unlock multi-counter billing, unlimited WhatsApp digital invoices, and automated reorder alerts today.",
-  },
-  {
-    label: "📜 Compliance Alert",
-    type: "destructive",
-    title: "Important: Drug License & GSTIN Renewal Check",
-    message: "Ensure your pharmacy Drug License 20B/21B expiry date is updated in Store Settings to avoid billing lockouts.",
+    label: "📜 Store Details Reminder",
+    type: "warning",
+    title: "Reminder: keep your store details up to date",
+    message: "Please check that the GSTIN, address and phone number shown on your invoices are current. You can update them under Settings.",
   },
 ];
 

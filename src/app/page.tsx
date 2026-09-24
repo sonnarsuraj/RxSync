@@ -128,7 +128,7 @@ export default async function Home() {
             How RxSync Works
           </h2>
           <p className="mb-6 sm:mb-8 text-center text-xs sm:text-sm text-muted-foreground max-w-md">
-            From account creation to your first printed bill in under 5 minutes.
+            From creating your account to your first printed bill, one step at a time.
           </p>
           
           <LandingJourney />

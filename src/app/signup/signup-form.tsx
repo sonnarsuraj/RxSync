@@ -29,7 +29,6 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export function SignupForm() {
   const t = useTranslations("Auth");
-  const tCommon = useTranslations("Common");
   const [state, formAction, pending] = useActionState(signUp, initialState);
 
   const [storeName, setStoreName] = useState(state.fields?.storeName ?? "");
@@ -214,7 +213,7 @@ export function SignupForm() {
             type="button"
             onClick={() => setShowPassword((prev) => !prev)}
             className="absolute right-3 top-3 text-muted-foreground hover:text-foreground transition-colors focus:outline-none"
-            aria-label={showPassword ? "Hide password" : "Show password"}
+            aria-label={showPassword ? t("hidePassword") : t("showPassword")}
           >
             {showPassword ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
           </button>
@@ -247,7 +246,7 @@ export function SignupForm() {
             type="button"
             onClick={() => setShowConfirmPassword((prev) => !prev)}
             className="absolute right-3 top-3 text-muted-foreground hover:text-foreground transition-colors focus:outline-none"
-            aria-label={showConfirmPassword ? "Hide password" : "Show password"}
+            aria-label={showConfirmPassword ? t("hidePassword") : t("showPassword")}
           >
             {showConfirmPassword ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
           </button>
@@ -268,8 +267,8 @@ export function SignupForm() {
         </p>
       ) : null}
 
-      <Button type="submit" className="mt-1 h-11 w-full" disabled={pending}>
-        {pending ? tCommon("loading") : t("createAccountButton")}
+      <Button type="submit" className="mt-1 h-11 w-full" loading={pending}>
+        {pending ? t("creatingAccount") : t("createAccountButton")}
       </Button>
 
       <p className="text-center text-[11px] text-muted-foreground">

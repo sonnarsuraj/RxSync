@@ -290,7 +290,7 @@ export function HeroBannerSlider() {
           </div>
           <div className="flex items-center gap-1.5">
             <Clock className="h-4 w-4 text-primary" />
-            <span>Live in Under 5 Minutes</span>
+            <span>14-Day Free Trial</span>
           </div>
         </div>
       </div>
@@ -347,7 +347,7 @@ export function HeroBannerSlider() {
               </div>
               <div className="flex items-center gap-2">
                 <Clock className="h-4 w-4 text-primary" />
-                <span>Live in Under 5 Minutes</span>
+                <span>14-Day Free Trial</span>
               </div>
             </div>
           </div>

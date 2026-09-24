@@ -19,7 +19,6 @@ import {
   RefreshCw,
   FileSpreadsheet,
   QrCode,
-  ShieldCheck,
   Zap,
   Building2,
   Receipt
@@ -31,25 +30,25 @@ const STEPS = [
   {
     id: "01",
     label: "Account Setup",
-    badge: "30 Seconds",
-    title: "1. Instant Account Creation",
-    desc: "Create your store account without a credit card. Pre-configured with Indian pharma settings.",
+    badge: "No Card Needed",
+    title: "1. Create Your Store Account",
+    desc: "Sign up with email or Google, no credit card required. Your 14-day free trial starts right away.",
     icon: Rocket,
   },
   {
     id: "02",
     label: "Store & GSTIN",
-    badge: "DL & Tax Config",
+    badge: "GSTIN & Invoice",
     title: "2. Configure Store & GST Details",
-    desc: "Set up Drug License (DL 20B/21B), 15-digit GSTIN, and custom bill header with logo.",
+    desc: "Add your GSTIN, address and phone, and set your invoice title, footer and bank details.",
     icon: Store,
   },
   {
     id: "03",
     label: "Excel Stock",
-    badge: "1-Click Import",
-    title: "3. Import Medicine Catalog",
-    desc: "Upload existing Excel inventory or search 200,000+ pre-built Indian medicine database.",
+    badge: "Excel Import",
+    title: "3. Import Your Medicines",
+    desc: "Upload your existing Excel inventory with opening stock, batch and expiry, or add medicines one by one.",
     icon: PackagePlus,
   },
   {
@@ -62,10 +61,10 @@ const STEPS = [
   },
   {
     id: "05",
-    label: "GSTR Tax Filing",
-    badge: "CA-Ready Excel",
-    title: "5. Automated GSTR-1 & 3B Reports",
-    desc: "Monitor daily collections and download GSTR-1/3B Excel sheets ready for month-end filing.",
+    label: "GSTR Exports",
+    badge: "CSV & JSON",
+    title: "5. GSTR-1 & 3B Exports",
+    desc: "Track daily collections and download GSTR-1 (JSON or CSV) and GSTR-3B (CSV) files for your CA.",
     icon: LineChart,
   },
 ];
@@ -75,16 +74,14 @@ export function LandingJourney() {
   const [isPlaying, setIsPlaying] = useState(false);
 
   // Step 1 State
-  const [storeName, setStoreName] = useState("Sanjiwani Chemists & Medicos");
-  
+  const [storeName, setStoreName] = useState("Sharma Medical Store");
+
   // Step 2 State
-  const [gstinInput, setGstinInput] = useState("27AAACR1234F1ZP");
-  const [dlNumber, setDlNumber] = useState("MH-MZ2-491028");
+  const [gstinInput, setGstinInput] = useState("");
 
   // Step 3 State
   const [isImporting, setIsImporting] = useState(false);
-  const [importProgress, setImportProgress] = useState(100);
-  const [importedCount, setImportedCount] = useState(1420);
+  const [importProgress, setImportProgress] = useState(0);
 
   // Step 4 State
   const [isScanning, setIsScanning] = useState(false);
@@ -118,7 +115,6 @@ export function LandingJourney() {
       if (curr >= 100) {
         clearInterval(timer);
         setIsImporting(false);
-        setImportedCount((prev) => prev + 50);
       }
     }, 200);
   };
@@ -265,15 +261,8 @@ export function LandingJourney() {
                       type="text"
                       value={gstinInput}
                       onChange={(e) => setGstinInput(e.target.value.toUpperCase())}
-                      className="rounded-lg border border-border bg-background px-3 py-1.5 text-xs font-mono text-foreground focus:outline-none focus:ring-2 focus:ring-primary/40"
-                    />
-                  </div>
-                  <div className="flex flex-col gap-1">
-                    <label className="text-xs font-semibold text-foreground">Drug License (DL):</label>
-                    <input
-                      type="text"
-                      value={dlNumber}
-                      onChange={(e) => setDlNumber(e.target.value.toUpperCase())}
+                      maxLength={15}
+                      placeholder="15-character GSTIN"
                       className="rounded-lg border border-border bg-background px-3 py-1.5 text-xs font-mono text-foreground focus:outline-none focus:ring-2 focus:ring-primary/40"
                     />
                   </div>
@@ -300,7 +289,7 @@ export function LandingJourney() {
               {activeIdx === 3 && (
                 <div className="flex flex-col gap-2">
                   <span className="text-xs text-foreground font-medium">
-                    Test 1-tap POS laser barcode billing scanner:
+                    Try the barcode scanner with a sample item:
                   </span>
                   <Button
                     size="sm"
@@ -317,7 +306,7 @@ export function LandingJourney() {
               {activeIdx === 4 && (
                 <div className="flex flex-col gap-2">
                   <span className="text-xs text-foreground font-medium">
-                    Generate GSTR-1 / 3B Excel file for CA filing:
+                    See which GST export files are available for your CA:
                   </span>
                   <Button
                     size="sm"
@@ -325,7 +314,7 @@ export function LandingJourney() {
                     className="gap-2 font-bold bg-primary text-primary-foreground text-xs cursor-pointer"
                   >
                     <FileSpreadsheet className="h-3.5 w-3.5" />
-                    Export Monthly GSTR-1 Excel File
+                    Show GST Export Files
                   </Button>
                 </div>
               )}
@@ -407,19 +396,19 @@ export function LandingJourney() {
                       </div>
                       <div className="min-w-0">
                         <h4 className="font-heading text-xs sm:text-sm font-bold text-foreground truncate">{storeName}</h4>
-                        <p className="font-mono text-[10px] sm:text-[11px] text-muted-foreground truncate">Store ID: #RX-99401 • Active Trial</p>
+                        <p className="font-mono text-[10px] sm:text-[11px] text-muted-foreground truncate">14-day free trial</p>
                       </div>
                     </div>
                     <span className="shrink-0 text-[10px] font-bold text-emerald-700 dark:text-emerald-300 bg-emerald-500/15 px-2.5 py-0.5 rounded-full border border-emerald-500/30 flex items-center gap-1">
-                      <Check className="h-3 w-3" /> Verified
+                      <Check className="h-3 w-3" /> Trial
                     </span>
                   </div>
                   <div className="rounded-xl border border-border bg-secondary/30 p-3.5 sm:p-4 flex flex-col gap-1.5">
                     <span className="text-xs font-bold text-foreground flex items-center gap-1.5">
-                      <CheckCircle2 className="h-4 w-4 text-emerald-600 dark:text-emerald-400 shrink-0" /> Instant Access Granted
+                      <CheckCircle2 className="h-4 w-4 text-emerald-600 dark:text-emerald-400 shrink-0" /> Store account created
                     </span>
                     <p className="text-xs text-muted-foreground leading-relaxed">
-                      Your store environment is ready — GST is auto-calculated at the correct 0%/5%/18% slab per medicine as you build your own catalog.
+                      Your store starts empty. Add medicines one by one or import them from Excel; GST is calculated at the 0%, 5% or 18% slab you choose for each medicine.
                     </p>
                   </div>
                 </div>
@@ -431,19 +420,11 @@ export function LandingJourney() {
                   <div className="rounded-xl border border-border bg-secondary/30 p-3.5 sm:p-4 flex flex-col gap-2">
                     <div className="flex items-center justify-between border-b border-border/50 pb-2">
                       <span className="font-heading text-xs font-bold text-foreground">Print Invoice Header Preview</span>
-                      <span className="text-[10px] font-bold text-emerald-700 dark:text-emerald-300 bg-emerald-500/15 px-2 py-0.5 rounded-md border border-emerald-500/20">
-                        GST Validated
-                      </span>
                     </div>
                     <p className="font-heading text-xs sm:text-sm font-bold text-foreground truncate">{storeName}</p>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-[11px] font-mono text-muted-foreground pt-1">
-                      <div className="truncate">GSTIN: <span className="font-semibold text-foreground">{gstinInput}</span></div>
-                      <div className="truncate">DL No: <span className="font-semibold text-foreground">{dlNumber}</span></div>
+                    <div className="text-[11px] font-mono text-muted-foreground pt-1">
+                      <div className="truncate">GSTIN: <span className="font-semibold text-foreground">{gstinInput || "-"}</span></div>
                     </div>
-                  </div>
-                  <div className="rounded-xl border border-emerald-500/25 bg-emerald-500/5 p-3 flex items-center gap-2 text-xs font-medium text-foreground">
-                    <ShieldCheck className="h-4 w-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
-                    <span>Complies with Indian Drugs & Cosmetics Act 1945.</span>
                   </div>
                 </div>
               )}
@@ -453,28 +434,17 @@ export function LandingJourney() {
                 <div className="flex flex-col gap-3 my-auto">
                   <div className="rounded-xl border border-border bg-secondary/30 p-3.5 sm:p-4 flex flex-col gap-3">
                     <div className="flex items-center justify-between">
-                      <span className="text-xs font-bold text-foreground">Medicine Stock Database</span>
-                      <span className="font-mono text-xs font-bold text-primary">{importedCount} Items</span>
+                      <span className="text-xs font-bold text-foreground">Excel import (illustration)</span>
+                      <span className="font-mono text-xs font-bold text-primary">{importProgress}%</span>
                     </div>
-                    
+
                     <div className="w-full bg-secondary rounded-full h-2 overflow-hidden border border-border/40">
                       <div className="bg-primary h-2 rounded-full transition-all duration-300" style={{ width: `${importProgress}%` }} />
                     </div>
 
-                    <div className="grid grid-cols-3 gap-2 text-center pt-1">
-                      <div className="rounded-lg bg-background p-2 border border-border/50">
-                        <span className="block font-mono text-xs font-bold text-foreground">{importedCount}</span>
-                        <span className="text-[9px] text-muted-foreground">Medicines</span>
-                      </div>
-                      <div className="rounded-lg bg-background p-2 border border-border/50">
-                        <span className="block font-mono text-xs font-bold text-foreground">{importedCount * 3}</span>
-                        <span className="text-[9px] text-muted-foreground">Batches</span>
-                      </div>
-                      <div className="rounded-lg bg-emerald-500/10 p-2 border border-emerald-500/25">
-                        <span className="block font-mono text-xs font-bold text-emerald-600 dark:text-emerald-400">0</span>
-                        <span className="text-[9px] text-muted-foreground">Errors</span>
-                      </div>
-                    </div>
+                    <p className="text-xs text-muted-foreground leading-relaxed">
+                      In the app, columns such as medicine name, opening stock, cost, batch and expiry are matched to product fields when you upload your own file.
+                    </p>
                   </div>
                 </div>
               )}
@@ -484,7 +454,7 @@ export function LandingJourney() {
                 <div className="flex flex-col gap-2 my-auto">
                   <div className={`rounded-xl border border-border bg-secondary/30 p-3 sm:p-4 flex flex-col gap-2 transition-all ${isScanning ? "ring-2 ring-primary/50 shadow-md" : ""}`}>
                     <div className="flex items-center justify-between border-b border-border/60 pb-2">
-                      <span className="font-heading text-xs font-bold text-foreground">Live POS Bill Counter</span>
+                      <span className="font-heading text-xs font-bold text-foreground">POS Bill Counter (sample data)</span>
                       <span className="font-mono text-[10px] font-bold text-emerald-700 dark:text-emerald-300 bg-emerald-500/15 px-2 py-0.5 rounded-md border border-emerald-500/20">
                         FEFO Active
                       </span>
@@ -517,32 +487,17 @@ export function LandingJourney() {
                     <div className="flex items-center justify-between">
                       <div className="flex items-center gap-2">
                         <FileSpreadsheet className="h-4 w-4 text-primary" />
-                        <span className="font-heading text-xs font-bold text-foreground">GSTR-1 & 3B Monthly Export</span>
-                      </div>
-                      <span className="text-[10px] font-bold text-emerald-700 dark:text-emerald-300 bg-emerald-500/15 px-2 py-0.5 rounded-md border border-emerald-500/20">
-                        Ready
-                      </span>
-                    </div>
-
-                    <div className="grid grid-cols-2 gap-2 text-xs font-mono bg-background p-3 rounded-lg border border-border/60">
-                      <div>
-                        <span className="text-[10px] text-muted-foreground block">Monthly Sales</span>
-                        <span className="font-bold text-foreground">₹4,12,850.00</span>
-                      </div>
-                      <div>
-                        <span className="text-[10px] text-muted-foreground block">Total Tax (CGST+SGST)</span>
-                        <span className="font-bold text-primary">₹49,542.00</span>
+                        <span className="font-heading text-xs font-bold text-foreground">GST export files</span>
                       </div>
                     </div>
 
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      className="w-full gap-2 font-semibold text-xs border-primary/40 text-primary hover:bg-primary/10 cursor-pointer"
-                    >
-                      <FileSpreadsheet className="h-3.5 w-3.5" />
-                      Download GSTR-1 (B2B & B2C) Excel
-                    </Button>
+                    <ul className="flex flex-col gap-1 text-xs bg-background p-3 rounded-lg border border-border/60 text-foreground">
+                      <li>GSTR-1 as a JSON file</li>
+                      <li>GSTR-1 B2B and B2C as CSV</li>
+                      <li>HSN summary as CSV</li>
+                      <li>GSTR-3B summary as CSV</li>
+                      <li>Document issue summary as CSV</li>
+                    </ul>
                   </div>
                 </div>
               )}

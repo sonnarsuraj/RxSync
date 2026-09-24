@@ -68,7 +68,7 @@ export default async function LoginPage({
           <div className="grid grid-cols-3 gap-1.5 pt-3 border-t border-border/60 text-[10px] font-semibold text-muted-foreground text-center">
             <div className="rounded-lg bg-secondary/50 p-1.5 border border-border/40 flex flex-col items-center justify-center">
               <Zap className="h-3.5 w-3.5 text-primary mb-0.5" />
-              <span>0.2s POS</span>
+              <span>GST Billing</span>
             </div>
             <div className="rounded-lg bg-secondary/50 p-1.5 border border-border/40 flex flex-col items-center justify-center">
               <ShieldCheck className="h-3.5 w-3.5 text-primary mb-0.5" />
@@ -76,7 +76,7 @@ export default async function LoginPage({
             </div>
             <div className="rounded-lg bg-secondary/50 p-1.5 border border-border/40 flex flex-col items-center justify-center">
               <CheckCircle2 className="h-3.5 w-3.5 text-primary mb-0.5" />
-              <span>GSTR Ready</span>
+              <span>GSTR Exports</span>
             </div>
           </div>
         </div>
@@ -103,7 +103,7 @@ export default async function LoginPage({
         <p>© {new Date().getFullYear()} RxSync Pharmacy ERP</p>
         <div className="flex items-center gap-2 font-medium">
           <ShieldCheck className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
-          <span>256-Bit Encrypted Portal</span>
+          <span>{t("footerDataNote")}</span>
         </div>
       </footer>
     </div>

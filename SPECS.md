@@ -12,6 +12,20 @@ Full original functional/nonfunctional requirements and AI-assisted build plan: 
 
 Newest first. Each entry: date, decision, why.
 
+### 2026-09-24 — Signup/login/landing-journey copy may only state what the code verifiably does
+
+Suraj asked whether new-owner self-registration is easy, then said "do not keep any fake
+details". The review found the signup page promising a "200,000+ medicine database" (no such
+database exists; a new store starts with zero medicines), "Instant 30-Second Account Setup",
+"256-Bit Encrypted Portal" (on signup, login and onboarding), a login-page "0.2s POS" chip, and
+a landing demo showing a Drug License field (the product has none), a fake Store ID, a
+"Verified" badge, a "Complies with Drugs & Cosmetics Act 1945" line, and invented import
+counts and ₹ totals. All removed rather than softened, following the 2026-09-21 precedent;
+each remaining claim was checked against the code first (GST slabs 0/5/18, Excel import with
+opening stock, the real GSTR-1/3B export types, per-store data isolation). Same principle
+applies to any future marketing or auth-flow copy: grep for the feature before writing the
+sentence.
+
 ### 2026-09-21 — Marketing/legal copy: removed the "100% GST Compliant" claim outright and hid legal-page placeholders, rather than softening either
 
 A customer's AI-generated review of RxSync flagged the unqualified "100% GST Compliant" claim
