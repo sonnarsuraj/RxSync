@@ -2,13 +2,22 @@
 
 import { useActionState, useState } from "react";
 import Link from "next/link";
+import dynamic from "next/dynamic";
 import { useTranslations } from "next-intl";
 import { Eye, EyeOff, Mail, Lock, ArrowRight, ShieldCheck } from "lucide-react";
 import { signIn, type SignInState } from "@/lib/actions/auth";
-import { GoogleSignInSection } from "@/components/google-signin-button";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Skeleton } from "@/components/ui/skeleton";
+
+// Firebase (for Google sign-in) is ~110KB on its own — split into its own
+// chunk so it loads in parallel instead of blocking the initial parse/exec
+// of the email/password form, which is what most mobile visitors actually use.
+const GoogleSignInSection = dynamic(
+  () => import("@/components/google-signin-button").then((m) => m.GoogleSignInSection),
+  { ssr: false, loading: () => <Skeleton className="h-11 w-full rounded-xl" /> },
+);
 
 const initialState: SignInState = {};
 

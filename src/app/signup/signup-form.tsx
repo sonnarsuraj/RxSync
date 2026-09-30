@@ -3,15 +3,24 @@
 import { useActionState, useState } from "react";
 import { useTranslations } from "next-intl";
 import Link from "next/link";
+import dynamic from "next/dynamic";
 import { Eye, EyeOff, Store, User, Mail, Phone, Lock, Check, AlertCircle } from "lucide-react";
 import { signUp, type SignUpState } from "@/lib/actions/signup";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Skeleton } from "@/components/ui/skeleton";
 import { PasswordStrengthIndicator } from "@/components/password-strength-indicator";
-import { GoogleSignInSection } from "@/components/google-signin-button";
 import { PHONE_REGEX } from "@/lib/validators";
 import { cn } from "@/lib/utils";
+
+// Firebase (for Google sign-in) is ~110KB on its own — split into its own
+// chunk so it loads in parallel instead of blocking the initial parse/exec
+// of the signup form itself.
+const GoogleSignInSection = dynamic(
+  () => import("@/components/google-signin-button").then((m) => m.GoogleSignInSection),
+  { ssr: false, loading: () => <Skeleton className="h-11 w-full rounded-xl" /> },
+);
 
 const initialState: SignUpState = {};
 
