@@ -2,6 +2,7 @@
 
 import { createClient } from "@/lib/supabase/server";
 import { computeLineGst, type GstLineItem } from "@/lib/gst-calculations";
+import { getStartOfTodayIST } from "@/lib/date-utils";
 
 // A checkout-level discount (sales.discount_amount, the "Discount (₹ or %)"
 // field on the Billing screen) reduces every line proportionally, exactly
@@ -80,9 +81,8 @@ function resolveFilingPeriod(period: FilingPeriod): { startDate: Date; endDate: 
 export async function getDetailedSalesCSV(days: number) {
   const supabase = await createClient();
   
-  const startDate = new Date();
+  const startDate = getStartOfTodayIST();
   startDate.setDate(startDate.getDate() - (days - 1));
-  startDate.setHours(0, 0, 0, 0);
 
   const { data: sales, error } = await supabase
     .from("sales")

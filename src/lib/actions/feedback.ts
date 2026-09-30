@@ -42,6 +42,50 @@ export async function createFeedback(input: CreateFeedbackInput) {
   revalidatePath("/admin/feedback");
 }
 
+// Count of this store's own tickets with an admin reply they haven't seen
+// yet — feeds the profile-menu badge. Reads v_feedback_unseen_replies
+// (security_invoker, still enforces feedback_select_same_store), not the
+// base table directly — PostgREST can't filter on store_reply_seen_at <
+// reply_updated_at (column-to-column) itself, so that comparison lives in
+// the view. The explicit .eq("store_id", ...) on top isn't redundant with
+// that RLS: feedback also has feedback_platform_admin_all (OR-combined with
+// feedback_select_same_store), so a platform_admin impersonating one store
+// would otherwise get the count across every store instead of just the one
+// they're looking at — same reasoning as every tool query in api/chat/route.ts.
+export async function getUnseenFeedbackReplyCount() {
+  const profile = await getCurrentProfile();
+  if (!profile || !profile.store_id) return 0;
+
+  const supabase = await createClient();
+  const { count } = await supabase
+    .from("v_feedback_unseen_replies")
+    .select("id", { count: "exact", head: true })
+    .eq("store_id", profile.store_id);
+
+  return count ?? 0;
+}
+
+// Called when the store visits its own Feedback page — marks every reply
+// they can currently see as seen. Goes through mark_feedback_replies_seen()
+// (SECURITY DEFINER RPC), not a direct .update() — there is deliberately no
+// store-side UPDATE policy on `feedback` at all (see the 2026-09-29
+// migration's header), so this narrow RPC is the only way a store can touch
+// their own ticket row, and only this one column.
+// No revalidatePath() here: this always runs mid-render of the very page
+// whose data it affects (dashboard/feedback/page.tsx calls it before its own
+// fetch), which is fully dynamic (cookies()-based auth) and never cached —
+// there's nothing stale to invalidate. Calling revalidatePath() during a
+// render is unsupported and throws (Next.js's own revalidate.js guard),
+// which silently blanked this entire page before this was removed.
+export async function markFeedbackRepliesSeen() {
+  const profile = await getCurrentProfile();
+  if (!profile || !profile.store_id) return;
+
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("mark_feedback_replies_seen");
+  if (error) console.error("mark_feedback_replies_seen failed:", error);
+}
+
 export async function updateFeedback(
   id: number,
   status: "open" | "in_progress" | "resolved",

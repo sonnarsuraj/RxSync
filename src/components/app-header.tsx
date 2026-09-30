@@ -4,6 +4,7 @@ import { HeaderTrialBadge } from "@/components/header-trial-badge";
 import { getCurrentProfile } from "@/lib/auth/get-profile";
 import { createClient } from "@/lib/supabase/server";
 import { getSubscriptionDisplay, type SubscriptionDisplay } from "@/lib/subscription-status";
+import { getUnseenFeedbackReplyCount } from "@/lib/actions/feedback";
 
 export async function AppHeader({ subtitle }: { subtitle?: string } = {}) {
   const profile = await getCurrentProfile();
@@ -15,17 +16,22 @@ export async function AppHeader({ subtitle }: { subtitle?: string } = {}) {
 
   let subscription: SubscriptionDisplay | null = null;
   let storeName = "Pharmacy Store";
+  let unseenFeedbackCount = 0;
   if (profile?.store_id) {
     const supabase = await createClient();
-    const { data: store } = await supabase
-      .from("stores")
-      .select("name, subscription_status, plan, trial_ends_at, created_at")
-      .eq("id", profile.store_id)
-      .single();
+    const [{ data: store }, feedbackCount] = await Promise.all([
+      supabase
+        .from("stores")
+        .select("name, subscription_status, plan, trial_ends_at, created_at")
+        .eq("id", profile.store_id)
+        .single(),
+      getUnseenFeedbackReplyCount(),
+    ]);
     if (store) {
       subscription = getSubscriptionDisplay(store);
       storeName = store.name;
     }
+    unseenFeedbackCount = feedbackCount;
   }
 
   return (
@@ -42,7 +48,7 @@ export async function AppHeader({ subtitle }: { subtitle?: string } = {}) {
             storeId={profile?.store_id}
           />
         )}
-        {profile && <UserNav profile={profile} subscription={subscription} />}
+        {profile && <UserNav profile={profile} subscription={subscription} unseenFeedbackCount={unseenFeedbackCount} />}
       </div>
     </header>
   );

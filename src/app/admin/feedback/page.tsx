@@ -7,7 +7,7 @@ export default async function AdminFeedbackPage() {
   const supabase = await createClient();
   const { data } = await supabase
     .from("feedback")
-    .select("*, stores(name), profiles(full_name)")
+    .select("*, stores(name), profiles(full_name, phone)")
     .order("created_at", { ascending: false });
 
   return (

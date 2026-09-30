@@ -1,5 +1,6 @@
 import { clsx, type ClassValue } from "clsx"
 import { twMerge } from "tailwind-merge"
+import { getStartOfTodayIST } from "@/lib/date-utils"
 
 export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs))
@@ -41,9 +42,8 @@ export function resolveDateRange(
     const days = searchParams.days ? parseInt(searchParams.days as string, 10) : defaultDays
     validDays = isNaN(days) || days <= 0 ? defaultDays : days
     endDate = new Date()
-    startDate = new Date()
+    startDate = getStartOfTodayIST()
     startDate.setDate(startDate.getDate() - (validDays - 1))
-    startDate.setHours(0, 0, 0, 0)
   }
 
   return { startDate, endDate, validDays }

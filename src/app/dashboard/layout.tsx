@@ -4,10 +4,12 @@ import { cookies } from "next/headers";
 import { getCurrentProfile, canEditInventory } from "@/lib/auth/get-profile";
 import { getAccountAccessBlock, accessBlockRedirectPath } from "@/lib/auth/account-access";
 import { createClient } from "@/lib/supabase/server";
+import { formatCurrency } from "@/lib/utils";
 import { getSubscriptionDisplay } from "@/lib/subscription-status";
 import { AppHeader } from "@/components/app-header";
 import { DashboardNav } from "@/components/dashboard-nav";
 import { TrialBottomBanner } from "@/components/trial-bottom-banner";
+import { Skeleton } from "@/components/ui/skeleton";
 import { ImpersonationBanner } from "./impersonation-banner";
 import { AnnouncementBanner } from "./announcement-banner";
 import { ChatWidget } from "@/components/chat-widget";
@@ -32,9 +34,59 @@ async function AnnouncementsSection() {
   return <AnnouncementBanner announcements={data || []} />;
 }
 
-async function ChatWidgetSection({ profileId, storeId }: { profileId: string; storeId: number | null }) {
+import { getStartOfTodayIST } from "@/lib/date-utils";
+
+// The empty-state greeting shows a quick snapshot instead of only "ask me anything" — same
+// numbers the dashboard already shows this user, fetched here (Suspense-isolated, same
+// reasoning as chat history above) rather than making the model call a tool just to answer
+// the very first thing most owners open the widget to check.
+async function ChatWidgetSection({
+  profileId,
+  storeId,
+}: {
+  profileId: string;
+  storeId: number | null;
+}) {
   const chatHistory = await getChatHistory(profileId, storeId);
-  return <ChatWidget initialMessages={chatHistory as ChatUIMessage[]} />;
+
+  // The summary only ever renders on ChatWidget's zero-message empty state, and
+  // initialMessages seeds useChat's state just once on mount — once a store has any
+  // persisted conversation, this could never render again, so skip the two extra
+  // queries entirely rather than paying for them on every dashboard navigation.
+  if (chatHistory.length > 0) {
+    return <ChatWidget initialMessages={chatHistory as ChatUIMessage[]} userId={profileId} storeId={storeId} />;
+  }
+
+  const supabase = await createClient();
+  const startOfToday = getStartOfTodayIST();
+
+  const [lowStockResult, todaySalesResult] = await Promise.all([
+    supabase
+      .from("v_low_stock")
+      .select("medicine_id", { count: "exact", head: true })
+      .eq("store_id", storeId ?? -1),
+    supabase
+      .from("sales")
+      .select("total")
+      .eq("store_id", storeId ?? -1)
+      .eq("status", "completed")
+      .gte("sale_date", startOfToday.toISOString()),
+  ]);
+
+  const todayRevenue = (todaySalesResult.data ?? []).reduce((sum, row) => sum + Number(row.total), 0);
+
+  return (
+    <ChatWidget
+      initialMessages={chatHistory as ChatUIMessage[]}
+      userId={profileId}
+      storeId={storeId}
+      summary={{
+        lowStockCount: lowStockResult.count ?? 0,
+        todaySalesCount: todaySalesResult.data?.length ?? 0,
+        todayRevenue: formatCurrency(todayRevenue),
+      }}
+    />
+  );
 }
 
 export default async function DashboardLayout({
@@ -120,7 +172,16 @@ export default async function DashboardLayout({
           </div>
         </main>
         <div className="print:hidden">
-          <Suspense fallback={null}>
+          <Suspense
+            fallback={
+              // Same fixed position/size as the real launcher button in chat-widget.tsx —
+              // a null fallback left a bare gap where the button pops in once its data
+              // resolves; this keeps the same footprint the whole time.
+              <div className="fixed right-4 bottom-[calc(6rem+env(safe-area-inset-bottom))] z-40 sm:right-6 sm:bottom-[calc(1.5rem+env(safe-area-inset-bottom))]">
+                <Skeleton className="size-13 rounded-full" />
+              </div>
+            }
+          >
             <ChatWidgetSection profileId={profile.id} storeId={profile.store_id} />
           </Suspense>
         </div>

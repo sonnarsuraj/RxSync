@@ -12,6 +12,81 @@ Full original functional/nonfunctional requirements and AI-assisted build plan: 
 
 Newest first. Each entry: date, decision, why.
 
+### 2026-09-30 — The chatbot's "reorder" action links to a prefilled form, it never writes a purchase record itself
+
+Asked for more chatbot "smartness," one idea was letting it act on a low-stock alert directly
+(e.g. draft a purchase order). Scoped that down to a plain deep link — `getLowStockItems` now
+returns each medicine's id, and the chat UI renders it as a link to the existing
+`/dashboard/purchases/new?medicineId=` prefill (that query param already existed for other
+callers). The bot never inserts a `purchases` row itself. Reasoning: a feedback ticket is an
+internal support record with no financial consequence if the model gets a detail wrong; a
+purchase order is a real business document, so the safer version is "get the user to the right
+screen with the right item already selected," not "let an LLM create records for them to find
+later."
+
+### 2026-09-30 — The chatbot's GST tool checks one fact (GSTIN present), never filing correctness
+
+Same "more smartness" pass considered a GST-readiness check. Scoped it to a single factual
+lookup — is `stores.gstin` set — because RxSync has no real basis to assert GSTR-1/GSTR-3B
+filing is correct or complete, and a wrong "you're compliant" from a free-tier model on an
+actual tax-filing question is a genuinely harmful failure mode, not just an annoying one. Both
+the tool's description and the system prompt say explicitly that this isn't a filing-readiness
+verdict and that a real check needs the store's accountant.
+
+### 2026-09-30 — Chat markdown is a small hand-rolled renderer, not a library, and stays a strict subset
+
+The system prompt originally told the model never to use markdown, but it kept producing
+`**bold**` and numbered lists anyway (free-tier models don't reliably follow that instruction).
+Rather than keep fighting it, changed the prompt to allow a specific subset (bold, simple
+lists) and built a renderer for exactly that subset in `chat-markdown.tsx` — plain React
+elements, never `dangerouslySetInnerHTML`, so there's no HTML-injection surface regardless of
+what the model outputs. Deliberately did not add `react-markdown` (not already a dependency,
+and would support far more syntax than the prompt asks for) and deliberately did not
+auto-link bare URLs in prose — a model-generated link could be a hallucinated domain, so an
+unsupported markdown construct now shows as literal characters instead of silently becoming
+something clickable.
+
+### 2026-09-30 — Chat replies in the user's app language via the same locale cookie, not a stored preference
+
+The chatbot always answered in English even for hi/mr users, because nothing in `route.ts` ever
+looked at locale. This app has no URL-prefixed locale routing — `src/i18n/request.ts` reads a
+plain `locale` cookie — so the API route reads that same cookie rather than introducing a
+second source of truth (e.g. a `profiles.preferred_locale` column) for what is already a
+single, simple signal elsewhere in the app.
+
+### 2026-09-29 — Feedback reply "seen" tracking via a self-service RPC, not a new RLS policy
+
+Store owners had no way to know an admin had replied to their feedback ticket. The
+straightforward fix — let the store update its own `feedback` row to mark a reply seen — would
+need a store-side UPDATE policy on `feedback`, but that table has deliberately never had one
+(admins are the only writers, by design, from an earlier decision). Rather than loosen that,
+added `mark_feedback_replies_seen()` as a narrow SECURITY DEFINER RPC scoped to the caller's own
+store, plus a `security_invoker` view to read the unseen count (PostgREST can't filter on a
+column-to-column comparison like `store_reply_seen_at < updated_at` directly). Same shape as the
+earlier purchase-cost-masking work: definer-style privilege escalation kept as narrow and
+auditable as possible instead of broadening a table's general write surface.
+
+### 2026-09-29 — Chat assistant can file feedback tickets itself, gated by an explicit decision framework, not by inferring intent
+
+Extended the existing chatbot so it can turn a conversation into a real feedback ticket instead
+of only answering questions. Rather than let the model decide freely when to write data, the
+system prompt enumerates four cases (already-possible → explain, don't file; genuine bug →
+clarify then file; not-yet-possible → offer, only file if the user agrees; unanswerable question
+→ same offer-then-file pattern) with a hard rule to never file silently and never fabricate a
+title/description. The tool itself calls the same `createFeedback()` action the manual "Send
+feedback" form uses, so this path can't drift from that one's validation or scoping.
+
+### 2026-09-29 — Backfilled empty message ids directly in production instead of only fixing forward
+
+Found and fixed a real bug: `route.ts` never passed `generateMessageId` to the AI SDK's
+`toUIMessageStream()`, so every persisted assistant chat message got saved with `id: ""` — any
+conversation with 2+ assistant turns then collided on reload, the exact React "duplicate key"
+warning a user reported live. Fixing the code stops new bad data but doesn't repair what's
+already stored; with only 4 affected rows and one real, kept customer (Avadhut Ayureveda) actively
+hitting 3 live collisions, ran a one-off script assigning fresh ids to every empty-id message
+in place — additive only, nothing deleted — rather than leaving a real user broken until their
+history aged out of the 60-message retention window on its own.
+
 ### 2026-09-24 — Verification emails get an animated GIF header, not CSS-only animation
 
 The first version of the code email was plain text with no motion. Asked to make it "more

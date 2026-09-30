@@ -33,6 +33,7 @@ interface UserNavProps {
     store_id?: number | null;
   };
   subscription?: SubscriptionDisplay | null;
+  unseenFeedbackCount?: number;
 }
 
 function getInitials(name: string) {
@@ -41,7 +42,7 @@ function getInitials(name: string) {
   return (initials ?? "").toUpperCase();
 }
 
-export function UserNav({ profile, subscription }: UserNavProps) {
+export function UserNav({ profile, subscription, unseenFeedbackCount = 0 }: UserNavProps) {
   const t = useTranslations("Common");
   const locale = useLocale();
   const router = useRouter();
@@ -73,7 +74,7 @@ export function UserNav({ profile, subscription }: UserNavProps) {
     <DropdownMenu>
       <DropdownMenuTrigger
         render={
-          <button className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-border bg-card transition-colors outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring" />
+          <button className="relative flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-border bg-card transition-colors outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring" />
         }
       >
         <Avatar size="sm" title={profile.full_name}>
@@ -81,6 +82,12 @@ export function UserNav({ profile, subscription }: UserNavProps) {
             {getInitials(profile.full_name)}
           </AvatarFallback>
         </Avatar>
+        {unseenFeedbackCount > 0 ? (
+          <span
+            className="absolute -right-0.5 -top-0.5 h-2.5 w-2.5 rounded-full border-2 border-background bg-destructive"
+            aria-label={t("unseenFeedbackReply", { count: unseenFeedbackCount })}
+          />
+        ) : null}
       </DropdownMenuTrigger>
       
       <DropdownMenuContent className="w-56" align="end" sideOffset={8}>
@@ -147,6 +154,11 @@ export function UserNav({ profile, subscription }: UserNavProps) {
             <DropdownMenuItem onClick={handleMyFeedbackClick}>
               <ListChecks className="mr-2 h-4 w-4" />
               <span>{t("myFeedback")}</span>
+              {unseenFeedbackCount > 0 ? (
+                <span className="ml-auto flex h-5 min-w-5 items-center justify-center rounded-full bg-destructive/15 px-1.5 text-[11px] font-semibold text-destructive">
+                  {unseenFeedbackCount}
+                </span>
+              ) : null}
             </DropdownMenuItem>
           ) : null}
 

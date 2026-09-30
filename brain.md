@@ -36,9 +36,12 @@ onboards store owners as tenants; shared Postgres schema, `store_id` + RLS isola
   which only the -pro fork can parse
 - @zxing/browser + @zxing/library (camera barcode scanning, mobile-only, dynamically
   `import()`-ed inside barcode-scanner-dialog.tsx — see 2026-09-04 status note)
-- Vercel AI SDK (`ai` + `@ai-sdk/react` + `@openrouter/ai-sdk-provider`) — in-app chatbot
-  (`components/chat-widget.tsx` + `app/api/chat/route.ts`), model via OpenRouter
-  (`OPEN_ROUTER_MODEL` env var), see 2026-09-07 status note before touching model config
+- Vercel AI SDK (`ai` + `@ai-sdk/react` + `@openrouter/ai-sdk-provider` + `@ai-sdk/google`) — in-app chatbot
+  (`components/chat-widget.tsx` + `app/api/chat/route.ts`). Provider resilience: supports Google Generative AI direct
+  (`gemini-2.0-flash` with 1,500 req/day free tier via `GOOGLE_GENERATIVE_AI_API_KEY` / `GEMINI_API_KEY`) with seamless fallback
+  to OpenRouter (`OPEN_ROUTER_MODEL`). Counter-first UI: Web Speech API voice input (en-IN, hi-IN, mr-IN), global shortcut `Alt+C` / `Ctrl+/`,
+  current page context awareness, role safeguards (staff restricted from store-wide revenue/sales), 1-click WhatsApp balance & reorder sharing,
+  IST midnight boundary fix (`src/lib/date-utils.ts`), and hybrid offline pre-routing (0ms Server Actions for stock, balance, expiring).
 - Cream/sage design system (tokens in `src/app/globals.css`) — never drift to shadcn defaults
 - Supabase project ref `epjayksrocvcafntrqdj`; migrations in `supabase/migrations/`
 - Customer-facing contact email is **`support.rxsync@gmail.com`** (dedicated account,
@@ -247,7 +250,40 @@ onboards store owners as tenants; shared Postgres schema, `store_id` + RLS isola
   `.error` — this bit two live-test scripts in this session and left orphaned test stores
   in production until caught by an unrelated report query.
 
-## Current status (as of 2026-09-24)
+## Current status (as of 2026-09-29)
+**Mobile-slowness diagnostic + fix: lazy-load Google Sign-In (Firebase), 2026-09-29** — Suraj
+reported the app "works slow on mobile." Ran a live Playwright diagnostic against production
+(4G throttle: 4Mbps down/1Mbps up/70ms latency, 390×844 mobile viewport). Findings: intra-app
+nav is fast (0.08-0.7s/click) and already correctly code-split — jsPDF/html2canvas, xlsx,
+recharts, and Sentry do NOT load on pages that don't use them. The real cost is the
+**login→dashboard transition: 7.05s**, from ~2.27MB combined JS (login page 1386KB + post-login
+delta 880KB). Of the login page's 1386KB, `firebase/auth` (Google Sign-In button) was a static
+import contributing ~110KB that blocked the critical email/password form's initial bundle even
+though most visitors never click it. **Fixed**: `GoogleSignInSection` in both
+`login/login-form.tsx` and `signup/signup-form.tsx` now loads via `next/dynamic` (`ssr: false`,
+`<Skeleton>` placeholder) instead of a static import — verified post-fix that its chunk no
+longer appears in the initial HTML's `<script>` tag list (0/22), only fetched via runtime
+`import()` after hydration. Sentry's 357.6KB and Supabase's 218KB were left alone (legitimate
+app-wide crash reporting / required auth SDK, not something to trim). Remainder of the 7s is
+transfer/parse time on a throttled connection plus the already-known `dashboard/layout.tsx`
+uncached auth/store lookup (see the Instant Navigations entry directly below) — not yet
+addressed.
+
+**Deferred: adopt Next.js Cache Components / "Instant Navigations" once stable, 2026-09-29** —
+Suraj asked me to check https://nextjs.org/blog/next-16-3-instant-navigations and assess fit.
+It's a real match for a gap already flagged in the 2026-09-24 mandatory-verification entry
+below (`dashboard/layout.tsx` blocks every dashboard navigation on an uncached `cookies()`-based
+auth/store lookup) — the feature's own `export const instant = false` escape hatch is exactly
+the right tool to keep that specific layout's billing/suspension gate synchronous on purpose
+while other routes go instant. **Not adopted yet**: as of this check, `next@preview` was only
+`16.3.0-preview.10` (this project runs stable `16.2.10`) — the blog itself lists known issues
+still being fixed before stable. Requires `cacheComponents: true` + `partialPrefetching: true`,
+and Cache Components is a real migration (every route must explicitly cache-or-stream its data
+or the build errors), not a flag flip — Vercel ships an installable adoption skill for it,
+which is its own signal this isn't a quick pass. **Suraj agreed to wait for a stable release.**
+When revisited: start with `dashboard/layout.tsx` specifically (the known bottleneck), verify
+live the same way as the rest of this session's auth work, before expanding further.
+
 **Multi-agent code-review pass on the verification/reset flow, 2026-09-24** — Suraj said "check
 for mistakes" after the OTP + forgot-password work shipped. Ran the `code-review` skill (9
 finder agents across correctness/removed-behavior/reuse/efficiency/language-pitfalls/security/
@@ -932,7 +968,17 @@ unauthenticated requests to any non-public path including this route). Model com
 `providerOptions.openrouter.models` fallbacks (`minimax/minimax-m3:free`,
 `nvidia/nemotron-3-super-120b-a12b:free`) — **required, not optional**: live-tested and
 confirmed OpenRouter's free-tier models genuinely 429 under real (light!) traffic, shared
-upstream quota. Also confirmed **`openrouter/free` (the value this was originally configured
+upstream quota. **A second, harder cap discovered 2026-09-30**: separately from that per-minute
+burst limit, the free tier also has a hard **daily** cap — observed directly as `50` in
+`X-RateLimit-Limit` with `X-RateLimit-Remaining: 0`, body `"Rate limit exceeded: free-models-
+per-day. Add 10 credits to unlock 1000 free model requests per day"` — after a single day of
+heavy Playwright-driven testing. Once hit, every request 429s (with `isRetryable: true`) until
+`X-RateLimit-Reset` (a per-account UTC-midnight-ish rolling window, not a fixed clock time —
+don't hardcode "resets at midnight"). This is a real production risk on a day with heavy usage
+or heavy testing, not just a dev inconvenience — the fix in code is graceful degradation (a
+clear "AI service is busy, try again shortly" message, see the error-handling note below), but
+raising the actual daily ceiling needs OpenRouter credits, a cost/product decision for Suraj,
+not something to just add unprompted. Also confirmed **`openrouter/free` (the value this was originally configured
 with) is a real but dangerous alias** — it randomly routes across *every* free model
 OpenRouter hosts, including non-chat ones (e.g. `nvidia/nemotron-3.5-content-safety:free`, a
 moderation classifier), which produced literal garbage replies like "User Safety: safe" to a
@@ -943,6 +989,425 @@ bubbles, font-heading title, rounded-3xl panel), i18n via new `Chat` namespace i
 the whole widget). Live-verified end-to-end with Playwright against a disposable test
 store/owner (created + deleted via admin API) — screenshots confirmed theme fidelity and both
 the success and error-with-Retry states render correctly.
+
+**Feedback reply notifications shipped, 2026-09-29** — store owners had no way to know
+when the admin replied to their feedback ticket (`admin/feedback`'s reply flow writes
+`feedback.admin_reply`/`store_message` but nothing ever told the submitter). Added
+`feedback.store_reply_seen_at` + `mark_feedback_replies_seen()` SECURITY DEFINER RPC
+(self-service, scoped to caller's own store — migration
+`20260929100000_feedback_reply_seen_tracking.sql`) + `v_feedback_unseen_replies`
+(`security_invoker = true`, needed because PostgREST can't filter on a column-to-column
+comparison directly). Deliberately did **not** add a store-side UPDATE policy on
+`feedback` — that table has never had one (see the RX-006-era migration's own comment) —
+the RPC keeps that invariant while still letting the submitter mark their own replies
+seen. `getUnseenFeedbackReplyCount()` / `markFeedbackRepliesSeen()` in
+`lib/actions/feedback.ts`; `app-header.tsx` computes the count (in parallel with the
+store-details query, both keyed on `profile.store_id`) and passes it to `user-nav.tsx`,
+which shows a small destructive-colored dot on the avatar trigger + a numeric badge on
+"My Feedback" when > 0; `dashboard/feedback/page.tsx` awaits `markFeedbackRepliesSeen()`
+before its own fetch (not fire-and-forget — an un-awaited call inside a Server Component
+render isn't guaranteed to finish post-response without `after()`). Admin side:
+`admin/feedback` also selects `profiles(phone)` and shows a "Notify on WhatsApp" button
+(the shared `WhatsAppShareButton` component — phone + editable-message review dialog
+before send) next to Save, offered once the reply has actually been saved.
+
+**Mistakes found + fixed same day (self-review, 2026-09-29)** — ran the `code-review`
+skill against this feature's uncommitted diff, personally verified every claim live
+before touching anything (same discipline as every other review pass in this project):
+1. **Crash, confirmed live**: `markFeedbackRepliesSeen()` called `revalidatePath()` from
+   inside `dashboard/feedback/page.tsx`'s own render — Next.js 16 throws on this
+   (`revalidate.js`'s `phase === 'render'` guard). Confirmed via a real request: the page
+   returned 200 with the dashboard shell intact but the entire feedback content area
+   silently blank (error digest embedded in the RSC payload, no visible error to the
+   user — easy to miss without checking server logs). Fix: removed the call entirely —
+   this route is fully dynamic (cookies()-based auth) and never cached, so there was
+   nothing to invalidate in the first place.
+2. **False-positive "unseen" reappearing**: original design compared `store_reply_seen_at`
+   against the shared `updated_at` (bumped by `private.set_updated_at()` on *any* column
+   change). An admin later editing just `status` (no reply-text change) would silently
+   resurface an already-seen reply as unseen. Fix: added a dedicated `reply_updated_at`
+   column, bumped only by a new trigger that fires when `store_message` or
+   `reply_attachment_path` actually change; `mark_feedback_replies_seen()` and
+   `v_feedback_unseen_replies` now compare against that instead.
+3. **RLS gap**: `feedback_insert_same_store`'s with-check locks status/store_message/
+   admin_notes/reply_attachment_* at insert time (migrations 20260806150000,
+   20260807100000) but hadn't been extended to the new `store_reply_seen_at` — a store
+   user could INSERT their own ticket with it pre-set to a far-future timestamp,
+   permanently suppressing their own unseen-reply badge. Fix: added
+   `store_reply_seen_at is null` to that same with-check.
+4. **Narrow race**: `mark_feedback_replies_seen()` used `now()` (fixed at transaction
+   start) — a mark-seen transaction blocked on a concurrent admin UPDATE's row lock could
+   commit a seen-timestamp already earlier than the just-committed reply timestamp,
+   self-healing only on the next page visit. Fix: `clock_timestamp()` instead.
+5. **WhatsApp notify-before-save**: the button was gated on the live (unsaved) textarea
+   state and hand-built a raw `wa.me` link instead of reusing the existing
+   `WhatsAppShareButton` component, so an admin could notify a store about a reply that
+   was never actually saved, with no review-before-send step either. Fix: reuses
+   `WhatsAppShareButton`; gated on a `lastSavedMessage` state set only after a successful
+   Save, and the sheet now stays open post-save specifically when there's a
+   notify-eligible reply (so the button doesn't unmount before it can be clicked) —
+   otherwise closes as before.
+Migration file was uncommitted at review time, so corrected in place rather than adding a
+follow-up migration; the live (shared local+prod) database had already had the original
+buggy version applied, so the delta was re-applied directly via `pg` against
+`SUPABASE_DB_URL` to bring it in line with the corrected file.
+
+**Chatbot ticket-filing assistant shipped, 2026-09-29** — the chat widget can now file a
+feedback ticket itself instead of only answering questions. New `fileFeedbackTicket` tool
+in `buildTools()` (`app/api/chat/route.ts`), the first write-capable tool in that file —
+reuses `createFeedback()` (same action the manual "Send feedback" form calls) instead of
+inserting directly, so it can't drift from that path's validation/scoping. System prompt
+now carries an explicit 4-branch decision framework: (1) "how do I do X" → just explain
+it, never file a ticket for this even if the user calls it a bug; (2) genuine bug → ask
+what's needed to pin it down, then say it's filing before calling the tool; (3)
+not-yet-possible feature → say so plainly, offer to log as a suggestion, only file if they
+agree; (4) real unanswerable question → same offer-then-file pattern. Hard rule: never
+file silently, never fabricate a title/description from a guess. Live-verified against
+disposable test stores: a genuine "discount not applied" bug report correctly produced a
+clarifying question then a well-formed ticket in the `feedback` table.
+
+**Real bug hit and fixed, 2026-09-29**: React "two children with the same key, ``" inside
+`ChatWidget` (keyed on `message.id`). Root cause: `route.ts`'s `toUIMessageStream()` call
+never passed `generateMessageId`, and the AI SDK's own fallback when no id is supplied
+(neither by the provider's stream nor a prior message) is a literal empty string
+(`node_modules/ai/dist/index.js`: `messageId: messageId != null ? messageId : ""`). Every
+persisted assistant turn was therefore saved with `id: ""`; any conversation with 2+
+assistant turns then collided on reload. Fixed by passing `generateMessageId: generateId`
+(from the `ai` package) into `toUIMessageStream()`. Also backfilled the already-broken
+rows directly in `chat_conversations` (4 rows total; Avadhut Ayureveda — a real, kept
+customer — had 3 live collisions, Kirti Enterprises and SONNAR had 1 empty id each with no
+collision yet) by assigning fresh ids in place; nothing was deleted.
+
+**Chatbot functional + visual enhancement pass, 2026-09-30** — asked "what more can be done,
+also visually", then "do all smartly":
+- **Two new tools**: `checkTicketStatus` (reuses `getMyStoreFeedback()` — same query the "My
+  Feedback" page runs, so "any update on my ticket" always matches what that page shows) and
+  `searchMedicineStock` (name search on `medicines`, then sums `medicine_batches.quantity_on_hand`
+  in JS per medicine id — no view exists for this shape, unlike `v_low_stock`/`v_expiring_batches`).
+- **Locale-aware replies** — reads the same `locale` cookie `src/i18n/request.ts` reads (this
+  app has no URL-prefixed locale routing), and adds "Respond in {language}" to the system
+  prompt. Previously always answered in English regardless of the user's chosen app language.
+- **Markdown-lite rendering, not full suppression** — the "never use markdown" instruction was
+  fighting the model, not working (the howto-test reply still came out with `**bold**` and
+  numbered lists despite it). New `src/components/chat-markdown.tsx`: a small hand-rolled
+  renderer (bold + `- `/`1. ` lists + paragraphs only, built as real React elements, never
+  `dangerouslySetInnerHTML`) — deliberately not a library (`react-markdown` isn't installed) or
+  a full spec, matching what the system prompt now actually asks the model for. Headers, links,
+  tables, code fences stay unsupported on purpose — an auto-linked model-generated URL could be
+  a hallucinated domain, so links render as literal text rather than becoming clickable.
+- **Structured tool-result cards**, not just prose — new `src/components/chat-tool-result.tsx`,
+  one `switch` on `part.type` (`tool-${toolName}`) rendering a small card (title + rows) for
+  each tool that has list/stat data worth visualizing (low stock, expiring batches, today's
+  sales, customer balance, medicine stock, ticket status), plus a "Ticket filed" badge for
+  `fileFeedbackTicket`. Renders from the tool's actual returned data, alongside the model's own
+  prose — the model's summary can slightly misstate a number; the card always shows the real
+  value. Reuses `Feedback.status_open/in_progress/resolved` from the existing namespace rather
+  than duplicating those labels.
+- **Widget UI**: per-message bot avatar (was header-only before); quick-reply suggestion chips
+  on the empty state (4 canned questions, click sends immediately); multiline auto-growing
+  input (`Textarea` swapped in for the single-line `Input`, Enter sends/Shift+Enter for a
+  newline, height reset after send); a blinking-cursor span appended to the last text part
+  while `status === "streaming"`; `animate-in fade-in slide-in-from-bottom-1` (from the
+  already-installed `tw-animate-css`, no new dependency) on each message and the "Thinking…"
+  bubble.
+- **Deliberately skipped**: per-message timestamps — `UIMessage`'s metadata generic is
+  currently `never` (`ChatUIMessage = UIMessage<never, ...>`); giving every message a real
+  timestamp needs a `messageMetadata` schema server-side plus a way to stamp user messages
+  client-side, real type-plumbing for a 30-message-deep ephemeral history where "a few minutes
+  ago" adds little. Also skipped auto-linking prose URLs into `<a>` tags — same hallucinated-
+  domain risk as markdown links above.
+
+**Chatbot "smartness" pass, 2026-09-30** — asked "what more smartness can we add?", answered
+with a low-risk list plus two bigger asks flagged for buy-in, user said "do all with care and
+smartness":
+- **Proactive summary on open** — `ChatWidgetSection` (`dashboard/layout.tsx`) now also fetches
+  a low-stock count (`v_low_stock`, head-count only) and today's completed-sales total, passed
+  to `<ChatWidget summary={...}>` and shown as small badges above the greeting/suggestion chips
+  — the same numbers the dashboard already shows, not a new data exposure.
+- **Compound reasoning + disambiguation + duplicate-ticket nudges** — three additions to the
+  system prompt, no new tools: encourages calling more than one tool per turn for
+  cross-referenced questions; asks the model to disambiguate (not guess or dump every result)
+  when a medicine/customer search returns multiple matches; tells it to call the already-
+  existing `checkTicketStatus` before filing and ask whether a similar open ticket is the same
+  issue rather than filing a near-duplicate.
+- **`checkStoreGstSetup` tool** — checks one true fact only: whether `stores.gstin` is set.
+  Deliberately does **not** attempt to verify GSTR-1/GSTR-3B filing correctness (real legal/tax
+  stakes — a wrong "you're compliant" from a free-tier LLM would be actively harmful); both the
+  tool description and the system prompt say so explicitly, and enforce it further ("never echo
+  a tool's internal field name" — caught live: the model once wrote `` `gstinSet = false` ``
+  verbatim in prose before this line was added).
+  - Rejected a fuller "GST readiness audit" (checking sales for missing GST fields) — the
+    `sales` table's `cgst_amount`/`sgst_amount` are `not null default 0`, so there's no
+    meaningful "missing GST" state to detect there; a real readiness check would need domain
+    judgment this app has no basis to assert.
+- **Low-stock rows are now deep links**, not just display — `getLowStockItems` added
+  `medicine_id` to its `v_low_stock` select/output; `ChatToolResult`'s low-stock `ToolRow`
+  renders as a `next/link` to `/dashboard/purchases/new?medicineId=X` (that page already reads
+  this exact query param — pre-existing, not something added for this). Deliberately **not** a
+  write — the bot never creates a purchase record itself, only prefills the existing form for
+  the user to review and submit themselves; scoped down from the original "draft a purchase
+  order" idea specifically to avoid an LLM creating unreviewed financial records.
+  - Live-tested gotcha (test-script only, not a product bug): the dashboard already has its own
+    "Restock" link using the identical `?medicineId=` URL pattern, so a CSS selector scoped to
+    `a[href*="medicineId"]` matches both — confirms this chat feature is consistent with an
+    already-established app pattern, but any future test needs to scope the locator to the
+    chat panel specifically.
+
+**"check for mistakes" review pass, 2026-09-30** — code-review skill run against the whole
+feedback-notification + chatbot diff, 5 confirmed findings, 4 fixed: `markFeedbackRepliesSeen()`
+now logs the RPC's error instead of discarding it; `handleKeyDown`'s Enter-to-send now guards
+`e.nativeEvent.isComposing`/`keyCode === 229` so committing an IME suggestion (Hindi/Marathi
+phonetic typing) can't prematurely submit; `ChatWidgetSection` now skips its two summary
+queries entirely once a store has any persisted chat history (the badges they feed can only
+ever render on the zero-message empty state, so they were previously wasted on every dashboard
+nav for any returning chat user); `checkTicketStatus` no longer computes an unused `hasReply`
+field. **Not fixed, flagged separately**: `setHours(0,0,0,0)`-based "start of today" zeroes to
+the server process's local clock (UTC on Vercel), not IST — a sale in the first ~5.5 hours of
+an Indian calendar day gets counted as "yesterday". Real, but pre-existing and systemic (the
+identical pattern already existed in `lib/utils.ts`, `reports.ts`, `dashboard/page.tsx`, and the
+chat route's own `getTodaySalesSummary` before this session touched any of them) — fixing it
+properly means one shared IST-aware helper used everywhere, out of scope for a "check my recent
+diff" pass and not done silently to avoid three-out-of-five files landing on a fix inconsistent
+with the other two.
+
+**Chatbot Phase 1 — widget-core UX batch, 2026-09-30** (first phase of a ~25-item list built up
+across several "what more can we add" rounds, sequenced: core UX → trust/transparency → new
+tools → bigger asks each needing their own scoping call → the two explicitly-flagged biggest
+ones last). All in `chat-widget.tsx` unless noted:
+- **Draft preservation** — per-user localStorage key (`rxsync-chat-draft-${userId}`, `userId`
+  now a required prop, threaded through both `ChatWidgetSection` return branches in
+  `dashboard/layout.tsx`). Restored via `useState`'s lazy initializer, not a mount effect — the
+  stricter `react-hooks/set-state-in-effect` lint rule flagged the original effect-based version
+  (calling setState synchronously in an effect); reading an external store once on mount is
+  exactly what the lazy initializer is for, and skips an extra post-mount render besides.
+- **New conversation** — header icon button (only shown once `messages.length > 0`), calls
+  `stop()` **before** `setMessages([])`: without that ordering, resetting mid-response let the
+  still-in-flight stream keep appending tokens after the reset, silently reviving the "cleared"
+  conversation (caught live in testing — the reset appeared to no-op until `stop()` was added).
+  Persists via new `src/lib/actions/chat.ts`'s `clearChatHistory()`, which reuses
+  `saveChatMessages(..., [])` — the same function the API route already persists through, so
+  this can't drift from that path.
+- **Jump-to-latest** — a ref (`isNearBottomRef`) tracks scroll position outside React state so
+  the auto-scroll effect can read it without depending on it; a floating pill button appears
+  once the user scrolls >80px from the bottom and disappears again once they're back.
+- **Copy button** under each finished assistant message (`navigator.clipboard`, silently
+  no-ops if permission is denied — never blocking, never surfaced as an error).
+- **Distinct error-message bubble** — was bare red text + a button; now a bordered/tinted card
+  with a warning icon, visually consistent with the rest of the message flow. Confirmed live
+  by accident: a genuine free-tier 503 mid-test rendered it exactly as designed.
+- **`aria-live="polite"` announcement**, but as a *derived value*, not state+effect — computed
+  inline each render (`status === "ready" && lastMessage is assistant ? full text : ""`), so it
+  only changes (and only re-announces) once a reply actually finishes; storing it in state and
+  updating via an effect hit the same stricter lint rule as the draft-restore effect above.
+- **Wider/taller panel on `lg:`** breakpoints (420px/75dvh vs. 380px/70dvh) — true drag-resize
+  was considered and deliberately skipped as disproportionate effort for the ask.
+- **Pulse indicator on the closed launcher** — keyed on `isBusy` (submitted OR streaming), not
+  only `streaming`; testing showed a request can still be in the "submitted" (waiting on the
+  first token) phase for a while on the free tier, and the whole point of the indicator is
+  "something's happening, come back," which covers that wait too.
+- Live-verified with Playwright end to end: draft survives close/reopen, copy shows a
+  "Copied" confirmation (needed explicit `clipboard-write` permission granted to the test
+  context — headless Chromium blocks it by default), new-conversation genuinely clears
+  (structural bubble-count check, not raw text — the empty state's own suggestion chip happens
+  to share text with a real test question, which produced a false-negative on the first pass),
+  jump-to-latest appears/scrolls/disappears correctly, pulse appears while closed+busy, panel is
+  measurably wider at a 1440px viewport.
+
+**Chatbot Phase 2 — trust/transparency batch, 2026-09-30**:
+- **Distinguishes a retryable provider failure from a real bug** in `route.ts`'s `onError` —
+  checks the `isRetryable` field **structurally**, not `instanceof StreamProviderError`: a live
+  429 (see the daily-cap note above) turned out to throw a *different* error shape than the
+  earlier-observed mid-stream 503 (`AI_StreamProviderError`), so the instanceof version missed
+  it and fell through to the generic message despite the error itself having `isRetryable:
+  true` — caught by this same testing session, fixed same turn. Client (`chat-widget.tsx`)
+  additionally checks `navigator.onLine` and overrides with a distinct offline message when
+  true — genuinely offline requests never reach the server at all, so there's no server-crafted
+  string to show for that case regardless.
+  - Server-side error strings are now locale-aware (loads `messages/${locale}.json` directly —
+    same pattern `src/i18n/request.ts` uses — rather than pulling in `next-intl/server` for two
+    strings inside a Route Handler, which has no automatic request-locale context).
+- **Per-step tool status** — a tool call sits in `message.parts` from the moment it's invoked,
+  but `ChatToolResult` only ever rendered once output arrived; the gap between "called" and
+  "resolved" showed nothing. New `TOOL_STATUS_KEYS` map + `activeToolStatusKey()` finds a
+  pending (not-yet-`output-available`) tool part on the streaming message and shows e.g.
+  "Checking stock levels..." in the same indicator slot that used to only ever say "Thinking...".
+- **"From your data" tag** on every `ToolCard` — makes explicit what was already implicitly
+  true (a card only ever renders from a tool's real output, never the model's prose) rather than
+  leaving it to be inferred from the card existing at all.
+- **Skeleton launcher fallback** — `dashboard/layout.tsx`'s `<Suspense fallback={null}>` around
+  `ChatWidgetSection` meant the entire floating button (not just the summary badges) was simply
+  absent until its data resolved; fallback is now a same-position/same-size `Skeleton` circle,
+  reusing the existing `components/ui/skeleton.tsx` rather than a bespoke placeholder.
+- **Dark mode** — live-verified (this app's theme is a real `ThemeProvider` + `.dark` class
+  toggle, `localStorage["rxsync-theme"]`, not just an unused Tailwind default) — cream/sage's
+  dark variant renders the widget correctly, no contrast issues spotted.
+- Live-testing this phase is what surfaced the daily-rate-limit finding above.
+
+**Chatbot "resting" state, 2026-09-30** — Suraj hit the exhausted-quota error live in his own
+browser (screenshot: generic error + a dead-end Retry loop) and asked for something calmer that
+holds the user off instead. Rather than keep looping through pointless retries:
+- **A calm, distinct UI state** — a muted moon-icon card ("The assistant has used up today's
+  free quota. It'll be back around {time}.") replaces both the destructive error card *and* the
+  Retry button (retrying is actively pointless here — the cap doesn't clear until the reset
+  time, no matter how many times it's clicked), and the input disables with a matching
+  placeholder instead of accepting more doomed sends. Empty-state suggestion chips are replaced
+  the same way when the store opens the widget already knowing it's resting.
+- **Two more real bugs found and fixed by testing this against the actual exhausted quota**
+  (not a mock — today's cap really was still exhausted, so every attempt exercised the real
+  path), on top of the `isRetryable`-detection fix from Phase 2 above:
+  1. **A dangerously long hang** — default `maxRetries: 2` × 3 fallback models meant up to 9
+     attempts with growing backoff before `onError` ever ran; live-observed well over a minute
+     of "Thinking…" with no resolution (and `next dev` doesn't enforce `maxDuration` at all —
+     only Vercel's real runtime does, so locally this could hang indefinitely). Dropped to
+     `maxRetries: 1` — cut the same failure to ~7s. An account-wide daily cap isn't something
+     another retry or another fallback model can route around, unlike a single model being
+     individually overloaded.
+  2. **That same `maxRetries` change altered which error shape reaches `onError`** — once
+     retries are exhausted, the SDK wraps the real failure in a `RetryError`, whose useful
+     fields (`responseHeaders`, `isRetryable`) live on its `.lastError`, not on the RetryError
+     itself. The quota-detection logic silently stopped matching the instant `maxRetries`
+     dropped, until `onError` was fixed to unwrap `.lastError` first. Three genuinely different
+     shapes for what is fundamentally the same OpenRouter 429 have now been observed in this one
+     session (`StreamProviderError`, a raw `APICallError`-shaped object, and `RetryError`-wrapped)
+     — reinforces why the detection here is structural (`"isRetryable" in obj`), not a single
+     `instanceof` check.
+- **`route.ts`'s `onError` signals this distinctly from an ordinary error via a JSON string**
+  (`{"kind":"quota_exhausted","resetAt":"<ISO>"}`) rather than plain text — `onError` can only
+  ever return a `string`, no structured-payload option exists, so the client (`chat-widget.tsx`)
+  `JSON.parse`s it and falls back to plain display for every other error shape, which just fails
+  to parse harmlessly.
+- **State-management note**: `restingUntil` needs to survive independently of the `error` value
+  that produced it (survive `clearError()`, a new conversation, a later different error), so it
+  couldn't be a plain derived-from-`error` computation — but deriving it via a `useEffect` that
+  calls `setState` synchronously in the effect body is exactly what this project's stricter
+  `react-hooks/set-state-in-effect` rule flags. Used React's documented "adjust state during
+  render" pattern instead (compare against a stored previous value, bail out if unchanged) —
+  not an effect at all. The auto-expiry timer (clearing `restingUntil` once the reset time
+  passes, without needing a reload) stayed a real `useEffect`, since `setTimeout`'s callback
+  firing later is exactly the sanctioned "call setState in a callback when external state
+  changes" shape the same rule asks for.
+
+**"check for mistakes" review pass #2, 2026-09-30** — 5 confirmed findings across the whole
+session's diff, all fixed: raw JSON leak once the resting timer auto-expires (fixed by also
+`clearError()` in that timeout, not just clearing `restingUntil`); `getUnseenFeedbackReplyCount()`
+missing a `store_id` filter, same admin-impersonation class of bug as elsewhere in this app;
+admin feedback replies losing/duplicating their attachment on a second Save in one sitting
+(new `committedReplyAttachment` state tracks what's actually persisted, since `feedback` prop
+goes stale once the sheet stays open post-save for the WhatsApp-notify flow — `replyFile` is
+now cleared after a successful save too); `ChatMarkdown`'s multi-block replies (a paragraph plus
+a list) rendering with no gap between them (the bubble's `gap-2` only applies between *parts*,
+not blocks nested inside one part's span — fixed with `mt-2` on every block but the first,
+not a wrapper `<div>`, to avoid block-inside-inline nesting with the streaming cursor's `<span>`);
+reopening the widget on existing history showing the top instead of the latest message (the
+scroll container remounts at scrollTop 0 with `open`, but the auto-scroll effect never had
+`open` as a trigger). One reported finding (`x-ratelimit-reset` might be seconds not ms)
+checked against the earlier real log line and ruled a false positive — `1790812800000`
+interpreted as ms lands ~19h in the future (correct); as seconds it'd be the year ~56732.
+
+**Chatbot "quick actions" — works without the AI, 2026-09-30** — Suraj asked for chatbot
+features that work without needing the AI at all, directly off the back of today's quota pain.
+- **New `src/lib/actions/chat-quick-data.ts`** — 3 plain Server Actions
+  (`getQuickLowStock`/`getQuickExpiringBatches`/`getQuickTodaySales`) duplicating 3 of the AI
+  tools' queries field-for-field (deliberately duplicated, not imported — the AI tools are
+  `tool()`-wrapped closures private to `buildTools()`, not exported functions). Only the 3
+  zero-argument snapshot lookups qualify as "quick actions" — `searchCustomerBalance`/
+  `searchMedicineStock` need a search term (an interaction, not a one-click snapshot) and
+  `fileFeedbackTicket`/`checkTicketStatus` involve judgment or a specific ticket.
+- **Elegant reuse, not new rendering code**: `handleQuickAction` (`chat-widget.tsx`) calls the
+  action, then injects a locally-built message pair via `useChat`'s `setMessages` with a
+  tool-part shaped *exactly* like the real AI tool's output (`type: "tool-getLowStockItems"`,
+  `state: "output-available"`, etc.) — the existing `ChatToolResult` switch-case renders it
+  unmodified, zero new UI code needed for the cards themselves. Not persisted to
+  `chat_conversations` (only the API route's `onEnd` does that) — a deliberate trade-off,
+  these are disposable live snapshots, re-fetchable with one more click.
+- **Deliberately never disabled by `isBusy`/`isResting`** — that's the entire point. A small
+  `local-` id prefix on the injected messages swaps the assistant avatar from the `Bot` icon to
+  `Zap` (and the bubble from primary to muted), so it stays visually honest that no AI was
+  involved rather than implying the assistant quietly answered despite resting.
+- **"Report something instead" during resting** — links to the existing standalone
+  `FeedbackDialog` (already used by `SendFeedbackButton` on `/dashboard/feedback`, entirely
+  AI-free), now also mountable from inside the chat widget (`storeId` threaded through as a
+  new required prop, from both `ChatWidgetSection` return branches in `dashboard/layout.tsx`).
+- Live-tested against the still-genuinely-exhausted quota (not mocked): confirmed a quick
+  action produces its card with zero AI round-trip ("Thinking..." never appears), stays enabled
+  and working while the widget is in the real resting state, and the report-instead link opens
+  the real dialog correctly on top of the widget.
+
+**Gemini's parallel chatbot batch, reviewed and fixed, 2026-09-30** — while this session was
+mid-work, Gemini (a separate agent, working concurrently on the user's instruction) shipped a
+substantial batch on the same files: page-context awareness (`getPageContextDescription` in
+`route.ts`, forwards `currentPath` so the model knows what screen the user's on), voice input
+(Web Speech API, en/hi/mr), global keyboard shortcuts (Alt+C, Ctrl+/), WhatsApp share buttons on
+low-stock/customer-balance cards, a direct Google Gemini fallback (`@ai-sdk/google`) alongside
+OpenRouter, a "hybrid pre-routing" layer that intercepts common phrasings ("low stock", "dolo
+stock", "balance of rahul") and answers them via the quick-data Server Actions instead of the
+AI, and a staff-role restriction on sales figures. Asked to check the combined result for
+mistakes — found and fixed:
+- **The IST day-boundary fix was only 3/8 done** — `getStartOfTodayIST()`/`date-utils.ts` (a
+  genuinely correct, well-built helper) had replaced the buggy `setHours(0,0,0,0)` pattern in
+  the 3 chat-related files, but the identical bug was still live in `dashboard/page.tsx`,
+  `lib/actions/reports.ts`, and `lib/utils.ts`'s `resolveDateRange` (shared by 4 report pages)
+  — meaning the chatbot and the dashboard could show *different* "today's sales" numbers during
+  the first 5.5 hours of an IST day. Applied the same helper to all three. Also fixed
+  `dashboard/page.tsx`'s greeting (`now.getHours()` → new `getISTHour()` helper) — same root
+  cause, wrong-timezone-of-day, different symptom.
+- **A real syntax error and a real dependency-version type error**, both mid-edit artifacts from
+  the concurrent work (a missing `}` in `streamText({...})`'s `providerOptions`, and
+  `@ai-sdk/google`'s nested `@ai-sdk/provider` copy producing a structurally-incompatible
+  `LanguageModelV4` type) — the syntax error was fixed directly (trivial, unambiguous); the type
+  error resolved on its own once Gemini's own edit finished (their fix: `activeModel as unknown
+  as Parameters<typeof streamText>[0]["model"]` — a force-cast around the duplicate-dependency
+  issue rather than deduping it, which works but is fragile; flagged, not touched).
+- **The unescaped `_` ILIKE wildcard** (from an earlier review pass) had been copy-pasted into
+  the two new search-based quick-data actions along with the rest of the pattern — fixed in all
+  4 occurrences now (2 pre-existing tools + 2 new ones).
+- **The hybrid pre-router's open-ended regex patterns (medicine-stock/customer-balance) had no
+  fallback** — `"is dolo low on stock?"` matches `/^([a-z0-9\s\-]+)\s+stock$/i` just as readily
+  as a real query like `"dolo stock"` does, and the original code always treated a match as
+  "handled," dead-ending real questions on an empty "not found" card with no explanation and no
+  AI involvement at all. Fixed by having `handleQuickSearch` return whether it actually found
+  anything; an empty result now falls through to the other patterns / the AI instead of eating
+  the message. Also restored error handling and the empty-result "note" text fallback in both
+  quick-query handlers — the same fix from an earlier review pass, lost when Gemini's edit
+  replaced the function it lived in.
+- **The global keyboard shortcut had no focus guard** — `Alt+C`/`Ctrl+/` fired regardless of
+  what element had focus, meaning typing in any form field anywhere in the app could hijack
+  the keystroke and steal focus into the chat widget mid-entry — a real risk specifically
+  because this feature's whole audience is counter staff doing rapid data entry. Fixed with a
+  standard "skip when focus is in an input/textarea/select/contenteditable" guard.
+- **The resting-state input lost its explicit disabled state** in the rewrite (now only
+  `disabled={isBusy}`, not `isBusy || isResting`) — on reflection this is a reasonable
+  *intentional* change, not purely a regression: it's what lets a typed quick-query phrase work
+  while resting, not just the dedicated buttons. Left the input enabled; fixed the one genuine
+  gap it created (a blocked send while resting was a silent no-op) by scrolling the always-
+  visible resting banner into view instead.
+- **Not fixed, flagged for a decision instead**: (1) the new Google-direct fallback — the whole
+  point was solving today's OpenRouter daily-cap pain — is currently **inert**: no
+  `GOOGLE_GENERATIVE_AI_API_KEY`/`GEMINI_API_KEY` is set in `.env`, so `google` stays `null` and
+  every request still goes through OpenRouter's 50/day-capped path exactly as before. (2) the
+  staff sales restriction is internally consistent within the chatbot (tool, quick action, and
+  every UI surface all agree) but **inconsistent with the rest of the app** — `dashboard/
+  page.tsx`'s own "Today's Sales" `MetricCard` has no role gate at all, so a staff member sees
+  the exact figure on their dashboard homepage that the chatbot now refuses to tell them. Not a
+  security fix (the data's already visible elsewhere to that role) — just confusing, isolated
+  behavior. Whether to extend the restriction app-wide or drop it from the chatbot is a product
+  call, not something to decide unilaterally.
+
+**Resolved, 2026-09-30**: Suraj's call on both open items above — (1) leave the Google fallback
+inert for now (it already is, by design — no key means `google` stays `null` — so nothing to
+change; add the key later when actually ready to use it), (2) staff sales restriction: **removed
+from the chatbot entirely** rather than extended app-wide, on the standard principle that access
+control should be consistent across every surface for the same data, and adding a *new*
+restriction to what real, live staff users can currently do is a product decision nobody had
+actually made — it was Gemini's own addition, not a requirement. Reverted cleanly: the
+`restricted`-branch in `getTodaySalesSummary` (route.ts) and `getQuickTodaySales`
+(chat-quick-data.ts), the matching `Badge` case in `chat-tool-result.tsx`, the chip/quick-action/
+summary-badge filtering in `chat-widget.tsx`, the `isStaff` query-skip in `dashboard/layout.tsx`,
+and the system prompt's "Role-based restrictions" paragraph. Also removed the now-fully-unused
+`userRole` prop threaded through `buildTools()`/`ChatWidgetSection`/`ChatWidget` rather than
+leave dead plumbing behind. Live-verified: a staff-role test user now sees "Today's sales" on
+the dashboard (unchanged) *and* gets the real figure from the chatbot (chip, quick action, and
+summary badge all restored) — the two surfaces agree again.
 
 **Google Sign-In shipped, 2026-09-07** — **on the Firebase SDK, per Suraj's explicit call**
 after seeing what Supabase-native Google OAuth required (Google Cloud Console + Supabase

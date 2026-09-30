@@ -5,7 +5,7 @@ import { Bug, Lightbulb, HelpCircle, MessageCircle, MessageSquareReply } from "l
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { getCurrentProfile } from "@/lib/auth/get-profile";
-import { getMyStoreFeedback, type MyFeedbackRow } from "@/lib/actions/feedback";
+import { getMyStoreFeedback, markFeedbackRepliesSeen, type MyFeedbackRow } from "@/lib/actions/feedback";
 import { FeedbackAttachmentLink } from "./attachment-link";
 import { SendFeedbackButton } from "./send-feedback-button";
 
@@ -21,6 +21,11 @@ export default async function MyFeedbackPage() {
   if (!profile) redirect("/login");
 
   const t = await getTranslations("Feedback");
+  // Awaited, not fire-and-forget — an un-awaited call inside a Server
+  // Component render isn't guaranteed to finish once the response is sent
+  // (no after() wrapping it here), so a fire-and-forget version could
+  // silently never mark anything seen. One cheap UPDATE; awaiting it is fine.
+  await markFeedbackRepliesSeen();
   const feedback = await getMyStoreFeedback();
 
   const statusVariant: Record<MyFeedbackRow["status"], "warning" | "default" | "success"> = {

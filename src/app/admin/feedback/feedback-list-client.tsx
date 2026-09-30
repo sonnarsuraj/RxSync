@@ -29,6 +29,8 @@ import { cn } from "@/lib/utils";
 import { createClient } from "@/lib/supabase/client";
 import { updateFeedback, getFeedbackAttachmentUrl } from "@/lib/actions/feedback";
 import { showErrorToast } from "@/lib/stale-deploy-error";
+import { isPlausiblePhone } from "@/lib/whatsapp";
+import { WhatsAppShareButton } from "@/components/whatsapp-share-button";
 
 const REPLY_ACCEPTED_TYPES = [
   "image/png", "image/jpeg", "image/webp", "image/gif",
@@ -52,7 +54,7 @@ type FeedbackRow = {
   reply_attachment_mime_type: string | null;
   created_at: string;
   stores: { name: string } | null;
-  profiles: { full_name: string } | null;
+  profiles: { full_name: string; phone: string | null } | null;
 };
 
 const TYPE_ICON: Record<FeedbackRow["type"], React.ElementType> = {
@@ -174,6 +176,12 @@ function FeedbackDetail({ feedback, onSaved }: { feedback: FeedbackRow; onSaved:
   const [status, setStatus] = useState<FeedbackRow["status"]>(feedback.status);
   const [notes, setNotes] = useState(feedback.admin_notes ?? "");
   const [storeMessage, setStoreMessage] = useState(feedback.store_message ?? "");
+  // Tracks the reply text as of the last successful Save — the "Notify on
+  // WhatsApp" button is gated against this, not the live `storeMessage`
+  // state, so it's never offered for a reply that hasn't actually been
+  // persisted yet (an admin editing the textarea shouldn't be able to
+  // notify the store of a reply that a page refresh would wipe out).
+  const [lastSavedMessage, setLastSavedMessage] = useState(feedback.store_message ?? "");
   const [attachmentUrl, setAttachmentUrl] = useState<string | null>(null);
   const [attachmentLoading, setAttachmentLoading] = useState(!!feedback.attachment_path);
   const [replyAttachmentUrl, setReplyAttachmentUrl] = useState<string | null>(null);
@@ -181,6 +189,18 @@ function FeedbackDetail({ feedback, onSaved }: { feedback: FeedbackRow; onSaved:
   const [replyFile, setReplyFile] = useState<File | null>(null);
   const [replyFileError, setReplyFileError] = useState<string | null>(null);
   const [removeExistingReplyAttachment, setRemoveExistingReplyAttachment] = useState(false);
+  // What's actually persisted right now, as of the last successful Save — not the same
+  // as feedback.reply_attachment_path/mime_type once the sheet stays open post-save (see
+  // the WhatsApp-notify comment on handleSave below): that prop is frozen at whatever it
+  // was when the sheet first opened, since staying open means the parent never re-fetches
+  // and re-renders this component with fresh props. Without tracking this separately, a
+  // second Save in the same sitting either re-uploaded the same file under a new random
+  // path (replyFile was never cleared after the first upload) or silently reverted the
+  // just-saved path back to its pre-save value (reading the stale prop).
+  const [committedReplyAttachment, setCommittedReplyAttachment] = useState({
+    path: feedback.reply_attachment_path,
+    mimeType: feedback.reply_attachment_mime_type,
+  });
   const [isPending, startTransition] = useTransition();
 
   useEffect(() => {
@@ -202,8 +222,13 @@ function FeedbackDetail({ feedback, onSaved }: { feedback: FeedbackRow; onSaved:
   }, [feedback.id, feedback.attachment_path]);
 
   useEffect(() => {
-    if (!feedback.reply_attachment_path) return;
+    if (!committedReplyAttachment.path) return;
     let cancelled = false;
+    // getFeedbackAttachmentUrl re-reads the row from the DB itself (not passed a path),
+    // so re-running this against committedReplyAttachment.path changing — not just the
+    // (potentially stale, see committedReplyAttachment's own comment) feedback prop —
+    // is what makes a freshly-uploaded reply attachment's preview link actually appear
+    // without needing the sheet to close and reopen.
     getFeedbackAttachmentUrl(feedback.id, "reply_attachment")
       .then((url) => {
         if (!cancelled) setReplyAttachmentUrl(url);
@@ -217,7 +242,7 @@ function FeedbackDetail({ feedback, onSaved }: { feedback: FeedbackRow; onSaved:
     return () => {
       cancelled = true;
     };
-  }, [feedback.id, feedback.reply_attachment_path]);
+  }, [feedback.id, committedReplyAttachment.path]);
 
   function handleReplyFileChange(e: React.ChangeEvent<HTMLInputElement>) {
     const f = e.target.files?.[0];
@@ -238,8 +263,8 @@ function FeedbackDetail({ feedback, onSaved }: { feedback: FeedbackRow; onSaved:
   function handleSave() {
     startTransition(async () => {
       try {
-        let replyAttachmentPath: string | null | undefined = feedback.reply_attachment_path;
-        let replyAttachmentMimeType: string | null | undefined = feedback.reply_attachment_mime_type;
+        let replyAttachmentPath: string | null | undefined = committedReplyAttachment.path;
+        let replyAttachmentMimeType: string | null | undefined = committedReplyAttachment.mimeType;
 
         if (replyFile) {
           const ext = replyFile.name.includes(".") ? replyFile.name.split(".").pop() : "";
@@ -258,7 +283,23 @@ function FeedbackDetail({ feedback, onSaved }: { feedback: FeedbackRow; onSaved:
 
         await updateFeedback(feedback.id, status, notes, storeMessage, replyAttachmentPath, replyAttachmentMimeType);
         toast.success("Feedback updated.");
-        onSaved();
+        setLastSavedMessage(storeMessage);
+        // Now genuinely persisted — clearing replyFile stops a second Save in the same
+        // sitting from re-uploading it again under a fresh random path, and updating
+        // committedReplyAttachment (rather than leaving the next save to fall back on the
+        // now-stale `feedback` prop) is what keeps that second save pointed at what's
+        // actually in the database.
+        setReplyFile(null);
+        setRemoveExistingReplyAttachment(false);
+        setCommittedReplyAttachment({ path: replyAttachmentPath ?? null, mimeType: replyAttachmentMimeType ?? null });
+        // Keep the sheet open when there's a freshly-saved reply an admin
+        // might want to notify the store about via WhatsApp — closing
+        // immediately would take the "Notify" button with it before they
+        // can click it. Otherwise (no message, or no usable phone), close
+        // as before.
+        if (!(isPlausiblePhone(feedback.profiles?.phone ?? "") && storeMessage.trim())) {
+          onSaved();
+        }
       } catch (e) {
         showErrorToast(e, "Could not update feedback.");
       }
@@ -358,7 +399,7 @@ function FeedbackDetail({ feedback, onSaved }: { feedback: FeedbackRow; onSaved:
                 <X className="h-4 w-4" />
               </button>
             </div>
-          ) : feedback.reply_attachment_path && !removeExistingReplyAttachment ? (
+          ) : committedReplyAttachment.path && !removeExistingReplyAttachment ? (
             <div className="flex items-center gap-3 rounded-xl border border-border bg-muted/30 px-4 py-3">
               <Paperclip className="h-5 w-5 shrink-0 text-primary" />
               <span className="flex-1 truncate text-sm text-foreground">
@@ -415,9 +456,20 @@ function FeedbackDetail({ feedback, onSaved }: { feedback: FeedbackRow; onSaved:
           />
         </div>
 
-        <Button onClick={handleSave} disabled={isPending}>
-          {isPending ? "Saving..." : "Save"}
-        </Button>
+        <div className="flex gap-2">
+          <Button onClick={handleSave} disabled={isPending} className="flex-1">
+            {isPending ? "Saving..." : "Save"}
+          </Button>
+          {isPlausiblePhone(feedback.profiles?.phone ?? "") && storeMessage.trim() && storeMessage === lastSavedMessage ? (
+            <WhatsAppShareButton
+              variant="outline"
+              size="default"
+              label="Notify on WhatsApp"
+              defaultPhone={feedback.profiles?.phone}
+              message={`Hi ${feedback.profiles?.full_name ?? "there"}, RxSync Support here — I've replied to your feedback "${feedback.title}". Open RxSync → profile menu → My Feedback to see the response.`}
+            />
+          ) : null}
+        </div>
       </div>
     </>
   );

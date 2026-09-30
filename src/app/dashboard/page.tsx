@@ -11,6 +11,7 @@ import { ImportMedicinesDialog } from "@/app/dashboard/inventory/import-medicine
 import { getCurrentProfile, canEditInventory } from "@/lib/auth/get-profile";
 import { createClient } from "@/lib/supabase/server";
 import { formatCurrency, formatDateTime } from "@/lib/utils";
+import { getStartOfTodayIST, getISTHour } from "@/lib/date-utils";
 import { cookies } from "next/headers";
 import { dismissOnboarding } from "@/lib/actions/ui";
 
@@ -27,8 +28,7 @@ export default async function DashboardPage() {
   const supabase = await createClient();
 
   const now = new Date();
-  const startOfToday = new Date(now);
-  startOfToday.setHours(0, 0, 0, 0);
+  const startOfToday = getStartOfTodayIST(now);
   const thirtyDaysAgo = new Date(startOfToday);
   thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 29);
 
@@ -190,7 +190,7 @@ export default async function DashboardPage() {
     <div className="flex flex-col gap-3.5">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <p className="text-sm text-muted-foreground">{t(greetingKey(now.getHours()))}</p>
+          <p className="text-sm text-muted-foreground">{t(greetingKey(getISTHour(now)))}</p>
           <h1 className="font-heading text-2xl font-bold">{profile?.full_name}</h1>
         </div>
         <div className="flex flex-wrap gap-2">
