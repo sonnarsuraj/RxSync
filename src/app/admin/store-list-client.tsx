@@ -28,10 +28,12 @@ import { ImpersonateButton } from "./stores/impersonate-button";
 import { ExtendTrialDialog } from "./extend-trial-dialog";
 import { WhatsAppShareButton } from "@/components/whatsapp-share-button";
 import { getStoreUsageMetrics, bulkUpdatePlan, bulkUpdateStatus } from "@/lib/actions/admin";
+import { usePagination } from "@/hooks/use-pagination";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
+import { PaginationBar } from "@/components/ui/pagination-bar";
 import {
   Select,
   SelectContent,
@@ -122,11 +124,14 @@ export function StoreListClient({ initialStores }: { initialStores: AdminStore[]
   const [confirmSuspendOpen, setConfirmSuspendOpen] = useState(false);
 
   const handleSelectAll = (checked: boolean) => {
-    if (checked) {
-      setSelectedStoreIds(new Set(filteredStores.map(s => s.id)));
-    } else {
-      setSelectedStoreIds(new Set());
-    }
+    setSelectedStoreIds((prev) => {
+      const next = new Set(prev);
+      for (const store of pagedStores) {
+        if (checked) next.add(store.id);
+        else next.delete(store.id);
+      }
+      return next;
+    });
   };
 
   const toggleStoreSelect = (id: string, checked: boolean) => {
@@ -202,6 +207,14 @@ export function StoreListClient({ initialStores }: { initialStores: AdminStore[]
       );
     });
   }, [initialStores, planFilter, statusFilter, search]);
+
+  const {
+    page,
+    setPage,
+    totalPages,
+    totalItems,
+    pageItems: pagedStores,
+  } = usePagination(filteredStores, 25, `${search}|${planFilter}|${statusFilter}`);
 
   return (
     <>
@@ -290,8 +303,8 @@ export function StoreListClient({ initialStores }: { initialStores: AdminStore[]
             <TableHeader>
               <TableRow className="bg-muted/30">
                 <TableHead className="w-[50px] pl-4">
-                  <Checkbox 
-                    checked={filteredStores.length > 0 && selectedStoreIds.size === filteredStores.length}
+                  <Checkbox
+                    checked={pagedStores.length > 0 && pagedStores.every((s) => selectedStoreIds.has(s.id))}
                     onCheckedChange={(checked) => handleSelectAll(checked as boolean)}
                   />
                 </TableHead>
@@ -304,7 +317,7 @@ export function StoreListClient({ initialStores }: { initialStores: AdminStore[]
               </TableRow>
             </TableHeader>
             <TableBody>
-              {filteredStores.map((store) => (
+              {pagedStores.map((store) => (
                 <TableRow 
                   key={store.id} 
                   className="cursor-pointer hover:bg-muted/50 transition-colors"
@@ -394,7 +407,19 @@ export function StoreListClient({ initialStores }: { initialStores: AdminStore[]
               ))}
             </TableBody>
           </Table>
-        ) : (
+        ) : null}
+        {filteredStores.length > 0 ? (
+          <PaginationBar
+            page={page}
+            totalPages={totalPages}
+            totalItems={totalItems}
+            pageSize={25}
+            onPageChange={setPage}
+            itemLabel="stores"
+            className="justify-end border-t border-border/50 px-4 py-2"
+          />
+        ) : null}
+        {filteredStores.length === 0 ? (
           <div className="flex flex-col items-center justify-center gap-4 px-4 py-16 text-center">
             <div className="flex h-16 w-16 items-center justify-center rounded-full bg-muted">
               <Building2 className="h-8 w-8 text-muted-foreground" />
@@ -406,7 +431,7 @@ export function StoreListClient({ initialStores }: { initialStores: AdminStore[]
             </p>
             {!(search || planFilter !== "all" || statusFilter !== "all") && <AddStoreForm />}
           </div>
-        )}
+        ) : null}
       </div>
 
       {/* Store Detail Side Sheet */}

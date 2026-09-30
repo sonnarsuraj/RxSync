@@ -5,8 +5,10 @@ import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { Search, ShoppingCart } from "lucide-react";
 import { PurchaseRowActions } from "./purchase-row-actions";
+import { usePagination } from "@/hooks/use-pagination";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { PaginationBar } from "@/components/ui/pagination-bar";
 import {
   Table,
   TableBody,
@@ -39,18 +41,36 @@ export function PurchasesClient({ purchases, canEdit }: { purchases: Purchase[];
       )
     : purchases;
 
+  const {
+    page,
+    setPage,
+    totalPages,
+    totalItems,
+    pageItems: pagedPurchases,
+  } = usePagination(filteredPurchases, 25, q);
+
   return (
     <Card>
       <CardHeader className="flex flex-col gap-3 border-b pb-4 sm:flex-row sm:items-center sm:justify-between">
         <CardTitle className="text-base">{t("title")}</CardTitle>
-        <div className="relative sm:w-72">
-          <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-          <Input
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search by supplier or invoice number..."
-            className="pl-9"
+        <div className="flex items-center gap-3">
+          <PaginationBar
+            page={page}
+            totalPages={totalPages}
+            totalItems={totalItems}
+            pageSize={25}
+            onPageChange={setPage}
+            itemLabel="purchases"
           />
+          <div className="relative sm:w-72">
+            <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+            <Input
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Search by supplier or invoice number..."
+              className="pl-9"
+            />
+          </div>
         </div>
       </CardHeader>
       <CardContent className="px-0">
@@ -71,7 +91,7 @@ export function PurchasesClient({ purchases, canEdit }: { purchases: Purchase[];
               </TableRow>
             </TableHeader>
             <TableBody>
-              {filteredPurchases.map((purchase) => (
+              {pagedPurchases.map((purchase) => (
                 <TableRow key={purchase.id}>
                   <TableCell>{formatDate(purchase.purchase_date)}</TableCell>
                   <TableCell>

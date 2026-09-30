@@ -9,6 +9,7 @@ import { PageIntro } from "@/components/page-intro";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { PaginationBar } from "@/components/ui/pagination-bar";
 import {
   Table,
   TableBody,
@@ -21,12 +22,14 @@ import { getCurrentProfile } from "@/lib/auth/get-profile";
 import { createClient } from "@/lib/supabase/server";
 import { formatCurrency, formatOptionalText } from "@/lib/utils";
 
+const PAGE_SIZE = 25;
+
 export default async function CustomersPage({
   searchParams,
 }: {
-  searchParams: Promise<{ q?: string }>;
+  searchParams: Promise<{ q?: string; page?: string }>;
 }) {
-  const { q } = await searchParams;
+  const { q, page: pageParam } = await searchParams;
   const t = await getTranslations("Customers");
   const profile = await getCurrentProfile();
   const supabase = await createClient();
@@ -52,6 +55,16 @@ export default async function CustomersPage({
       0,
     ) ?? 0;
   const customersWithCredit = customers?.filter((customer) => customer.credit_balance > 0).length ?? 0;
+
+  const totalPages = Math.max(1, Math.ceil(totalCustomers / PAGE_SIZE));
+  const page = Math.min(Math.max(1, Number(pageParam) || 1), totalPages);
+  const pagedCustomers = customers?.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE) ?? [];
+  const hrefForPage = (targetPage: number) => {
+    const params = new URLSearchParams();
+    if (q) params.set("q", q);
+    params.set("page", String(targetPage));
+    return `/dashboard/customers?${params.toString()}`;
+  };
 
   return (
     <div className="mx-auto flex w-full max-w-[1500px] flex-col gap-6">
@@ -83,8 +96,18 @@ export default async function CustomersPage({
       <Card>
         <CardHeader className="flex flex-col gap-4 border-b pb-4 sm:flex-row sm:items-center sm:justify-between">
           <CardTitle className="text-base">{t("title")}</CardTitle>
-          <div className="sm:w-80">
-            <CustomerSearch initialQuery={q ?? ""} />
+          <div className="flex items-center gap-3">
+            <PaginationBar
+              page={page}
+              totalPages={totalPages}
+              totalItems={totalCustomers}
+              pageSize={PAGE_SIZE}
+              hrefForPage={hrefForPage}
+              itemLabel="customers"
+            />
+            <div className="sm:w-80">
+              <CustomerSearch initialQuery={q ?? ""} />
+            </div>
           </div>
         </CardHeader>
         <CardContent className="px-0">
@@ -99,7 +122,7 @@ export default async function CustomersPage({
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {customers.map((customer) => (
+                {pagedCustomers.map((customer) => (
                   <TableRow key={customer.id}>
                     <TableCell className="font-medium">
                       <Link

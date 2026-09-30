@@ -6,8 +6,10 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { PaginationBar } from "@/components/ui/pagination-bar";
 import { ExpenseFormDialog, CATEGORY_LABELS, type ExpenseRecord } from "./expense-form-dialog";
 import { DeleteExpenseButton } from "./delete-expense-button";
+import { usePagination } from "@/hooks/use-pagination";
 import { formatVoucherDate, formatVoucherTime } from "@/lib/receipt-utils";
 import { type ExpenseCategory } from "@/lib/validators";
 
@@ -40,6 +42,14 @@ export function ExpensesClient({
   const totalFilteredAmount = useMemo(() => {
     return filteredExpenses.reduce((acc, curr) => acc + Number(curr.amount), 0);
   }, [filteredExpenses]);
+
+  const {
+    page,
+    setPage,
+    totalPages,
+    totalItems,
+    pageItems: pagedExpenses,
+  } = usePagination(filteredExpenses, 25, `${search}|${selectedCategory}|${selectedMode}`);
 
   const handleExportCsv = () => {
     const headers = ["ID", "Title", "Category", "Category (Marathi)", "Amount (INR)", "Payment Mode", "Date", "Notes"];
@@ -115,10 +125,21 @@ export function ExpensesClient({
       </div>
 
       {/* Filtered Count & Summary */}
-      <div className="flex items-center justify-between text-xs text-muted-foreground">
-        <span>
-          Showing {filteredExpenses.length} of {expenses.length} expenses
-        </span>
+      <div className="flex items-center justify-between gap-3 text-xs text-muted-foreground">
+        <PaginationBar
+          page={page}
+          totalPages={totalPages}
+          totalItems={totalItems}
+          pageSize={25}
+          onPageChange={setPage}
+          itemLabel="expenses"
+          className="text-xs"
+        />
+        {totalPages === 1 ? (
+          <span>
+            Showing {filteredExpenses.length} of {expenses.length} expenses
+          </span>
+        ) : null}
         <span className="font-medium text-foreground">
           Total for selection: ₹{totalFilteredAmount.toLocaleString("en-IN", { minimumFractionDigits: 2 })}
         </span>
@@ -147,7 +168,7 @@ export function ExpensesClient({
                   </td>
                 </tr>
               ) : (
-                filteredExpenses.map((expense) => {
+                pagedExpenses.map((expense) => {
                   const catLabel = CATEGORY_LABELS[expense.category] || { en: expense.category, mr: "" };
                   const expDate = new Date(expense.expense_date);
 

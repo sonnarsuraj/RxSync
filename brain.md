@@ -250,7 +250,31 @@ onboards store owners as tenants; shared Postgres schema, `store_id` + RLS isola
   `.error` — this bit two live-test scripts in this session and left orphaned test stores
   in production until caught by an unrelated report query.
 
-## Current status (as of 2026-09-29)
+## Current status (as of 2026-09-30)
+**Shared compact pagination system, 2026-09-30** — Suraj asked for smart pagination across the
+app, with the explicit constraint that it must fit into existing UI space, not add a new row/
+section. Built two shared pieces: `src/hooks/use-pagination.ts` (client-side pagination over an
+already-fetched/filtered array; takes a `resetKey` — e.g. a search/filter signature — so changing
+filters jumps back to page 1 via React's "adjust state during render" pattern, not an effect) and
+`src/components/ui/pagination-bar.tsx` (one compact row: "start–end of N" + prev/next, renders
+`null` when everything fits on one page so it never clutters small lists). The bar supports two
+modes: `onPageChange` for client-managed pages, or `hrefForPage` for server searchParam-driven
+pages (renders real `<Link>`s via Button's `render` prop, no client JS needed). Applied to
+`admin/stores` (store-list-client.tsx — "select all" checkbox is now page-scoped, not
+filtered-set-scoped), `dashboard/customers` (page.tsx — first server-driven one, `?page=` param,
+CustomerSearch now drops a stale `page` param when the query changes), `dashboard/purchases`
+(purchases-client.tsx), `dashboard/expenses` (expenses-client.tsx — slotted into the existing
+"Showing X of Y" summary row), and `admin/feedback` (feedback-list-client.tsx — slotted into the
+status-tabs row). KPI/total numbers on every page still derive from the full unfiltered dataset,
+not the paginated slice. `admin/analytics` was explicitly excluded — its unbounded platform-wide
+`sales` fetch needs a SQL-side aggregation fix, not pagination (separate, not yet done). Verified
+via `tsc --noEmit`, `eslint`, and a full `next build` (41 routes, clean); live-verified the
+stores page end-to-end via Playwright (login, row cap, pagination-hidden-when-unnecessary since
+this DB only has 5 real stores). Could not live-verify customers/purchases/expenses/feedback the
+same way — platform_admin can't open `/dashboard/*` directly without impersonating a store first
+— so those rest on code review + reusing the exact same hook/component already proven live on
+stores, not an independent live pass.
+
 **Mobile-slowness diagnostic + fix: lazy-load Google Sign-In (Firebase), 2026-09-29** — Suraj
 reported the app "works slow on mobile." Ran a live Playwright diagnostic against production
 (4G throttle: 4Mbps down/1Mbps up/70ms latency, 390×844 mobile viewport). Findings: intra-app
@@ -4718,7 +4742,9 @@ Root
     │
     ├── hooks/                   use-auto-close.ts, use-is-mobile-device.ts (UA-sniff via
     │                            useSyncExternalStore, not useEffect+setState — see lint note
-    │                            in 2026-09-04 barcode-scanning status entry)
+    │                            in 2026-09-04 barcode-scanning status entry), use-pagination.ts
+    │                            (client-side array pagination w/ resetKey — see 2026-09-30
+    │                            pagination status entry; paired w/ components/ui/pagination-bar.tsx)
     └── i18n/                    config.ts, request.ts
 ```
 

@@ -22,6 +22,7 @@ export function CustomerSearch({ initialQuery }: { initialQuery: string }) {
       } else {
         params.delete("q");
       }
+      params.delete("page");
       router.replace(`${pathname}?${params.toString()}`);
     }, 300);
     return () => {

@@ -24,7 +24,9 @@ import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { Button } from "@/components/ui/button";
+import { PaginationBar } from "@/components/ui/pagination-bar";
 import { Separator } from "@/components/ui/separator";
+import { usePagination } from "@/hooks/use-pagination";
 import { cn } from "@/lib/utils";
 import { createClient } from "@/lib/supabase/client";
 import { updateFeedback, getFeedbackAttachmentUrl } from "@/lib/actions/feedback";
@@ -81,6 +83,13 @@ export function FeedbackListClient({ feedback }: { feedback: FeedbackRow[] }) {
   const [selected, setSelected] = useState<FeedbackRow | null>(null);
 
   const visible = filter === "all" ? feedback : feedback.filter((f) => f.status === filter);
+  const {
+    page,
+    setPage,
+    totalPages,
+    totalItems,
+    pageItems: pagedVisible,
+  } = usePagination(visible, 25, filter);
   const counts = {
     all: feedback.length,
     open: feedback.filter((f) => f.status === "open").length,
@@ -98,7 +107,7 @@ export function FeedbackListClient({ feedback }: { feedback: FeedbackRow[] }) {
 
   return (
     <div className="flex flex-col">
-      <div className="border-b border-border p-3">
+      <div className="flex items-center justify-between gap-3 border-b border-border p-3">
         <Tabs value={filter} onValueChange={(v) => v && setFilter(v as typeof filter)}>
           <TabsList>
             <TabsTrigger value="all">All ({counts.all})</TabsTrigger>
@@ -107,6 +116,14 @@ export function FeedbackListClient({ feedback }: { feedback: FeedbackRow[] }) {
             <TabsTrigger value="resolved">Resolved ({counts.resolved})</TabsTrigger>
           </TabsList>
         </Tabs>
+        <PaginationBar
+          page={page}
+          totalPages={totalPages}
+          totalItems={totalItems}
+          pageSize={25}
+          onPageChange={setPage}
+          itemLabel="items"
+        />
       </div>
 
       {visible.length === 0 ? (
@@ -124,7 +141,7 @@ export function FeedbackListClient({ feedback }: { feedback: FeedbackRow[] }) {
             </TableRow>
           </TableHeader>
           <TableBody>
-            {visible.map((f) => {
+            {pagedVisible.map((f) => {
               const Icon = TYPE_ICON[f.type];
               return (
                 <TableRow key={f.id} className="cursor-pointer" onClick={() => setSelected(f)}>
