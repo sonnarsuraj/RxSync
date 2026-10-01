@@ -256,9 +256,9 @@ onboards store owners as tenants; shared Postgres schema, `store_id` + RLS isola
 
 ## Current status (as of 2026-10-01)
 **Daily sales email + admin Email Management, 2026-10-01: code DONE, migration
-`20261001201517_daily_sales_email.sql` NOT YET APPLIED** (dry-run in a rolled-back txn against prod passed).
-Deploy order: push migration → set `CRON_SECRET` (+ optional `APP_URL`) in Vercel → deploy → `/admin/emails`
-"Connect scheduler" on the live site (writes URL+secret into Vault). `lib/email.ts` now logs extra columns, so the
+`20261001201517_daily_sales_email.sql` APPLIED LIVE 2026-10-01** (pg_cron + pg_net enabled, both jobs active).
+Remaining setup: set `CRON_SECRET` (+ optional `APP_URL`) in Vercel → redeploy → `/admin/emails` "Connect
+scheduler" on the live site (writes URL+secret into Vault). Until then the dispatcher is a no-op. `lib/email.ts` now logs extra columns, so the
 migration must land before the deploy or email logging silently stops.
 - Flow: pg_cron `rxsync-daily-summary` (*/15) → `private.dispatch_daily_summary()` (no HTTP call unless
   `daily_summary_due()` has rows) → pg_net POST `/api/cron/daily-summary` (Bearer CRON_SECRET; `/api/cron` is
