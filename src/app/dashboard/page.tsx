@@ -223,22 +223,33 @@ export default async function DashboardPage() {
       </div>
 
       {needsAttention ? (
-        <Link
-          href="/dashboard/reports"
-          className="flex items-center gap-2.5 rounded-lg border border-warning/30 bg-warning/15 px-4 py-3 text-sm transition-colors hover:bg-warning/20"
-        >
-          <span className="h-2 w-2 shrink-0 rounded-full bg-warning" />
-          <span className="flex-1 text-warning">
-            <strong className="font-semibold text-warning">{t("attentionNeededTitle")}</strong>{" "}
-            <span className="text-warning/90">
-              {t("attentionNeededDescription", {
-                lowStock: lowStockCount ?? 0,
-                expiring: expiringCount ?? 0,
-              })}
+        <div className="flex flex-col sm:flex-row sm:items-center gap-3 rounded-lg border border-warning/30 bg-warning/15 px-4 py-3 text-sm">
+          <div className="flex flex-1 items-center gap-2.5">
+            <span className="h-2 w-2 shrink-0 rounded-full bg-warning" />
+            <span className="text-warning">
+              <strong className="font-semibold">{t("attentionNeededTitle")}</strong>{" "}
+              <span className="text-warning/90">
+                {t("attentionNeededDescription", {
+                  lowStock: lowStockCount ?? 0,
+                  expiring: expiringCount ?? 0,
+                })}
+              </span>
             </span>
-          </span>
-          <span className="shrink-0 text-xs font-bold text-warning">{t("viewReports")} →</span>
-        </Link>
+          </div>
+          
+          <div className="flex items-center gap-4 shrink-0 ml-4 sm:ml-0">
+            {(lowStockCount ?? 0) > 0 && (
+              <Link href="/dashboard/reports?tab=lowStock" className="text-xs font-bold text-warning hover:underline flex items-center gap-1">
+                {t("viewLowStock")} &rarr;
+              </Link>
+            )}
+            {(expiringCount ?? 0) > 0 && (
+              <Link href="/dashboard/reports?tab=expiring" className="text-xs font-bold text-warning hover:underline flex items-center gap-1">
+                {t("viewExpiring")} &rarr;
+              </Link>
+            )}
+          </div>
+        </div>
       ) : null}
 
       {isNewStore ? (

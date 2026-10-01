@@ -11,6 +11,8 @@ const customerSchema = z.object({
   phone: phoneSchema,
   address: z.string().trim().optional(),
   area: z.string().trim().optional(),
+  gstNumber: z.string().trim().max(20).optional(),
+  fssaiNumber: z.string().trim().max(20).optional(),
   creditLimit: z.coerce.number().min(0).max(99999999.99).optional(),
 });
 
@@ -26,6 +28,8 @@ function parseCustomerForm(formData: FormData) {
     phone: formData.get("phone") || undefined,
     address: formData.get("address") || undefined,
     area: formData.get("area") || undefined,
+    gstNumber: formData.get("gstNumber") || undefined,
+    fssaiNumber: formData.get("fssaiNumber") || undefined,
     creditLimit: formData.get("creditLimit") || undefined,
   });
 }
@@ -63,6 +67,8 @@ export async function createCustomer(
       phone: parsed.data.phone || null,
       address: parsed.data.address || null,
       area: parsed.data.area || null,
+      gst_number: parsed.data.gstNumber || null,
+      fssai_number: parsed.data.fssaiNumber || null,
       credit_limit: parsed.data.creditLimit ?? null,
     })
     .select("id, name, phone")
@@ -91,6 +97,8 @@ export async function updateCustomer(
       phone: parsed.data.phone || null,
       address: parsed.data.address || null,
       area: parsed.data.area || null,
+      gst_number: parsed.data.gstNumber || null,
+      fssai_number: parsed.data.fssaiNumber || null,
       credit_limit: parsed.data.creditLimit ?? null,
     })
     .eq("id", customerId);

@@ -20,7 +20,7 @@ export default async function DailyCollectionPage(props: {
 
   let salesQuery = supabase
     .from("sales")
-    .select("id, sale_number, sale_date, total, payment_mode, customer_id, customers(name, phone)")
+    .select("id, sale_number, sale_date, total, amount_paid, payment_mode, customer_id, customers(name, phone)")
     .eq("status", "completed")
     .gte("sale_date", startDateISO)
     .lte("sale_date", endDateISO)
@@ -63,6 +63,7 @@ export default async function DailyCollectionPage(props: {
         sale_number: string;
         sale_date: string;
         total: number;
+        amount_paid: number;
         payment_mode: string;
         customer_id: number | null;
         customers: { name: string; phone: string | null } | null;
@@ -95,6 +96,8 @@ export default async function DailyCollectionPage(props: {
     reference: string;
     saleId: number | null;
     amount: number;
+    total: number | null;
+    amountPaid: number | null;
   }[] = [];
 
   for (const sale of sales ?? []) {
@@ -115,6 +118,8 @@ export default async function DailyCollectionPage(props: {
       reference: sale.sale_number,
       saleId: sale.id,
       amount,
+      total: Number(sale.total),
+      amountPaid: Number(sale.amount_paid),
     });
   }
 
@@ -135,6 +140,8 @@ export default async function DailyCollectionPage(props: {
       reference: payment.note ?? "Credit payment",
       saleId: null,
       amount,
+      total: null,
+      amountPaid: null,
     });
   }
 

@@ -26,7 +26,7 @@ export default async function ReportsPage(props: {
 
   let lowStockQuery = supabase.from("v_low_stock").select("medicine_id, name, unit_label, reorder_level, total_quantity_on_hand").order("total_quantity_on_hand");
   let expiringQuery = supabase.from("v_expiring_batches").select("batch_id, medicine_id, medicine_name, batch_no, expiry_date, quantity_on_hand, days_to_expiry").lte("days_to_expiry", 90).order("days_to_expiry");
-  let recentSalesQuery = supabase.from("sales").select("id, sale_number, sale_date, total, payment_mode, customers(name)").eq("status", "completed").gte("sale_date", startDateISO).lte("sale_date", endDateISO).order("sale_date", { ascending: false });
+  let recentSalesQuery = supabase.from("sales").select("id, sale_number, sale_date, total, payment_mode, customers(name, phone)").eq("status", "completed").gte("sale_date", startDateISO).lte("sale_date", endDateISO).order("sale_date", { ascending: false });
   // batch_id only, not an embedded medicine_batches(purchase_price) — that
   // column is masked to non-cost-visible roles via v_medicine_batches (RX-006
   // fix), and PostgREST embeds only resolve through real FK relationships on
@@ -101,7 +101,7 @@ export default async function ReportsPage(props: {
         sale_date: string;
         total: number;
         payment_mode: string;
-        customers: { name: string } | null;
+        customers: { name: string; phone: string | null } | null;
       }[]
     >(),
     saleItemsBreakdownQuery.returns<
@@ -349,6 +349,7 @@ export default async function ReportsPage(props: {
     total: sale.total,
     payment_mode: sale.payment_mode,
     customer_name: sale.customers ? sale.customers.name : null,
+    customer_phone: sale.customers ? sale.customers.phone : null,
   }));
 
   // Company/brand names are free-typed per medicine, so the same real brand

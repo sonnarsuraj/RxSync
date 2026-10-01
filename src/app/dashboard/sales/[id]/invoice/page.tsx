@@ -5,6 +5,8 @@ import { createClient } from "@/lib/supabase/server";
 import { formatCurrency, formatDate, numberToWords } from "@/lib/utils";
 import { PrintButton } from "./print-button";
 import { ReturnItemsDialog } from "./return-items-dialog";
+import { EditPaymentButton } from "./edit-payment-button";
+import { InvoiceShareDialog } from "@/components/invoice-share-dialog";
 
 type Customer = {
   name: string;
@@ -178,6 +180,24 @@ export default async function InvoicePage(props: { params: Promise<{ id: string 
           </div>
           <div className="flex items-center gap-2 pt-2 border-t border-gray-100">
             <ReturnItemsDialog saleId={sale.id} items={returnableItems} />
+            {sale.status === "completed" ? (
+              <EditPaymentButton
+                saleId={sale.id}
+                total={sale.total}
+                currentMode={sale.payment_mode}
+                currentAmountPaid={sale.amount_paid}
+                currentCustomerId={sale.customer_id}
+                currentCustomerName={customer?.name ?? ""}
+              />
+            ) : null}
+            <InvoiceShareDialog
+              saleId={sale.id}
+              billNo={sale.sale_number}
+              customerName={customer?.name ?? "Cash Customer"}
+              customerPhone={customer?.phone ?? null}
+              total={sale.total}
+              saleDateLabel={formatDate(sale.sale_date)}
+            />
             <PrintButton />
             <Link
               href={`/dashboard/sales/${sale.id}/invoice/receipt`}
@@ -310,6 +330,24 @@ export default async function InvoicePage(props: { params: Promise<{ id: string 
         <div style={{ width: "794px", minWidth: "794px" }} className="mx-auto mb-3 flex items-center justify-between gap-2 print:hidden print:w-full print:min-w-0">
           <div className="flex items-center gap-2 ml-auto">
             <ReturnItemsDialog saleId={sale.id} items={returnableItems} />
+            {sale.status === "completed" ? (
+              <EditPaymentButton
+                saleId={sale.id}
+                total={sale.total}
+                currentMode={sale.payment_mode}
+                currentAmountPaid={sale.amount_paid}
+                currentCustomerId={sale.customer_id}
+                currentCustomerName={customer?.name ?? ""}
+              />
+            ) : null}
+            <InvoiceShareDialog
+              saleId={sale.id}
+              billNo={sale.sale_number}
+              customerName={customer?.name ?? "Cash Customer"}
+              customerPhone={customer?.phone ?? null}
+              total={sale.total}
+              saleDateLabel={formatDate(sale.sale_date)}
+            />
             <PrintButton />
             <Link
               href={`/dashboard/sales/${sale.id}/invoice/receipt`}

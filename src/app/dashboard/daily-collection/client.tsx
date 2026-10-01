@@ -3,7 +3,8 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Download, Users, Truck, ReceiptText, Search } from "lucide-react";
+import { Download, Users, Truck, ReceiptText, Search, Pencil } from "lucide-react";
+import { EditSalePaymentDialog } from "./edit-sale-payment-dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -27,6 +28,8 @@ type CustomerActivityRow = {
   reference: string;
   saleId: number | null;
   amount: number;
+  total: number | null;
+  amountPaid: number | null;
 };
 
 type SupplierPaymentRow = {
@@ -101,6 +104,7 @@ export function DailyCollectionClient({
   const [customerSearch, setCustomerSearch] = useState("");
   const [supplierSearch, setSupplierSearch] = useState("");
   const [expenseSearch, setExpenseSearch] = useState("");
+  const [editingSale, setEditingSale] = useState<CustomerActivityRow | null>(null);
 
   const customerQ = customerSearch.trim().toLowerCase();
   const filteredCustomerActivity = customerQ
@@ -377,17 +381,30 @@ export function DailyCollectionClient({
                           )}
                         </TableCell>
                         <TableCell className="text-right">
-                          <WhatsAppShareButton
-                            size="icon-sm"
-                            label=""
-                            defaultPhone={row.customerPhone}
-                            message={[
-                              `Hello ${row.customerName},`,
-                              row.kind === "sale"
-                                ? `Thank you for your purchase (Invoice ${row.reference}) of ${formatCurrency(row.amount)} on ${formatDateTime(row.time)}.`
-                                : `This confirms we received your payment of ${formatCurrency(row.amount)} on ${formatDateTime(row.time)}. Thank you!`,
-                            ].join("\n")}
-                          />
+                          <div className="flex items-center justify-end gap-1">
+                            {row.kind === "sale" && row.saleId ? (
+                              <Button
+                                variant="ghost"
+                                size="icon-sm"
+                                className="text-muted-foreground hover:text-foreground"
+                                title="Edit payment mode"
+                                onClick={() => setEditingSale(row)}
+                              >
+                                <Pencil className="h-3.5 w-3.5" />
+                              </Button>
+                            ) : null}
+                            <WhatsAppShareButton
+                              size="icon-sm"
+                              label=""
+                              defaultPhone={row.customerPhone}
+                              message={[
+                                `Hello ${row.customerName},`,
+                                row.kind === "sale"
+                                  ? `Thank you for your purchase (Invoice ${row.reference}) of ${formatCurrency(row.amount)} on ${formatDateTime(row.time)}.`
+                                  : `This confirms we received your payment of ${formatCurrency(row.amount)} on ${formatDateTime(row.time)}. Thank you!`,
+                              ].join("\n")}
+                            />
+                          </div>
                         </TableCell>
                       </TableRow>
                     ))}
@@ -597,6 +614,21 @@ export function DailyCollectionClient({
           </Card>
         </TabsContent>
       </Tabs>
+
+      {editingSale && editingSale.saleId ? (
+        <EditSalePaymentDialog
+          saleId={editingSale.saleId}
+          total={editingSale.total ?? editingSale.amount}
+          currentMode={(editingSale.mode as "cash" | "card" | "upi" | "credit") ?? "cash"}
+          currentAmountPaid={editingSale.amountPaid ?? editingSale.amount}
+          currentCustomerId={editingSale.customerId}
+          currentCustomerName={editingSale.customerName}
+          open={!!editingSale}
+          onOpenChange={(open) => {
+            if (!open) setEditingSale(null);
+          }}
+        />
+      ) : null}
     </div>
   );
 }

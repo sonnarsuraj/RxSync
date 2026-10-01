@@ -250,7 +250,180 @@ onboards store owners as tenants; shared Postgres schema, `store_id` + RLS isola
   `.error` — this bit two live-test scripts in this session and left orphaned test stores
   in production until caught by an unrelated report query.
 
-## Current status (as of 2026-09-30)
+## Current status (as of 2026-10-01)
+**Customer GST/FSSAI fields + invoice-page correction/share actions, 2026-10-01** — Two
+unrelated asks from the same session, both store-owner-reported:
+1. **Customer Details Editability requirement**: `customers` had no GST Number or FSSAI Number
+   columns at all (only name/phone/address/area/credit_limit did; name/phone/address were
+   already editable via the existing `CustomerFormDialog` + `updateCustomer`, just missing these
+   two fields). Added `gst_number`/`fssai_number` (plain optional text, no format validation —
+   migration `20261001120000_customers_gst_fssai.sql`), wired into the form (both create/edit,
+   `maxLength={20}` matching the server's zod limit), `createCustomer`/`updateCustomer` in
+   `lib/actions/customers.ts`, and displayed on `customers/[id]/page.tsx` next to address. i18n
+   added in all 3 languages. No RLS change needed — `customers_update` (the store-scoped update
+   policy, see standing conventions above) is column-agnostic.
+2. **"Sale bill invoice editing options yet nahi aahe"**: investigated what "editing a bill"
+   should safely mean for a GST-invoiced pharmacy system. Full line-item editing (medicines/qty/
+   price) was deliberately rejected — the original invoice must stay immutable for tax
+   compliance, and batch stock may have already moved on by the time of an edit — `Return Items`
+   (`create_sale_return`) already exists for that and is the right tool. What *was* missing:
+   payment-mode/amount/customer correction (`update_sale_payment` — see below) and invoice
+   share actions were both already built elsewhere in the app but unreachable from the invoice
+   page itself. Added `src/app/dashboard/sales/[id]/invoice/edit-payment-button.tsx` (thin
+   client wrapper giving `EditSalePaymentDialog`, reused from `daily-collection/`, its own
+   trigger + open-state on this page, shown only when `sale.status === "completed"`) and wired
+   the existing `InvoiceShareDialog` (reused from the customer page) onto the same control bar,
+   in both the mobile and desktop/print layouts. Live-verified: button renders with the sale's
+   actual current values pre-filled; confirmed via raw-HTML inspection after a Playwright
+   `:visible` + `:has-text()` compound selector proved unreliable in this environment (don't
+   compose those two pseudo-classes together — verify via plain substring/content checks
+   instead, or split into separate `.locator()` + `.filter()` calls).
+
+**Migration-timestamp collision gotcha, found live, 2026-10-01**: picked `20261001120000` for
+the GST/FSSAI migration by rounding instead of using the actual `date` command output — collided
+with a different, unrelated, already-written migration (`update_sale_payment`, a separate
+in-progress feature) that happened to round to the exact same timestamp. `db push` applied mine
+first (alphabetical: "customers" < "update"), then failed inserting the second file's
+`schema_migrations` history row on the PK collision, silently rolling back *that* file's
+transaction — it looked like a normal push failure, but actually meant a second, unrelated
+migration never applied despite its SQL being fine standalone. Diagnosed by checking which of
+the two actually took effect live (REST probe for the new columns / RPC-not-found check), then
+fixed by renaming the losing file to a later timestamp and re-pushing just that one. **Lesson:
+always use the literal `date +%Y%m%d%H%M%S` output for a new migration's filename, never a
+rounded/guessed number** — a round number is exactly the kind of value another concurrent
+session is also likely to pick.
+
+**Company-wise Stock Statement PDF + code-review pass on the day's work, 2026-10-01** — Two
+pieces:
+1. **Per-company Stock Statement PDF.** A formal requirement doc asked that the Stock Statement
+   be generated/downloadable separately per company, never mixed. Turned out the Reports →
+   Company Wise tab already filtered/displayed/CSV-exported per company correctly — the only
+   real gap was an actual PDF *file* (only a generic browser print existed). Added
+   `src/lib/stock-statement-pdf.ts` (captures the already-on-screen single-company
+   `StockStatementTable` directly via `html2canvas-pro`, no iframe needed unlike the invoice
+   flow) + a "Download PDF" button next to the existing per-company CSV export. **Fully
+   live-verified end to end** via Playwright (impersonate Kirti Enterprises → Company Wise tab →
+   select Himalaya Nutravedics → Download PDF → real file, correct name
+   `rxsync_brand_Himalaya_Nutravedics_stock_statement.pdf`, valid `%PDF-` header, 736KB). Needed
+   one small source change to get a reliable test selector: the brand `<Select>`'s trigger
+   (reports-client.tsx) had no `id`, and its displayed text ("All Brands & Companies") turned out
+   to render across split nodes, making text-based matching unreliable — gave it
+   `id="company-select-trigger"`, same convention already used in `billing-client.tsx`'s own
+   customer select. Also separately fixed: `dashboard/reports` → All Invoices tab had no
+   WhatsApp share at all (only Print) — wired in the existing `InvoiceShareDialog` (same
+   component the customer detail page already uses), threading `customers(phone)` through the
+   page's sales query.
+2. **`code-review` pass (high) on the day's uncommitted work** (pagination system was already
+   committed/pushed; the sale-payment-edit RPC, invoice-share fix, and stock-statement PDF were
+   not). Found and fixed 6 real issues, all verified against actual code/live DB before touching
+   anything:
+   - `edit-sale-payment-dialog.tsx`: `effectiveAmountPaid` ignored the sale's actual
+     `currentAmountPaid` whenever untouched, always defaulting to 0 (credit) or `total` —
+     opening the dialog on an already-credit, *partially-paid* sale and saving without touching
+     the amount field would've silently zeroed out a real payment, inflating the customer's debt.
+     Fixed: untouched default now preserves `currentAmountPaid` unless the user actually changes
+     the mode away from what the sale already had.
+   - Same file + `messages/en|hi|mr.json` + `Billing` namespace: the new dialog was all hardcoded
+     English, unlike the rest of the app (en/hi/mr required). Routed through `useTranslations`,
+     reusing existing `Billing` keys (`paymentCash`/`customerRequiredForCredit`/etc.) and adding
+     ~15 new `editPayment*` keys across all three locale files.
+   - **Two further `update_sale_payment` bugs**, found independently the same day by a second
+     review pass and corrected across two migrations (`20261001130000` then `20261001140000`):
+     (a) editing a no-customer cash sale's `amount_paid` to *more* than the sale total drove a
+     negative delta into a ledger INSERT with `customer_id = null`, violating the NOT NULL
+     constraint and surfacing a raw Postgres error — fixed in `20261001130000` by skipping the
+     ledger write entirely when there's no customer to post against, mirroring `create_sale`'s
+     own behavior; (b) `v_old_credit_sum` summed *every* row tied to `sale_id`, including a
+     sale-return's own `'adjustment'` row (tagged with a `note`, the only distinguishing signal —
+     see below) — editing a payment-mode/customer on a sale that had already been partially
+     returned silently re-posted the returned amount, since reconciling against a sum that
+     already includes the return's reversal effectively cancels it out. **(b) was not actually
+     fixed inside `20261001130000`** despite that having been the intent — editing an
+     already-applied migration file's content in place doesn't work in this project (Postgres
+     tracks applied migrations by version number, not content hash; `CREATE OR REPLACE` never
+     re-runs once that version is recorded as applied, even if the file on disk later changes),
+     and a second same-day session had already pushed `20261001130000`'s original (NOT-NULL-fix
+     only) content before the in-place edit could land — the edit was silently a no-op against
+     the live function. Caught by live-testing (not just reading the file) and corrected properly
+     via a fresh migration, `20261001140000`, scoping the sum to `note is null` (this RPC's own
+     prior corrections only); a sale-return's adjustment now keeps applying independently.
+     Live-verified end-to-end: a ₹500 full-credit sale + ₹100 return (ledger correctly at ₹400)
+     stays at ₹400 after an unrelated `update_sale_payment` call, where it previously jumped back
+     to ₹500. **Lesson: never assume an edit to an already-pushed migration file took effect —
+     `supabase migration list`'s remote column only confirms a version number was recorded, not
+     that the currently-deployed function body matches the current file content; verify via an
+     actual live call.** **Known remaining gap, not fixed**: reassigning the *customer* on a sale
+     that already has a return doesn't move the return's adjustment with it — pre-existing, not a
+     regression, just not solved yet.
+   - `dashboard/customers/[id]/page.tsx`: the `creditTotalBySaleId` fold (added same day to make
+     a bill row reflect `update_sale_payment` corrections) was folding in a sale-return's
+     adjustment row too, since both share the sale's `sale_id` — hiding the return as a distinct
+     timeline event and misdating its balance effect to the original sale's timestamp. Fixed the
+     same way as the RPC bug above: fold only when `sale_id` is set **and** `note` is null.
+   - `src/lib/actions/billing.ts`: error-message substring matching checked the generic
+     `"not found"` before a more specific `"customer...not found"` case, so a stale/deleted
+     customer selection showed "That sale could not be found" instead of the real problem. Added
+     the specific check first; new `customerNotFound` error key.
+   - `stock-statement-pdf.ts` duplicated `invoice-pdf.ts`'s entire multi-page A4 pagination loop
+     near line-for-line (AGENTS.md: "ALWAYS prioritize reusing... instead of creating redundant
+     new ones"). Extracted into shared `src/lib/pdf-utils.ts`
+     (`canvasToMultiPageA4PdfBlob(canvas)`); both files now just capture their own canvas
+     (iframe vs. direct DOM) and delegate pagination to it.
+   All fixes verified: `tsc --noEmit`/`eslint`/full `next build` clean; the two RPC bugs
+   specifically re-tested live against a disposable store (overpayment-with-no-customer no
+   longer crashes, original cash↔credit↔reassign round-trip still nets to zero, no regression).
+   The display-layer return-folding fix was verified by code/data-shape reasoning (confirmed
+   every `create_sale`/`update_sale_payment` ledger row has `note = null` and every
+   `create_sale_return` row always sets one, across every migration that writes this table) —
+   not via a full live return-then-edit click-through, which would need a real return created
+   through the UI first.
+
+**Edit a sale's payment mode after the fact, 2026-10-01** — A Kirti Enterprises-adjacent request
+via Suraj: staff sometimes click cash instead of Udhaar (or vice versa) at the counter and only
+notice later, with no way to fix it short of a raw SQL edit. New `public.update_sale_payment`
+RPC (migration `20261001120001_update_sale_payment.sql` — renamed from `...120000` to avoid a
+same-second filename collision with an unrelated concurrent migration, see below; confirmed
+**live** via a direct RPC probe, not just the CLI's self-reported history) corrects
+`sales.payment_mode`/`amount_paid`/`customer_id` and reconciles
+`customer_credit_transactions` to match, rather than just relabeling. Key realization: the
+`payment_mode` column is just a label — the *actual* ledger effect is driven entirely by
+`total - amount_paid` (mirroring `create_sale`'s own math exactly), so the fix has to let both be
+edited together, not payment_mode alone. Follows the documented ledger convention: never
+rewrite/delete an existing row, always append an `'adjustment'` row for the delta; reversal math
+sums **all** rows tied to the sale's `sale_id` (not just the original `'sale_credit'` posting) —
+same gotcha already called out for `update_purchase`/`delete_purchase`. Handles the
+customer-changing case too (walk-in cash sale → Udhaar needs a customer picked for the first
+time): reverses the old customer's full contribution and posts fresh against the new one, rather
+than netting across two different customers' ledgers. Guarded to `status = 'completed'` sales
+only (a returned/cancelled sale has its own reversal flow via credit notes — out of scope here).
+No extra role restriction beyond "active staff of this store" — same gate `create_sale` itself
+uses, since this corrects the exact same action those same people can already do unrestricted.
+**Also fixed while in here**: `dashboard/customers/[id]/page.tsx`'s `MergedRow` builder only
+looked up a bill's credited amount from its single linked `'sale_credit'` row — after this edit
+feature ships, a corrected sale would get a second, disconnected-looking `'adjustment'` row in
+the timeline while its bill row kept showing the stale pre-edit amount. Fixed to sum *all*
+ledger rows tied to each `sale_id` for the bill's `creditedAmount`, and skip any sale-linked row
+in the standalone-transactions loop (not just `'sale_credit'` ones) so it isn't double-shown.
+UI: new `src/app/dashboard/daily-collection/edit-sale-payment-dialog.tsx` (mirrors
+`billing-client.tsx`'s own mode/amount-paid picker — same "touched" pattern for the amount
+field, customer picker only shown/required once credit > 0, reusing
+`getCustomersForPayment()`), triggered by a small pencil icon added to the existing Daily
+Collection → Customer Activity table's share-button cell (no new column). New action
+`updateSalePaymentMode` in `src/lib/actions/billing.ts`, audit-logged
+(`sale.payment_mode_updated`). Verified via `tsc --noEmit`, `eslint`, and a full `next build`
+(41 routes, clean). Migration is confirmed **live** (direct `admin.rpc("update_sale_payment", ...)`
+probe against prod returned the function's own "not authorized" exception rather than
+"function does not exist" — Suraj asked me to push it, and by the time I checked
+`supabase migration list` it (and an unrelated same-day `customers_gst_fssai` migration,
+new optional `gst_number`/`fssai_number` text columns for B2B customers, not written by me)
+were already applied; I never actually ran `db push` myself this round). **Live-tested the RPC
+directly** against a disposable store/customers/sale (not just logic review): cash→credit for
+customer A, reassigning the same sale's credit from A to B, back to cash — balances and ledger
+sums matched exactly at every step, net to zero once fully reverted; credit-limit guard blocked
+correctly with no partial write; missing-customer guard fired correctly. Cleaned up fully after.
+**Not yet clicked through the dialog itself in the browser** — only the RPC layer, which is
+where the actual financial risk lives; the UI is simple and mirrors billing-client.tsx exactly.
+
 **Shared compact pagination system, 2026-09-30** — Suraj asked for smart pagination across the
 app, with the explicit constraint that it must fit into existing UI space, not add a new row/
 section. Built two shared pieces: `src/hooks/use-pagination.ts` (client-side pagination over an

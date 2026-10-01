@@ -81,7 +81,7 @@ export default async function CustomerDetailPage({
   const [{ data: customer }, { data: transactions }, { data: sales }] = await Promise.all([
     supabase
       .from("customers")
-      .select("id, name, phone, address, area, credit_balance, credit_limit, stores(name)")
+      .select("id, name, phone, address, area, gst_number, fssai_number, credit_balance, credit_limit, stores(name)")
       .eq("id", customerId)
       .single(),
     supabase
@@ -121,20 +121,26 @@ export default async function CustomerDetailPage({
 
   // Every amount that ever moves the Udhaar balance is a customer_credit_transactions
   // row — that's the single source of truth the balance trigger itself uses. A
-  // bill's own "credited" portion is looked up from its linked sale_credit row
-  // rather than re-derived from total/amount_paid, so the running balance shown
-  // here can never drift from the real customers.credit_balance.
-  const creditTxBySaleId = new Map<number, CreditTransaction>();
+  // bill's own "credited" portion sums every *silent* ledger row linked to its
+  // sale_id (the original sale_credit plus any update_sale_payment corrections —
+  // fixing a wrong cash/Udhaar click after the fact — both always leave `note`
+  // null), not just the original sale_credit one, so a later correction isn't
+  // missed and the bill doesn't show a stale pre-edit amount. A sale *return*
+  // also links its reversal to the same sale_id, but always sets a `note`
+  // ("Sale return RET-...") — those must stay their own standalone row instead
+  // of being silently absorbed, or the return becomes invisible as an event and
+  // its balance effect gets misdated to the original sale's timestamp.
+  const isSilentSaleCorrection = (tx: CreditTransaction) => !!tx.sale_id && !tx.note;
+
+  const creditTotalBySaleId = new Map<number, number>();
   for (const tx of transactionList) {
-    if (tx.type === "sale_credit" && tx.sale_id) {
-      creditTxBySaleId.set(tx.sale_id, tx);
-    }
+    if (!isSilentSaleCorrection(tx)) continue;
+    creditTotalBySaleId.set(tx.sale_id as number, (creditTotalBySaleId.get(tx.sale_id as number) ?? 0) + tx.amount);
   }
 
   const unmergedRows: MergedRow[] = [];
 
   for (const sale of saleList) {
-    const creditTx = creditTxBySaleId.get(sale.id);
     unmergedRows.push({
       kind: "bill",
       key: `bill-${sale.id}`,
@@ -144,13 +150,13 @@ export default async function CustomerDetailPage({
       items: saleItemsMap.get(sale.id) || "—",
       paymentMode: sale.payment_mode,
       billTotal: sale.total,
-      creditedAmount: creditTx?.amount ?? 0,
+      creditedAmount: creditTotalBySaleId.get(sale.id) ?? 0,
       balanceAfter: 0,
     });
   }
 
   for (const tx of transactionList) {
-    if (tx.type === "sale_credit") continue; // folded into its bill row above
+    if (isSilentSaleCorrection(tx)) continue; // folded into its bill row above
     unmergedRows.push({
       kind: tx.type === "adjustment" ? "adjustment" : "payment",
       key: `tx-${tx.id}`,
@@ -192,6 +198,12 @@ export default async function CustomerDetailPage({
             <p className="text-sm text-muted-foreground">{formatOptionalText(customer.phone)}</p>
             {customer.address ? (
               <p className="mt-1 text-sm text-muted-foreground">{customer.address}</p>
+            ) : null}
+            {customer.gst_number || customer.fssai_number ? (
+              <p className="mt-1 flex flex-wrap gap-x-3 text-xs text-muted-foreground">
+                {customer.gst_number ? <span>{t("gstNumber")}: {customer.gst_number}</span> : null}
+                {customer.fssai_number ? <span>{t("fssaiNumber")}: {customer.fssai_number}</span> : null}
+              </p>
             ) : null}
           </div>
           <div className="text-right">

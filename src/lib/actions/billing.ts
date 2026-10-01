@@ -3,6 +3,8 @@
 import { z } from "zod";
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
+import { getCurrentProfile } from "@/lib/auth/get-profile";
+import { logAuditEvent } from "@/lib/audit";
 
 const checkoutSchema = z.object({
   customerId: z.number().int().nullable().optional(),
@@ -91,4 +93,68 @@ export async function checkout(input: CheckoutInput): Promise<CheckoutResult> {
   revalidatePath("/dashboard/customers");
   revalidatePath("/dashboard/reports");
   return { saleId, actualTotal: saleRow?.total };
+}
+
+const updateSalePaymentSchema = z.object({
+  saleId: z.number().int(),
+  paymentMode: z.enum(["cash", "card", "upi", "credit"]),
+  amountPaid: z.number().min(0),
+  customerId: z.number().int().nullable(),
+});
+
+export type UpdateSalePaymentInput = z.infer<typeof updateSalePaymentSchema>;
+export type UpdateSalePaymentResult = { error?: string };
+
+// Fixes a payment-mode mistake noticed after the fact (staff clicked cash
+// instead of Udhaar, or vice versa) — corrects sales.payment_mode/
+// amount_paid/customer_id and reconciles customer_credit_transactions via
+// the update_sale_payment RPC, rather than leaving the customer's balance
+// silently wrong. Scoped to any active staff of the store (same gate
+// create_sale itself uses) since this corrects the exact same action they
+// can already perform unrestricted.
+export async function updateSalePaymentMode(
+  input: UpdateSalePaymentInput,
+): Promise<UpdateSalePaymentResult> {
+  const parsed = updateSalePaymentSchema.safeParse(input);
+  if (!parsed.success) return { error: "invalidInput" };
+  const d = parsed.data;
+
+  const profile = await getCurrentProfile();
+  if (!profile?.store_id) return { error: "notAuthorized" };
+
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("update_sale_payment", {
+    p_sale_id: d.saleId,
+    p_store_id: profile.store_id,
+    p_payment_mode: d.paymentMode,
+    p_amount_paid: d.amountPaid,
+    p_customer_id: d.customerId,
+  });
+
+  if (error) {
+    if (error.message.includes("credit limit")) return { error: "creditLimitExceededError" };
+    if (error.message.includes("customer must be selected")) return { error: "customerRequiredForCredit" };
+    if (error.message.includes("completed sale")) return { error: "cannotEditNonCompletedSale" };
+    // Must come before the generic "not found" check below — the RPC's own
+    // customer-not-found exception ("customer % not found for this store")
+    // also contains the substring "not found", and would otherwise match
+    // that broader check first and wrongly claim the *sale* wasn't found.
+    if (error.message.includes("customer") && error.message.includes("not found")) return { error: "customerNotFound" };
+    if (error.message.includes("not found")) return { error: "saleNotFound" };
+    return { error: "saveFailed" };
+  }
+
+  await logAuditEvent({
+    actorId: profile.id,
+    storeId: profile.store_id,
+    action: "sale.payment_mode_updated",
+    targetId: String(d.saleId),
+    details: { paymentMode: d.paymentMode, amountPaid: d.amountPaid, customerId: d.customerId },
+  });
+
+  revalidatePath("/dashboard/daily-collection");
+  revalidatePath("/dashboard/customers");
+  revalidatePath("/dashboard/reports");
+  revalidatePath(`/dashboard/sales/${d.saleId}/invoice`);
+  return {};
 }

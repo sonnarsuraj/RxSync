@@ -14,6 +14,8 @@
 // the real cause of a live "Invoice content did not render" bug.
 "use client";
 
+import { canvasToMultiPageA4PdfBlob } from "@/lib/pdf-utils";
+
 // jspdf/html2canvas-pro are dynamically imported inside generateInvoicePdfBlob
 // below, not statically here — this module is pulled in by
 // invoice-share-dialog.tsx, which is rendered unconditionally on the
@@ -22,8 +24,6 @@
 // PDF" is a rare action. Same lazy-load convention already used for
 // xlsx/papaparse in lib/import/.
 
-const A4_WIDTH_MM = 210;
-const A4_HEIGHT_MM = 297;
 // >= the "sm" (640px) Tailwind breakpoint so the invoice page renders its
 // desktop/print A4 layout instead of the mobile card view.
 const CAPTURE_IFRAME_WIDTH = 900;
@@ -106,14 +106,21 @@ async function settle(iframe: HTMLIFrameElement) {
 }
 
 export async function generateInvoicePdfBlob(saleId: number): Promise<Blob> {
-  const [{ default: jsPDF }, { default: html2canvas }] = await Promise.all([
-    import("jspdf"),
-    import("html2canvas-pro"),
-  ]);
+  const { default: html2canvas } = await import("html2canvas-pro");
   const { iframe, target } = await waitForInvoiceElement(saleId);
   try {
     await settle(iframe);
 
+    // JPEG, not PNG, in the shared pagination helper below: a lossless PNG
+    // of this capture (scale 2, watermark + borders) ran ~8.4MB for a
+    // single-item test invoice — dangerously close to the invoice-pdfs
+    // bucket's 10MB upload cap (see next.config.ts's sibling migration),
+    // and a real multi-line invoice would render taller and risk exceeding
+    // it outright, failing the upload. JPEG at high quality is dramatically
+    // smaller for this kind of content (mostly flat white with sharp black
+    // text/rules) with no visible loss at normal zoom — verified live: same
+    // test invoice dropped from 8.4MB to 231KB, text/numbers still fully
+    // crisp on inspection.
     const canvas = await html2canvas(target, {
       scale: 2,
       useCORS: true,
@@ -121,31 +128,7 @@ export async function generateInvoicePdfBlob(saleId: number): Promise<Blob> {
       windowWidth: CAPTURE_IFRAME_WIDTH,
     });
 
-    // JPEG, not PNG: a lossless PNG of this capture (scale 2, watermark +
-    // borders) ran ~8.4MB for a single-item test invoice — dangerously close
-    // to the invoice-pdfs bucket's 10MB upload cap (see next.config.ts's
-    // sibling migration), and a real multi-line invoice would render taller
-    // and risk exceeding it outright, failing the upload. JPEG at high
-    // quality is dramatically smaller for this kind of content (mostly flat
-    // white with sharp black text/rules) with no visible loss at normal
-    // zoom — verified live: same test invoice dropped from 8.4MB to 231KB,
-    // text/numbers still fully crisp on inspection.
-    const imgData = canvas.toDataURL("image/jpeg", 0.92);
-    const imgHeightMm = (canvas.height * A4_WIDTH_MM) / canvas.width;
-
-    const pdf = new jsPDF("p", "mm", "a4");
-    let heightLeft = imgHeightMm;
-    let position = 0;
-    pdf.addImage(imgData, "JPEG", 0, position, A4_WIDTH_MM, imgHeightMm);
-    heightLeft -= A4_HEIGHT_MM;
-    while (heightLeft > 0) {
-      position = heightLeft - imgHeightMm;
-      pdf.addPage();
-      pdf.addImage(imgData, "JPEG", 0, position, A4_WIDTH_MM, imgHeightMm);
-      heightLeft -= A4_HEIGHT_MM;
-    }
-
-    return pdf.output("blob");
+    return await canvasToMultiPageA4PdfBlob(canvas);
   } finally {
     iframe.remove();
   }

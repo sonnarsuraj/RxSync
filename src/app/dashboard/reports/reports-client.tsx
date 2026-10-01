@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useMemo } from "react";
+import { useState, useMemo, useRef } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { Download, TrendingUp, AlertTriangle, Clock, FileText, Printer, LayoutGrid, IndianRupee, Wallet, BookOpen, Wallet2, RotateCcw, PackageMinus, Building2, ClipboardList, ShieldCheck, Search, Stethoscope, Eye, Copy, FileCode, Check } from "lucide-react";
@@ -31,6 +31,8 @@ import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
 import { MetricCard } from "@/components/metric-card";
 import { SalesTrendChart } from "@/components/sales-trend-chart";
+import { InvoiceShareDialog } from "@/components/invoice-share-dialog";
+import { generateElementPdfBlob } from "@/lib/stock-statement-pdf";
 import { getDetailedSalesCSV, getGSTR1JsonExport, getGSTRReportCSV, type FilingPeriod } from "@/lib/actions/reports";
 import { toast } from "sonner";
 import Link from "next/link";
@@ -349,6 +351,7 @@ export function ReportsClient({
     total: number;
     payment_mode: string;
     customer_name: string | null;
+    customer_phone: string | null;
   }[];
   productBreakdown: BreakdownRow[];
   companyBreakdown: BreakdownRow[];
@@ -392,6 +395,33 @@ export function ReportsClient({
   // any given period, so defaulting to "only items with activity" keeps the
   // report focused instead of drowning real movement in flat opening=closing rows.
   const [stockStatementTransactionOnly, setStockStatementTransactionOnly] = useState(true);
+
+  // Captures exactly the single-company statement currently on screen (the
+  // user has already picked one company, so there's nothing else to isolate)
+  // — no off-screen iframe/separate page needed, unlike the invoice PDF flow.
+  const companyStatementRef = useRef<HTMLDivElement>(null);
+  const [isDownloadingStatementPdf, setIsDownloadingStatementPdf] = useState(false);
+
+  const handleDownloadCompanyStatementPdf = async (companyName: string) => {
+    if (!companyStatementRef.current) return;
+    setIsDownloadingStatementPdf(true);
+    try {
+      const blob = await generateElementPdfBlob(companyStatementRef.current);
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `rxsync_brand_${companyName.replace(/\s+/g, "_")}_stock_statement.pdf`;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(url);
+    } catch (e) {
+      console.error("Stock statement PDF generation failed:", e);
+      toast.error("Could not generate the PDF. Please try again.");
+    } finally {
+      setIsDownloadingStatementPdf(false);
+    }
+  };
 
   const filteredScheduleHRecords = useMemo(() => {
     if (!scheduleHSearch.trim()) return scheduleHRecords;
@@ -1184,7 +1214,7 @@ export function ReportsClient({
               <div className="flex items-center gap-2 flex-wrap sm:flex-nowrap overflow-x-auto shrink-0 pb-1 sm:pb-0">
                 {!showFullCompanyReport && (
                   <Select value={selectedCompany} onValueChange={(val) => setSelectedCompany(val || "all")}>
-                    <SelectTrigger className="w-[170px] h-9 text-xs bg-background shrink-0">
+                    <SelectTrigger id="company-select-trigger" className="w-[170px] h-9 text-xs bg-background shrink-0">
                       <SelectValue placeholder="Select Brand" />
                     </SelectTrigger>
                     <SelectContent>
@@ -1228,6 +1258,17 @@ export function ReportsClient({
                     }}
                   >
                     <Download className="w-3.5 h-3.5" /> Export Report
+                  </Button>
+                )}
+                {!showFullCompanyReport && selectedCompany !== "all" && (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="h-9 text-xs gap-1.5 shrink-0 whitespace-nowrap"
+                    disabled={isDownloadingStatementPdf}
+                    onClick={() => handleDownloadCompanyStatementPdf(selectedCompany)}
+                  >
+                    <FileText className="w-3.5 h-3.5" /> {isDownloadingStatementPdf ? "Generating..." : "Download PDF"}
                   </Button>
                 )}
                 <Button
@@ -1349,7 +1390,7 @@ export function ReportsClient({
                     totalRevenue: compRows.reduce((s, r) => s + r.issueValue, 0),
                   };
                   return (
-                    <div className="flex flex-col gap-6">
+                    <div className="flex flex-col gap-6" ref={companyStatementRef}>
                       <div className="flex items-center justify-between bg-muted/40 p-4 rounded-lg border flex-wrap gap-4">
                         <div>
                           <h3 className="font-semibold text-lg">{activeComp.company}</h3>
@@ -1419,9 +1460,16 @@ export function ReportsClient({
                       <TableCell className="capitalize">{row.payment_mode}</TableCell>
                       <TableCell className="text-right font-semibold">{formatCurrency(row.total)}</TableCell>
                       <TableCell className="text-right">
-                        <Link href={`/dashboard/sales/${row.id}/invoice`} target="_blank" className="inline-flex h-7 items-center justify-center gap-1.5 rounded-lg border border-border bg-card px-2 text-[0.8rem] font-medium transition-colors hover:bg-accent hover:text-accent-foreground">
-                          <Printer className="w-3 h-3" /> Print
-                        </Link>
+                        <div className="flex items-center justify-end">
+                          <InvoiceShareDialog
+                            saleId={row.id}
+                            billNo={row.sale_number}
+                            customerName={row.customer_name || "Customer"}
+                            customerPhone={row.customer_phone}
+                            total={row.total}
+                            saleDateLabel={formatDateTime(row.sale_date)}
+                          />
+                        </div>
                       </TableCell>
                     </TableRow>
                   ))}

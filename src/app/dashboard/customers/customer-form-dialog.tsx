@@ -28,6 +28,8 @@ type Customer = {
   address: string | null;
   area: string | null;
   credit_limit?: number | null;
+  gst_number?: string | null;
+  fssai_number?: string | null;
 };
 
 const initialState: CustomerFormState = {};
@@ -128,6 +130,28 @@ export function CustomerFormDialog({
                 autoComplete="street-address"
                 defaultValue={customer?.address ?? ""}
               />
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div className="flex flex-col gap-2">
+                <Label htmlFor="gstNumber">{t("gstNumber")}</Label>
+                <Input
+                  id="gstNumber"
+                  name="gstNumber"
+                  maxLength={20}
+                  placeholder={t("gstNumberPlaceholder")}
+                  defaultValue={customer?.gst_number ?? ""}
+                />
+              </div>
+              <div className="flex flex-col gap-2">
+                <Label htmlFor="fssaiNumber">{t("fssaiNumber")}</Label>
+                <Input
+                  id="fssaiNumber"
+                  name="fssaiNumber"
+                  maxLength={20}
+                  placeholder={t("fssaiNumberPlaceholder")}
+                  defaultValue={customer?.fssai_number ?? ""}
+                />
+              </div>
             </div>
             <div className="flex flex-col gap-2">
               <Label htmlFor="creditLimit">{t("creditLimit")}</Label>
