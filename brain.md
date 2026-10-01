@@ -251,7 +251,7 @@ onboards store owners as tenants; shared Postgres schema, `store_id` + RLS isola
   in production until caught by an unrelated report query.
 
 ## Current status (as of 2026-10-01)
-**Correction tools batch, 2026-10-01 — code DONE, migration WRITTEN NOT YET PUSHED**
+**Correction tools batch, 2026-10-01 — code DONE, both migrations APPLIED LIVE 2026-10-01**
 (`20261001151731_cancel_sale_edit_batch_reverse_payments.sql`). Customer/supplier detail
 pages select the new `reversal_of` column, so **push the migration before deploying this
 code**, or those ledgers render empty. All four RPCs write their own `audit_logs` row.
