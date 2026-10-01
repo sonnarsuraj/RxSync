@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Store, User, ShieldCheck, CreditCard, Sliders, Users, Mail } from "lucide-react";
 import { useTranslations } from "next-intl";
@@ -25,6 +25,11 @@ type StoreData = {
   bank_details: string | null;
 } | null;
 
+const TAB_TRIGGER_CLASS =
+  // flex-none: the base trigger stretches (flex-1), which made a wrapped
+  // tab span the whole second row.
+  "flex flex-none shrink-0 items-center gap-2 whitespace-nowrap px-4 py-2 rounded-xl text-xs font-semibold cursor-pointer transition-all data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-xs";
+
 export function SettingsTabs({
   profile,
   userEmail,
@@ -45,6 +50,19 @@ export function SettingsTabs({
   const searchParams = useSearchParams();
   const defaultTab = searchParams.get("tab") || (store ? "store" : "profile");
   const [currentTab, setCurrentTab] = useState(defaultTab);
+  const tabStripRef = useRef<HTMLDivElement>(null);
+
+  // Phones scroll the tab row sideways — bring the selected tab into view
+  // (e.g. ?tab=subscription from the trial badge) instead of leaving it off-screen.
+  useEffect(() => {
+    const strip = tabStripRef.current;
+    const active = strip?.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]');
+    if (!strip || !active || strip.scrollWidth <= strip.clientWidth) return;
+    strip.scrollTo({
+      left: active.offsetLeft - (strip.clientWidth - active.offsetWidth) / 2,
+      behavior: "smooth",
+    });
+  }, [currentTab]);
 
   const handleTabChange = (val: string) => {
     setCurrentTab(val);
@@ -54,12 +72,19 @@ export function SettingsTabs({
   return (
     <Tabs value={currentTab} onValueChange={handleTabChange} className="w-full flex flex-col gap-6">
       {/* Sleek Tab Navigation Header Bar */}
-      <div className="overflow-x-auto pb-1">
-        <TabsList className="flex items-center gap-1.5 bg-muted/60 p-1.5 rounded-2xl w-full sm:w-auto border border-border/50">
+      {/* Desktop/tablet: tabs wrap onto a second line so all of them stay fully
+          visible. Seven tabs overflowed the 4xl column as one scrolling strip,
+          clipping the first/last tab behind a visible scrollbar. Phones: one
+          swipeable row, scrollbar hidden, active tab kept in view. */}
+      <div
+        ref={tabStripRef}
+        className="-mx-1 overflow-x-auto px-1 pb-1 [scrollbar-width:none] sm:mx-0 sm:overflow-visible sm:px-0 [&::-webkit-scrollbar]:hidden"
+      >
+        <TabsList className="flex w-max items-center gap-1.5 rounded-2xl border border-border/50 bg-muted/60 p-1.5 sm:w-full sm:flex-wrap sm:justify-start">
           {store && (
             <TabsTrigger
               value="store"
-              className="flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold cursor-pointer transition-all data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-xs"
+              className={TAB_TRIGGER_CLASS}
             >
               <Store className="w-4 h-4 shrink-0 opacity-90" />
               <span>Pharmacy Store</span>
@@ -69,7 +94,7 @@ export function SettingsTabs({
           {store && (
             <TabsTrigger
               value="team"
-              className="flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold cursor-pointer transition-all data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-xs"
+              className={TAB_TRIGGER_CLASS}
             >
               <Users className="w-4 h-4 shrink-0 opacity-90" />
               <span>Team &amp; Staff</span>
@@ -79,7 +104,7 @@ export function SettingsTabs({
           {store && emailReports && (
             <TabsTrigger
               value="emails"
-              className="flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold cursor-pointer transition-all data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-xs"
+              className={TAB_TRIGGER_CLASS}
             >
               <Mail className="w-4 h-4 shrink-0 opacity-90" />
               <span>{tEmail("tab")}</span>
@@ -88,7 +113,7 @@ export function SettingsTabs({
 
           <TabsTrigger
             value="profile"
-            className="flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold cursor-pointer transition-all data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-xs"
+            className={TAB_TRIGGER_CLASS}
           >
             <User className="w-4 h-4 shrink-0 opacity-90" />
             <span>Account Profile</span>
@@ -96,7 +121,7 @@ export function SettingsTabs({
 
           <TabsTrigger
             value="security"
-            className="flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold cursor-pointer transition-all data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-xs"
+            className={TAB_TRIGGER_CLASS}
           >
             <ShieldCheck className="w-4 h-4 shrink-0 opacity-90" />
             <span>Security &amp; Password</span>
@@ -105,7 +130,7 @@ export function SettingsTabs({
           {subscriptionNode && (
             <TabsTrigger
               value="subscription"
-              className="flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold cursor-pointer transition-all data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-xs"
+              className={TAB_TRIGGER_CLASS}
             >
               <CreditCard className="w-4 h-4 shrink-0 opacity-90" />
               <span>Plan &amp; Billing</span>
@@ -114,7 +139,7 @@ export function SettingsTabs({
 
           <TabsTrigger
             value="preferences"
-            className="flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold cursor-pointer transition-all data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-xs"
+            className={TAB_TRIGGER_CLASS}
           >
             <Sliders className="w-4 h-4 shrink-0 opacity-90" />
             <span>Preferences</span>
