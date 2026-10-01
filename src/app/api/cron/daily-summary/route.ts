@@ -1,4 +1,4 @@
-import { timingSafeEqual } from "node:crypto";
+import { isAuthorizedCron } from "@/lib/cron-auth";
 import { runDueDailySummaries } from "@/lib/daily-summary/service";
 
 // Called every 15 minutes by Supabase pg_cron (private.dispatch_daily_summary,
@@ -7,17 +7,8 @@ import { runDueDailySummaries } from "@/lib/daily-summary/service";
 // store per day (daily_summary_runs), so overlapping calls are harmless.
 export const maxDuration = 60;
 
-function authorized(request: Request) {
-  const secret = process.env.CRON_SECRET;
-  if (!secret) return false;
-  const header = request.headers.get("authorization") ?? "";
-  const expected = Buffer.from(`Bearer ${secret}`);
-  const given = Buffer.from(header);
-  return given.length === expected.length && timingSafeEqual(given, expected);
-}
-
 async function handle(request: Request) {
-  if (!authorized(request)) {
+  if (!isAuthorizedCron(request)) {
     return Response.json({ error: "Unauthorized" }, { status: 401 });
   }
   try {

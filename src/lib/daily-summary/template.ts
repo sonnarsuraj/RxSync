@@ -7,26 +7,7 @@
 // designed default. No images at all, so nothing is blocked by "load images".
 
 import type { DailySummaryPayload, SummaryLocale } from "./types";
-
-const C = {
-  cream: "#f7f1e6",
-  card: "#fffdf7",
-  sage: "#4b7355",
-  sageDark: "#3a5a42",
-  sageSoft: "#e6efe3",
-  ink: "#33291c",
-  muted: "#7d7059",
-  sand: "#f1e9d9",
-  border: "#e2d6bd",
-  amber: "#8a5a12",
-  amberSoft: "#fbf1dc",
-  red: "#a03c22",
-  redSoft: "#f8e4dc",
-  onSage: "#fff8ea",
-};
-
-const HEAD = "'Bricolage Grotesque','Segoe UI',Roboto,'Noto Sans Devanagari','Mangal',Helvetica,Arial,sans-serif";
-const BODY = "'Segoe UI',Roboto,'Noto Sans Devanagari','Mangal',Helvetica,Arial,sans-serif";
+import { BODY, C, HEAD, esc, formatRupees, num } from "@/lib/email-ui";
 
 type Copy = {
   subject: (p: { store: string; amount: string; bills: number; date: string }) => string;
@@ -269,25 +250,6 @@ const COPY: Record<SummaryLocale, Copy> = {
 };
 
 const LOCALE_TAG: Record<SummaryLocale, string> = { en: "en-IN", hi: "hi-IN", mr: "mr-IN" };
-
-function esc(value: unknown) {
-  return String(value ?? "")
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;");
-}
-
-const num = (v: unknown) => {
-  const n = Number(v);
-  return Number.isFinite(n) ? n : 0;
-};
-
-export function formatRupees(value: unknown) {
-  const n = Math.round(num(value));
-  const abs = Math.abs(n).toLocaleString("en-IN");
-  return n < 0 ? `−₹${abs}` : `₹${abs}`;
-}
 
 const int = (v: unknown) => Math.round(num(v)).toLocaleString("en-IN");
 

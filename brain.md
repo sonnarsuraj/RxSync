@@ -255,6 +255,25 @@ onboards store owners as tenants; shared Postgres schema, `store_id` + RLS isola
   in production until caught by an unrelated report query.
 
 ## Current status (as of 2026-10-01)
+**Renewal reminders + admin daily brief + store detail page, 2026-10-01: code DONE, migration
+`20261001223000_renewal_reminders_admin_digest.sql` NOT YET APPLIED** (rolled-back dry run against prod passed).
+- Scheduler: pg_cron `rxsync-daily-ops` (10:00 + 13:00 IST retry) → `private.call_app('/api/cron/daily-ops')`
+  (generic Vault-based caller) → `runRenewalReminders` then `runAdminDigest`. Shared auth: `lib/cron-auth.ts`.
+- Reminders (`lib/renewals/`: `stages.ts` pure rules, `template.ts` en/hi/mr, `service.ts`): Pro by days to
+  paid_until 7..2 due_soon, 1..0 due_today, −1..−4 grace, −5..−7 final_warning, −8..−14 lapsed (lockout after
+  PAYMENT_GRACE_DAYS, same as store_in_good_standing); trial 3..2, 1..0, −1..−3 ended. `renewal_reminders` unique
+  (store, stage, period_end) = claim-then-send, claim released on failure. Owners only, test stores skipped,
+  admin snooze `store_email_settings.reminders_snoozed_until` (≤60 d), amount = last payment normalised per month.
+- Admin brief (`lib/admin-digest/`): churn (idle 3–30 d, or ≥50% w/w drop), renewals, trials ending/ended,
+  stuck setup, signups, top stores, ops; claim `admin_digest_runs`. Uses `ops_store_activity()` (service-role
+  twin of `admin_store_activity`, both over `private.store_activity()`) and `ops_sales_by_store()`.
+- Switches `email_platform_settings.renewal_reminders_enabled/admin_digest_enabled` + "Run now"/"Send me today's"
+  on /admin/emails. Preview/resend for all payload kinds lives in `lib/email-log.ts`.
+- `/admin/stores/[id]`: header actions (WhatsApp/call/email, impersonate, StoreRowActions), KPIs, 30-day bars,
+  health reasons/setup, team + last logins, subscription + reminder status/snooze, payments, `admin_store_notes`
+  (admin-only RLS), emails, feedback, audit. Store names link here from Stores, Health, Payments, Emails.
+- Shared email chrome: `lib/email-ui.ts` (palette, esc, formatRupees, `emailShell`, `ctaButton`).
+
 **Daily sales email + admin Email Management, 2026-10-01: code DONE, migration
 `20261001201517_daily_sales_email.sql` APPLIED LIVE 2026-10-01** (pg_cron + pg_net enabled, both jobs active).
 Remaining setup: set `CRON_SECRET` (+ optional `APP_URL`) in Vercel → redeploy → `/admin/emails` "Connect
@@ -4949,6 +4968,7 @@ Root
     │   ├── page.tsx, layout.tsx, globals.css, favicon.ico
     │   ├── api/chat/          route.ts (POST, streamText+OpenRouter, auth-gated)
     │   ├── api/cron/daily-summary/ route.ts (GET+POST, Bearer CRON_SECRET; pg_cron + Vercel Cron)
+    │   ├── api/cron/daily-ops/   route.ts (renewal reminders + admin brief, pg_cron 10:00/13:00 IST)
     │   ├── login/            page.tsx, login-form.tsx (incl. "Continue with Google" button —
     │   │                      Firebase signInWithPopup bridged to supabase.auth.signInWithIdToken,
     │   │                      no server route involved, see 2026-09-07 status note)
@@ -4965,7 +4985,8 @@ Root
     │   ├── terms/, privacy/, refund-policy/, faq/   page.tsx each (draft legal content
     │   │     + FAQ; cross-linked via components/legal-page-nav.tsx)
     │   ├── admin/            platform-admin area (+ payments/, health/, system/, emails/ (page, email-controls,
-    │   │                     email-log-actions, store-email-row), stores/[id]/export/route.ts,
+    │   │                     email-log-actions, store-email-row), stores/[id]/ (page, store-notes,
+    │   │                     snooze-reminders, export/route.ts),
     │   │                     confirm-by-name-dialog.tsx, record-subscription-payment-dialog.tsx)
     │   ├── subscription-receipt/[id]/  printable RxSync subscription receipt (admin + owner, RLS)
     │   │   ├── page.tsx, layout.tsx, admin-sidebar.tsx, analytics-charts.tsx
@@ -5036,7 +5057,7 @@ Root
     ├── lib/
     │   ├── actions/            Server Actions — admin(-stores), announcements, auth, billing,
     │   │                      corrections (cancelSale, updateBatchDetails, reverse*Payment),
-    │   │                      email-reports (owner), admin-emails (Email Management),
+    │   │                      email-reports (owner), admin-emails (Email Management), admin-store-notes,
     │   │                      admin-billing (payments, void, close/reopen/delete store, feedback priority),
     │   │                      customers, expenses (createExpense, updateExpense, deleteExpense),
     │   │                      locale, medicines (incl. bulkImportMedicines), onboarding
@@ -5053,7 +5074,9 @@ Root
     │   ├── supabase/            client.ts, server.ts, admin.ts (service-role, admin-only)
     │   ├── utils.ts, validators.ts (incl. shared medicineSchema & expenseSchema)
     │   ├── daily-summary/        types.ts, template.ts (pure email renderer), service.ts (due/claim/send,
-    │   │                        Gmail budget, preview/resend), time.ts · app-url.ts (getAppBaseUrl)
+    │   │                        Gmail budget), time.ts · app-url.ts (getAppBaseUrl)
+    │   ├── renewals/             stages.ts, template.ts, service.ts · admin-digest/ template.ts, service.ts
+    │   ├── email-ui.ts, email-log.ts (preview/resend all kinds), cron-auth.ts
     │   ├── whatsapp.ts           normalizeIndianPhone, buildWhatsAppShareUrl — shared by
     │   │                        whatsapp-share-button.tsx, no server/client boundary issue
     │   ├── invoice-pdf.ts        generateInvoicePdfBlob(saleId) — client-only, snapshots the

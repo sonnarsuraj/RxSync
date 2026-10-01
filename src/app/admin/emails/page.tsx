@@ -10,7 +10,7 @@ import { PaginationBar } from "@/components/ui/pagination-bar";
 import { createClient } from "@/lib/supabase/server";
 import { cn, formatDateTime } from "@/lib/utils";
 import { timeLabel } from "@/lib/daily-summary/time";
-import { MasterSwitch, SchedulerActions } from "./email-controls";
+import { AutomationControls, MasterSwitch, SchedulerActions } from "./email-controls";
 import { EmailLogActions } from "./email-log-actions";
 import { SendTimeSelect, StoreSendMenu } from "./store-email-row";
 
@@ -18,6 +18,8 @@ const PAGE_SIZE = 50;
 
 const KIND_LABEL: Record<string, string> = {
   daily_summary: "Daily sales",
+  renewal_reminder: "Renewal reminder",
+  admin_digest: "Admin brief",
   verify: "Verify code",
   reset: "Reset code",
 };
@@ -40,7 +42,13 @@ type Overview = {
   cron_last_status: string | null;
   cron_last_run: string | null;
   cron_last_message: string | null;
-  settings: { daily_summary_enabled: boolean; gmail_daily_limit: number; reserve_for_codes: number } | null;
+  settings: {
+    daily_summary_enabled: boolean;
+    renewal_reminders_enabled?: boolean;
+    admin_digest_enabled?: boolean;
+    gmail_daily_limit: number;
+    reserve_for_codes: number;
+  } | null;
   recipients_today: number;
   sent_today: number;
   failed_today: number;
@@ -172,11 +180,16 @@ export default async function AdminEmailsPage(props: { searchParams: Promise<Sea
           </div>
           <div className="flex flex-col gap-4 border-t border-dashed border-border pt-4 md:border-l md:border-t-0 md:pl-6 md:pt-0">
             <MasterSwitch enabled={o?.settings?.daily_summary_enabled ?? true} />
+            <AutomationControls
+              renewals={o?.settings?.renewal_reminders_enabled ?? true}
+              digest={o?.settings?.admin_digest_enabled ?? true}
+            />
             <ul className="list-disc space-y-1 pl-5 text-xs text-muted-foreground">
               <li>A store gets an email only on days it made at least one sale.</li>
               <li>Send time from 12:00 PM onward = that day&apos;s report. Before 12:00 PM = the full previous day.</li>
               <li>Missed slots are caught up for 3 hours, then dropped (never stale reports). Failed sends retry up to 3 times.</li>
               <li>Owners choose on/off, language and up to 3 extra addresses in Settings → Email Reports.</li>
+              <li>Renewal reminders and your brief go out at 10:00 AM IST (retry 1:00 PM). Each reminder stage is sent once per period; snooze a store from its page.</li>
             </ul>
           </div>
         </CardContent>
@@ -254,6 +267,8 @@ async function EmailLog({
           <select name="kind" defaultValue={kind} className="h-9 rounded-md border border-input bg-card px-2 text-sm">
             <option value="">All types</option>
             <option value="daily_summary">Daily sales</option>
+            <option value="renewal_reminder">Renewal reminder</option>
+            <option value="admin_digest">Admin brief</option>
             <option value="verify">Verify code</option>
             <option value="reset">Reset code</option>
           </select>
@@ -309,10 +324,16 @@ async function EmailLog({
                   <TableRow key={r.id}>
                     <TableCell className="whitespace-nowrap text-xs">{formatDateTime(r.created_at)}</TableCell>
                     <TableCell>
-                      <Badge variant={r.kind === "daily_summary" ? "success" : "secondary"}>{KIND_LABEL[r.kind] ?? r.kind}</Badge>
+                      <Badge variant={r.kind === "daily_summary" ? "success" : r.kind === "renewal_reminder" ? "warning" : "secondary"}>{KIND_LABEL[r.kind] ?? r.kind}</Badge>
                     </TableCell>
                     <TableCell className="max-w-[160px] truncate text-sm">
-                      {r.store_id ? storeName.get(r.store_id) ?? `#${r.store_id}` : "—"}
+                      {r.store_id ? (
+                        <Link href={`/admin/stores/${r.store_id}`} className="hover:underline">
+                          {storeName.get(r.store_id) ?? `#${r.store_id}`}
+                        </Link>
+                      ) : (
+                        "—"
+                      )}
                       {r.report_date ? <span className="block text-[11px] text-muted-foreground">for {r.report_date}</span> : null}
                     </TableCell>
                     <TableCell className="max-w-[220px] text-xs">
@@ -328,7 +349,7 @@ async function EmailLog({
                     <TableCell className="whitespace-nowrap text-xs text-muted-foreground">{r.trigger ? TRIGGER_LABEL[r.trigger] ?? r.trigger : "Signup / login"}</TableCell>
                     <TableCell>{r.ok ? <Badge variant="success">Sent</Badge> : <Badge variant="destructive">Failed</Badge>}</TableCell>
                     <TableCell className="text-right">
-                      <EmailLogActions logId={r.id} ok={r.ok} canPreview={r.kind === "daily_summary"} />
+                      <EmailLogActions logId={r.id} ok={r.ok} canPreview={["daily_summary", "renewal_reminder", "admin_digest"].includes(r.kind)} />
                     </TableCell>
                   </TableRow>
                 ))
@@ -410,7 +431,9 @@ async function StoreSchedules({
               return (
                 <TableRow key={store.id} className={inactive ? "opacity-60" : undefined}>
                   <TableCell className="text-sm font-medium">
-                    {store.name}
+                    <Link href={`/admin/stores/${store.id}`} className="hover:underline">
+                      {store.name}
+                    </Link>
                     <span className="block text-[11px] font-normal text-muted-foreground">
                       {store.plan} · {store.subscription_status}
                       {inactive ? " · not sent (store not in good standing)" : ""}

@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { Check, X } from "lucide-react";
 import { PageIntro } from "@/components/page-intro";
 import { MetricCard } from "@/components/metric-card";
@@ -115,7 +116,7 @@ export default async function AdminHealthPage() {
                   {needsAttention.map(({ store, health, sales7d }) => (
                     <TableRow key={store.id}>
                       <TableCell>
-                        <span className="font-medium">{store.name}</span>
+                        <Link href={`/admin/stores/${store.id}`} className="font-medium hover:underline">{store.name}</Link>
                         <span className="block text-xs capitalize text-muted-foreground">
                           {store.subscription_status === "trial" ? "Trial" : store.plan}
                         </span>
@@ -162,7 +163,7 @@ export default async function AdminHealthPage() {
           {onboarding.length > 0 ? (
             onboarding.map(({ store, health }) => (
               <div key={store.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border px-3 py-2">
-                <span className="text-sm font-medium">{store.name}</span>
+                <Link href={`/admin/stores/${store.id}`} className="text-sm font-medium hover:underline">{store.name}</Link>
                 <span className="flex flex-wrap gap-1.5">
                   {health.setupSteps.map((step) => (
                     <span

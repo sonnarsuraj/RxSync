@@ -12,6 +12,16 @@ Full original functional/nonfunctional requirements and AI-assisted build plan: 
 
 Newest first. Each entry: date, decision, why.
 
+### 2026-10-01 — Renewal reminders escalate by stage, once per period; admin gets a daily brief instead of checking pages
+
+Reminders go to owners at 10:00 IST: 7 days before, due day, grace, final warning, then lapsed. Each stage is
+sent once per paid period (or trial end), so a missed day sends today's stage, never a backlog, and paying or
+extending starts a fresh cycle automatically. Reminders are claimed before sending and released on failure,
+so the 13:00 retry fills gaps without duplicates. Admin can snooze a store (≤60 days) when payment is
+promised. The admin brief puts churn risk (stopped or sharply dropping billing), renewals, trials and stuck
+onboarding into one morning email, with WhatsApp links. It reuses the Store Health scoring rather than a
+second definition of "at risk". WhatsApp is never auto-sent (no API); the email links prefill a message.
+
 ### 2026-10-01 — Daily sales email: pg_cron every 15 min, per-store send time, only on days with a sale
 
 Owners get a daily report email (total, payment split, gross profit, top medicines, team, stock alerts)

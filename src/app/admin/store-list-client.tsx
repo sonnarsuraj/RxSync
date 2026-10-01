@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState, useEffect, useMemo } from "react";
 import { 
   Building2, 
@@ -342,7 +343,7 @@ export function StoreListClient({ initialStores }: { initialStores: AdminStore[]
                         <Store className="h-4 w-4" />
                       </div>
                       <div className="min-w-0 flex-1">
-                        <p className="font-bold text-sm text-foreground truncate">{store.name}</p>
+                        <Link href={`/admin/stores/${store.id}`} onClick={(e) => e.stopPropagation()} className="block font-bold text-sm text-foreground truncate hover:underline">{store.name}</Link>
                         <p className="text-xs text-muted-foreground truncate">
                           <strong className="text-foreground/90">{store.owner_name || "Owner Unassigned"}</strong>
                           {store.owner_email ? <span className="text-muted-foreground/80"> ({store.owner_email})</span> : ""}
@@ -582,6 +583,12 @@ export function StoreListClient({ initialStores }: { initialStores: AdminStore[]
                   <ImpersonateButton storeId={selectedStore.id} />
                   <StoreRowActions store={selectedStore} />
                 </div>
+                <Link
+                  href={`/admin/stores/${selectedStore.id}`}
+                  className="block rounded-lg border border-border py-2 text-center text-sm font-semibold hover:bg-muted"
+                >
+                  Open full store page →
+                </Link>
               </div>
 
               <ExtendTrialDialog

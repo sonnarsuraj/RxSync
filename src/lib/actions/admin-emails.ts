@@ -6,12 +6,10 @@ import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { getCurrentProfile } from "@/lib/auth/get-profile";
 import { getAppBaseUrl } from "@/lib/app-url";
-import {
-  renderLoggedEmail,
-  resendLoggedEmail,
-  runDueDailySummaries,
-  sendSummaryNow,
-} from "@/lib/daily-summary/service";
+import { runDueDailySummaries, sendSummaryNow } from "@/lib/daily-summary/service";
+import { renderLoggedEmail, resendLoggedEmail } from "@/lib/email-log";
+import { runRenewalReminders } from "@/lib/renewals/service";
+import { runAdminDigest } from "@/lib/admin-digest/service";
 
 // Admin Email Management (/admin/emails). Writes go through SECURITY DEFINER
 // RPCs that re-check platform-admin and audit-log; the check here fails fast.
@@ -145,4 +143,56 @@ export async function resendEmail(logId: number): Promise<Result> {
 export async function generateCronSecret(): Promise<{ secret?: string; error?: string }> {
   if (!(await requireAdmin())) return { error: "Unauthorized" };
   return { secret: randomBytes(24).toString("base64url") };
+}
+
+export async function setEmailAutomation(input: { renewals: boolean; digest: boolean }): Promise<Result> {
+  if (!(await requireAdmin())) return { error: "Unauthorized" };
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("admin_set_email_automation", { p_renewals: input.renewals, p_digest: input.digest });
+  if (error) return { error: "Could not update the setting." };
+  revalidate();
+  return {};
+}
+
+export async function runRenewalRemindersNow(): Promise<Result> {
+  if (!(await requireAdmin())) return { error: "Unauthorized" };
+  try {
+    const r = await runRenewalReminders({ deadline: Date.now() + 40_000 });
+    revalidate();
+    if (r.notes.length && r.due === 0) return { message: r.notes.join(" ") };
+    return {
+      message: r.due === 0 ? "No store needs a reminder today." : `Due ${r.due}: sent ${r.sent}, skipped ${r.skipped}, failed ${r.failed} (already-sent stages are never repeated).`,
+    };
+  } catch (error) {
+    return { error: error instanceof Error ? error.message : "Run failed." };
+  }
+}
+
+export async function sendDigestToMe(): Promise<Result> {
+  const profile = await requireAdmin();
+  if (!profile) return { error: "Unauthorized" };
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user?.email) return { error: "Your admin account has no email address." };
+  const r = await runAdminDigest({ to: [user.email], trigger: "admin_test" });
+  revalidate();
+  return r.ok ? { message: `Today's brief sent to ${user.email}.` } : { error: r.error ?? "Sending failed." };
+}
+
+const snoozeSchema = z.object({
+  storeId: z.number().int().positive(),
+  until: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable(),
+});
+
+export async function snoozeRenewalReminders(input: z.infer<typeof snoozeSchema>): Promise<Result> {
+  if (!(await requireAdmin())) return { error: "Unauthorized" };
+  const parsed = snoozeSchema.safeParse(input);
+  if (!parsed.success) return { error: "Invalid date." };
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("admin_snooze_reminders", { p_store_id: parsed.data.storeId, p_until: parsed.data.until });
+  if (error) return { error: "Snooze must end within the next 60 days." };
+  revalidatePath(`/admin/stores/${parsed.data.storeId}`);
+  return {};
 }

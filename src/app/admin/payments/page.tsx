@@ -74,7 +74,7 @@ export default async function AdminPaymentsPage() {
           <CardContent className="flex flex-col gap-2">
             {[...dueSoon, ...lapsed].map((s) => (
               <div key={s.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border px-3 py-2 text-sm">
-                <span className="font-medium">{s.name}</span>
+                <Link href={`/admin/stores/${s.id}`} className="font-medium hover:underline">{s.name}</Link>
                 <span className="flex items-center gap-2 text-xs text-muted-foreground">
                   Paid until {formatDate(s.paid_until as string)}
                   {s.daysLeft >= 0 ? (
@@ -132,7 +132,7 @@ export default async function AdminPaymentsPage() {
                         </Link>
                         {p.voided_at ? <Badge variant="destructive" className="ml-2">Void</Badge> : null}
                       </TableCell>
-                      <TableCell>{p.store_name}{p.store_id === null ? <span className="ml-1 text-xs text-muted-foreground">(deleted)</span> : null}</TableCell>
+                      <TableCell>{p.store_id !== null ? <Link href={`/admin/stores/${p.store_id}`} className="hover:underline">{p.store_name}</Link> : p.store_name}{p.store_id === null ? <span className="ml-1 text-xs text-muted-foreground">(deleted)</span> : null}</TableCell>
                       <TableCell className="whitespace-nowrap">{formatDate(p.paid_on)}</TableCell>
                       <TableCell className="whitespace-nowrap text-xs text-muted-foreground">
                         {formatDate(p.period_start)} – {formatDate(p.period_end)}
