@@ -1092,10 +1092,11 @@
     "saving": "Saving…",
     "saved": "Email report settings saved",
     "saveFailed": "Could not save. Please try again.",
-    "sendSample": "Send me a sample now",
+    "sendSample": "Send a sample to all recipients",
     "sending": "Sending…",
-    "sampleSent": "Sample sent to {email}. Check your inbox in a minute.",
+    "sampleSent": "Sample sent to {email}. Ask them to check Inbox, Promotions and Spam.",
     "sampleLimit": "You can send up to 3 samples a day. Please try again tomorrow.",
-    "sampleFailed": "Could not send the sample. Please try again."
+    "sampleFailed": "Could not send the sample. Please try again.",
+    "saveFirst": "Save your changes first, then send a sample."
   }
 }

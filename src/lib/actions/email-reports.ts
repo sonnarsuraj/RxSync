@@ -35,10 +35,11 @@ export async function updateMyEmailSettings(input: z.infer<typeof settingsSchema
 
 const SAMPLES_PER_DAY = 3;
 
-// Sends today's report-so-far to the signed-in owner only (not the extra
-// addresses), so they can see what the email looks like. Capped per store per
-// day because every send spends the shared Gmail quota.
-export async function sendMeSampleSummary(): Promise<{ error?: string; salesCount?: number }> {
+// Sends a sample of the report to everyone on the saved list (the owner plus
+// any extra addresses), so an owner who just added a partner/accountant can
+// confirm it reaches them. Capped per store per day because every send spends
+// the shared Gmail quota.
+export async function sendMeSampleSummary(): Promise<{ error?: string; salesCount?: number; recipients?: string[] }> {
   const profile = await getCurrentProfile(true);
   if (!profile || profile.role !== "owner" || !profile.store_id) return { error: "notOwner" };
 
@@ -61,14 +62,15 @@ export async function sendMeSampleSummary(): Promise<{ error?: string; salesCoun
   // noon reports the previous full day, otherwise today so far.
   const { data: es } = await supabase
     .from("store_email_settings")
-    .select("send_time")
+    .select("send_time, extra_recipients")
     .eq("store_id", profile.store_id)
-    .maybeSingle<{ send_time: string }>();
+    .maybeSingle<{ send_time: string; extra_recipients: string[] }>();
+  const to = [...new Set([user.email.toLowerCase(), ...(es?.extra_recipients ?? [])])];
   const day = (es?.send_time ?? "23:00") < "12:00" ? "yesterday" : "today";
 
   try {
-    const result = await sendSummaryNow({ storeId: profile.store_id, day, trigger: "owner_sample", to: [user.email] });
-    return result.ok ? { salesCount: result.salesCount } : { error: "sendFailed" };
+    const result = await sendSummaryNow({ storeId: profile.store_id, day, trigger: "owner_sample", to });
+    return result.ok ? { salesCount: result.salesCount, recipients: to } : { error: "sendFailed" };
   } catch {
     return { error: "sendFailed" };
   }

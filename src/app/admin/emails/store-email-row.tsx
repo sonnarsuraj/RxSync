@@ -45,7 +45,15 @@ export function SendTimeSelect({ storeId, sendTime, paused }: { storeId: number;
         </SelectContent>
       </Select>
       <label className="flex items-center gap-1.5 text-xs text-muted-foreground" title="Admin pause: overrides the owner's setting">
-        <Switch size="sm" checked={!paused} disabled={pending} onCheckedChange={(on) => save(sendTime, !on)} />
+        <Switch
+          size="sm"
+          checked={!paused}
+          disabled={pending}
+          onCheckedChange={(on) => {
+            if (!on && !window.confirm("Pause this store's daily sales email? The owner and their extra recipients will get nothing until you resume it.")) return;
+            save(sendTime, !on);
+          }}
+        />
         {paused ? "Paused" : "Active"}
       </label>
     </div>

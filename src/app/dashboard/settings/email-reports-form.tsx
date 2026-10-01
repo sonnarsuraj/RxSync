@@ -82,7 +82,7 @@ export function EmailReportsForm({ ownerEmail, initial }: { ownerEmail: string; 
         toast.error(t(r.error === "sampleLimit" ? "sampleLimit" : "sampleFailed"));
         return;
       }
-      toast.success(t("sampleSent", { email: ownerEmail }));
+      toast.success(t("sampleSent", { email: (r.recipients ?? [ownerEmail]).join(", ") }), { duration: 8000 });
     });
   }
 
@@ -219,7 +219,13 @@ export function EmailReportsForm({ ownerEmail, initial }: { ownerEmail: string; 
         </div>
 
         <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-4">
-          <Button type="button" variant="outline" onClick={sendSample} disabled={sending || !enabled}>
+          <Button
+            type="button"
+            variant="outline"
+            onClick={sendSample}
+            disabled={sending || !enabled || dirty}
+            title={dirty ? t("saveFirst") : undefined}
+          >
             <Send className="mr-1.5 h-4 w-4" />
             {sending ? t("sending") : t("sendSample")}
           </Button>
