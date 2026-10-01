@@ -256,7 +256,7 @@ onboards store owners as tenants; shared Postgres schema, `store_id` + RLS isola
 
 ## Current status (as of 2026-10-01)
 **Renewal reminders + admin daily brief + store detail page, 2026-10-01: code DONE, migration
-`20261001223000_renewal_reminders_admin_digest.sql` NOT YET APPLIED** (rolled-back dry run against prod passed).
+`20261001223000_renewal_reminders_admin_digest.sql` APPLIED LIVE 2026-10-01** (jobs registered; first run 10:00 IST).
 - Scheduler: pg_cron `rxsync-daily-ops` (10:00 + 13:00 IST retry) → `private.call_app('/api/cron/daily-ops')`
   (generic Vault-based caller) → `runRenewalReminders` then `runAdminDigest`. Shared auth: `lib/cron-auth.ts`.
 - Reminders (`lib/renewals/`: `stages.ts` pure rules, `template.ts` en/hi/mr, `service.ts`): Pro by days to
