@@ -10,7 +10,9 @@ const AUTH_ONLY_PATHS = ["/login", "/signup", "/verify-email", "/forgot-password
 // from bouncing a *signed-out* visitor to /login before they ever see it.
 // The rest (/terms etc.) are reachable either way because a logged-in
 // customer re-reading a policy later shouldn't get redirected away from it.
-const ALWAYS_PUBLIC_PATHS = ["/", "/terms", "/privacy", "/refund-policy", "/faq"];
+// /api/cron has no user session (pg_cron / Vercel Cron call it); the route
+// itself rejects anything without the CRON_SECRET bearer token.
+const ALWAYS_PUBLIC_PATHS = ["/", "/terms", "/privacy", "/refund-policy", "/faq", "/api/cron"];
 
 function matchesPath(pathname: string, paths: string[]) {
   return paths.some((path) => pathname === path || pathname.startsWith(`${path}/`));

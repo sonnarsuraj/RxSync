@@ -2,13 +2,15 @@
 
 import React, { useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Store, User, ShieldCheck, CreditCard, Sliders, Users } from "lucide-react";
+import { Store, User, ShieldCheck, CreditCard, Sliders, Users, Mail } from "lucide-react";
+import { useTranslations } from "next-intl";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { ProfileForm } from "./profile-form";
 import { PasswordForm } from "./password-form";
 import { StoreForm } from "./store-form";
 import { PreferencesForm } from "./preferences-form";
 import { TeamManagement } from "./team-management";
+import { EmailReportsForm, type EmailReportSettings } from "./email-reports-form";
 
 type StoreData = {
   id: number;
@@ -29,13 +31,16 @@ export function SettingsTabs({
   store,
   teamMembers,
   subscriptionNode,
+  emailReports,
 }: {
   profile: { full_name: string; phone: string | null; role: string };
   userEmail: string;
   store: StoreData;
   teamMembers: any[];
   subscriptionNode: React.ReactNode;
+  emailReports: EmailReportSettings | null;
 }) {
+  const tEmail = useTranslations("EmailReports");
   const router = useRouter();
   const searchParams = useSearchParams();
   const defaultTab = searchParams.get("tab") || (store ? "store" : "profile");
@@ -68,6 +73,16 @@ export function SettingsTabs({
             >
               <Users className="w-4 h-4 shrink-0 opacity-90" />
               <span>Team &amp; Staff</span>
+            </TabsTrigger>
+          )}
+
+          {store && emailReports && (
+            <TabsTrigger
+              value="emails"
+              className="flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold cursor-pointer transition-all data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-xs"
+            >
+              <Mail className="w-4 h-4 shrink-0 opacity-90" />
+              <span>{tEmail("tab")}</span>
             </TabsTrigger>
           )}
 
@@ -118,6 +133,12 @@ export function SettingsTabs({
         {store && (
           <TabsContent value="team" className="mt-0 focus-visible:outline-none">
             <TeamManagement members={teamMembers} currentRole={profile.role} />
+          </TabsContent>
+        )}
+
+        {store && emailReports && (
+          <TabsContent value="emails" className="mt-0 focus-visible:outline-none">
+            <EmailReportsForm ownerEmail={userEmail} initial={emailReports} />
           </TabsContent>
         )}
 

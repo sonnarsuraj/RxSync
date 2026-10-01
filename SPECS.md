@@ -12,6 +12,18 @@ Full original functional/nonfunctional requirements and AI-assisted build plan: 
 
 Newest first. Each entry: date, decision, why.
 
+### 2026-10-01 — Daily sales email: pg_cron every 15 min, per-store send time, only on days with a sale
+
+Owners get a daily report email (total, payment split, gross profit, top medicines, team, stock alerts)
+and nothing on days with zero sales, so the email never becomes noise. Default send time is 11 PM IST,
+and admin can change it per store (owners can't, so support controls Gmail load). A time before noon
+reports the full previous day, for late-closing stores. Vercel Hobby allows only one cron a day, so
+Supabase pg_cron ticks every 15 minutes and calls the app only when a store is actually due. A nightly
+Vercel cron is the backup. `daily_summary_runs` (unique store+day, atomic claim) makes double-sends
+impossible, and a missed slot is caught up for only 3 hours, so an outage never sends stale reports. Gmail's
+~500 recipients/day is shared with login codes, so report sends stop 60 short of the cap. The log stores
+the report *data* (not HTML) for exact preview/resend. Code emails store no payload because the code is a secret.
+
 ### 2026-10-01 — Subscriptions: manual payments with paid-until + 7-day grace; deletion only after 30-day closure
 
 There is no payment gateway, so payments are recorded by the admin (UPI/bank/cash/cheque). Each payment

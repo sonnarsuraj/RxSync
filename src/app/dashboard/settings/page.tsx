@@ -2,11 +2,13 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { getCurrentProfile } from "@/lib/auth/get-profile";
 import { getSubscriptionDisplay } from "@/lib/subscription-status";
 import { getStoreTeamMembers } from "@/lib/actions/team";
 import { SettingsTabs } from "./settings-tabs";
 import { SubscriptionCard } from "./subscription-card";
+import type { EmailReportSettings } from "./email-reports-form";
 
 export default async function SettingsPage() {
   const t = await getTranslations("Settings");
@@ -53,6 +55,37 @@ export default async function SettingsPage() {
 
   const teamMembers = profile.store_id ? await getStoreTeamMembers() : [];
 
+  // Daily sales email settings (owner only). No row yet = defaults. The last
+  // send comes from the admin-only log, read server-side for this store only.
+  let emailReports: EmailReportSettings | null = null;
+  if (store) {
+    const [{ data: es }, { data: last }] = await Promise.all([
+      supabase
+        .from("store_email_settings")
+        .select("daily_summary_enabled, extra_recipients, language, send_time, admin_paused")
+        .eq("store_id", store.id)
+        .maybeSingle<{ daily_summary_enabled: boolean; extra_recipients: string[]; language: string; send_time: string; admin_paused: boolean }>(),
+      createAdminClient()
+        .from("email_send_log")
+        .select("created_at")
+        .eq("store_id", store.id)
+        .eq("kind", "daily_summary")
+        .eq("trigger", "cron")
+        .eq("ok", true)
+        .order("created_at", { ascending: false })
+        .limit(1)
+        .maybeSingle<{ created_at: string }>(),
+    ]);
+    emailReports = {
+      enabled: es?.daily_summary_enabled ?? true,
+      extraRecipients: es?.extra_recipients ?? [],
+      language: es?.language === "hi" || es?.language === "mr" ? es.language : "en",
+      sendTime: (es?.send_time ?? "23:00").slice(0, 5),
+      adminPaused: es?.admin_paused ?? false,
+      lastSentAt: last?.created_at ?? null,
+    };
+  }
+
   return (
     <div className="mx-auto flex w-full max-w-4xl flex-col gap-6">
       <div>
@@ -78,6 +111,7 @@ export default async function SettingsPage() {
         userEmail={user?.email ?? ""}
         store={store}
         teamMembers={teamMembers}
+        emailReports={emailReports}
         subscriptionNode={subscription ? <SubscriptionCard subscription={subscription} storeName={store?.name} storeId={profile.store_id} /> : null}
       />
     </div>

@@ -255,6 +255,27 @@ onboards store owners as tenants; shared Postgres schema, `store_id` + RLS isola
   in production until caught by an unrelated report query.
 
 ## Current status (as of 2026-10-01)
+**Daily sales email + admin Email Management, 2026-10-01: code DONE, migration
+`20261001201517_daily_sales_email.sql` NOT YET APPLIED** (dry-run in a rolled-back txn against prod passed).
+Deploy order: push migration → set `CRON_SECRET` (+ optional `APP_URL`) in Vercel → deploy → `/admin/emails`
+"Connect scheduler" on the live site (writes URL+secret into Vault). `lib/email.ts` now logs extra columns, so the
+migration must land before the deploy or email logging silently stops.
+- Flow: pg_cron `rxsync-daily-summary` (*/15) → `private.dispatch_daily_summary()` (no HTTP call unless
+  `daily_summary_due()` has rows) → pg_net POST `/api/cron/daily-summary` (Bearer CRON_SECRET; `/api/cron` is
+  public in proxy.ts) → `lib/daily-summary/service.ts` `runDueDailySummaries`. Backup: `vercel.json` cron 18:00 UTC.
+- Rules: send only if ≥1 completed sale; per-store `store_email_settings.send_time` (admin-only, 15-min steps,
+  default 23:00 IST); time <12:00 = previous full day; 3 h catch-up window; `claim_daily_summary` = exactly once,
+  failed retries ≤3; skips stores not in good standing and `is_test_store`; global switch
+  `email_platform_settings`; Gmail budget = limit − 60 reserve (counts `recipient_count`).
+- Numbers: `daily_summary_data()` RPC (service-role only), profit identical to Gross Profit page (taxable −
+  (qty+free)×purchase_price, pre-2026-07-16 era handled).
+- Email: `lib/daily-summary/template.ts` (pure, en/hi/mr, cream/sage tables, dark-mode classes, no images).
+  Log keeps `payload` (data+meta) for preview/resend; housekeeping cron purges log >120 days.
+- Owner: Settings → "Email Reports" tab (`settings/email-reports-form.tsx`, `lib/actions/email-reports.ts`):
+  on/off, ≤3 extra recipients, language (suggests app language), "send me a sample" (≤3/day, owner only).
+- Admin: `/admin/emails` (sidebar "Emails"): quota/runs metrics, scheduler status + connect/run-now,
+  master switch, Sent-emails log (filters, preview iframe, resend), Store schedules (time, pause, send/test).
+
 **Code review of the 2026-10-01 work: 10 findings fixed** (migration `20261001190412_fix_admin_billing_review.sql`,
 APPLIED LIVE). Covered: void-last-payment, Free expiry, paid closed store deletable, reopen-as-active,
 zz- rename bypass, held-bill leak across stores, impersonated payment history unfiltered, Edit Payment
@@ -4926,8 +4947,8 @@ Root
     │
     ├── app/
     │   ├── page.tsx, layout.tsx, globals.css, favicon.ico
-    │   ├── api/chat/          route.ts (POST, streamText+OpenRouter, auth-gated — the
-    │   │                      only Route Handler in the app; everything else is Server Actions)
+    │   ├── api/chat/          route.ts (POST, streamText+OpenRouter, auth-gated)
+    │   ├── api/cron/daily-summary/ route.ts (GET+POST, Bearer CRON_SECRET; pg_cron + Vercel Cron)
     │   ├── login/            page.tsx, login-form.tsx (incl. "Continue with Google" button —
     │   │                      Firebase signInWithPopup bridged to supabase.auth.signInWithIdToken,
     │   │                      no server route involved, see 2026-09-07 status note)
@@ -4943,7 +4964,8 @@ Root
     │   ├── trial-ended/       page.tsx · account-suspended/  page.tsx
     │   ├── terms/, privacy/, refund-policy/, faq/   page.tsx each (draft legal content
     │   │     + FAQ; cross-linked via components/legal-page-nav.tsx)
-    │   ├── admin/            platform-admin area (+ payments/, health/, system/, stores/[id]/export/route.ts,
+    │   ├── admin/            platform-admin area (+ payments/, health/, system/, emails/ (page, email-controls,
+    │   │                     email-log-actions, store-email-row), stores/[id]/export/route.ts,
     │   │                     confirm-by-name-dialog.tsx, record-subscription-payment-dialog.tsx)
     │   ├── subscription-receipt/[id]/  printable RxSync subscription receipt (admin + owner, RLS)
     │   │   ├── page.tsx, layout.tsx, admin-sidebar.tsx, analytics-charts.tsx
@@ -4984,7 +5006,7 @@ Root
     │       ├── activity/        page.tsx (owner-only audit_logs viewer)
     │       └── settings/        page.tsx, profile-form.tsx, password-form.tsx,
     │       │                    edit-team-member-dialog.tsx,
-    │                            preferences-form.tsx, store-form.tsx
+    │                            preferences-form.tsx, store-form.tsx, email-reports-form.tsx
     │
     ├── components/
     │   ├── app-header.tsx, chat-widget.tsx (floating AI assistant, dashboard-only),
@@ -5014,6 +5036,7 @@ Root
     ├── lib/
     │   ├── actions/            Server Actions — admin(-stores), announcements, auth, billing,
     │   │                      corrections (cancelSale, updateBatchDetails, reverse*Payment),
+    │   │                      email-reports (owner), admin-emails (Email Management),
     │   │                      admin-billing (payments, void, close/reopen/delete store, feedback priority),
     │   │                      customers, expenses (createExpense, updateExpense, deleteExpense),
     │   │                      locale, medicines (incl. bulkImportMedicines), onboarding
@@ -5029,6 +5052,8 @@ Root
     │   │                        (exceljs/papaparse file→rows, browser-only)
     │   ├── supabase/            client.ts, server.ts, admin.ts (service-role, admin-only)
     │   ├── utils.ts, validators.ts (incl. shared medicineSchema & expenseSchema)
+    │   ├── daily-summary/        types.ts, template.ts (pure email renderer), service.ts (due/claim/send,
+    │   │                        Gmail budget, preview/resend), time.ts · app-url.ts (getAppBaseUrl)
     │   ├── whatsapp.ts           normalizeIndianPhone, buildWhatsAppShareUrl — shared by
     │   │                        whatsapp-share-button.tsx, no server/client boundary issue
     │   ├── invoice-pdf.ts        generateInvoicePdfBlob(saleId) — client-only, snapshots the

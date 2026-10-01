@@ -13,6 +13,7 @@ import {
   IndianRupee,
   HeartPulse,
   Gauge,
+  Mail,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -56,6 +57,11 @@ const adminNavItems = [
     title: "Announcements",
     href: "/admin/announcements",
     icon: Megaphone,
+  },
+  {
+    title: "Emails",
+    href: "/admin/emails",
+    icon: Mail,
   },
   {
     title: "Feedback",

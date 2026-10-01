@@ -69,19 +69,77 @@ export async function sendCodeEmail(to: string, code: string, kind: CodeEmailKin
         },
       ],
     });
-    await logEmailSend(kind, true);
+    // The subject carries the code itself, so it is never logged.
+    await logEmailSend({ kind, ok: true, recipients: [to] });
   } catch (error) {
-    await logEmailSend(kind, false);
+    await logEmailSend({ kind, ok: false, recipients: [to], error: errorMessage(error) });
     throw error;
   }
 }
 
-// Counts sends for the admin Platform Limits page (Gmail caps a mailbox at
-// roughly 500/day). Best-effort: a logging failure must never fail the email.
-async function logEmailSend(kind: string, ok: boolean) {
+export type EmailLogEntry = {
+  kind: string;
+  ok: boolean;
+  recipients: string[];
+  subject?: string;
+  error?: string;
+  storeId?: number | null;
+  reportDate?: string | null;
+  locale?: string | null;
+  trigger?: string | null;
+  payload?: unknown;
+};
+
+// Generic send used by report emails. Never throws: the result says whether
+// it went out, and every attempt (sent or failed) lands in email_send_log so
+// /admin/emails can list, preview and resend it.
+export async function sendEmail(params: {
+  to: string[];
+  subject: string;
+  html: string;
+  text: string;
+  log: Omit<EmailLogEntry, "ok" | "recipients" | "subject" | "error">;
+}): Promise<{ ok: boolean; logId: number | null; error?: string }> {
+  const { to, subject, html, text, log } = params;
   try {
-    await createAdminClient().from("email_send_log").insert({ kind, ok });
+    await getTransporter().sendMail({ from: `RxSync <${SMTP_USER}>`, to, subject, text, html });
+    const logId = await logEmailSend({ ...log, ok: true, recipients: to, subject });
+    return { ok: true, logId };
+  } catch (error) {
+    const message = errorMessage(error);
+    const logId = await logEmailSend({ ...log, ok: false, recipients: to, subject, error: message });
+    return { ok: false, logId, error: message };
+  }
+}
+
+function errorMessage(error: unknown) {
+  return (error instanceof Error ? error.message : String(error)).slice(0, 500);
+}
+
+// Every send is logged for the admin Platform Limits + Email Management pages
+// (Gmail caps a mailbox at roughly 500 recipients/day). Best-effort: a logging
+// failure must never fail the email.
+async function logEmailSend(entry: EmailLogEntry): Promise<number | null> {
+  try {
+    const { data } = await createAdminClient()
+      .from("email_send_log")
+      .insert({
+        kind: entry.kind,
+        ok: entry.ok,
+        recipients: entry.recipients,
+        recipient_count: Math.max(1, entry.recipients.length),
+        subject: entry.subject ?? null,
+        error: entry.error ?? null,
+        store_id: entry.storeId ?? null,
+        report_date: entry.reportDate ?? null,
+        locale: entry.locale ?? null,
+        trigger: entry.trigger ?? null,
+        payload: entry.payload ?? null,
+      })
+      .select("id")
+      .single<{ id: number }>();
+    return data?.id ?? null;
   } catch {
-    // ignore
+    return null;
   }
 }
