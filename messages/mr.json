@@ -277,7 +277,11 @@
     "billingHistory": "बिलिंग इतिहास",
     "categoryCounter": "रोजचे काउंटर",
     "categoryContacts": "संपर्क आणि भागीदार",
-    "categoryFinance": "वित्त आणि लेखा"
+    "categoryFinance": "वित्त आणि लेखा",
+    "invoice": "इनव्हॉइस",
+    "creditNote": "क्रेडिट नोट",
+    "activityLog": "क्रियाकलाप नोंद",
+    "feedback": "अभिप्राय आणि मदत"
   },
   "Admin": {
     "title": "प्लॅटफॉर्म ॲडमिन कंट्रोल सेंटर",
@@ -823,7 +827,7 @@
     "searchHelp": "औषधे नावाने किंवा बारकोडने शोधा, नंतर सर्वात आधी उपलब्ध बॅच जोडा.",
     "searchFailed": "औषध शोध निकाल लोड होऊ शकले नाहीत. कृपया पुन्हा प्रयत्न करा.",
     "balanceDue": "देय शिल्लक",
-    "changeDue": "परत द्यायची रक्कम (चेंज)",
+    "changeDue": "परत द्यायची रक्कम",
     "shortcutsTitle": "काउंटर कीबोर्ड शॉर्टकट्स",
     "shortcutsDescription": "जलद बिलिंगसाठी या शॉर्टकट की वापरा.",
     "keySearch": "औषध शोध वर जा",
@@ -848,7 +852,8 @@
     "editPaymentCannotEditNonCompleted": "फक्त पूर्ण झालेली विक्रीच संपादित करता येते.",
     "editPaymentSaleNotFound": "ती विक्री सापडली नाही.",
     "editPaymentCustomerNotFound": "तो ग्राहक आता उपलब्ध नाही — दुसरा निवडा.",
-    "keyHoldBill": "सध्याचे बिल होल्ड करा"
+    "keyHoldBill": "सध्याचे बिल होल्ड करा",
+    "gstIncluded": "GST {amount} समाविष्ट"
   },
   "Reports": {
     "tabGrossProfit": "एकूण नफा",

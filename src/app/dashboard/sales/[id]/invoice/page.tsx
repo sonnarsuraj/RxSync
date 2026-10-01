@@ -88,6 +88,12 @@ export default async function InvoicePage(props: { params: Promise<{ id: string 
   if (error || !sale) return notFound();
 
   const customer = sale.customers as unknown as Customer | null;
+
+  // "Sales Man" is whoever billed it (sales.user_id), not a fixed label.
+  const { data: seller } = sale.user_id
+    ? await supabase.from("profiles").select("full_name").eq("id", sale.user_id).maybeSingle()
+    : { data: null };
+  const salesmanName = seller?.full_name?.trim() || "—";
   const store = sale.stores as unknown as Store | null;
   const items = (sale.sale_items as unknown as SaleItem[]) || [];
 
@@ -457,7 +463,7 @@ export default async function InvoicePage(props: { params: Promise<{ id: string 
                   </div>
                   <div className="flex justify-between items-center gap-1">
                     <span className="font-semibold text-gray-600">Sales Man:</span>
-                    <span className="uppercase font-medium">ADMIN</span>
+                    <span className="uppercase font-medium">{salesmanName}</span>
                   </div>
                 </div>
               </div>

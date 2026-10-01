@@ -305,7 +305,7 @@ export default async function DashboardPage() {
         </Card>
       ) : null}
 
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Link href="/dashboard/daily-collection" className="block transition-colors">
           <MetricCard label={t("todaySales")} value={formatCurrency(todayTotal)} hint={t("hintTodaySales")} className="hover:border-primary/40" />
         </Link>

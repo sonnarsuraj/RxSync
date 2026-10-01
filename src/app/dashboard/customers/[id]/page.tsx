@@ -304,11 +304,11 @@ export default async function CustomerDetailPage({
               <Table>
                 <TableHeader className="bg-muted/30">
                   <TableRow>
-                    <TableHead>{t("dateTimeLabel")}</TableHead>
+                    <TableHead className="hidden sm:table-cell">{t("dateTimeLabel")}</TableHead>
                     <TableHead>{t("detailsLabel")}</TableHead>
-                    <TableHead className="text-right">{t("totalAmountLabel")}</TableHead>
-                    <TableHead className="text-right">{t("billedLabel")}</TableHead>
-                    <TableHead className="text-right">{t("receivedLabel")}</TableHead>
+                    <TableHead className="hidden sm:table-cell text-right">{t("totalAmountLabel")}</TableHead>
+                    <TableHead className="hidden sm:table-cell text-right">{t("billedLabel")}</TableHead>
+                    <TableHead className="hidden sm:table-cell text-right">{t("receivedLabel")}</TableHead>
                     <TableHead className="text-right">{t("balanceAfterLabel")}</TableHead>
                     <TableHead className="w-[90px]"></TableHead>
                   </TableRow>
@@ -318,7 +318,7 @@ export default async function CustomerDetailPage({
                     if (row.kind === "bill") {
                       return (
                         <TableRow key={row.key}>
-                          <TableCell className="whitespace-nowrap text-muted-foreground">
+                          <TableCell className="hidden sm:table-cell whitespace-nowrap text-muted-foreground">
                             {formatDateTime(row.timestamp)}
                           </TableCell>
                           <TableCell className="max-w-[320px]">
@@ -339,14 +339,21 @@ export default async function CustomerDetailPage({
                               </span>
                             ) : null}
                             <p className="mt-1 truncate text-xs text-muted-foreground">{row.items}</p>
+                            {/* Phones: date + amounts (their columns are hidden). */}
+                            <p className="mt-1 text-[11px] text-muted-foreground sm:hidden">
+                              {formatDateTime(row.timestamp)} · {t("totalAmountLabel")} {formatCurrency(row.billTotal)}
+                              {row.creditedAmount > 0 ? (
+                                <span className="text-warning"> · {t("billedLabel")} +{formatCurrency(row.creditedAmount)}</span>
+                              ) : null}
+                            </p>
                           </TableCell>
-                          <TableCell className="text-right font-bold whitespace-nowrap">
+                          <TableCell className="hidden sm:table-cell text-right font-bold whitespace-nowrap">
                             {formatCurrency(row.billTotal)}
                           </TableCell>
-                          <TableCell className="text-right font-medium text-warning whitespace-nowrap">
+                          <TableCell className="hidden sm:table-cell text-right font-medium text-warning whitespace-nowrap">
                             {row.creditedAmount > 0 ? formatCurrency(row.creditedAmount) : "—"}
                           </TableCell>
-                          <TableCell className="text-right text-muted-foreground">—</TableCell>
+                          <TableCell className="hidden sm:table-cell text-right text-muted-foreground">—</TableCell>
                           <TableCell
                             className={cn(
                               "text-right font-bold whitespace-nowrap",
@@ -381,7 +388,7 @@ export default async function CustomerDetailPage({
                     const isPositive = row.amount > 0;
                     return (
                       <TableRow key={row.key}>
-                        <TableCell className="whitespace-nowrap text-muted-foreground">
+                        <TableCell className="hidden sm:table-cell whitespace-nowrap text-muted-foreground">
                           {formatDateTime(row.timestamp)}
                         </TableCell>
                         <TableCell className="max-w-[320px]">
@@ -401,12 +408,18 @@ export default async function CustomerDetailPage({
                           <p className="mt-1 truncate text-xs text-muted-foreground">
                             {formatOptionalText(row.note, t("noNote"))}
                           </p>
+                          <p className="mt-1 text-[11px] text-muted-foreground sm:hidden">
+                            {formatDateTime(row.timestamp)} ·{" "}
+                            <span className={isPositive ? "text-warning" : "text-success"}>
+                              {isPositive ? `+${formatCurrency(row.amount)}` : `−${formatCurrency(Math.abs(row.amount))}`}
+                            </span>
+                          </p>
                         </TableCell>
-                        <TableCell className="text-right text-muted-foreground">—</TableCell>
-                        <TableCell className="text-right font-medium text-warning whitespace-nowrap">
+                        <TableCell className="hidden sm:table-cell text-right text-muted-foreground">—</TableCell>
+                        <TableCell className="hidden sm:table-cell text-right font-medium text-warning whitespace-nowrap">
                           {isPositive ? formatCurrency(row.amount) : "—"}
                         </TableCell>
-                        <TableCell className="text-right font-medium text-success whitespace-nowrap">
+                        <TableCell className="hidden sm:table-cell text-right font-medium text-success whitespace-nowrap">
                           {isPositive ? "—" : formatCurrency(Math.abs(row.amount))}
                         </TableCell>
                         <TableCell

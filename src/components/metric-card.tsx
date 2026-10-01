@@ -22,7 +22,7 @@ export function MetricCard({
       type={onClick ? "button" : undefined}
       onClick={onClick}
       className={cn(
-        "rounded-lg border border-border bg-card px-4 py-3.5 text-left transition-colors",
+        "min-w-0 rounded-lg border border-border bg-card px-3 py-3 text-left transition-colors sm:px-4 sm:py-3.5",
         onClick && "cursor-pointer hover:border-primary/40",
         className
       )}
@@ -30,7 +30,7 @@ export function MetricCard({
       <p className="text-[11.5px] text-muted-foreground">{label}</p>
       <p
         className={cn(
-          "mt-0.5 font-heading text-[22px] font-bold leading-tight",
+          "mt-0.5 truncate font-heading text-lg font-bold leading-tight sm:text-[22px]",
           tone === "warning" && "text-warning",
           tone === "success" && "text-success",
           tone === "destructive" && "text-destructive"
@@ -38,7 +38,7 @@ export function MetricCard({
       >
         {value}
       </p>
-      {hint ? <p className="mt-0.5 text-[11px] text-muted-foreground">{hint}</p> : null}
+      {hint ? <p className="mt-0.5 hidden text-[11px] text-muted-foreground sm:block">{hint}</p> : null}
     </Comp>
   );
 }

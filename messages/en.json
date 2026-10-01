@@ -277,7 +277,11 @@
     "billingHistory": "Billing History",
     "categoryCounter": "Daily Counter",
     "categoryContacts": "Contacts & Partners",
-    "categoryFinance": "Finances & Accounting"
+    "categoryFinance": "Finances & Accounting",
+    "invoice": "Invoice",
+    "creditNote": "Credit Note",
+    "activityLog": "Activity Log",
+    "feedback": "Feedback & Support"
   },
   "Admin": {
     "title": "Platform Admin Control Center",
@@ -798,7 +802,7 @@
     "gst": "GST",
     "total": "Total",
     "balanceDue": "Balance due",
-    "changeDue": "Change due",
+    "changeDue": "Change to return",
     "processing": "Processing...",
     "completeSale": "Complete sale",
     "saleCompleted": "Sale completed.",
@@ -848,7 +852,8 @@
     "editPaymentCannotEditNonCompleted": "Only a completed sale can be edited.",
     "editPaymentSaleNotFound": "That sale could not be found.",
     "editPaymentCustomerNotFound": "That customer is no longer available — pick another.",
-    "keyHoldBill": "Hold current bill"
+    "keyHoldBill": "Hold current bill",
+    "gstIncluded": "Includes GST {amount}"
   },
   "Reports": {
     "tabGrossProfit": "Gross Profit",

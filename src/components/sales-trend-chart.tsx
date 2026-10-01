@@ -289,7 +289,9 @@ export function SalesTrendChart({
             <div className="border-b border-foreground/20 w-full" />
           </div>
 
-          <div className="relative z-10 flex h-36 items-end gap-1.5 min-w-0">
+          {/* gap-0.5 / min-w-[4px] on phones: 30 bars at 8px + 6px gaps needed ~414px,
+              wider than a phone card, so the newest days (today) were clipped. */}
+          <div className="relative z-10 flex h-36 items-end gap-0.5 min-w-0 sm:gap-1.5">
             {chartData.map((point, index) => {
               const targetHeightPct = point.total > 0 ? Math.max(8, (point.total / max) * 100) : 4;
               const currentHeightPct = mounted ? targetHeightPct : 0;
@@ -300,7 +302,7 @@ export function SalesTrendChart({
               return (
                 <div
                   key={point.date}
-                  className="relative flex flex-1 flex-col items-center gap-1.5 h-full justify-end min-w-[8px] group cursor-pointer"
+                  className="relative flex flex-1 flex-col items-center gap-1.5 h-full justify-end min-w-[4px] sm:min-w-[8px] group cursor-pointer"
                   onMouseEnter={() => setHovered(index)}
                   onMouseLeave={() => setHovered(null)}
                 >

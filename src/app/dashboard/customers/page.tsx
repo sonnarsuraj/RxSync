@@ -78,7 +78,7 @@ export default async function CustomersPage({
         action={<CustomerFormDialog trigger={<Button>{t("addCustomer")}</Button>} />}
       />
 
-      <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
+      <div className="grid grid-cols-3 gap-2 sm:gap-3">
         <MetricCard
           label={t("title")}
           value={totalCustomers}

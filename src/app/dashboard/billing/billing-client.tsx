@@ -259,6 +259,7 @@ export function BillingClient({
   const [substituteInitialSalt, setSubstituteInitialSalt] = useState("");
   const [substituteOriginalName, setSubstituteOriginalName] = useState("");
   const [doctorName, setDoctorName] = useState("");
+  const [showDoctorFields, setShowDoctorFields] = useState(false);
   const [doctorRegNo, setDoctorRegNo] = useState("");
   const [discountAmount, setDiscountAmount] = useState("0");
   const [paymentMode, setPaymentMode] = useState<"cash" | "card" | "upi" | "credit">(
@@ -636,6 +637,7 @@ export function BillingClient({
 
   function resetBillForm() {
     setCart([]);
+    setShowDoctorFields(false);
     setCustomerId("");
     setDiscountAmount("0");
     setDoctorName("");
@@ -891,6 +893,46 @@ export function BillingClient({
   const in30Days = new Date();
   in30Days.setDate(in30Days.getDate() + 30);
 
+  // Batch/expiry picker, shared by the desktop cart table and the phone cards.
+  const renderBatchSelect = (item: CartItem, isExpiringSoon: boolean) => (
+        <Select
+          value={String(item.batchId)}
+          onValueChange={(value) => value && switchCartItemBatch(item, Number(value))}
+          onOpenChange={(open) => {
+            if (open) loadBatchOptionsForMedicine(item.medicineId);
+          }}
+        >
+          <SelectTrigger
+            size="sm"
+            aria-label={`Change batch for ${item.medicineName}`}
+            className={cn(
+              "h-auto w-auto gap-1 border-none bg-transparent p-0 font-mono text-xs shadow-none hover:bg-muted/60",
+              isExpiringSoon && "font-semibold text-destructive",
+            )}
+          >
+            <SelectValue>{() => item.expiryDate}</SelectValue>
+          </SelectTrigger>
+          <SelectContent>
+            {(
+              batchOptionsByMedicine[item.medicineId] ?? [
+                {
+                  id: item.batchId,
+                  batch_no: null,
+                  expiry_date: item.expiryDate,
+                  quantity_on_hand: item.availableQty,
+                  mrp: item.mrp,
+                },
+              ]
+            ).map((b) => (
+              <SelectItem key={b.id} value={String(b.id)}>
+                {b.expiry_date}
+                {b.batch_no ? ` · ${b.batch_no}` : ""} · {b.quantity_on_hand} {item.unitLabel}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+  );
+
   return (
     // pb-36 on phones: room for the sticky checkout bar (bottom-14) plus the bottom nav.
     <div className="grid grid-cols-1 gap-6 xl:grid-cols-[1.65fr_0.95fr] pb-36 sm:pb-0">
@@ -991,7 +1033,7 @@ export function BillingClient({
             >
               <PauseCircle className="h-3.5 w-3.5" />
               <span>{tc("holdBill")}</span>
-              <kbd className="rounded border border-border px-1 font-mono text-[9px]">Alt+H</kbd>
+              <kbd className="hidden rounded border border-border px-1 font-mono text-[9px] sm:inline">Alt+H</kbd>
             </Button>
 
             <HeldBillsMenu
@@ -1018,7 +1060,7 @@ export function BillingClient({
             >
               <Sparkles className="h-3.5 w-3.5" />
               <span>Salt Substitutes</span>
-              <kbd className="rounded border border-emerald-600/30 px-1 py-0.2 font-mono text-[9px]">F4</kbd>
+              <kbd className="hidden rounded border border-emerald-600/30 px-1 py-0.2 font-mono text-[9px] sm:inline">F4</kbd>
             </Button>
 
             <Button
@@ -1027,7 +1069,7 @@ export function BillingClient({
               size="icon"
               onClick={() => setShortcutsOpen(true)}
               title={t("shortcutsTitle")}
-              className="h-10 w-10 text-muted-foreground hover:text-foreground"
+              className="hidden h-10 w-10 text-muted-foreground hover:text-foreground sm:inline-flex"
             >
               <Keyboard className="h-4 w-4" />
             </Button>
@@ -1061,7 +1103,99 @@ export function BillingClient({
         <p className="text-xs text-muted-foreground">{t("searchHelp")}</p>
 
         {cart.length > 0 ? (
-          <div className="overflow-x-auto">
+          <>
+          {/* Phones: one card per line. The 8-column table only fit three
+              columns at 390px, hiding free qty, discount, price and Remove. */}
+          <div className="flex flex-col gap-2 sm:hidden">
+            {cart.map((item) => {
+              const isExpiringSoon = new Date(item.expiryDate) <= in30Days;
+              return (
+                <div key={item.batchId} className="rounded-lg border border-border bg-background/60 p-3">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className="text-sm font-semibold leading-tight">{item.medicineName}</p>
+                      {item.prescriptionRequired ? (
+                        <span className="text-[10px] font-semibold uppercase tracking-wider text-destructive">
+                          Prescription Required
+                        </span>
+                      ) : null}
+                      <div className="mt-1 text-xs font-mono text-muted-foreground">
+                        {renderBatchSelect(item, isExpiringSoon)}
+                      </div>
+                    </div>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => removeItem(item.batchId)}
+                      className="h-8 shrink-0 px-2 text-destructive"
+                    >
+                      {t("remove")}
+                    </Button>
+                  </div>
+                  <div className="mt-2 grid grid-cols-3 gap-2">
+                    <label className="flex flex-col gap-1 text-[10px] font-medium uppercase text-muted-foreground">
+                      {t("quantity")}
+                      <CartNumberInput
+                        min="1"
+                        max={item.availableQty}
+                        step="1"
+                        inputMode="numeric"
+                        value={item.quantity}
+                        aria-label={`Quantity for ${item.medicineName}`}
+                        onCommit={(next) => updateItem(item.batchId, "quantity", next)}
+                        className="w-full"
+                      />
+                    </label>
+                    <label className="flex flex-col gap-1 text-[10px] font-medium uppercase text-muted-foreground">
+                      Free
+                      <CartNumberInput
+                        min="0"
+                        max={item.availableQty - item.quantity}
+                        step="1"
+                        inputMode="numeric"
+                        value={item.freeQuantity}
+                        aria-label={`Free quantity — ${item.medicineName}`}
+                        onCommit={(next) => updateItem(item.batchId, "freeQuantity", next)}
+                        className="w-full"
+                      />
+                    </label>
+                    <label className="flex flex-col gap-1 text-[10px] font-medium uppercase text-muted-foreground">
+                      Disc %
+                      <CartNumberInput
+                        min="0"
+                        max="100"
+                        step="1"
+                        inputMode="numeric"
+                        value={item.discountPercent}
+                        aria-label={`Discount percent — ${item.medicineName}`}
+                        onCommit={(next) => updateItem(item.batchId, "discountPercent", next)}
+                        className="w-full"
+                      />
+                    </label>
+                  </div>
+                  <div className="mt-2 flex items-center justify-between text-xs">
+                    <span className="text-muted-foreground">
+                      {formatCurrency(item.unitPrice)} × {item.quantity}
+                      {item.secondaryPackSize && item.secondaryUnitLabel ? (
+                        <button
+                          type="button"
+                          onClick={() => updateItem(item.batchId, "quantity", item.quantity + item.secondaryPackSize!)}
+                          className="ml-2 font-medium text-primary"
+                        >
+                          +1 {item.secondaryUnitLabel}
+                        </button>
+                      ) : null}
+                    </span>
+                    <span className="text-sm font-semibold">
+                      {formatCurrency(item.quantity * item.unitPrice * (1 - item.discountPercent / 100))}
+                    </span>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+          <div className="hidden overflow-x-auto sm:block">
             <Table>
               <TableHeader>
                 <TableRow>
@@ -1089,42 +1223,7 @@ export function BillingClient({
                         ) : null}
                       </TableCell>
                       <TableCell className="text-xs font-mono">
-                        <Select
-                          value={String(item.batchId)}
-                          onValueChange={(value) => value && switchCartItemBatch(item, Number(value))}
-                          onOpenChange={(open) => {
-                            if (open) loadBatchOptionsForMedicine(item.medicineId);
-                          }}
-                        >
-                          <SelectTrigger
-                            size="sm"
-                            aria-label={`Change batch for ${item.medicineName}`}
-                            className={cn(
-                              "h-auto w-auto gap-1 border-none bg-transparent p-0 font-mono text-xs shadow-none hover:bg-muted/60",
-                              isExpiringSoon && "font-semibold text-destructive",
-                            )}
-                          >
-                            <SelectValue>{() => item.expiryDate}</SelectValue>
-                          </SelectTrigger>
-                          <SelectContent>
-                            {(
-                              batchOptionsByMedicine[item.medicineId] ?? [
-                                {
-                                  id: item.batchId,
-                                  batch_no: null,
-                                  expiry_date: item.expiryDate,
-                                  quantity_on_hand: item.availableQty,
-                                  mrp: item.mrp,
-                                },
-                              ]
-                            ).map((b) => (
-                              <SelectItem key={b.id} value={String(b.id)}>
-                                {b.expiry_date}
-                                {b.batch_no ? ` · ${b.batch_no}` : ""} · {b.quantity_on_hand} {item.unitLabel}
-                              </SelectItem>
-                            ))}
-                          </SelectContent>
-                        </Select>
+                        {renderBatchSelect(item, isExpiringSoon)}
                       </TableCell>
                       <TableCell>
                         <div className="flex flex-col gap-1">
@@ -1210,6 +1309,7 @@ export function BillingClient({
               </TableBody>
             </Table>
           </div>
+          </>
         ) : (
           <div className="rounded-lg border border-dashed px-4 py-8 text-center text-sm text-muted-foreground">
             {t("emptyCart")}
@@ -1229,6 +1329,17 @@ export function BillingClient({
           </div>
         ) : null}
 
+        {/* Doctor details matter for Schedule H/H1/X lines; for everything else
+            they're optional clutter, so they sit behind a one-tap link. */}
+        {!requiresPrescription && !showDoctorFields && !doctorName && !doctorRegNo ? (
+          <button
+            type="button"
+            onClick={() => setShowDoctorFields(true)}
+            className="self-start text-xs font-medium text-primary hover:underline"
+          >
+            + {t("prescribingDoctor")}
+          </button>
+        ) : (
         <div className={cn(
           "grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-border transition-colors rounded-lg p-2.5",
           requiresPrescription ? "border-amber-500/40 bg-amber-500/5 dark:bg-amber-950/20" : ""
@@ -1263,6 +1374,7 @@ export function BillingClient({
             />
           </div>
         </div>
+        )}
       </div>
 
       <Card>
@@ -1421,22 +1533,27 @@ export function BillingClient({
           </div>
 
           <div className="flex flex-col gap-1.5 rounded-lg bg-muted/50 p-4 text-sm">
-            <div className="flex justify-between">
-              <span className="text-muted-foreground">{t("subtotal")}</span>
-              <span>{formatCurrency(subtotal)}</span>
-            </div>
-            <div className="flex justify-between">
-              <span className="text-muted-foreground">{t("gst")}</span>
-              <span>{formatCurrency(gstTotal)}</span>
-            </div>
-            <div className="flex justify-between">
-              <span className="text-muted-foreground">{t("discount")}</span>
-              <span>-{formatCurrency(discount)}</span>
-            </div>
-            <div className="mt-1 flex items-baseline justify-between border-t border-foreground/80 py-2.5">
+            {discount > 0 ? (
+              <>
+                <div className="flex justify-between">
+                  <span className="text-muted-foreground">{t("subtotal")}</span>
+                  <span>{formatCurrency(subtotal)}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-muted-foreground">{t("discount")}</span>
+                  <span>-{formatCurrency(discount)}</span>
+                </div>
+              </>
+            ) : null}
+            <div className={cn("flex items-baseline justify-between", discount > 0 && "mt-1 border-t border-foreground/80 pt-2.5")}>
               <span className="text-sm font-semibold text-muted-foreground">{t("total")}</span>
               <span className="font-heading text-2xl font-bold">{formatCurrency(total)}</span>
             </div>
+            {/* Selling prices already include GST — show it as contained in the
+                total, not as a separate line that looked like it was added on. */}
+            <p className="pb-1 text-right text-[11px] text-muted-foreground">
+              {t("gstIncluded", { amount: formatCurrency(gstTotal) })}
+            </p>
             {balanceDue > 0 ? (
               <div className="flex justify-between font-semibold text-warning">
                 <span>{t("balanceDue")}</span>
@@ -1444,9 +1561,9 @@ export function BillingClient({
               </div>
             ) : null}
             {changeDue > 0 ? (
-              <div className="flex justify-between">
-                <span className="text-muted-foreground">{t("changeDue")}</span>
-                <span className="font-semibold text-emerald-600 dark:text-emerald-400">{formatCurrency(changeDue)}</span>
+              <div className="mt-1 flex items-center justify-between rounded-md bg-success/15 px-3 py-2 text-success">
+                <span className="text-sm font-semibold">{t("changeDue")}</span>
+                <span className="font-heading text-xl font-bold">{formatCurrency(changeDue)}</span>
               </div>
             ) : null}
           </div>
@@ -1461,7 +1578,7 @@ export function BillingClient({
             {isPending ? t("processing") : t("completeSale")}
           </Button>
 
-          <div className="flex items-center justify-center gap-2.5 pt-1 text-[11px] text-muted-foreground flex-wrap">
+          <div className="hidden items-center justify-center gap-2.5 pt-1 text-[11px] text-muted-foreground flex-wrap sm:flex">
             <span className="flex items-center gap-1">
               <kbd className="rounded border border-border bg-muted px-1.5 py-0.5 font-mono text-[10px]">
                 /

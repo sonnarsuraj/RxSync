@@ -4,6 +4,15 @@ import { usePathname } from "next/navigation";
 import { useTranslations } from "next-intl";
 
 const ROUTE_KEYS: Array<[string, string]> = [
+  ["/dashboard/sales", "invoice"],
+  ["/dashboard/credit-notes", "creditNote"],
+  ["/dashboard/daily-collection", "dailyCollection"],
+  ["/dashboard/gross-profit", "grossProfit"],
+  ["/dashboard/expenses", "expenses"],
+  ["/dashboard/outstanding", "outstanding"],
+  ["/dashboard/ledger", "ledger"],
+  ["/dashboard/activity", "activityLog"],
+  ["/dashboard/feedback", "feedback"],
   ["/dashboard/inventory", "inventory"],
   ["/dashboard/billing", "billing"],
   ["/dashboard/purchases", "purchases"],
@@ -18,6 +27,10 @@ const ROUTE_KEYS: Array<[string, string]> = [
 // first so e.g. "/admin/stores" doesn't fall through past a shorter match.
 const ADMIN_ROUTE_LABELS: Array<[string, string]> = [
   ["/admin/stores", "Stores"],
+  ["/admin/payments", "Payments"],
+  ["/admin/health", "Store Health"],
+  ["/admin/system", "Platform Limits"],
+  ["/admin/emails", "Email Management"],
   ["/admin/audit-logs", "Audit Logs"],
   ["/admin/catalog", "Master Catalog"],
   ["/admin/analytics", "Analytics"],
