@@ -104,7 +104,8 @@ export default async function ActivityPage({
               totalPages={totalPages}
               totalItems={totalItems}
               pageSize={PAGE_SIZE}
-              hrefForPage={(p) => `/dashboard/activity?page=${p}`}
+              prevHref={`/dashboard/activity?page=${Math.min(page, totalPages) - 1}`}
+              nextHref={`/dashboard/activity?page=${Math.min(page, totalPages) + 1}`}
               itemLabel="entries"
             />
           </div>

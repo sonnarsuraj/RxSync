@@ -228,6 +228,10 @@ onboards store owners as tenants; shared Postgres schema, `store_id` + RLS isola
   runtime value) exported from `actions/*.ts` breaks the build. Shared validation schemas
   live in `lib/validators.ts` and get imported into the action file, not defined there.
 - `DropdownMenuItem` → always `onClick`, never `onSelect` (Base UI: silent no-op).
+- `PaginationBar` is a client component: from a **Server Component** pass `prevHref`/`nextHref`
+  strings, never `hrefForPage` (a function can't cross the server→client boundary; the page
+  then fails its server render and silently falls back to client rendering). Found by a live
+  browser test 2026-10-01 on the customers list, broken since the pagination commit 9fb3221.
 - `Select.Value` needs an explicit `(value) => label` formatter — no auto-resolve.
 - Composition uses `render={<X/>}` prop, not `asChild`.
 - Full generated Supabase TS types unavailable (needs Docker); use `.returns<T>()` per-query.
@@ -252,6 +256,10 @@ onboards store owners as tenants; shared Postgres schema, `store_id` + RLS isola
 
 ## Current status (as of 2026-10-01)
 **Correction tools batch, 2026-10-01 — code DONE, both migrations APPLIED LIVE 2026-10-01**
+Verified live 2026-10-01: 58/58 RPC checks (scratchpad script, throwaway store) plus an
+11-step Playwright run against a production build (`next build` + `next start -p 3100`), all
+passing with zero browser errors. The one failed check was a test-selector issue (the hidden
+mobile copy of the banner), not an app bug. All test data was deleted.
 (`20261001151731_cancel_sale_edit_batch_reverse_payments.sql`). Customer/supplier detail
 pages select the new `reversal_of` column, so **push the migration before deploying this
 code**, or those ledgers render empty. All four RPCs write their own `audit_logs` row.

@@ -12,8 +12,13 @@ import { cn } from "@/lib/utils";
  * new section — renders nothing when everything already fits on one page.
  *
  * Supports two modes: `onPageChange` for client-managed pagination over an
- * already-fetched array, or `hrefForPage` for server-driven pages that
- * paginate via a `?page=` searchParam (real navigation, no client state).
+ * already-fetched array, or link-based navigation for server-driven pages
+ * that paginate via a `?page=` searchParam (real navigation, no client state).
+ *
+ * Link mode: a *Server Component* must pass the plain strings `prevHref` /
+ * `nextHref` — a function prop (`hrefForPage`) can't cross the server→client
+ * boundary and fails the server render ("Functions cannot be passed directly
+ * to Client Components"). `hrefForPage` is only usable from client callers.
  */
 export function PaginationBar({
   page,
@@ -22,6 +27,8 @@ export function PaginationBar({
   pageSize,
   onPageChange,
   hrefForPage,
+  prevHref,
+  nextHref,
   itemLabel = "items",
   className,
 }: {
@@ -31,6 +38,8 @@ export function PaginationBar({
   pageSize: number;
   onPageChange?: (page: number) => void;
   hrefForPage?: (page: number) => string;
+  prevHref?: string;
+  nextHref?: string;
   itemLabel?: string;
   className?: string;
 }) {
@@ -40,6 +49,8 @@ export function PaginationBar({
   const end = Math.min(page * pageSize, totalItems);
   const hasPrev = page > 1;
   const hasNext = page < totalPages;
+  const prevLink = hasPrev ? (prevHref ?? hrefForPage?.(page - 1)) : undefined;
+  const nextLink = hasNext ? (nextHref ?? hrefForPage?.(page + 1)) : undefined;
 
   return (
     <div className={cn("flex items-center gap-2 text-xs text-muted-foreground", className)}>
@@ -53,8 +64,8 @@ export function PaginationBar({
           size="icon-xs"
           disabled={!hasPrev}
           aria-label="Previous page"
-          {...(hrefForPage && hasPrev
-            ? { render: <Link href={hrefForPage(page - 1)} />, nativeButton: false }
+          {...(prevLink
+            ? { render: <Link href={prevLink} />, nativeButton: false }
             : { onClick: () => onPageChange?.(page - 1) })}
         >
           <ChevronLeft />
@@ -68,8 +79,8 @@ export function PaginationBar({
           size="icon-xs"
           disabled={!hasNext}
           aria-label="Next page"
-          {...(hrefForPage && hasNext
-            ? { render: <Link href={hrefForPage(page + 1)} />, nativeButton: false }
+          {...(nextLink
+            ? { render: <Link href={nextLink} />, nativeButton: false }
             : { onClick: () => onPageChange?.(page + 1) })}
         >
           <ChevronRight />

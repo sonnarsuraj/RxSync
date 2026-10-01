@@ -114,7 +114,8 @@ export default async function CustomersPage({
               totalPages={totalPages}
               totalItems={totalCustomers}
               pageSize={PAGE_SIZE}
-              hrefForPage={hrefForPage}
+              prevHref={hrefForPage(page - 1)}
+              nextHref={hrefForPage(page + 1)}
               itemLabel="customers"
             />
             <div className="sm:w-80">
