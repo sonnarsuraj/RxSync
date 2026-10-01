@@ -28,6 +28,7 @@ type Copy = {
   accessPaused: string;
   days: (n: number) => string;
   overdue: (n: number) => string;
+  ended: string;
   whatsapp: string;
   billing: string;
   dataSafe: string;
@@ -58,6 +59,7 @@ const COPY: Record<ReminderLocale, Copy> = {
     accessPaused: "Paused",
     days: (n) => (n === 0 ? "Today" : n === 1 ? "1 day" : `${n} days`),
     overdue: (n) => `${n} ${n === 1 ? "day" : "days"} overdue`,
+    ended: "Trial ended",
     whatsapp: "Renew on WhatsApp",
     billing: "View plan & billing",
     dataSafe: "Your data is completely safe. Nothing is deleted, whatever you decide.",
@@ -85,6 +87,7 @@ const COPY: Record<ReminderLocale, Copy> = {
     accessPaused: "रुका हुआ",
     days: (n) => (n === 0 ? "आज" : n === 1 ? "1 दिन" : `${n} दिन`),
     overdue: (n) => `${n} दिन से बाकी`,
+    ended: "ट्रायल ख़त्म",
     whatsapp: "WhatsApp पर रिन्यू करें",
     billing: "प्लान और बिलिंग देखें",
     dataSafe: "आपका डेटा पूरी तरह सुरक्षित है। कुछ भी डिलीट नहीं होता।",
@@ -112,6 +115,7 @@ const COPY: Record<ReminderLocale, Copy> = {
     accessPaused: "थांबलेला",
     days: (n) => (n === 0 ? "आज" : n === 1 ? "1 दिवस" : `${n} दिवस`),
     overdue: (n) => `${n} दिवसांपासून बाकी`,
+    ended: "ट्रायल संपला",
     whatsapp: "WhatsApp वर रिन्यू करा",
     billing: "प्लान आणि बिलिंग पहा",
     dataSafe: "तुमचा डेटा पूर्णपणे सुरक्षित आहे. काहीही डिलीट होत नाही.",
@@ -169,7 +173,7 @@ export function renderRenewalEmail(params: {
   const toneFg = tone === "alert" ? C.red : tone === "warn" ? C.amber : C.sage;
   const toneCls = tone === "alert" ? "rx-red" : tone === "warn" ? "rx-amber" : "rx-soft";
 
-  const timeLeft = p.daysLeft >= 0 ? t.days(p.daysLeft) : t.overdue(-p.daysLeft);
+  const timeLeft = p.stage === "trial_ended" ? t.ended : p.daysLeft >= 0 ? t.days(p.daysLeft) : t.overdue(-p.daysLeft);
   const facts: [string, string][] = [
     [t.facts.store, p.storeName],
     [t.facts.plan, isTrial ? t.planTrial : t.planPro],

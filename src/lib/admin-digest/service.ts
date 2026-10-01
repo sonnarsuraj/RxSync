@@ -99,6 +99,13 @@ export async function buildDigestPayload(now = new Date()): Promise<DigestPayloa
   const open = stores.filter((s) => s.subscription_status === "trial" || s.subscription_status === "active");
   const nowMs = now.getTime();
 
+  // Stores that can actually bill today: not an expired trial, not a Pro store
+  // past its grace period (same rule as getAccountAccessBlock).
+  const lockedOut = (s: Store) =>
+    s.subscription_status === "active" && s.plan === "pro" && !!s.paid_until && daysBetween(today, s.paid_until.slice(0, 10)) < -PAYMENT_GRACE_DAYS;
+  const trialOver = (s: Store) => s.subscription_status === "trial" && !!s.trial_ends_at && Date.parse(s.trial_ends_at) <= now.getTime();
+  const canBill = open.filter((s) => !lockedOut(s) && !trialOver(s));
+
   const quiet: DigestStore[] = [];
   const renewals: DigestStore[] = [];
   const trialsEnding: DigestStore[] = [];
@@ -130,10 +137,11 @@ export async function buildDigestPayload(now = new Date()): Promise<DigestPayloa
     );
     const setupDone = health.setupSteps.filter((x) => x.done).length;
     const ageDays = Math.floor((nowMs - Date.parse(s.created_at)) / 86_400_000);
-    const trialEnded = s.subscription_status === "trial" && s.trial_ends_at && Date.parse(s.trial_ends_at) < nowMs;
+    const trialEnded = trialOver(s);
 
     // Churn risk: a store that *was* billing has stopped or dropped sharply.
-    if (!trialEnded && salesTotal > 0 && a?.last_sale_at) {
+    // A locked-out or expired store can't bill; it's listed under renewals/trials instead.
+    if (!trialEnded && !lockedOut(s) && salesTotal > 0 && a?.last_sale_at) {
       const idle = Math.floor((nowMs - Date.parse(a.last_sale_at)) / 86_400_000);
       if (idle >= 3 && idle <= 30) {
         quiet.push({
@@ -174,18 +182,18 @@ export async function buildDigestPayload(now = new Date()): Promise<DigestPayloa
     // Trials
     if (s.subscription_status === "trial" && s.trial_ends_at) {
       const d = daysBetween(today, istDate(s.trial_ends_at));
-      if (d >= 0 && d <= 3) {
+      if (d >= 0 && d <= 3 && !trialEnded) {
         trialsEnding.push({
           id: s.id,
           name: s.name,
           detail: `${d === 0 ? "Ends today" : `Ends in ${d} days`} · ${salesTotal} bills so far · setup ${setupDone}/4`,
           whatsappUrl: wa(s.phone, `Namaste! This is the RxSync team. ${s.name}'s free trial ends ${d === 0 ? "today" : `in ${d} days`}. Can we help you move to Pro so billing doesn't stop?`),
         });
-      } else if (d < 0 && d >= -7) {
+      } else if (d <= 0 && d >= -7) {
         trialsEnded.push({
           id: s.id,
           name: s.name,
-          detail: `Ended ${-d} days ago · ${salesTotal} bills during the trial`,
+          detail: `${d === 0 ? "Ended today" : `Ended ${-d} days ago`} · ${salesTotal} bills during the trial`,
           whatsappUrl: wa(s.phone, `Namaste! This is the RxSync team. ${s.name}'s free trial ended recently. Would you like to continue on Pro? Your data is safe and ready.`),
         });
       }
@@ -222,7 +230,7 @@ export async function buildDigestPayload(now = new Date()): Promise<DigestPayloa
     yesterday: {
       date: yesterday,
       billedStores: realY.length,
-      activeStores: open.length,
+      activeStores: canBill.length,
       bills: realY.reduce((n, r) => n + Number(r.bills), 0),
       total: realY.reduce((n, r) => n + Number(r.total), 0),
       prevTotal: pSales.filter((r) => !isTest(Number(r.store_id))).reduce((n, r) => n + Number(r.total), 0),

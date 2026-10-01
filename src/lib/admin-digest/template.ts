@@ -144,7 +144,7 @@ export function renderAdminDigest(payload: DigestPayload, baseUrl: string): { su
     title: subject,
     preheader: actions === 0 ? "Nothing needs you today." : `${actions} stores need attention today.`,
     label: "Admin daily brief",
-    heading: "Good morning ☀️",
+    heading: "Your daily brief ☀️",
     subheading: dateLabel,
     hero,
     body,

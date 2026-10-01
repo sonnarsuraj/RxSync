@@ -101,6 +101,7 @@ export default async function AdminStoreDetailPage(props: { params: Promise<{ id
     { data: audit },
     { data: notes },
     { data: emailSettings },
+    { data: platformSettings },
   ] = await Promise.all([
     admin.rpc("ops_store_activity"),
     admin.from("profiles").select("id, full_name, role, phone, is_active, created_at").eq("store_id", storeId).order("created_at"),
@@ -133,6 +134,7 @@ export default async function AdminStoreDetailPage(props: { params: Promise<{ id
       .select("daily_summary_enabled, language, send_time, admin_paused, reminders_snoozed_until")
       .eq("store_id", storeId)
       .maybeSingle<{ daily_summary_enabled: boolean; language: string; send_time: string; admin_paused: boolean; reminders_snoozed_until: string | null }>(),
+    admin.from("email_platform_settings").select("renewal_reminders_enabled").eq("id", 1).maybeSingle<{ renewal_reminders_enabled: boolean }>(),
   ]);
 
   // Logins (email + last sign-in) for the team, and note authors.
@@ -194,7 +196,9 @@ export default async function AdminStoreDetailPage(props: { params: Promise<{ id
   const isPaidPro = store.subscription_status === "active" && store.plan === "pro" && store.paid_until;
   const period = isPaidPro ? paidPeriodState(store.paid_until as string) : null;
   const trialLeft = isTrial && store.trial_ends_at ? Math.ceil((Date.parse(store.trial_ends_at) - now) / 86_400_000) : null;
-  const dueToday = renewalStageFor(store, today);
+  const dueToday = renewalStageFor(store, today, now);
+  const snoozed = !!emailSettings?.reminders_snoozed_until && emailSettings.reminders_snoozed_until >= today;
+  const remindersOn = platformSettings?.renewal_reminders_enabled ?? true;
   const dueTodaySent = dueToday && (reminders ?? []).some((r) => r.stage === dueToday.stage && r.period_end === dueToday.periodEnd);
 
   const phoneOk = store.phone && isPlausiblePhone(store.phone);
@@ -401,7 +405,12 @@ export default async function AdminStoreDetailPage(props: { params: Promise<{ id
             <CardContent className="flex flex-col gap-3 text-sm">
               {isTrial ? (
                 <p>
-                  Free trial {trialLeft !== null && trialLeft >= 0 ? `ends in ${trialLeft} days` : "has ended"}
+                  Free trial{" "}
+                  {store.trial_ends_at && Date.parse(store.trial_ends_at) <= now
+                    ? "has ended"
+                    : trialLeft !== null && trialLeft <= 1
+                      ? "ends within a day"
+                      : `ends in ${trialLeft} days`}
                   {store.trial_ends_at ? <span className="text-muted-foreground"> ({formatDate(store.trial_ends_at)})</span> : null}
                 </p>
               ) : isPaidPro && period ? (
@@ -425,9 +434,15 @@ export default async function AdminStoreDetailPage(props: { params: Promise<{ id
                   <SnoozeReminders storeId={store.id} snoozedUntil={emailSettings?.reminders_snoozed_until && emailSettings.reminders_snoozed_until >= today ? emailSettings.reminders_snoozed_until : null} />
                 </div>
                 <p className="mt-2 text-xs">
-                  {dueToday
-                    ? `Today: "${STAGE_LABEL[dueToday.stage]}" ${dueTodaySent ? "already sent ✓" : "goes out at 10:00 AM"}`
-                    : "Nothing due today."}
+                  {!dueToday
+                    ? "Nothing due today."
+                    : dueTodaySent
+                      ? `Today: "${STAGE_LABEL[dueToday.stage]}" already sent ✓`
+                      : snoozed
+                        ? `Today: "${STAGE_LABEL[dueToday.stage]}" held back (snoozed)`
+                        : !remindersOn
+                          ? `Today: "${STAGE_LABEL[dueToday.stage]}" not sent (reminders are switched off in Emails)`
+                          : `Today: "${STAGE_LABEL[dueToday.stage]}" sends at 10:00 AM IST (retry 1:00 PM)`}
                 </p>
                 {(reminders ?? []).length ? (
                   <ul className="mt-2 space-y-1 text-xs text-muted-foreground">

@@ -60,13 +60,25 @@ export function daysBetween(from: string, to: string): number {
   return Math.round((Date.parse(`${to}T12:00:00Z`) - Date.parse(`${from}T12:00:00Z`)) / 86_400_000);
 }
 
-export function renewalStageFor(store: RenewalStoreInput, today: string): RenewalDue | null {
+export function renewalStageFor(store: RenewalStoreInput, today: string, nowMs: number = Date.now()): RenewalDue | null {
   if (store.closed_at || !store.is_active) return null;
 
   if (store.subscription_status === "trial" && store.trial_ends_at) {
     const periodEnd = istDate(store.trial_ends_at);
     const d = daysBetween(today, periodEnd);
-    const stage: RenewalStage | null = d >= 2 && d <= 3 ? "trial_3d" : d >= 0 && d <= 1 ? "trial_1d" : d >= -3 && d <= -1 ? "trial_ended" : null;
+    // A trial ends at an exact time (signup + N days), so "ends today" is only
+    // true until that moment; after it, today counts as ended.
+    const alreadyEnded = Date.parse(store.trial_ends_at) <= nowMs;
+    const stage: RenewalStage | null =
+      d === 0 && alreadyEnded
+        ? "trial_ended"
+        : d >= 2 && d <= 3
+          ? "trial_3d"
+          : d >= 0 && d <= 1
+            ? "trial_1d"
+            : d >= -3 && d <= -1
+              ? "trial_ended"
+              : null;
     return stage ? { stage, periodEnd, daysLeft: d, lockDate: null } : null;
   }
 

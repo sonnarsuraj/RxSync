@@ -56,7 +56,8 @@ export async function runRenewalReminders(options: { deadline: number; now?: Dat
     return result;
   }
 
-  const today = istDate(options.now ?? new Date());
+  const nowDate = options.now ?? new Date();
+  const today = istDate(nowDate);
   const [{ data: stores }, { data: prefs }] = await Promise.all([
     admin
       .from("stores")
@@ -71,7 +72,7 @@ export async function runRenewalReminders(options: { deadline: number; now?: Dat
   const prefBy = new Map((prefs ?? []).map((p) => [p.store_id, p]));
 
   const due = (stores ?? [])
-    .map((s) => ({ store: s, due: renewalStageFor(s, today) }))
+    .map((s) => ({ store: s, due: renewalStageFor(s, today, nowDate.getTime()) }))
     .filter((x): x is { store: StoreRow; due: NonNullable<ReturnType<typeof renewalStageFor>> } => x.due !== null);
   result.checked = stores?.length ?? 0;
   result.due = due.length;
