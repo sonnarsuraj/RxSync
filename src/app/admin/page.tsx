@@ -28,6 +28,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { AnalyticsCharts } from "./analytics-charts";
 import { AddStoreForm } from "./add-store-form";
 import { RecentStoresCard } from "./recent-stores-card";
+import { paidPeriodState } from "@/lib/auth/account-access";
 import { formatDistanceToNow, parseISO, differenceInDays } from "date-fns";
 
 export default async function AdminDashboardPage() {
@@ -109,9 +110,9 @@ export default async function AdminDashboardPage() {
   // Paying stores whose paid-until is within 7 days, or already lapsed and
   // inside the 7-day grace — the renewals to chase this week.
   const renewalsDue = stores.filter((s) => {
-    if (s.subscription_status !== "active" || !s.paid_until) return false;
-    const daysLeft = differenceInDays(parseISO(s.paid_until), parseISO(todayStr));
-    return daysLeft <= 7 && daysLeft >= -7;
+    if (s.subscription_status !== "active" || s.plan !== "pro" || !s.paid_until) return false;
+    const state = paidPeriodState(s.paid_until);
+    return state.renewalDue && !state.lockedOut;
   });
 
   // 3. Expiring trials check (trials ending within next 3 days)

@@ -70,11 +70,9 @@ export function EditSalePaymentDialog({
   const [customers, setCustomers] = useState<{ id: number; name: string; phone: string | null }[] | null>(null);
   const [pending, setPending] = useState(false);
 
-  // No effect needed to re-seed state per sale: the parent only renders this
-  // component at all while `editingSale` is set, and the table underneath is
-  // covered by the open dialog, so a user can never jump from editing one
-  // sale straight to another — every open is a fresh mount, and the useState
-  // initializers above already run with that sale's current values.
+  // State is seeded only on mount, so callers must give every opening a
+  // fresh mount: daily-collection renders this only while `editingSale` is
+  // set, and the invoice page's EditPaymentButton keys it on `open`.
 
   // Fetch-on-open, not inside onOpenChange — this dialog is opened externally
   // (a row's edit button flipping the `open` prop), so onOpenChange never

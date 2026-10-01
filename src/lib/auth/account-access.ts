@@ -20,6 +20,17 @@ export type AccessBlockReason = "suspended" | "trial-ended" | "past-due" | "canc
  */
 export const PAYMENT_GRACE_DAYS = 7;
 
+/** Days left on a paid period, or of grace once past; shared by every admin/owner view. */
+export function paidPeriodState(paidUntil: string) {
+  const daysLeft = daysUntilDate(paidUntil);
+  return {
+    daysLeft,
+    renewalDue: daysLeft <= 7,
+    inGrace: daysLeft < 0 && daysLeft >= -PAYMENT_GRACE_DAYS,
+    lockedOut: daysLeft < -PAYMENT_GRACE_DAYS,
+  };
+}
+
 /** Whole days from today (local date) until `date` (YYYY-MM-DD); negative once past. */
 export function daysUntilDate(date: string): number {
   const today = new Date();
@@ -32,6 +43,7 @@ export function getAccountAccessBlock(store: {
   is_active: boolean;
   subscription_status: string;
   trial_ends_at: string | null;
+  plan?: string;
   paid_until?: string | null;
 }): AccessBlockReason | null {
   switch (store.subscription_status) {
@@ -49,8 +61,9 @@ export function getAccountAccessBlock(store: {
       return null;
     case "active":
       if (!store.is_active) return "suspended";
-      // NULL paid_until = no expiry (Free plan / manually granted Pro).
-      if (store.paid_until && daysUntilDate(store.paid_until) < -PAYMENT_GRACE_DAYS) {
+      // Only a Pro store expires; NULL paid_until = no expiry (manually
+      // granted Pro). Same rule as private.store_in_good_standing.
+      if (store.plan === "pro" && store.paid_until && daysUntilDate(store.paid_until) < -PAYMENT_GRACE_DAYS) {
         return "past-due";
       }
       return null;

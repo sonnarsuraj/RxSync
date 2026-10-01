@@ -1,5 +1,4 @@
 import Link from "next/link";
-import { differenceInDays, parseISO } from "date-fns";
 import { PageIntro } from "@/components/page-intro";
 import { MetricCard } from "@/components/metric-card";
 import { Badge } from "@/components/ui/badge";
@@ -7,7 +6,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { createClient } from "@/lib/supabase/server";
 import { formatCurrency, formatDate } from "@/lib/utils";
-import { PAYMENT_GRACE_DAYS } from "@/lib/auth/account-access";
+import { PAYMENT_GRACE_DAYS, paidPeriodState } from "@/lib/auth/account-access";
 import { VoidPaymentButton } from "./void-payment-button";
 import { buildWhatsAppShareUrl } from "@/lib/whatsapp";
 
@@ -40,6 +39,7 @@ export default async function AdminPaymentsPage() {
       .from("stores")
       .select("id, name, phone, plan, subscription_status, is_active, paid_until")
       .eq("subscription_status", "active")
+      .eq("plan", "pro")
       .not("paid_until", "is", null),
   ]);
 
@@ -49,12 +49,9 @@ export default async function AdminPaymentsPage() {
   const lastMonth = sum(valid.filter((p) => p.paid_on >= lastMonthStart && p.paid_on < monthStart));
   const lifetime = sum(valid);
 
-  const withDays = (stores ?? []).map((s) => ({
-    ...s,
-    daysLeft: differenceInDays(parseISO(s.paid_until as string), parseISO(today)),
-  }));
-  const dueSoon = withDays.filter((s) => s.daysLeft <= 7 && s.daysLeft >= -PAYMENT_GRACE_DAYS).sort((a, b) => a.daysLeft - b.daysLeft);
-  const lapsed = withDays.filter((s) => s.daysLeft < -PAYMENT_GRACE_DAYS);
+  const withDays = (stores ?? []).map((s) => ({ ...s, ...paidPeriodState(s.paid_until as string) }));
+  const dueSoon = withDays.filter((s) => s.renewalDue && !s.lockedOut).sort((a, b) => a.daysLeft - b.daysLeft);
+  const lapsed = withDays.filter((s) => s.lockedOut);
 
   return (
     <div className="mx-auto flex w-full max-w-[1500px] flex-col gap-6">

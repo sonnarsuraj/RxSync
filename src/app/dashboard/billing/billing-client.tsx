@@ -137,7 +137,10 @@ type HeldBill = {
   prescriptionNote: string;
 };
 
-const HELD_BILLS_KEY = "rxsync_held_bills";
+// Scoped per store: a shared counter PC (or an admin switching stores while
+// supporting them) must never surface one store's parked carts in another.
+const heldBillsKey = (storeId: number) => `rxsync_held_bills:${storeId}`;
+const cartKey = (storeId: number) => `rxsync_billing_cart:${storeId}`;
 const MAX_HELD_BILLS = 10;
 
 type BatchOption = {
@@ -202,7 +205,7 @@ export function BillingClient({
     // established elsewhere in this file (see CartNumberInput above).
     queueMicrotask(() => {
       try {
-        const saved = sessionStorage.getItem("rxsync_billing_cart");
+        const saved = sessionStorage.getItem(cartKey(storeId));
         if (saved) setCart(JSON.parse(saved));
       } catch (e) {
         console.error("Failed to parse cart from sessionStorage", e);
@@ -217,8 +220,8 @@ export function BillingClient({
     // restore effect above (which runs first, same pass) has actually
     // applied — its setCart() call only takes effect on the next render.
     if (!cartHydrated) return;
-    sessionStorage.setItem("rxsync_billing_cart", JSON.stringify(cart));
-  }, [cart, cartHydrated]);
+    sessionStorage.setItem(cartKey(storeId), JSON.stringify(cart));
+  }, [cart, cartHydrated, storeId]);
 
   const [heldBills, setHeldBills] = useState<HeldBill[]>([]);
   const [heldHydrated, setHeldHydrated] = useState(false);
@@ -226,7 +229,7 @@ export function BillingClient({
   useEffect(() => {
     queueMicrotask(() => {
       try {
-        const saved = localStorage.getItem(HELD_BILLS_KEY);
+        const saved = localStorage.getItem(heldBillsKey(storeId));
         if (saved) setHeldBills(JSON.parse(saved));
       } catch {
         // Unavailable/corrupt storage: start with no held bills.
@@ -238,11 +241,11 @@ export function BillingClient({
   useEffect(() => {
     if (!heldHydrated) return;
     try {
-      localStorage.setItem(HELD_BILLS_KEY, JSON.stringify(heldBills));
+      localStorage.setItem(heldBillsKey(storeId), JSON.stringify(heldBills));
     } catch {
       // Storage full/blocked - held bills just won't survive a reload.
     }
-  }, [heldBills, heldHydrated]);
+  }, [heldBills, heldHydrated, storeId]);
   // FEFO auto-picks the earliest-expiring batch on add (see addMedicineToCart),
   // but a pharmacist sometimes needs to override that — e.g. dispensing from a
   // later batch because the earliest one's strip is already opened, or the

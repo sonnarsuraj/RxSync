@@ -32,7 +32,11 @@ export function EditPaymentButton({
       >
         <Pencil className="h-4 w-4" /> Edit Payment
       </button>
+      {/* Keyed on `open` so each opening remounts with the sale's current
+          values — the dialog seeds its state only on mount, and this button
+          keeps it mounted, so a cancelled edit would otherwise reappear. */}
       <EditSalePaymentDialog
+        key={String(open)}
         saleId={saleId}
         total={total}
         currentMode={currentMode}

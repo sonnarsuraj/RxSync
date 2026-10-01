@@ -25,8 +25,9 @@ const DELETE_AFTER_CLOSED_DAYS = 30;
 
 // Mirrors private.is_test_store (the RPC re-checks): disposable test stores
 // can be deleted straight away instead of waiting out the 30-day window.
+// Deliberately not name-based — an owner can rename their own store.
 function looksLikeTestStore(store: StoreData) {
-  return store.name.toLowerCase().startsWith("zz-") || !!store.owner_email?.toLowerCase().endsWith("@example.com");
+  return !!store.owner_email?.toLowerCase().endsWith("@example.com");
 }
 
 export function StoreRowActions({ store }: { store: StoreData }) {

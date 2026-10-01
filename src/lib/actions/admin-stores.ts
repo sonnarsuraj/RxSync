@@ -183,9 +183,11 @@ export async function quickUpdateStorePlan(storeId: number, plan: "pro" | "free"
   // own trial_ends_at expiry semantics (see getAccountAccessBlock), so reusing it for a
   // manually-assigned Free plan would instantly lock out any store whose original trial
   // window has already passed instead of leaving them on a working free tier.
+  // Moving to Free also drops any paid_until: a Free store has no paid
+  // period, and a stale one would otherwise read as overdue in admin views.
   const { error } = await admin
     .from("stores")
-    .update({ plan, subscription_status: "active" })
+    .update(plan === "free" ? { plan, subscription_status: "active", paid_until: null } : { plan, subscription_status: "active" })
     .eq("id", storeId);
 
   if (error) return { error: "updateFailed" };

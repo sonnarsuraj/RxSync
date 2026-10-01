@@ -48,7 +48,9 @@ async function fetchAll(
   for (const chunk of chunks) {
     if (chunk.length === 0) continue;
     for (let from = 0; ; from += PAGE) {
-      const { data, error } = await admin.from(table).select("*").in(column, chunk).range(from, from + PAGE - 1);
+      // Stable order is required for range() paging — without it Postgres may
+      // return rows in a different order per page (duplicates / gaps).
+      const { data, error } = await admin.from(table).select("*").in(column, chunk).order("id").range(from, from + PAGE - 1);
       if (error) throw new Error(`${table}: ${error.message}`);
       rows.push(...((data ?? []) as Record<string, unknown>[]));
       if (!data || data.length < PAGE) break;

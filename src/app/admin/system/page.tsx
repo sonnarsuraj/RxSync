@@ -54,7 +54,8 @@ export default async function AdminSystemPage() {
   ]);
   const usage = usageData as Usage | null;
 
-  // Same rule as private.is_test_store: zz- prefix, or every login on @example.com.
+  // Same rule as private.is_test_store: every login on @example.com (never the
+  // name — an owner can rename their own store).
   const emailById = new Map((usersRes.data?.users ?? []).map((u) => [u.id, u.email ?? ""]));
   const emailsByStore = new Map<number, string[]>();
   for (const p of profiles ?? []) {
@@ -64,7 +65,7 @@ export default async function AdminSystemPage() {
   }
   const testStores = (stores ?? []).filter((s) => {
     const emails = emailsByStore.get(s.id) ?? [];
-    return s.name.toLowerCase().startsWith("zz-") || (emails.length > 0 && emails.every((e) => e.toLowerCase().endsWith("@example.com")));
+    return emails.length > 0 && emails.every((e) => e.toLowerCase().endsWith("@example.com"));
   });
 
   return (
@@ -160,7 +161,7 @@ export default async function AdminSystemPage() {
               </div>
             ))
           ) : (
-            <p className="text-sm text-muted-foreground">No test stores found (zz- names or @example.com logins).</p>
+            <p className="text-sm text-muted-foreground">No test stores found (stores whose logins are all @example.com).</p>
           )}
         </CardContent>
       </Card>

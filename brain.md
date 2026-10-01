@@ -255,6 +255,13 @@ onboards store owners as tenants; shared Postgres schema, `store_id` + RLS isola
   in production until caught by an unrelated report query.
 
 ## Current status (as of 2026-10-01)
+**Code review of the 2026-10-01 work: 10 findings fixed** (migration `20261001190412_fix_admin_billing_review.sql`,
+APPLIED LIVE). Covered: void-last-payment, Free expiry, paid closed store deletable, reopen-as-active,
+zz- rename bypass, held-bill leak across stores, impersonated payment history unfiltered, Edit Payment
+stale state (now keyed on `open`), export paging without ORDER BY, and the grace rule copied in 3 places
+(now `paidPeriodState()` in account-access.ts). Regression checks: 43/43 DB, 10/11 + 13/13 browser
+(the 1 is the known hidden-mobile-banner selector issue in the test, verified by screenshot).
+
 **Admin panel batch, 2026-10-01: DONE, migration `20261001173334_admin_payments_health_lifecycle.sql`
 APPLIED LIVE.** Verified with 37/37 live RPC checks and a 13/13 Playwright run against a production build,
 zero browser errors, all test data deleted. Two-factor login for admin was deliberately left out at Suraj's request.
@@ -266,15 +273,18 @@ zero browser errors, all test data deleted. Two-factor login for admin was delib
   deleted store (store_id → null, store_name snapshot). Admin UI: store row menu "Record payment"
   (`record-subscription-payment-dialog.tsx`) and `/admin/payments` (totals, renewals to chase, void).
   The admin dashboard MRR comes from real payments, falling back to plan-count × ₹1999 until the first one.
-- **Expiry rule** (all three must match): paid_until NULL = never expires. Reminder from 7 days before;
+- **Expiry rule** (all three must match): applies to **plan='pro' only** (switching to Free clears
+  paid_until and a Free store never expires). paid_until NULL = never expires. Reminder from 7 days before;
   `PAYMENT_GRACE_DAYS = 7` after, then "past-due". Enforced in `getAccountAccessBlock` (lib/auth/
   account-access.ts), `private.store_in_good_standing` (DB writes) and shown by
   `getSubscriptionDisplay` → header badge plus the Settings subscription card (with payment history).
   `paid_until`/`closed_at`/`close_reason` were added to `enforce_store_update_rules`, otherwise an
   owner could extend their own paid_until through the cosmetic-fields RLS update.
 - **Lifecycle**: `admin_close_store` (suspend + reason) / `admin_reopen_store`. `admin_delete_store`
-  requires the typed store name and 30 days since closing, except test stores (`private.is_test_store`: zz-
-  name or every login on @example.com). It deletes in FK-safe order, returns login ids, and the action
+  requires the typed store name and 30 days since closing, except test stores (`private.is_test_store`:
+  every login on @example.com, never name-based, because owners can rename their store). Close saves
+  `status_before_close` and reopen restores it, so a closed trial reopens as a trial. Recording a payment
+  clears closed_at. Voiding a store's last payment sets paid_until = today (grace), not NULL. It deletes in FK-safe order, returns login ids, and the action
   then deletes those auth users. Export: `GET /admin/stores/[id]/export` → one .xlsx with a sheet per table
   (exceljs, service-role, admin-gated, audited). Delete leftover test stores from `/admin/system`.
 - **Security**: "Log in as Store" now requires a reason (`impersonate-button.tsx`), stored in the
@@ -318,7 +328,8 @@ code**, or those ledgers render empty. All four RPCs write their own `audit_logs
   with `reversal_of` = original id (partial unique index = no double reversal). UI:
   `components/reverse-payment-button.tsx` on both detail pages, plus a "Reversed" badge.
 - **Hold bill**: billing `Hold` button / Alt+H plus `held-bills-menu.tsx`. Up to 10 parked
-  bills in localStorage `rxsync_held_bills`. Resuming while a bill is in progress swaps the
+  bills in localStorage `rxsync_held_bills:<storeId>` (the saved cart is `rxsync_billing_cart:<storeId>` too;
+  both are store-scoped so carts never leak across stores on a shared device). Resuming while a bill is in progress swaps the
   two. `resetBillForm()` is now shared with checkout.
 - Shared `components/reason-confirm-dialog.tsx`; actions in `lib/actions/corrections.ts`;
   i18n namespace `Corrections` (en/hi/mr).

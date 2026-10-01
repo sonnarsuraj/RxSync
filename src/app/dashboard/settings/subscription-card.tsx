@@ -11,23 +11,29 @@ import { createClient } from "@/lib/supabase/server";
 export async function SubscriptionCard({
   subscription,
   storeName = "my pharmacy",
+  storeId,
 }: {
   subscription: SubscriptionDisplay;
   storeName?: string;
+  storeId?: number | null;
 }) {
   const t = await getTranslations("Settings");
   const tCommon = await getTranslations("Common");
   const { status, statusLabel, isTrial, planLabel, daysRemaining, daysElapsed, trialEndsAt } = subscription;
   const blocked = status === "past_due" || status === "suspended" || status === "canceled";
 
-  // Owner-only via RLS (subscription_payments_owner_select); other roles
-  // simply get an empty list.
+  // Owners only via RLS (subscription_payments_owner_select). The explicit
+  // store filter matters for an impersonating platform admin, whose admin
+  // policy can read every store's payments.
   const supabase = await createClient();
-  const { data: payments } = await supabase
-    .from("subscription_payments")
-    .select("id, receipt_number, amount, paid_on, period_start, period_end, voided_at")
-    .order("paid_on", { ascending: false })
-    .limit(5);
+  const { data: payments } = storeId
+    ? await supabase
+        .from("subscription_payments")
+        .select("id, receipt_number, amount, paid_on, period_start, period_end, voided_at")
+        .eq("store_id", storeId)
+        .order("paid_on", { ascending: false })
+        .limit(5)
+    : { data: [] };
 
   // Same manual upgrade path as the trial badge dialog and the trial-ended
   // page — kept consistent since the badge dialog's own "View Settings"
