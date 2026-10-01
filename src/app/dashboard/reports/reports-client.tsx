@@ -32,6 +32,7 @@ import { Label } from "@/components/ui/label";
 import { MetricCard } from "@/components/metric-card";
 import { SalesTrendChart } from "@/components/sales-trend-chart";
 import { InvoiceShareDialog } from "@/components/invoice-share-dialog";
+import { UndoAdjustmentButton } from "./undo-adjustment-button";
 import { generateElementPdfBlob } from "@/lib/stock-statement-pdf";
 import { getDetailedSalesCSV, getGSTR1JsonExport, getGSTRReportCSV, type FilingPeriod } from "@/lib/actions/reports";
 import { toast } from "sonner";
@@ -65,7 +66,7 @@ type StockistRow = { name: string; count: number; total: number };
 type ProfitRow = { period: string; profit: number };
 type LedgerRow = { id: number; partyName: string; type: string; amount: number; note: string | null; createdAt: string };
 type ReturnRow = { id: number; returnNumber: string; returnDate: string; amount: number; reason: string | null; reference: string; targetId: number | null };
-type StockIssueRow = { id: number; medicineName: string; quantityDelta: number; reason: string; note: string | null; createdAt: string };
+type StockIssueRow = { id: number; medicineName: string; quantityDelta: number; reason: string; note: string | null; createdAt: string; isUndo: boolean; isUndone: boolean; canUndo: boolean };
 type StockStatementRow = {
   name: string;
   company: string;
@@ -1709,6 +1710,7 @@ export function ReportsClient({
                       <TableHead>Reason</TableHead>
                       <TableHead>Note</TableHead>
                       <TableHead className="text-right">Quantity</TableHead>
+                      <TableHead className="w-10" />
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -1716,10 +1718,24 @@ export function ReportsClient({
                       <TableRow key={row.id}>
                         <TableCell className="whitespace-nowrap text-muted-foreground">{formatDateTime(row.createdAt)}</TableCell>
                         <TableCell className="font-medium">{row.medicineName}</TableCell>
-                        <TableCell className="capitalize">{row.reason.replace("_", " ")}</TableCell>
+                        <TableCell className="capitalize">
+                          {row.reason.replace("_", " ")}
+                          {row.isUndone ? (
+                            <Badge variant="outline" className="ml-2 normal-case">Undone</Badge>
+                          ) : null}
+                        </TableCell>
                         <TableCell className="max-w-[200px] truncate text-muted-foreground">{row.note || "—"}</TableCell>
                         <TableCell className={cn("text-right font-semibold", row.quantityDelta > 0 ? "text-success" : "text-destructive")}>
                           {row.quantityDelta > 0 ? "+" : ""}{row.quantityDelta}
+                        </TableCell>
+                        <TableCell className="text-right">
+                          {row.canUndo ? (
+                            <UndoAdjustmentButton
+                              adjustmentId={row.id}
+                              medicineName={row.medicineName}
+                              quantityDelta={row.quantityDelta}
+                            />
+                          ) : null}
                         </TableCell>
                       </TableRow>
                     ))}
@@ -1733,6 +1749,7 @@ export function ReportsClient({
                           return (tot > 0 ? "+" : "") + tot;
                         })()}
                       </TableCell>
+                      <TableCell />
                     </TableRow>
                   </TableFooter>
                 </Table>

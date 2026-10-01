@@ -251,6 +251,64 @@ onboards store owners as tenants; shared Postgres schema, `store_id` + RLS isola
   in production until caught by an unrelated report query.
 
 ## Current status (as of 2026-10-01)
+**Correction tools batch, 2026-10-01 — code DONE, migration WRITTEN NOT YET PUSHED**
+(`20261001151731_cancel_sale_edit_batch_reverse_payments.sql`). Customer/supplier detail
+pages select the new `reversal_of` column, so **push the migration before deploying this
+code**, or those ledgers render empty. All four RPCs write their own `audit_logs` row.
+- **Cancel bill**: `cancel_sale` RPC (owner/pharmacist, mandatory reason). Restores every
+  unit (paid+free) to its batch and reverses all ledger rows for the sale *per customer*
+  (because update_sale_payment can move a bill between customers). Sets `status='cancelled'`
+  plus `cancelled_at/by/cancel_reason`. Refused if the sale has any return. Reports already
+  filter `status='completed'`, so a cancelled bill drops out of revenue/GST/profit/collection
+  on its own. Its ledger reversal row carries a note, so the customer page shows it as its own
+  adjustment row. Invoice page: `cancel-bill-button.tsx` plus a CANCELLED banner (mobile view,
+  A4 sheet and thermal receipt). Return Items is now hidden on non-completed sales, and a new
+  `sale_returns_guard_status` trigger blocks returns against them at the DB too
+  (create_sale_return never checked status).
+- **Edit batch**: `update_batch_details` RPC (owner/pharmacist): batch_no/expiry/MRP only.
+  Duplicate batch_no for the same medicine is rejected. Inline edit row in `batches-dialog.tsx`
+  (`canEdit` threaded from inventory page → `MedicineRowActions`). Safe for later purchase
+  edits: update_purchase reverses by batch_id.
+- **Reverse payment**: `reverse_customer_payment` / `reverse_supplier_payment` (not staff).
+  Only standalone `payment` rows (no sale_id/purchase_id). Inserts an opposite `adjustment`
+  with `reversal_of` = original id (partial unique index = no double reversal). UI:
+  `components/reverse-payment-button.tsx` on both detail pages, plus a "Reversed" badge.
+- **Hold bill**: billing `Hold` button / Alt+H plus `held-bills-menu.tsx`. Up to 10 parked
+  bills in localStorage `rxsync_held_bills`. Resuming while a bill is in progress swaps the
+  two. `resetBillForm()` is now shared with checkout.
+- Shared `components/reason-confirm-dialog.tsx`; actions in `lib/actions/corrections.ts`;
+  i18n namespace `Corrections` (en/hi/mr).
+- **Second batch, same day** (migration `20261001162417_merge_undo_bulk_tools.sql`, which also
+  must be pushed before deploy: pages select `customers.is_active` and `stock_adjustments.reversal_of`):
+  - **Customer deactivate/reactivate** (`customers.is_active`): hidden from billing,
+    quick-payment picker and the default list (`?show=inactive` view). Still shown on
+    Outstanding, since dues matter. Undo is in the toast.
+  - **Merge customers** (`merge_customers`, owner/pharmacist): moves sales and ledger rows to the
+    target, copies blank contact fields, deletes the source. A new `customer_credit_transactions_move`
+    AFTER UPDATE trigger carries a re-pointed row's amount between the two balances (depth-1
+    trigger, so the balance guard allows it). This is the first code that ever UPDATEs ledger
+    rows.
+  - **Merge medicines** (`merge_medicines`): refuses if pack_size/unit_label differ. A shared
+    batch_no becomes one batch (FKs in the 5 item/adjustment tables re-pointed, then qty added).
+    Deletes the source and copies over barcode/generic/company/HSN. UI: row action plus
+    the inactive view.
+  - **Reactivate medicine**: inventory `?show=inactive` → `inactive-medicine-actions.tsx`. A
+    23505 name clash returns `activeNameConflict` and opens Merge. Deactivate has an Undo toast.
+  - **Undo stock adjustment** (`undo_stock_adjustment`): opposite `correction` row linked by
+    `reversal_of`. Button in Reports → Stock Issue.
+  - **Bulk inventory** (`bulk_update_medicines`): deactivate / GST 0-5-18 / price ±%. A raised
+    price is capped at the lowest in-stock batch MRP (create_sale rejects price > MRP).
+    `inventory/bulk-selection.tsx` uses a context so server-rendered rows host client checkboxes.
+  - **Team edit** (`updateTeamMember`, owner-only, admin client, never touches an owner row):
+    `settings/edit-team-member-dialog.tsx`.
+  - **Repeat bill**: customer bill row → `/dashboard/billing?repeat=<saleId>`. Re-prices on today's
+    FEFO batch, caps qty at stock, holds any in-progress bill first, then strips the param.
+  - **Activity Log** `/dashboard/activity` (owner-only; linked from Settings, not the sidebar,
+    since the nav has no role gating): paginated `audit_logs` with action labels
+    `Corrections.actions.*`.
+- **Deliberately not built**: undo of sale/purchase *returns* (cash may already have changed
+  hands). Reports date presets already existed.
+
 **Customer GST/FSSAI fields + invoice-page correction/share actions, 2026-10-01** — Two
 unrelated asks from the same session, both store-owner-reported:
 1. **Customer Details Editability requirement**: `customers` had no GST Number or FSSAI Number
@@ -4838,10 +4896,11 @@ Root
     │   │   └── stores/          page.tsx, impersonate-button.tsx
     │   └── dashboard/        store-scoped app
     │       ├── page.tsx, layout.tsx, announcement-banner.tsx, impersonation-banner.tsx
-    │       ├── billing/         page.tsx, billing-client.tsx, substitute-finder-dialog.tsx (F4 Salt/Molecule Substitute Finder)
+    │       ├── billing/         page.tsx, billing-client.tsx, substitute-finder-dialog.tsx (F4 Salt/Molecule Substitute Finder),
+    │       │                    held-bills-menu.tsx (Hold/park bills, localStorage)
     │       ├── inventory/       page.tsx, medicine-form-dialog.tsx, medicine-row-actions.tsx,
     │       │                    batches-dialog.tsx, inventory-search.tsx, stock-adjustment-dialog.tsx,
-    │       │                    import-medicines-dialog.tsx
+    │       │                    import-medicines-dialog.tsx, bulk-selection.tsx, inactive-medicine-actions.tsx
     │       ├── purchases/       page.tsx, purchases-client.tsx (search), new-purchase-form.tsx,
     │       │                    purchase-row-actions.tsx, purchase-return-dialog.tsx,
     │       │                    new/page.tsx, [id]/edit/page.tsx
@@ -4851,7 +4910,8 @@ Root
     │       │                    supplier-row-actions.tsx, record-supplier-payment-dialog.tsx, [id]/page.tsx
     │       ├── expenses/        page.tsx, expenses-client.tsx, expense-form-dialog.tsx, delete-expense-button.tsx (Store Expense Tracker)
     │       ├── sales/           [id]/invoice/page.tsx (A4 tax invoice), [id]/invoice/print-button.tsx,
-    │       │                    [id]/invoice/return-items-dialog.tsx, [id]/invoice/receipt/page.tsx
+    │       │                    [id]/invoice/return-items-dialog.tsx, [id]/invoice/cancel-bill-button.tsx,
+    │       │                    [id]/invoice/edit-payment-button.tsx, [id]/invoice/receipt/page.tsx
     │       │                    (80mm thermal-roll receipt, separate @page rule — see 2026-09-21
     │       │                    status note), [id]/invoice/receipt/print-button.tsx
     │       ├── credit-notes/    sale/[id]/page.tsx, purchase/[id]/page.tsx (printable, reuse
@@ -4864,7 +4924,9 @@ Root
     │       ├── ledger/          page.tsx, client.tsx (split from reports/, same refactor —
     │       │                    also holds the generic "Payments Only" party/stockist view)
     │       ├── daily-collection/ page.tsx, client.tsx (includes Cash Outflow from counter expenses & Net Drawer Cash)
+    │       ├── activity/        page.tsx (owner-only audit_logs viewer)
     │       └── settings/        page.tsx, profile-form.tsx, password-form.tsx,
+    │       │                    edit-team-member-dialog.tsx,
     │                            preferences-form.tsx, store-form.tsx
     │
     ├── components/
@@ -4883,7 +4945,10 @@ Root
     │   │   reuses whatsapp.ts's send mechanics, distinct from the text-only whatsapp-share-button),
     │   │   barcode-scanner-dialog.tsx (camera scan modal, @zxing/browser dynamic import,
     │   │   mobile-only — see 2026-09-04 status note; used by billing-client.tsx +
-    │   │   medicine-form-dialog.tsx)
+    │   │   medicine-form-dialog.tsx),
+    │   │   reason-confirm-dialog.tsx (mandatory-reason confirm for corrections),
+    │   │   reverse-payment-button.tsx (customer/supplier payment reversal),
+    │   │   merge-into-dialog.tsx (pick merge target for customer/medicine)
     │   └── ui/                shadcn/Base UI primitives (rethemed): alert(-dialog), avatar,
     │                          badge, button, card, checkbox, dialog, dropdown-menu, input,
     │                          label, popover, select, separator, sheet, skeleton, sonner,
@@ -4891,6 +4956,7 @@ Root
     │
     ├── lib/
     │   ├── actions/            Server Actions — admin(-stores), announcements, auth, billing,
+    │   │                      corrections (cancelSale, updateBatchDetails, reverse*Payment),
     │   │                      customers, expenses (createExpense, updateExpense, deleteExpense),
     │   │                      locale, medicines (incl. bulkImportMedicines), onboarding
     │   │                      (completeOnboarding — Google-signup store/profile creation),

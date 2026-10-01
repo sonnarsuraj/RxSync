@@ -25,12 +25,22 @@ import { MedicineFormDialog } from "./medicine-form-dialog";
 import { BatchesDialog } from "./batches-dialog";
 import { StockAdjustmentDialog } from "./stock-adjustment-dialog";
 import { deactivateMedicine } from "@/lib/actions/medicines";
+import { reactivateMedicine } from "@/lib/actions/corrections";
+import { MergeIntoDialog } from "@/components/merge-into-dialog";
 
 type Medicine = Parameters<typeof MedicineFormDialog>[0]["medicine"];
 
-export function MedicineRowActions({ medicine }: { medicine: NonNullable<Medicine> }) {
+export function MedicineRowActions({
+  medicine,
+  canEdit = false,
+}: {
+  medicine: NonNullable<Medicine>;
+  canEdit?: boolean;
+}) {
   const t = useTranslations("Inventory");
   const tCommon = useTranslations("Common");
+  const tc = useTranslations("Corrections");
+  const [mergeOpen, setMergeOpen] = useState(false);
   const [isPending, startTransition] = useTransition();
   const [batchesOpen, setBatchesOpen] = useState(false);
   const [adjustOpen, setAdjustOpen] = useState(false);
@@ -48,6 +58,14 @@ export function MedicineRowActions({ medicine }: { medicine: NonNullable<Medicin
         toast.error(t("errorDeleteFailed"));
       } else {
         setConfirmOpen(false);
+        toast.success(tc("medicineDeactivated"), {
+          action: {
+            label: tc("undo"),
+            onClick: () => {
+              void reactivateMedicine(medicine.id);
+            },
+          },
+        });
       }
     });
   }
@@ -72,6 +90,9 @@ export function MedicineRowActions({ medicine }: { medicine: NonNullable<Medicin
           <DropdownMenuItem onClick={() => setEditOpen(true)}>
             {tCommon("edit")}
           </DropdownMenuItem>
+          {canEdit ? (
+            <DropdownMenuItem onClick={() => setMergeOpen(true)}>{tc("mergeIntoAnother")}</DropdownMenuItem>
+          ) : null}
           <DropdownMenuItem variant="destructive" onClick={() => setConfirmOpen(true)}>
             {t("deactivate")}
           </DropdownMenuItem>
@@ -80,6 +101,7 @@ export function MedicineRowActions({ medicine }: { medicine: NonNullable<Medicin
       <BatchesDialog
         medicineId={medicine.id}
         medicineName={medicine.name}
+        canEdit={canEdit}
         open={batchesOpen}
         onOpenChange={setBatchesOpen}
       />
@@ -91,6 +113,15 @@ export function MedicineRowActions({ medicine }: { medicine: NonNullable<Medicin
         onOpenChange={setAdjustOpen}
       />
       <MedicineFormDialog medicine={medicine} open={editOpen} onOpenChange={setEditOpen} />
+      {canEdit ? (
+        <MergeIntoDialog
+          entity="medicine"
+          sourceId={medicine.id}
+          sourceName={medicine.name}
+          open={mergeOpen}
+          onOpenChange={setMergeOpen}
+        />
+      ) : null}
       <AlertDialog open={confirmOpen} onOpenChange={setConfirmOpen}>
         <AlertDialogContent>
           <AlertDialogHeader>

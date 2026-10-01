@@ -30,6 +30,7 @@ export function BillingShortcutsDialog({
     { key: "Alt + C", label: t("keyCustomer") },
     { key: "Alt + N", label: t("keyAddCustomer") },
     { key: "Alt + M", label: t("keyPaymentMode") },
+    { key: "Alt + H", label: t("keyHoldBill") },
     { key: "Esc", label: t("keyEscape") },
     { key: "?", label: t("keyHelp") },
   ];

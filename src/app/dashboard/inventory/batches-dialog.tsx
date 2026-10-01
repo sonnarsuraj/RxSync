@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useTransition } from "react";
 import { useTranslations } from "next-intl";
 import {
   Dialog,
@@ -20,31 +20,47 @@ import {
 } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Pencil } from "lucide-react";
+import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { createClient } from "@/lib/supabase/client";
+import { updateBatchDetails } from "@/lib/actions/corrections";
 
 type Batch = {
   id: number;
   batch_no: string;
   expiry_date: string;
   quantity_on_hand: number;
+  mrp: number;
 };
+
+type BatchDraft = { batchNo: string; expiryDate: string; mrp: string };
 
 export function BatchesDialog({
   medicineId,
   medicineName,
+  canEdit = false,
   trigger,
   open: controlledOpen,
   onOpenChange: setControlledOpen,
 }: {
   medicineId: number;
   medicineName: string;
+  canEdit?: boolean;
   trigger?: React.ReactElement;
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
 }) {
   const t = useTranslations("Inventory");
   const [batches, setBatches] = useState<Batch[] | null>(null);
+  const tc = useTranslations("Corrections");
   const [internalOpen, setInternalOpen] = useState(false);
+  // Inline edit of one batch at a time - fixes a mistyped batch no./expiry/MRP
+  // from a purchase entry without faking a purchase or stock adjustment.
+  const [editingId, setEditingId] = useState<number | null>(null);
+  const [draft, setDraft] = useState<BatchDraft>({ batchNo: "", expiryDate: "", mrp: "" });
+  const [isSaving, startSaving] = useTransition();
   const open = controlledOpen ?? internalOpen;
   const setOpen = setControlledOpen ?? setInternalOpen;
 
@@ -59,7 +75,7 @@ export function BatchesDialog({
     const supabase = createClient();
     supabase
       .from("medicine_batches")
-      .select("id, batch_no, expiry_date, quantity_on_hand")
+      .select("id, batch_no, expiry_date, quantity_on_hand, mrp")
       .eq("medicine_id", medicineId)
       .order("expiry_date")
       .then(({ data }) => {
@@ -78,7 +94,42 @@ export function BatchesDialog({
     if (!nextOpen) {
       // Force a refetch next open — quantities may have changed since.
       setBatches(null);
+      setEditingId(null);
     }
+  }
+
+  function startEdit(batch: Batch) {
+    setEditingId(batch.id);
+    setDraft({ batchNo: batch.batch_no, expiryDate: batch.expiry_date, mrp: String(batch.mrp ?? 0) });
+  }
+
+  function saveEdit(batchId: number) {
+    const mrp = Number(draft.mrp);
+    if (!draft.batchNo.trim() || !draft.expiryDate || !Number.isFinite(mrp) || mrp < 0) {
+      toast.error(tc("errors.invalidInput"));
+      return;
+    }
+    startSaving(async () => {
+      const res = await updateBatchDetails({
+        batchId,
+        batchNo: draft.batchNo.trim(),
+        expiryDate: draft.expiryDate,
+        mrp,
+      });
+      if (res.error) {
+        toast.error(tc.has(`errors.${res.error}`) ? tc(`errors.${res.error}`) : tc("errors.saveFailed"));
+        return;
+      }
+      setBatches((prev) =>
+        (prev ?? [])
+          .map((b) =>
+            b.id === batchId ? { ...b, batch_no: draft.batchNo.trim(), expiry_date: draft.expiryDate, mrp } : b,
+          )
+          .sort((a, b) => a.expiry_date.localeCompare(b.expiry_date)),
+      );
+      setEditingId(null);
+      toast.success(tc("batchUpdated"));
+    });
   }
 
   // Date-string comparison, not `new Date() < new Date()` — the latter compares
@@ -96,7 +147,7 @@ export function BatchesDialog({
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
       {trigger ? <DialogTrigger render={trigger} /> : null}
-      <DialogContent className="flex flex-col max-h-[85vh] w-[95vw] sm:max-w-xl p-0 gap-0 overflow-hidden">
+      <DialogContent className="flex flex-col max-h-[85vh] w-[95vw] sm:max-w-2xl p-0 gap-0 overflow-hidden">
         <div className="flex flex-col gap-1.5 p-5 sm:p-6 pb-4 border-b border-border bg-card shrink-0 pr-12">
           <DialogHeader>
             <DialogTitle>{t("batchesTitle")}</DialogTitle>
@@ -119,12 +170,60 @@ export function BatchesDialog({
                     <TableHead>{t("batchNo")}</TableHead>
                     <TableHead>{t("expiryDate")}</TableHead>
                     <TableHead>{t("quantity")}</TableHead>
+                    <TableHead>MRP</TableHead>
+                    {canEdit ? <TableHead className="w-[1%]"></TableHead> : null}
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {batches.map((batch) => {
                     const isExpired = batch.expiry_date < todayStr;
                     const isExpiringSoon = !isExpired && batch.expiry_date <= in30DaysStr;
+                    if (editingId === batch.id) {
+                      return (
+                        <TableRow key={batch.id}>
+                          <TableCell>
+                            <Input
+                              value={draft.batchNo}
+                              maxLength={50}
+                              aria-label={t("batchNo")}
+                              onChange={(e) => setDraft((d) => ({ ...d, batchNo: e.target.value }))}
+                              className="h-8 min-w-[90px]"
+                            />
+                          </TableCell>
+                          <TableCell>
+                            <Input
+                              type="date"
+                              value={draft.expiryDate}
+                              aria-label={t("expiryDate")}
+                              onChange={(e) => setDraft((d) => ({ ...d, expiryDate: e.target.value }))}
+                              className="h-8 min-w-[130px]"
+                            />
+                          </TableCell>
+                          <TableCell>{batch.quantity_on_hand}</TableCell>
+                          <TableCell>
+                            <Input
+                              type="number"
+                              min={0}
+                              step="0.01"
+                              value={draft.mrp}
+                              aria-label="MRP"
+                              onChange={(e) => setDraft((d) => ({ ...d, mrp: e.target.value }))}
+                              className="h-8 w-[90px]"
+                            />
+                          </TableCell>
+                          <TableCell>
+                            <div className="flex gap-1">
+                              <Button size="sm" onClick={() => saveEdit(batch.id)} disabled={isSaving}>
+                                {tc("save")}
+                              </Button>
+                              <Button size="sm" variant="ghost" onClick={() => setEditingId(null)} disabled={isSaving}>
+                                {tc("back")}
+                              </Button>
+                            </div>
+                          </TableCell>
+                        </TableRow>
+                      );
+                    }
                     return (
                       <TableRow key={batch.id}>
                         <TableCell>{batch.batch_no}</TableCell>
@@ -137,6 +236,21 @@ export function BatchesDialog({
                           ) : null}
                         </TableCell>
                         <TableCell>{batch.quantity_on_hand}</TableCell>
+                        <TableCell>{batch.mrp ? Number(batch.mrp).toFixed(2) : "—"}</TableCell>
+                        {canEdit ? (
+                          <TableCell>
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              className="h-8 w-8"
+                              title={tc("editBatch")}
+                              onClick={() => startEdit(batch)}
+                              disabled={editingId !== null}
+                            >
+                              <Pencil className="h-3.5 w-3.5" />
+                            </Button>
+                          </TableCell>
+                        ) : null}
                       </TableRow>
                     );
                   })}

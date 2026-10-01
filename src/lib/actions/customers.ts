@@ -194,6 +194,7 @@ export async function getCustomersForPayment(): Promise<CustomerPaymentOption[]>
     .from("customers")
     .select("id, name, phone, credit_balance")
     .eq("store_id", profile.store_id)
+    .eq("is_active", true)
     .order("name");
 
   return (data ?? []).map((c) => ({

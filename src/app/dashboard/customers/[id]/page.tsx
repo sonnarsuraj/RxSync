@@ -1,4 +1,6 @@
 import { notFound } from "next/navigation";
+import Link from "next/link";
+import { Repeat } from "lucide-react";
 import { getTranslations } from "next-intl/server";
 import { CustomerFormDialog } from "../customer-form-dialog";
 import { RecordPaymentDialog } from "../record-payment-dialog";
@@ -14,10 +16,13 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { createClient } from "@/lib/supabase/server";
+import { getCurrentProfile } from "@/lib/auth/get-profile";
 import { cn, formatCurrency, formatDateTime, formatOptionalText } from "@/lib/utils";
 import { WhatsAppShareButton } from "@/components/whatsapp-share-button";
 import { InvoiceShareDialog } from "@/components/invoice-share-dialog";
 import { PaymentReceiptDialog } from "@/components/payment-receipt-dialog";
+import { ReversePaymentButton } from "@/components/reverse-payment-button";
+import { CustomerManageActions } from "./customer-manage-actions";
 
 type SaleWithItems = {
   id: number;
@@ -25,6 +30,7 @@ type SaleWithItems = {
   sale_date: string;
   total: number;
   payment_mode: string;
+  status: string;
   sale_items: { quantity: number; medicines: { name: string } | null }[] | null;
 };
 
@@ -35,6 +41,7 @@ type CreditTransaction = {
   note: string | null;
   created_at: string;
   sale_id: number | null;
+  reversal_of: number | null;
 };
 
 /**
@@ -54,6 +61,7 @@ type MergedRow =
       billNo: string;
       items: string;
       paymentMode: string;
+      isCancelled: boolean;
       billTotal: number;
       creditedAmount: number;
       balanceAfter: number;
@@ -65,6 +73,9 @@ type MergedRow =
       timestamp: string;
       note: string;
       amount: number;
+      // Standalone payment that can still be reversed / already was.
+      canReverse: boolean;
+      isReversed: boolean;
       balanceAfter: number;
     };
 
@@ -81,12 +92,12 @@ export default async function CustomerDetailPage({
   const [{ data: customer }, { data: transactions }, { data: sales }] = await Promise.all([
     supabase
       .from("customers")
-      .select("id, name, phone, address, area, gst_number, fssai_number, credit_balance, credit_limit, stores(name)")
+      .select("id, name, phone, address, area, gst_number, fssai_number, credit_balance, credit_limit, is_active, stores(name)")
       .eq("id", customerId)
       .single(),
     supabase
       .from("customer_credit_transactions")
-      .select("id, type, amount, note, created_at, sale_id")
+      .select("id, type, amount, note, created_at, sale_id, reversal_of")
       .eq("customer_id", customerId)
       .order("created_at", { ascending: false }),
     supabase
@@ -97,6 +108,7 @@ export default async function CustomerDetailPage({
         sale_date,
         total,
         payment_mode,
+        status,
         sale_items (
           quantity,
           medicines (name)
@@ -149,14 +161,22 @@ export default async function CustomerDetailPage({
       billNo: sale.sale_number,
       items: saleItemsMap.get(sale.id) || "—",
       paymentMode: sale.payment_mode,
+      isCancelled: sale.status === "cancelled",
       billTotal: sale.total,
       creditedAmount: creditTotalBySaleId.get(sale.id) ?? 0,
       balanceAfter: 0,
     });
   }
 
+  const profile = await getCurrentProfile();
+  const canReversePayments = !!profile && profile.role !== "staff";
+  const reversedTxIds = new Set(
+    transactionList.filter((tx) => tx.reversal_of !== null).map((tx) => tx.reversal_of as number),
+  );
+
   for (const tx of transactionList) {
     if (isSilentSaleCorrection(tx)) continue; // folded into its bill row above
+    const isStandalonePayment = tx.type === "payment" && tx.sale_id === null;
     unmergedRows.push({
       kind: tx.type === "adjustment" ? "adjustment" : "payment",
       key: `tx-${tx.id}`,
@@ -164,6 +184,8 @@ export default async function CustomerDetailPage({
       timestamp: tx.created_at,
       note: tx.note || "",
       amount: tx.amount,
+      canReverse: canReversePayments && isStandalonePayment && !reversedTxIds.has(tx.id),
+      isReversed: reversedTxIds.has(tx.id),
       balanceAfter: 0,
     });
   }
@@ -194,7 +216,14 @@ export default async function CustomerDetailPage({
             {customer.name[0]}
           </div>
           <div className="min-w-[140px] flex-1">
-            <p className="font-heading text-xl font-bold">{customer.name}</p>
+            <p className="font-heading text-xl font-bold">
+              {customer.name}
+              {!customer.is_active ? (
+                <span className="ml-2 rounded-md bg-muted px-2 py-0.5 align-middle text-xs font-medium text-muted-foreground">
+                  {t("inactive")}
+                </span>
+              ) : null}
+            </p>
             <p className="text-sm text-muted-foreground">{formatOptionalText(customer.phone)}</p>
             {customer.address ? (
               <p className="mt-1 text-sm text-muted-foreground">{customer.address}</p>
@@ -253,6 +282,14 @@ export default async function CustomerDetailPage({
               currentBalance={customer.credit_balance}
               trigger={<Button className="flex-1 sm:flex-none">{t("recordPayment")}</Button>}
             />
+            {canReversePayments ? (
+              <CustomerManageActions
+                customerId={customer.id}
+                customerName={customer.name}
+                isActive={customer.is_active}
+                canMerge={profile?.role === "owner" || profile?.role === "pharmacist" || profile?.role === "platform_admin"}
+              />
+            ) : null}
           </div>
         </CardContent>
       </Card>
@@ -296,6 +333,11 @@ export default async function CustomerDetailPage({
                             <span className="ml-2 inline-flex items-center rounded-md bg-secondary px-2 py-0.5 text-[10px] font-medium capitalize text-secondary-foreground">
                               {row.paymentMode}
                             </span>
+                            {row.isCancelled ? (
+                              <span className="ml-1 inline-flex items-center rounded-md bg-destructive/10 px-2 py-0.5 text-[10px] font-medium text-destructive">
+                                {t("billCancelled")}
+                              </span>
+                            ) : null}
                             <p className="mt-1 truncate text-xs text-muted-foreground">{row.items}</p>
                           </TableCell>
                           <TableCell className="text-right font-bold whitespace-nowrap">
@@ -315,6 +357,13 @@ export default async function CustomerDetailPage({
                           </TableCell>
                           <TableCell className="text-right">
                             <div className="flex items-center justify-end gap-1">
+                              <Link
+                                href={`/dashboard/billing?repeat=${row.saleId}`}
+                                title={t("repeatBill")}
+                                className="inline-flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"
+                              >
+                                <Repeat className="h-4 w-4" />
+                              </Link>
                               <InvoiceShareDialog
                                 saleId={row.saleId}
                                 billNo={row.billNo}
@@ -344,6 +393,11 @@ export default async function CustomerDetailPage({
                           >
                             {row.kind === "adjustment" ? t("typeAdjustment") : t("typePayment")}
                           </span>
+                          {row.isReversed ? (
+                            <span className="ml-1 inline-flex items-center rounded-md bg-destructive/10 px-2 py-1 text-xs font-medium text-destructive">
+                              {t("paymentReversed")}
+                            </span>
+                          ) : null}
                           <p className="mt-1 truncate text-xs text-muted-foreground">
                             {formatOptionalText(row.note, t("noNote"))}
                           </p>
@@ -376,6 +430,14 @@ export default async function CustomerDetailPage({
                                 note={row.note}
                                 balanceAfter={row.balanceAfter}
                               />
+                              {row.canReverse ? (
+                                <ReversePaymentButton
+                                  party="customer"
+                                  partyId={customer.id}
+                                  transactionId={row.txId}
+                                  amount={Math.abs(row.amount)}
+                                />
+                              ) : null}
                             </div>
                           )}
                         </TableCell>

@@ -9,6 +9,8 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { createClient } from "@/lib/supabase/server";
 import { cn, formatCurrency, formatDateTime, formatOptionalText } from "@/lib/utils";
 import { WhatsAppShareButton } from "@/components/whatsapp-share-button";
+import { ReversePaymentButton } from "@/components/reverse-payment-button";
+import { getCurrentProfile } from "@/lib/auth/get-profile";
 
 const TYPE_KEY: Record<string, string> = {
   purchase_payable: "typePurchasePayable",
@@ -34,7 +36,7 @@ export default async function SupplierDetailPage({
       .single(),
     supabase
       .from("supplier_payable_transactions")
-      .select("id, type, amount, note, created_at, purchase_id")
+      .select("id, type, amount, note, created_at, purchase_id, reversal_of")
       .eq("supplier_id", supplierId)
       .order("created_at", { ascending: false }),
     supabase
@@ -47,6 +49,11 @@ export default async function SupplierDetailPage({
   if (!supplier) notFound();
 
   const hasBalance = supplier.payable_balance > 0;
+  const profile = await getCurrentProfile();
+  const canReversePayments = !!profile && profile.role !== "staff";
+  const reversedTxIds = new Set(
+    (transactions ?? []).filter((tx) => tx.reversal_of !== null).map((tx) => tx.reversal_of as number),
+  );
   const payableMessage = `Hello ${supplier.name},\nOur current outstanding payable to you is ${formatCurrency(supplier.payable_balance)}. We'll settle this soon. Thank you!`;
 
   return (
@@ -110,6 +117,11 @@ export default async function SupplierDetailPage({
           {transactions && transactions.length > 0 ? (
             transactions.map((transaction) => {
               const isPayable = transaction.amount > 0;
+              const isReversed = reversedTxIds.has(transaction.id);
+              // Only standalone payments — one taken with a purchase is
+              // corrected by editing that purchase instead.
+              const canReverse =
+                canReversePayments && transaction.type === "payment" && transaction.purchase_id === null && !isReversed;
               return (
                 <div
                   key={transaction.id}
@@ -118,16 +130,31 @@ export default async function SupplierDetailPage({
                   <div className="min-w-0">
                     <p className={cn("text-sm font-bold", isPayable ? "text-warning" : "text-success")}>
                       {t(TYPE_KEY[transaction.type] ?? "typeAdjustment")}
+                      {isReversed ? (
+                        <span className="ml-2 rounded-md bg-destructive/10 px-1.5 py-0.5 text-[10px] font-medium text-destructive">
+                          {t("paymentReversed")}
+                        </span>
+                      ) : null}
                     </p>
                     <p className="truncate text-[10.5px] text-muted-foreground">
                       {formatDateTime(transaction.created_at)} ·{" "}
                       {formatOptionalText(transaction.note, t("noNote"))}
                     </p>
                   </div>
-                  <span className={cn("shrink-0 font-bold", isPayable ? "text-warning" : "text-success")}>
-                    {isPayable ? "+" : "−"}
-                    {formatCurrency(Math.abs(transaction.amount))}
-                  </span>
+                  <div className="flex shrink-0 items-center gap-1">
+                    <span className={cn("font-bold", isPayable ? "text-warning" : "text-success")}>
+                      {isPayable ? "+" : "−"}
+                      {formatCurrency(Math.abs(transaction.amount))}
+                    </span>
+                    {canReverse ? (
+                      <ReversePaymentButton
+                        party="supplier"
+                        partyId={supplier.id}
+                        transactionId={transaction.id}
+                        amount={Math.abs(transaction.amount)}
+                      />
+                    ) : null}
+                  </div>
                 </div>
               );
             })

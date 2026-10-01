@@ -3,11 +3,12 @@
 import { useEffect, useRef, useState, useTransition, type ComponentProps } from "react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { Keyboard, Plus, ScanLine, Sparkles } from "lucide-react";
+import { Keyboard, PauseCircle, Plus, ScanLine, Sparkles } from "lucide-react";
 import { toast } from "sonner";
 import { CustomerFormDialog } from "@/app/dashboard/customers/customer-form-dialog";
 import { SubstituteFinderDialog, type SubstituteMedicine } from "./substitute-finder-dialog";
 import { BillingShortcutsDialog } from "./billing-shortcuts-dialog";
+import { HeldBillsMenu } from "./held-bills-menu";
 import { BarcodeScannerDialog } from "@/components/barcode-scanner-dialog";
 import { useIsMobileDevice } from "@/hooks/use-is-mobile-device";
 import { buildWhatsAppShareUrl } from "@/lib/whatsapp";
@@ -118,6 +119,27 @@ type CartItem = {
   prescriptionRequired: boolean;
 };
 
+type PaymentMode = "cash" | "card" | "upi" | "credit";
+
+// A parked bill: the full in-progress form, so resuming it is exactly where
+// the counter left off. See held-bills-menu.tsx for why this is localStorage.
+type HeldBill = {
+  id: string;
+  label: string;
+  heldAt: string;
+  total: number;
+  cart: CartItem[];
+  customerId: string;
+  doctorName: string;
+  doctorRegNo: string;
+  discountAmount: string;
+  paymentMode: PaymentMode;
+  prescriptionNote: string;
+};
+
+const HELD_BILLS_KEY = "rxsync_held_bills";
+const MAX_HELD_BILLS = 10;
+
 type BatchOption = {
   id: number;
   batch_no: string | null;
@@ -133,15 +155,24 @@ function getAvailableStock(medicine: SearchResult): number {
     .reduce((sum, b) => sum + b.quantity_on_hand, 0);
 }
 
+type RepeatSale = {
+  saleNumber: string;
+  customerId: number | null;
+  items: { medicineId: number; quantity: number }[];
+};
+
 export function BillingClient({
   storeId,
   customers,
+  repeatSale = null,
 }: {
   storeId: number;
   customers: Customer[];
+  repeatSale?: RepeatSale | null;
 }) {
   const t = useTranslations("Billing");
   const tCommon = useTranslations("Common");
+  const tc = useTranslations("Corrections");
   const router = useRouter();
   const supabase = createClient();
   const isMobile = useIsMobileDevice();
@@ -188,6 +219,30 @@ export function BillingClient({
     if (!cartHydrated) return;
     sessionStorage.setItem("rxsync_billing_cart", JSON.stringify(cart));
   }, [cart, cartHydrated]);
+
+  const [heldBills, setHeldBills] = useState<HeldBill[]>([]);
+  const [heldHydrated, setHeldHydrated] = useState(false);
+
+  useEffect(() => {
+    queueMicrotask(() => {
+      try {
+        const saved = localStorage.getItem(HELD_BILLS_KEY);
+        if (saved) setHeldBills(JSON.parse(saved));
+      } catch {
+        // Unavailable/corrupt storage: start with no held bills.
+      }
+      setHeldHydrated(true);
+    });
+  }, []);
+
+  useEffect(() => {
+    if (!heldHydrated) return;
+    try {
+      localStorage.setItem(HELD_BILLS_KEY, JSON.stringify(heldBills));
+    } catch {
+      // Storage full/blocked - held bills just won't survive a reload.
+    }
+  }, [heldBills, heldHydrated]);
   // FEFO auto-picks the earliest-expiring batch on add (see addMedicineToCart),
   // but a pharmacist sometimes needs to override that — e.g. dispensing from a
   // later batch because the earliest one's strip is already opened, or the
@@ -278,6 +333,7 @@ export function BillingClient({
   }, [query, isFocused]);
 
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  const holdBillRef = useRef<() => void>(() => {});
 
   useEffect(() => {
     function handleKeyDown(e: KeyboardEvent) {
@@ -305,6 +361,12 @@ export function BillingClient({
         if (checkoutBtn && !(checkoutBtn as HTMLButtonElement).disabled) {
           checkoutBtn.click();
         }
+      }
+
+      // Alt+H to hold (park) the current bill
+      if (e.altKey && (e.key === "h" || e.key === "H")) {
+        e.preventDefault();
+        holdBillRef.current();
       }
 
       // Alt+N for Add New Customer
@@ -569,6 +631,159 @@ export function BillingClient({
 
   const requiresPrescription = cart.some((item) => item.prescriptionRequired);
 
+  function resetBillForm() {
+    setCart([]);
+    setCustomerId("");
+    setDiscountAmount("0");
+    setDoctorName("");
+    setDoctorRegNo("");
+    setPrescriptionNote("");
+    setAmountPaidTouched(false);
+    setPaymentMode("cash");
+    setQuery("");
+    setResults([]);
+  }
+
+  function snapshotCurrentBill(): HeldBill {
+    const customerName = customerList.find((c) => String(c.id) === customerId)?.name;
+    const heldAt = new Date().toISOString();
+    return {
+      id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+      label: customerName || t("walkInCustomer"),
+      heldAt,
+      total,
+      cart,
+      customerId,
+      doctorName,
+      doctorRegNo,
+      discountAmount,
+      paymentMode,
+      prescriptionNote,
+    };
+  }
+
+  function holdCurrentBill() {
+    if (cart.length === 0) {
+      toast.error(tc("holdEmptyCart"));
+      return;
+    }
+    if (heldBills.length >= MAX_HELD_BILLS) {
+      toast.error(tc("tooManyHeldBills", { max: MAX_HELD_BILLS }));
+      return;
+    }
+    setHeldBills((prev) => [snapshotCurrentBill(), ...prev]);
+    resetBillForm();
+    toast.success(tc("billHeld"));
+    setTimeout(() => document.getElementById("search-input")?.focus(), 50);
+  }
+
+  function resumeHeldBill(id: string) {
+    const bill = heldBills.find((b) => b.id === id);
+    if (!bill) return;
+    // Resuming while another bill is in progress swaps them instead of
+    // throwing the current one away.
+    const current = cart.length > 0 ? snapshotCurrentBill() : null;
+    setHeldBills((prev) => {
+      const rest = prev.filter((b) => b.id !== id);
+      return current ? [current, ...rest] : rest;
+    });
+    setCart(bill.cart);
+    setCustomerId(
+      bill.customerId && customerList.some((c) => String(c.id) === bill.customerId) ? bill.customerId : "",
+    );
+    setDoctorName(bill.doctorName);
+    setDoctorRegNo(bill.doctorRegNo);
+    setDiscountAmount(bill.discountAmount);
+    setPaymentMode(bill.paymentMode);
+    setPrescriptionNote(bill.prescriptionNote);
+    setAmountPaidTouched(false);
+    setAmountPaid((bill.paymentMode === "credit" ? 0 : bill.total).toFixed(2));
+    if (current) toast.info(tc("billSwapped"));
+  }
+
+  // Keeps the Alt+H keyboard handler (registered once) calling the current
+  // render's holdCurrentBill, not a stale closure over an old cart.
+  useEffect(() => {
+    holdBillRef.current = holdCurrentBill;
+  });
+
+  // Repeat bill: runs once, after both the saved cart and held bills have
+  // been restored (so an in-progress bill can be held instead of lost).
+  const repeatStartedRef = useRef(false);
+  useEffect(() => {
+    if (!repeatSale || !cartHydrated || !heldHydrated || repeatStartedRef.current) return;
+    repeatStartedRef.current = true;
+    void (async () => {
+      const todayStr = new Date().toISOString().slice(0, 10);
+      const { data: meds } = await supabase
+        .from("medicines")
+        .select("id, name, unit_label, selling_price, gst_percent, prescription_required, secondary_pack_size, secondary_unit_label, medicine_batches(id, quantity_on_hand, expiry_date, mrp)")
+        .in("id", repeatSale.items.map((i) => i.medicineId))
+        .eq("is_active", true);
+
+      const newCart: CartItem[] = [];
+      const missing: string[] = [];
+      let shortCount = 0;
+      for (const wanted of repeatSale.items) {
+        const med = (meds ?? []).find((m) => m.id === wanted.medicineId);
+        const batch = med?.medicine_batches
+          ?.filter((b) => b.quantity_on_hand > 0 && b.expiry_date >= todayStr)
+          .sort((a, b) => a.expiry_date.localeCompare(b.expiry_date))[0];
+        if (!med || !batch) {
+          missing.push(med?.name ?? `#${wanted.medicineId}`);
+          continue;
+        }
+        const quantity = Math.min(wanted.quantity, batch.quantity_on_hand);
+        if (quantity < wanted.quantity) shortCount++;
+        newCart.push({
+          medicineId: med.id,
+          medicineName: med.name,
+          unitLabel: med.unit_label,
+          secondaryPackSize: med.secondary_pack_size,
+          secondaryUnitLabel: med.secondary_unit_label,
+          batchId: batch.id,
+          availableQty: batch.quantity_on_hand,
+          expiryDate: batch.expiry_date,
+          quantity,
+          freeQuantity: 0,
+          mrp: Number(batch.mrp ?? med.selling_price),
+          discountPercent: 0,
+          unitPrice: Number(med.selling_price),
+          gstPercent: Number(med.gst_percent),
+          prescriptionRequired: med.prescription_required,
+        });
+      }
+
+      if (newCart.length === 0) {
+        toast.error(tc("repeatNothingInStock"));
+      } else {
+        if (cart.length > 0) {
+          setHeldBills((prev) => [snapshotCurrentBill(), ...prev].slice(0, MAX_HELD_BILLS));
+          toast.info(tc("billSwapped"));
+        }
+        resetBillForm();
+        setCart(newCart);
+        if (repeatSale.customerId && customerList.some((c) => c.id === repeatSale.customerId)) {
+          setCustomerId(String(repeatSale.customerId));
+        }
+        toast.success(tc("repeatLoaded", { billNo: repeatSale.saleNumber }));
+        if (shortCount > 0) toast.warning(tc("repeatShortStock", { count: shortCount }), { duration: 8000 });
+      }
+      if (missing.length > 0) {
+        toast.warning(tc("repeatMissing", { names: missing.join(", ") }), { duration: 8000 });
+      }
+      // Drop ?repeat= so a reload doesn't load the bill again.
+      router.replace("/dashboard/billing");
+    })();
+    // Runs once per page load by design (guarded by repeatStartedRef); the
+    // other values are read at that moment, not tracked.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [repeatSale, cartHydrated, heldHydrated]);
+
+  function discardHeldBill(id: string) {
+    setHeldBills((prev) => prev.filter((b) => b.id !== id));
+  }
+
   function handleCheckout() {
     if (cart.length === 0) return;
 
@@ -660,16 +875,7 @@ export function BillingClient({
       }
 
       // Reset form state for fast repeated counter billing!
-      setCart([]);
-      setCustomerId("");
-      setDiscountAmount("0");
-      setDoctorName("");
-      setDoctorRegNo("");
-      setPrescriptionNote("");
-      setAmountPaidTouched(false);
-      setPaymentMode("cash");
-      setQuery("");
-      setResults([]);
+      resetBillForm();
       router.refresh();
 
       // Auto-focus search input immediately for the next customer
@@ -770,7 +976,32 @@ export function BillingClient({
             ) : null}
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={holdCurrentBill}
+              disabled={cart.length === 0}
+              title={tc("holdBillHint")}
+              className="h-10 gap-1.5 text-xs font-semibold"
+            >
+              <PauseCircle className="h-3.5 w-3.5" />
+              <span>{tc("holdBill")}</span>
+              <kbd className="rounded border border-border px-1 font-mono text-[9px]">Alt+H</kbd>
+            </Button>
+
+            <HeldBillsMenu
+              bills={heldBills.map((b) => ({
+                id: b.id,
+                label: b.label,
+                heldAt: b.heldAt,
+                itemCount: b.cart.length,
+                total: b.total,
+              }))}
+              onResume={resumeHeldBill}
+              onDiscard={discardHeldBill}
+            />
+
             <Button
               type="button"
               variant="outline"

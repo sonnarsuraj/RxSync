@@ -27,15 +27,18 @@ const PAGE_SIZE = 25;
 export default async function CustomersPage({
   searchParams,
 }: {
-  searchParams: Promise<{ q?: string; page?: string }>;
+  searchParams: Promise<{ q?: string; page?: string; show?: string }>;
 }) {
-  const { q, page: pageParam } = await searchParams;
+  const { q, page: pageParam, show } = await searchParams;
+  // Deactivated customers are hidden by default; ?show=inactive lists only them.
+  const showInactive = show === "inactive";
   const t = await getTranslations("Customers");
   const profile = await getCurrentProfile();
   const supabase = await createClient();
   let query = supabase
     .from("customers")
-    .select("id, name, phone, credit_balance")
+    .select("id, name, phone, credit_balance, is_active")
+    .eq("is_active", !showInactive)
     .order("name");
 
   if (profile?.store_id) {
@@ -62,6 +65,7 @@ export default async function CustomersPage({
   const hrefForPage = (targetPage: number) => {
     const params = new URLSearchParams();
     if (q) params.set("q", q);
+    if (showInactive) params.set("show", "inactive");
     params.set("page", String(targetPage));
     return `/dashboard/customers?${params.toString()}`;
   };
@@ -95,7 +99,15 @@ export default async function CustomersPage({
 
       <Card>
         <CardHeader className="flex flex-col gap-4 border-b pb-4 sm:flex-row sm:items-center sm:justify-between">
-          <CardTitle className="text-base">{t("title")}</CardTitle>
+          <div className="flex items-center gap-3">
+            <CardTitle className="text-base">{showInactive ? t("inactiveCustomers") : t("title")}</CardTitle>
+            <Link
+              href={showInactive ? "/dashboard/customers" : "/dashboard/customers?show=inactive"}
+              className="text-xs text-muted-foreground underline-offset-4 hover:text-primary hover:underline"
+            >
+              {showInactive ? t("showActive") : t("showInactive")}
+            </Link>
+          </div>
           <div className="flex items-center gap-3">
             <PaginationBar
               page={page}

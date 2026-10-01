@@ -14,6 +14,7 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { addTeamMember, toggleTeamMemberStatus, type AddTeamMemberState } from "@/lib/actions/team";
+import { EditTeamMemberDialog } from "./edit-team-member-dialog";
 
 type TeamMember = {
   id: string;
@@ -178,6 +179,9 @@ export function TeamManagement({
                   {member.is_active ? "Active Login" : "Disabled"}
                 </span>
 
+                {isOwnerOrAdmin && member.role !== "owner" && member.role !== "platform_admin" && (
+                  <EditTeamMemberDialog memberId={member.id} fullName={member.full_name} role={member.role} />
+                )}
                 {isOwnerOrAdmin && member.role !== "owner" && (
                   <Button
                     type="button"

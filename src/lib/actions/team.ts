@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getCurrentProfile } from "@/lib/auth/get-profile";
+import { logAuditEvent } from "@/lib/audit";
 import { phoneSchema, strongPasswordSchema, firstZodErrorCode } from "@/lib/validators";
 
 const addTeamMemberSchema = z.object({
@@ -108,4 +109,45 @@ export async function getStoreTeamMembers() {
     .order("full_name", { ascending: true });
 
   return data || [];
+}
+
+const updateTeamMemberSchema = z.object({
+  memberId: z.string().uuid(),
+  fullName: z.string().trim().min(1, "Name is required").max(100),
+  role: z.enum(["pharmacist", "accountant", "staff"]),
+});
+
+// Owner-only, same gate as toggleTeamMemberStatus. Never touches an owner
+// row (the .neq below) — ownership isn't something a role dropdown should
+// be able to hand out or take away.
+export async function updateTeamMember(input: z.infer<typeof updateTeamMemberSchema>) {
+  const caller = await getCurrentProfile();
+  if (!caller || !caller.store_id || (caller.role !== "owner" && caller.role !== "platform_admin")) {
+    return { error: "Only store owners can manage team members." };
+  }
+
+  const parsed = updateTeamMemberSchema.safeParse(input);
+  if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Invalid input." };
+
+  const admin = createAdminClient();
+  const { data, error } = await admin
+    .from("profiles")
+    .update({ full_name: parsed.data.fullName, role: parsed.data.role })
+    .eq("id", parsed.data.memberId)
+    .eq("store_id", caller.store_id)
+    .neq("role", "owner")
+    .select("id");
+
+  if (error || !data || data.length === 0) return { error: "Failed to update team member." };
+
+  await logAuditEvent({
+    actorId: caller.id,
+    storeId: caller.store_id,
+    action: "team.member_updated",
+    targetId: parsed.data.memberId,
+    details: { fullName: parsed.data.fullName, role: parsed.data.role },
+  });
+
+  revalidatePath("/dashboard/settings");
+  return { success: true };
 }

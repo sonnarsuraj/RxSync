@@ -5,6 +5,9 @@ import { MedicineFormDialog } from "./medicine-form-dialog";
 import { MedicineRowActions } from "./medicine-row-actions";
 import { ImportMedicinesDialog } from "./import-medicines-dialog";
 import { ExportInventory } from "./export-inventory";
+import { BulkActionBar, BulkSelectionProvider, RowSelectCheckbox, SelectAllCheckbox } from "./bulk-selection";
+import { InactiveMedicineActions } from "./inactive-medicine-actions";
+import Link from "next/link";
 import { MetricCard } from "@/components/metric-card";
 import { PageIntro } from "@/components/page-intro";
 import { Badge } from "@/components/ui/badge";
@@ -25,12 +28,17 @@ import { formatCurrency, formatOptionalText } from "@/lib/utils";
 export default async function InventoryPage({
   searchParams,
 }: {
-  searchParams: Promise<{ q?: string }>;
+  searchParams: Promise<{ q?: string; show?: string }>;
 }) {
-  const { q } = await searchParams;
+  const { q, show } = await searchParams;
+  // ?show=inactive lists deactivated medicines (with Reactivate/Merge)
+  // instead of the live catalog.
+  const showInactive = show === "inactive";
   const t = await getTranslations("Inventory");
+  const tc = await getTranslations("Corrections");
   const profile = await getCurrentProfile();
   const canEdit = profile ? canEditInventory(profile.role) : false;
+  const bulkEnabled = canEdit && !showInactive;
 
   const supabase = await createClient();
   let query = supabase
@@ -38,7 +46,7 @@ export default async function InventoryPage({
     .select(
       "id, name, generic_name, company, category, hsn_code, gst_percent, pack_size, unit_label, secondary_pack_size, secondary_unit_label, selling_price, barcode, reorder_level, prescription_required, metadata_needs_review, medicine_batches(quantity_on_hand)",
     )
-    .eq("is_active", true)
+    .eq("is_active", !showInactive)
     .order("name");
 
   if (profile?.store_id) {
@@ -77,7 +85,7 @@ export default async function InventoryPage({
         }
       />
 
-      {!q ? (
+      {!q && !showInactive ? (
         <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
         <MetricCard
           label={t("title")}
@@ -101,7 +109,15 @@ export default async function InventoryPage({
 
       <Card>
         <CardHeader className="flex flex-col gap-4 border-b pb-4 sm:flex-row sm:items-center sm:justify-between">
-          <CardTitle className="text-base">{t("title")}</CardTitle>
+          <div className="flex items-center gap-3">
+            <CardTitle className="text-base">{showInactive ? tc("inactiveMedicines") : t("title")}</CardTitle>
+            <Link
+              href={showInactive ? "/dashboard/inventory" : "/dashboard/inventory?show=inactive"}
+              className="text-xs text-muted-foreground underline-offset-4 hover:text-primary hover:underline"
+            >
+              {showInactive ? tc("showActive") : tc("showInactive")}
+            </Link>
+          </div>
           <div className="flex flex-col sm:flex-row gap-3">
             <div className="sm:w-80">
               <InventorySearch initialQuery={q ?? ""} />
@@ -111,9 +127,16 @@ export default async function InventoryPage({
         </CardHeader>
         <CardContent className="px-0">
           {medicines && medicines.length > 0 ? (
+            <BulkSelectionProvider allIds={bulkEnabled ? medicines.map((m) => m.id) : []}>
+            {bulkEnabled ? <BulkActionBar /> : null}
             <Table>
               <TableHeader>
                 <TableRow>
+                  {bulkEnabled ? (
+                    <TableHead className="w-8">
+                      <SelectAllCheckbox />
+                    </TableHead>
+                  ) : null}
                   <TableHead>{t("name")}</TableHead>
                   <TableHead>{t("company")}</TableHead>
                   <TableHead>{t("stock")}</TableHead>
@@ -132,6 +155,11 @@ export default async function InventoryPage({
 
                   return (
                     <TableRow key={medicine.id}>
+                      {bulkEnabled ? (
+                        <TableCell className="w-8">
+                          <RowSelectCheckbox id={medicine.id} label={medicine.name} />
+                        </TableCell>
+                      ) : null}
                       <TableCell className="font-medium">
                         <div>{medicine.name}</div>
                         {medicine.generic_name ? (
@@ -155,13 +183,20 @@ export default async function InventoryPage({
                         ) : null}
                       </TableCell>
                       <TableCell className="sm:sticky sm:right-0 bg-card">
-                        <MedicineRowActions medicine={medicine} />
+                        {showInactive ? (
+                          canEdit ? (
+                            <InactiveMedicineActions medicineId={medicine.id} medicineName={medicine.name} />
+                          ) : null
+                        ) : (
+                          <MedicineRowActions medicine={medicine} canEdit={canEdit} />
+                        )}
                       </TableCell>
                     </TableRow>
                   );
                 })}
               </TableBody>
             </Table>
+            </BulkSelectionProvider>
           ) : (
             <div className="flex flex-col items-center justify-center gap-4 px-4 py-16 text-center">
               <div className="flex h-20 w-20 items-center justify-center rounded-full bg-muted">

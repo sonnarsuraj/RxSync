@@ -1,7 +1,7 @@
 import { getTranslations } from "next-intl/server";
 import { PageIntro } from "@/components/page-intro";
 import { createClient } from "@/lib/supabase/server";
-import { getCurrentProfile, canViewPurchaseCost } from "@/lib/auth/get-profile";
+import { getCurrentProfile, canViewPurchaseCost, canEditInventory } from "@/lib/auth/get-profile";
 import { computeLineGst } from "@/lib/gst-calculations";
 import { resolveDateRange } from "@/lib/utils";
 import { ReportsClient } from "./reports-client";
@@ -39,7 +39,7 @@ export default async function ReportsPage(props: {
   // company is pulled alongside name (unused by the Stock Issue tab display,
   // but needed by the Stock Statement tab's company-wise grouping below) so
   // this doesn't need a second, near-duplicate query.
-  let stockAdjustmentsQuery = supabase.from("stock_adjustments").select("id, quantity_delta, reason, note, created_at, medicines(name, company)").gte("created_at", startDateISO).lte("created_at", endDateISO).order("created_at", { ascending: false });
+  let stockAdjustmentsQuery = supabase.from("stock_adjustments").select("id, quantity_delta, reason, note, created_at, reversal_of, medicines(name, company)").gte("created_at", startDateISO).lte("created_at", endDateISO).order("created_at", { ascending: false });
   // Stock Statement tab: current stock (all batches, not just this period) is
   // the anchor "closing" figure; opening stock is reconstructed by reversing
   // every movement type below back out of it. company is pulled alongside
@@ -124,7 +124,7 @@ export default async function ReportsPage(props: {
       { id: number; return_number: string; return_date: string; total_credit: number; reason: string | null; purchases: { id: number; invoice_number: string | null } | null }[]
     >(),
     stockAdjustmentsQuery.returns<
-      { id: number; quantity_delta: number; reason: string; note: string | null; created_at: string; medicines: { name: string; company: string | null } | null }[]
+      { id: number; quantity_delta: number; reason: string; note: string | null; created_at: string; reversal_of: number | null; medicines: { name: string; company: string | null } | null }[]
     >(),
     currentStockQuery.returns<{ quantity_on_hand: number; purchase_price: number; medicines: { name: string; company: string | null } | null }[]>(),
     purchasedInRangeQuery.returns<{ quantity: number; free_quantity: number; medicines: { name: string; company: string | null } | null }[]>(),
@@ -518,8 +518,20 @@ export default async function ReportsPage(props: {
     })),
   };
 
+  // An adjustment's undo can fall outside the selected date range, so which
+  // rows are already undone is looked up by id, not from the in-range list.
+  const adjustmentIds = (stockAdjustments ?? []).map((row) => row.id);
+  const { data: undoneRows } = adjustmentIds.length
+    ? await supabase.from("stock_adjustments").select("reversal_of").in("reversal_of", adjustmentIds)
+    : { data: [] as { reversal_of: number | null }[] };
+  const undoneIds = new Set((undoneRows ?? []).map((r) => r.reversal_of));
+  const canUndoAdjustments = profile ? canEditInventory(profile.role) : false;
+
   const stockIssues = (stockAdjustments ?? []).map((row) => ({
     id: row.id,
+    isUndo: row.reversal_of !== null,
+    isUndone: undoneIds.has(row.id),
+    canUndo: canUndoAdjustments && row.reversal_of === null && !undoneIds.has(row.id),
     medicineName: row.medicines?.name ?? "Unknown",
     quantityDelta: row.quantity_delta,
     reason: row.reason,

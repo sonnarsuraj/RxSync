@@ -105,6 +105,9 @@ export default async function ThermalReceiptPage(props: { params: Promise<{ id: 
             <p className="text-[10px]">GSTIN: {store?.gstin || "URP"}</p>
           </div>
 
+          {sale.status === "cancelled" ? (
+            <p className="mb-1 border border-black text-center text-xs font-bold tracking-widest">*** CANCELLED ***</p>
+          ) : null}
           <div className="flex justify-between text-[10px] mb-1">
             <span>Bill: {sale.sale_number}</span>
             <span>{formatDate(sale.sale_date)}</span>

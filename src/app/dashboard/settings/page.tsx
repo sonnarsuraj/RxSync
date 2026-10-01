@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import { createClient } from "@/lib/supabase/server";
@@ -9,6 +10,7 @@ import { SubscriptionCard } from "./subscription-card";
 
 export default async function SettingsPage() {
   const t = await getTranslations("Settings");
+  const tc = await getTranslations("Corrections");
   const profile = await getCurrentProfile();
   if (!profile) redirect("/login");
 
@@ -57,6 +59,19 @@ export default async function SettingsPage() {
         <h1 className="text-xl font-bold tracking-tight">{t("title")}</h1>
         <p className="text-xs text-muted-foreground mt-0.5">{t("subtitle")}</p>
       </div>
+
+      {profile.role === "owner" || profile.role === "platform_admin" ? (
+        <Link
+          href="/dashboard/activity"
+          className="flex items-center justify-between rounded-lg border border-border bg-card px-4 py-3 text-sm transition-colors hover:bg-muted/50"
+        >
+          <span>
+            <span className="font-semibold">{tc("activityLogTitle")}</span>
+            <span className="block text-xs text-muted-foreground">{tc("activityLogSubtitle")}</span>
+          </span>
+          <span aria-hidden className="text-muted-foreground">→</span>
+        </Link>
+      ) : null}
 
       <SettingsTabs
         profile={profile}

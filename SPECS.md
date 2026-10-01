@@ -12,6 +12,28 @@ Full original functional/nonfunctional requirements and AI-assisted build plan: 
 
 Newest first. Each entry: date, decision, why.
 
+### 2026-10-01 — Merges move history through a balance-carrying trigger; bulk price raises cap at MRP
+
+Merging customers re-points ledger rows rather than posting transfer adjustments, so the kept
+customer's page shows each original bill and payment with a correct running balance. To keep
+`credit_balance` derived-only, a new AFTER UPDATE trigger moves the row's amount between the
+balances instead of the merge writing balances directly. Medicine merge refuses mismatched
+pack size or unit, because silently mixing unit counts is worse than refusing the merge. A bulk price
+increase is capped at the lowest in-stock batch MRP, because create_sale refuses to sell above
+MRP and an uncapped raise would silently break billing for those items.
+
+### 2026-10-01 — Corrections are reversing entries, never deletes or in-place edits
+
+Added Cancel bill, Edit batch, Reverse customer/supplier payment and Hold bill. Cancel keeps
+the invoice (status `cancelled`, reason stored) instead of deleting it: GST invoice numbering
+must stay gap-free and auditable. Cancel is refused once a bill has any return (whether the
+returned part went back as cash or Udhaar is ambiguous); Return Items covers the rest. Payment
+reversal inserts an opposite `adjustment` row linked by a unique `reversal_of`, consistent with
+the append-only ledger convention. Edit batch covers only batch no./expiry/MRP: qty belongs
+to Stock Adjustment and cost to the purchase. Line-item editing of a saved sale was
+deliberately not built. Held bills live in per-device localStorage, not the DB, since they
+reserve no stock and create_sale re-validates everything at checkout.
+
 ### 2026-09-30 — The chatbot's "reorder" action links to a prefilled form, it never writes a purchase record itself
 
 Asked for more chatbot "smartness," one idea was letting it act on a low-stock alert directly

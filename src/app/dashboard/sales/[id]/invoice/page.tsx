@@ -6,6 +6,8 @@ import { formatCurrency, formatDate, numberToWords } from "@/lib/utils";
 import { PrintButton } from "./print-button";
 import { ReturnItemsDialog } from "./return-items-dialog";
 import { EditPaymentButton } from "./edit-payment-button";
+import { CancelBillButton } from "./cancel-bill-button";
+import { getCurrentProfile } from "@/lib/auth/get-profile";
 import { InvoiceShareDialog } from "@/components/invoice-share-dialog";
 
 type Customer = {
@@ -103,6 +105,27 @@ export default async function InvoicePage(props: { params: Promise<{ id: string 
     returnable: item.quantity + item.free_quantity - (returnedByItem.get(item.id) ?? 0),
   }));
 
+  // Cancel is owner/pharmacist-only (cancel_sale enforces the same) and only
+  // for a bill with no returns yet — a partly-returned bill keeps using
+  // Return Items for the rest, see the migration's rationale.
+  const profile = await getCurrentProfile();
+  const isCompleted = sale.status === "completed";
+  const isCancelled = sale.status === "cancelled";
+  const canCancel =
+    isCompleted &&
+    returnedByItem.size === 0 &&
+    !!profile &&
+    ["owner", "pharmacist", "platform_admin"].includes(profile.role);
+  const cancelledBanner = isCancelled ? (
+    <div className="rounded-md border-2 border-red-600 bg-red-50 px-4 py-2 text-center text-red-700">
+      <p className="text-base font-bold uppercase tracking-widest">Cancelled</p>
+      <p className="text-xs">
+        {sale.cancelled_at ? formatDate(sale.cancelled_at) : null}
+        {sale.cancel_reason ? ` · ${sale.cancel_reason}` : null}
+      </p>
+    </div>
+  ) : null;
+
   const invoiceTitle = store?.invoice_title || "TAX INVOICE";
   const footerText = store?.invoice_footer_text || "Thank you for your business!";
   
@@ -172,14 +195,21 @@ export default async function InvoicePage(props: { params: Promise<{ id: string 
               <p className="text-xs text-muted-foreground">{formatDate(sale.sale_date)}</p>
             </div>
             <div className="flex flex-col items-end gap-1">
-              <span className="text-xs font-medium text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200">
-                Paid
-              </span>
+              {isCancelled ? (
+                <span className="text-xs font-medium text-red-700 bg-red-50 px-2 py-0.5 rounded-full border border-red-200">
+                  Cancelled
+                </span>
+              ) : (
+                <span className="text-xs font-medium text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200">
+                  Paid
+                </span>
+              )}
               <span className="text-xs text-muted-foreground">Admin</span>
             </div>
           </div>
           <div className="flex items-center gap-2 pt-2 border-t border-gray-100">
-            <ReturnItemsDialog saleId={sale.id} items={returnableItems} />
+            {isCompleted ? <ReturnItemsDialog saleId={sale.id} items={returnableItems} /> : null}
+            {canCancel ? <CancelBillButton saleId={sale.id} saleNumber={sale.sale_number} total={sale.total} /> : null}
             {sale.status === "completed" ? (
               <EditPaymentButton
                 saleId={sale.id}
@@ -207,6 +237,8 @@ export default async function InvoicePage(props: { params: Promise<{ id: string 
             </Link>
           </div>
         </div>
+
+        {cancelledBanner}
 
         {/* Store & Customer Info */}
         <div className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm space-y-3">
@@ -329,7 +361,8 @@ export default async function InvoicePage(props: { params: Promise<{ id: string 
         {/* Top Control Bar (Desktop) */}
         <div style={{ width: "794px", minWidth: "794px" }} className="mx-auto mb-3 flex items-center justify-between gap-2 print:hidden print:w-full print:min-w-0">
           <div className="flex items-center gap-2 ml-auto">
-            <ReturnItemsDialog saleId={sale.id} items={returnableItems} />
+            {isCompleted ? <ReturnItemsDialog saleId={sale.id} items={returnableItems} /> : null}
+            {canCancel ? <CancelBillButton saleId={sale.id} saleNumber={sale.sale_number} total={sale.total} /> : null}
             {sale.status === "completed" ? (
               <EditPaymentButton
                 saleId={sale.id}
@@ -365,6 +398,7 @@ export default async function InvoicePage(props: { params: Promise<{ id: string 
 
         {/* Invoice Border Wrapper */}
         <div className="border-[1.5px] border-black m-2 print:m-0 flex flex-col h-full">
+          {cancelledBanner ? <div className="p-2 border-b-[1.5px] border-black">{cancelledBanner}</div> : null}
 
           {/* --- TOP HEADER --- */}
           <div className="flex border-b-[1.5px] border-black">
