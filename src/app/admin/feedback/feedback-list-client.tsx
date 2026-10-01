@@ -565,7 +565,7 @@ function FeedbackDetail({ feedback, onSaved }: { feedback: FeedbackRow; onSaved:
         </div>
 
         <div className="flex gap-2">
-          <Button onClick={handleSave} disabled={isPending} className="flex-1">
+          <Button onClick={handleSave} disabled={isPending} className="flex-1" loading={isPending}>
             {isPending ? "Saving..." : "Save"}
           </Button>
           {isPlausiblePhone(feedback.profiles?.phone ?? "") && storeMessage.trim() && storeMessage === lastSavedMessage ? (

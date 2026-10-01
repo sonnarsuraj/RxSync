@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { getCurrentProfile } from "@/lib/auth/get-profile";
+import { getCurrentProfile, getCurrentStore } from "@/lib/auth/get-profile";
 import { getSubscriptionDisplay } from "@/lib/subscription-status";
 import { getStoreTeamMembers } from "@/lib/actions/team";
 import { SettingsTabs } from "./settings-tabs";
@@ -17,9 +17,10 @@ export default async function SettingsPage() {
   if (!profile) redirect("/login");
 
   const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  // Local JWT check (getClaims) — getUser() was an extra network round trip
+  // just to read the email that's already in the verified token.
+  const { data: claimsData } = await supabase.auth.getClaims();
+  const user = { email: (claimsData?.claims?.email as string | undefined) ?? "" };
 
   let store: {
     id: number;
@@ -44,14 +45,8 @@ export default async function SettingsPage() {
   }
 
   let subscription: ReturnType<typeof getSubscriptionDisplay> | null = null;
-  if (profile.store_id) {
-    const { data } = await supabase
-      .from("stores")
-      .select("subscription_status, plan, trial_ends_at, paid_until, created_at")
-      .eq("id", profile.store_id)
-      .single();
-    if (data) subscription = getSubscriptionDisplay(data);
-  }
+  const currentStore = await getCurrentStore();
+  if (currentStore) subscription = getSubscriptionDisplay(currentStore);
 
   const teamMembers = profile.store_id ? await getStoreTeamMembers() : [];
 

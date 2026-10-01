@@ -60,8 +60,7 @@ export function ImpersonationBanner({ expiresAt }: { expiresAt: string | null })
         size="sm"
         className="h-8 gap-2"
         onClick={handleExit}
-        disabled={isPending}
-      >
+        disabled={isPending} loading={isPending}>
         <LogOut className="h-4 w-4" />
         {isPending ? "Exiting..." : "Exit Impersonation"}
       </Button>

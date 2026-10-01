@@ -114,8 +114,7 @@ export function LoginForm({ next }: { next?: string }) {
       <Button
         type="submit"
         disabled={pending}
-        className="mt-1 h-11 w-full gap-2 rounded-xl font-bold bg-primary hover:bg-primary/90 text-primary-foreground shadow-md shadow-primary/20 cursor-pointer text-xs transition-all"
-      >
+        className="mt-1 h-11 w-full gap-2 rounded-xl font-bold bg-primary hover:bg-primary/90 text-primary-foreground shadow-md shadow-primary/20 cursor-pointer text-xs transition-all" loading={pending}>
         {pending ? (
           tCommon("loading")
         ) : (

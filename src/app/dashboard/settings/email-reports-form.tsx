@@ -223,7 +223,7 @@ export function EmailReportsForm({ ownerEmail, initial }: { ownerEmail: string; 
             <Send className="mr-1.5 h-4 w-4" />
             {sending ? t("sending") : t("sendSample")}
           </Button>
-          <Button type="button" onClick={save} disabled={!dirty || saving}>
+          <Button type="button" onClick={save} disabled={!dirty || saving} loading={saving}>
             {saving ? t("saving") : t("save")}
           </Button>
         </div>

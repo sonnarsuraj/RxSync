@@ -618,7 +618,16 @@ export function ChatWidget({
   }
 
   return (
-    <div className="fixed right-4 bottom-[calc(6rem+env(safe-area-inset-bottom))] z-40 flex flex-col-reverse items-end gap-3 sm:right-6 sm:bottom-[calc(1.5rem+env(safe-area-inset-bottom))]">
+    <div
+      className={cn(
+        "fixed right-4 z-40 flex flex-col-reverse items-end gap-3 sm:right-6 sm:bottom-[calc(1.5rem+env(safe-area-inset-bottom))]",
+        // On the phone billing screen a sticky checkout bar sits above the
+        // bottom nav; keep the bubble clear of its "Complete sale" button.
+        pathname?.startsWith("/dashboard/billing")
+          ? "bottom-[calc(9.5rem+env(safe-area-inset-bottom))]"
+          : "bottom-[calc(6rem+env(safe-area-inset-bottom))]",
+      )}
+    >
       <div className="relative">
         <Button
           type="button"

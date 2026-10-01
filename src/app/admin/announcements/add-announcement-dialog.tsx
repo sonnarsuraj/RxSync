@@ -256,7 +256,7 @@ export function AddAnnouncementDialog({ stores = [] }: { stores?: { id: number; 
             <Button type="button" variant="outline" onClick={() => setOpen(false)}>
               Cancel
             </Button>
-            <Button type="submit" disabled={pending} className="font-semibold">
+            <Button type="submit" disabled={pending} className="font-semibold" loading={pending}>
               {pending ? "Broadcasting..." : "Broadcast Now"}
             </Button>
           </DialogFooter>

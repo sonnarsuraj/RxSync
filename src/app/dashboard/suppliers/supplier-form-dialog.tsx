@@ -154,7 +154,7 @@ export function SupplierFormDialog({
             <Button type="button" variant="outline" onClick={() => setOpen(false)}>
               {tCommon("cancel")}
             </Button>
-            <Button type="submit" disabled={pending}>
+            <Button type="submit" disabled={pending} loading={pending}>
               {pending ? tCommon("loading") : tCommon("save")}
             </Button>
           </DialogFooter>

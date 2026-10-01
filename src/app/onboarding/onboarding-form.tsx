@@ -123,7 +123,7 @@ export function OnboardingForm({ suggestedName }: { suggestedName?: string }) {
         </p>
       ) : null}
 
-      <Button type="submit" className="mt-1 h-11 w-full" disabled={pending}>
+      <Button type="submit" className="mt-1 h-11 w-full" disabled={pending} loading={pending}>
         {pending ? tCommon("loading") : t("submitButton")}
       </Button>
     </form>

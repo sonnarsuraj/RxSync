@@ -183,7 +183,7 @@ export function ResetPasswordDialog({
               <Button type="button" variant="outline" onClick={handleClose}>
                 {t("cancel")}
               </Button>
-              <Button type="submit" disabled={pending}>
+              <Button type="submit" disabled={pending} loading={pending}>
                 {pending ? t("saving") : t("setOwnerPassword")}
               </Button>
             </DialogFooter>

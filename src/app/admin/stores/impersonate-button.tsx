@@ -46,7 +46,7 @@ export function ImpersonateButton({ storeId }: { storeId: string }) {
 
   return (
     <>
-      <Button variant="default" onClick={() => setOpen(true)} disabled={isPending} className="gap-2">
+      <Button variant="default" onClick={() => setOpen(true)} disabled={isPending} className="gap-2" loading={isPending}>
         <UserCheck className="h-4 w-4" />
         {isPending ? "Logging in..." : "Log in as Store"}
       </Button>
@@ -96,7 +96,7 @@ export function ImpersonateButton({ storeId }: { storeId: string }) {
             <Button variant="outline" onClick={() => setOpen(false)} disabled={isPending}>
               Cancel
             </Button>
-            <Button onClick={handleConfirm} disabled={isPending}>
+            <Button onClick={handleConfirm} disabled={isPending} loading={isPending}>
               {isPending ? "Opening..." : "Open store"}
             </Button>
           </DialogFooter>

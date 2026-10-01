@@ -206,7 +206,7 @@ export function PurchaseReturnDialog({
               {tCommon("cancel")}
             </Button>
             {returnableItems.length > 0 ? (
-              <Button type="submit" disabled={isPending}>
+              <Button type="submit" disabled={isPending} loading={isPending}>
                 {isPending ? tCommon("loading") : t("saveReturn")}
               </Button>
             ) : null}

@@ -139,7 +139,7 @@ export function EditPurchaseDetailsDialog({
           <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
             {tCommon("cancel")}
           </Button>
-          <Button type="button" onClick={handleSave} disabled={pending}>
+          <Button type="button" onClick={handleSave} disabled={pending} loading={pending}>
             {pending ? tCommon("loading") : tCommon("save")}
           </Button>
         </DialogFooter>

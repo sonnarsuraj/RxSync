@@ -3,6 +3,16 @@ import { cache } from "react";
 import { createClient } from "@/lib/supabase/server";
 import { cookies } from "next/headers";
 
+export type StoreSummary = {
+  name: string;
+  is_active: boolean;
+  subscription_status: string;
+  plan: string;
+  trial_ends_at: string | null;
+  paid_until: string | null;
+  created_at: string;
+};
+
 export type Profile = {
   id: string;
   store_id: number | null;
@@ -10,31 +20,44 @@ export type Profile = {
   full_name: string;
   phone: string | null;
   is_active: boolean;
+  /** The profile's own store, loaded in the same query. Undefined while impersonating (see getCurrentStore). */
+  store?: StoreSummary | null;
 };
 
+const STORE_FIELDS = "name, is_active, subscription_status, plan, trial_ends_at, paid_until, created_at";
+
+// Performance: this runs on every server request (layout, header and page
+// all call it, deduped per request by cache()), so it has to be cheap.
+// - getClaims() verifies the session JWT locally (this project signs with
+//   ES256; the public key is cached), where getUser() was a ~260 ms network
+//   round trip to Supabase Auth on every single click.
+// - The store row comes in the same query via the profiles→stores FK instead
+//   of a separate sequential fetch in the layout and again in the header.
 export const getCurrentProfile = cache(async (skipImpersonation = false): Promise<Profile | null> => {
   try {
     const supabase = await createClient();
-    const {
-      data: { user },
-      error,
-    } = await supabase.auth.getUser();
+    const { data: claimsData, error } = await supabase.auth.getClaims();
+    const userId = claimsData?.claims?.sub;
+    if (error || !userId) return null;
 
-    if (error || !user) return null;
-
-    const { data } = await supabase
+    const { data: row } = await supabase
       .from("profiles")
-      .select("id, store_id, role, full_name, phone, is_active")
-      .eq("id", user.id)
+      .select(`id, store_id, role, full_name, phone, is_active, stores(${STORE_FIELDS})`)
+      .eq("id", userId)
       .single();
+    if (!row) return null;
 
-    if (data?.role === "platform_admin" && !skipImpersonation) {
+    const { stores, ...rest } = row as typeof row & { stores: StoreSummary | null };
+    const data: Profile = { ...(rest as Omit<Profile, "store">), store: stores ?? null };
+
+    if (data.role === "platform_admin" && !skipImpersonation) {
       const cookieStore = await cookies();
       const impersonated = cookieStore.get("impersonated_store_id")?.value;
       if (impersonated) {
         return {
           ...data,
           store_id: parseInt(impersonated, 10),
+          store: undefined,
         };
       }
     }
@@ -43,6 +66,20 @@ export const getCurrentProfile = cache(async (skipImpersonation = false): Promis
   } catch {
     return null;
   }
+});
+
+/**
+ * The current store's billing/display fields — free when the profile query
+ * already embedded it, one fetch (deduped per request) only while a platform
+ * admin is impersonating another store.
+ */
+export const getCurrentStore = cache(async (): Promise<StoreSummary | null> => {
+  const profile = await getCurrentProfile();
+  if (!profile?.store_id) return null;
+  if (profile.store) return profile.store;
+  const supabase = await createClient();
+  const { data } = await supabase.from("stores").select(STORE_FIELDS).eq("id", profile.store_id).maybeSingle();
+  return (data as StoreSummary | null) ?? null;
 });
 
 export function canEditInventory(role: Profile["role"]) {

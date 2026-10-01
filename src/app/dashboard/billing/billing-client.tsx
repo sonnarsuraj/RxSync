@@ -892,7 +892,8 @@ export function BillingClient({
   in30Days.setDate(in30Days.getDate() + 30);
 
   return (
-    <div className="grid grid-cols-1 gap-6 xl:grid-cols-[1.65fr_0.95fr] pb-20 sm:pb-0">
+    // pb-36 on phones: room for the sticky checkout bar (bottom-14) plus the bottom nav.
+    <div className="grid grid-cols-1 gap-6 xl:grid-cols-[1.65fr_0.95fr] pb-36 sm:pb-0">
       <div className="rounded-lg border border-border bg-card text-card-foreground flex flex-col gap-4 p-4 sm:p-5">
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
           <div className="relative flex-1">
@@ -1456,8 +1457,7 @@ export function BillingClient({
             size="lg"
             disabled={cart.length === 0 || isPending}
             onClick={handleCheckout}
-            className="h-12 text-base font-semibold cursor-pointer"
-          >
+            className="h-12 text-base font-semibold cursor-pointer" loading={isPending}>
             {isPending ? t("processing") : t("completeSale")}
           </Button>
 
@@ -1499,8 +1499,7 @@ export function BillingClient({
             size="default"
             disabled={isPending}
             onClick={handleCheckout}
-            className="font-semibold px-6 cursor-pointer"
-          >
+            className="font-semibold px-6 cursor-pointer" loading={isPending}>
             {isPending ? t("processing") : t("completeSale")}
           </Button>
         </div>

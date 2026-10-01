@@ -62,7 +62,7 @@ export function DeleteExpenseButton({
           <Button variant="outline" onClick={() => setOpen(false)} disabled={isPending}>
             Cancel
           </Button>
-          <Button variant="destructive" onClick={handleDelete} disabled={isPending}>
+          <Button variant="destructive" onClick={handleDelete} disabled={isPending} loading={isPending}>
             {isPending ? "Deleting..." : "Delete Expense"}
           </Button>
         </DialogFooter>

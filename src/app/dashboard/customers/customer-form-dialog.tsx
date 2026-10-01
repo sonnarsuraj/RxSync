@@ -180,7 +180,7 @@ export function CustomerFormDialog({
             <Button type="button" variant="outline" className="w-full sm:w-auto" onClick={() => setOpen(false)}>
               {tCommon("cancel")}
             </Button>
-            <Button type="submit" disabled={pending} className="w-full sm:w-auto cursor-pointer">
+            <Button type="submit" disabled={pending} className="w-full sm:w-auto cursor-pointer" loading={pending}>
               {pending ? tCommon("loading") : tCommon("save")}
             </Button>
           </DialogFooter>

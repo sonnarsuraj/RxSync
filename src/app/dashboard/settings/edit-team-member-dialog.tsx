@@ -99,7 +99,7 @@ export function EditTeamMemberDialog({
           <Button variant="outline" onClick={() => setOpen(false)} disabled={isPending}>
             Cancel
           </Button>
-          <Button onClick={handleSave} disabled={isPending || !name.trim()}>
+          <Button onClick={handleSave} disabled={isPending || !name.trim()} loading={isPending}>
             {isPending ? "Saving..." : "Save"}
           </Button>
         </DialogFooter>

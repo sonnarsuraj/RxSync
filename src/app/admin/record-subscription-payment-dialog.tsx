@@ -202,7 +202,7 @@ export function RecordSubscriptionPaymentDialog({
             <Button variant="outline" onClick={() => onOpenChange(false)} disabled={isPending}>
               Cancel
             </Button>
-            <Button onClick={handleSave} disabled={isPending}>
+            <Button onClick={handleSave} disabled={isPending} loading={isPending}>
               {isPending ? "Saving..." : "Record payment"}
             </Button>
           </DialogFooter>

@@ -187,8 +187,7 @@ export function GoogleSignInSection({ next }: { next?: string }) {
         variant="outline"
         onClick={handleGoogleSignIn}
         disabled={pending}
-        className="h-11 w-full gap-2 rounded-xl font-bold text-xs border-border/80 bg-background/60 hover:bg-background cursor-pointer"
-      >
+        className="h-11 w-full gap-2 rounded-xl font-bold text-xs border-border/80 bg-background/60 hover:bg-background cursor-pointer" loading={pending}>
         {pending ? <Loader2 className="h-4 w-4 animate-spin" /> : <GoogleIcon />}
         {t("continueWithGoogle")}
       </Button>

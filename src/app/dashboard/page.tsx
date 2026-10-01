@@ -43,7 +43,10 @@ export default async function DashboardPage() {
   let expiringItemsQuery = supabase.from("v_expiring_batches").select("batch_id, medicine_name, days_to_expiry").lte("days_to_expiry", 30).order("days_to_expiry").limit(5);
   let recentSalesQuery = supabase.from("sales").select("id, sale_number, sale_date, total, payment_mode, customer_id, customers(name)").order("sale_date", { ascending: false }).limit(5);
   let medicineCountQuery = supabase.from("medicines").select("*", { count: "exact", head: true });
-  let stockBatchCountQuery = supabase.from("medicine_batches").select("*", { count: "exact", head: true }).gt("quantity_on_hand", 0);
+  // select("id"), never "*": medicine_batches has column-level grants (RX-006,
+  // purchase_price hidden), so "*" is refused outright and the count came back
+  // null — the "opening stock" checklist step could never tick.
+  let stockBatchCountQuery = supabase.from("medicine_batches").select("id", { count: "exact", head: true }).gt("quantity_on_hand", 0);
   let purchaseCountQuery = supabase.from("purchases").select("*", { count: "exact", head: true });
   let totalSalesCountQuery = supabase.from("sales").select("*", { count: "exact", head: true });
 
@@ -106,18 +109,24 @@ export default async function DashboardPage() {
     0,
   );
 
+  // Bucket by *IST* calendar date. The buckets start at IST midnight, which
+  // is 18:30 UTC of the previous day, so keying them with toISOString() put
+  // every bucket one day behind its sales — today's sales never showed up
+  // and the chart read ₹0 while "Today's sales" didn't.
+  const IST_OFFSET_MS = 5.5 * 60 * 60 * 1000;
+  const istDateKey = (d: Date) => new Date(d.getTime() + IST_OFFSET_MS).toISOString().slice(0, 10);
+  const totalByDay = new Map<string, number>();
+  for (const sale of monthSales ?? []) {
+    const key = istDateKey(new Date(sale.sale_date));
+    totalByDay.set(key, (totalByDay.get(key) ?? 0) + Number(sale.total));
+  }
   const trend = Array.from({ length: 30 }, (_, index) => {
-    const date = new Date(thirtyDaysAgo);
-    date.setDate(date.getDate() + index);
-    const dateISO = date.toISOString().slice(0, 10);
-    const total = (monthSales ?? [])
-      .filter((sale) => new Date(sale.sale_date).toISOString().slice(0, 10) === dateISO)
-      .reduce((sum, sale) => sum + Number(sale.total), 0);
-
+    const dayStart = new Date(thirtyDaysAgo.getTime() + index * 24 * 60 * 60 * 1000);
+    const dateISO = istDateKey(dayStart);
     return {
       date: dateISO,
-      label: date.toLocaleDateString("en-US", { month: "short", day: "numeric" }),
-      total,
+      label: new Date(`${dateISO}T12:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" }),
+      total: totalByDay.get(dateISO) ?? 0,
     };
   });
 

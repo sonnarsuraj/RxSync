@@ -179,7 +179,7 @@ export function MergeIntoDialog({
           <Button variant="outline" onClick={() => handleOpenChange(false)} disabled={isPending}>
             {t("back")}
           </Button>
-          <Button variant="destructive" onClick={handleMerge} disabled={!selected || isPending}>
+          <Button variant="destructive" onClick={handleMerge} disabled={!selected || isPending} loading={isPending}>
             {isPending ? t("working") : t("mergeConfirm")}
           </Button>
         </DialogFooter>

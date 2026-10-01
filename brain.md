@@ -255,6 +255,23 @@ onboards store owners as tenants; shared Postgres schema, `store_id` + RLS isola
   in production until caught by an unrelated report query.
 
 ## Current status (as of 2026-10-01)
+**Speed + loading feedback, 2026-10-01.** Measured on a production build: each Supabase round trip from
+India is about 260 ms, and every page made 3–5 of them one after another before rendering. Page server time
+went from 1.2–1.9 s to 0.6–1.0 s. Rules to keep:
+- `getCurrentProfile()` verifies the session with **`getClaims()`** (local ES256 check, ~1 ms), never
+  `getUser()` (a network call), and embeds the store via `profiles → stores(...)`. Use the cached
+  **`getCurrentStore()`** for store name/billing fields; don't query `stores` again in layouts or headers.
+- **`vercel.json` `regions: ["syd1"]`**: the Supabase project is in ap-southeast-2 (Sydney). Vercel's default
+  iad1 would add a trans-Pacific round trip to every query.
+- `medicine_batches` has column-level grants (RX-006). Never `select("*")` on it, because Postgres refuses it.
+  This silently broke the dashboard's "opening stock" checklist step until 2026-10-01.
+- Dashboard 30-day chart buckets by **IST** date (`istDateKey`). UTC keys pushed every bucket a day back,
+  so today's sales never showed.
+- Loading UX: `components/navigation-progress.tsx` (top bar, mounted in the root layout, starts on any
+  same-origin link click, finishes on URL change; call `signalNavigationStart()` before a programmatic
+  `router.push`). Every route has a `loading.tsx` skeleton. Action buttons use `<Button loading={pending}>`
+  (spinner + disabled); Cancel/secondary buttons only get `disabled`.
+
 **Renewal reminders + admin daily brief + store detail page, 2026-10-01: code DONE, migration
 `20261001223000_renewal_reminders_admin_digest.sql` APPLIED LIVE 2026-10-01** (jobs registered; first run 10:00 IST).
 - Scheduler: pg_cron `rxsync-daily-ops` (10:00 + 13:00 IST retry) → `private.call_app('/api/cron/daily-ops')`

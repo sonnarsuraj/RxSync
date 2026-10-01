@@ -108,8 +108,7 @@ export function ConfirmByNameDialog({
           <Button
             variant={destructive ? "destructive" : "default"}
             onClick={handleConfirm}
-            disabled={!nameOk || !reasonOk || isPending}
-          >
+            disabled={!nameOk || !reasonOk || isPending} loading={isPending}>
             {isPending ? "Working..." : confirmLabel}
           </Button>
         </DialogFooter>

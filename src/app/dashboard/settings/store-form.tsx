@@ -116,7 +116,7 @@ export function StoreForm({ store }: { store: Store }) {
           ) : null}
         </CardContent>
         <CardFooter className="justify-end">
-          <Button type="submit" disabled={pending}>
+          <Button type="submit" disabled={pending} loading={pending}>
             {pending ? tCommon("loading") : tCommon("save")}
           </Button>
         </CardFooter>

@@ -335,7 +335,7 @@ export function StockAdjustmentDialog({
             <Button type="button" variant="outline" onClick={() => handleOpenChange(false)}>
               {tCommon("cancel")}
             </Button>
-            <Button type="submit" disabled={isPending}>
+            <Button type="submit" disabled={isPending} loading={isPending}>
               {isPending ? tCommon("loading") : t("saveAdjustment")}
             </Button>
           </DialogFooter>

@@ -630,7 +630,7 @@ export function ImportMedicinesDialog({
               <Button type="button" variant="outline" onClick={() => setStep("map")}>
                 {t("importBack")}
               </Button>
-              <Button type="button" onClick={handleImport} disabled={isPending || readyRows.length === 0}>
+              <Button type="button" onClick={handleImport} disabled={isPending || readyRows.length === 0} loading={isPending}>
                 {isPending ? tCommon("loading") : t("importSubmit", { count: readyRows.length })}
               </Button>
             </>

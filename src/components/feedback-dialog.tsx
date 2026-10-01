@@ -240,7 +240,7 @@ export function FeedbackDialog({
           <Button type="button" variant="outline" onClick={() => handleOpenChange(false)} disabled={isPending}>
             {t("cancel")}
           </Button>
-          <Button type="button" onClick={handleSubmit} disabled={isPending}>
+          <Button type="button" onClick={handleSubmit} disabled={isPending} loading={isPending}>
             {isPending ? t("submitting") : t("submit")}
           </Button>
         </DialogFooter>

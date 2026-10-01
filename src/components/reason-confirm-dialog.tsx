@@ -95,7 +95,7 @@ export function ReasonConfirmDialog({
           <Button variant="outline" onClick={() => handleOpenChange(false)} disabled={isPending}>
             {t("back")}
           </Button>
-          <Button variant="destructive" onClick={handleConfirm} disabled={isPending}>
+          <Button variant="destructive" onClick={handleConfirm} disabled={isPending} loading={isPending}>
             {isPending ? t("working") : confirmLabel}
           </Button>
         </DialogFooter>

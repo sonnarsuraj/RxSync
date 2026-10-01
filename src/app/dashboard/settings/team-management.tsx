@@ -135,7 +135,7 @@ export function TeamManagement({
                   <Button type="button" variant="outline" size="sm" onClick={() => setOpen(false)} className="text-xs font-semibold">
                     Cancel
                   </Button>
-                  <Button type="submit" size="sm" disabled={isPending} className="text-xs font-bold bg-primary text-primary-foreground hover:bg-primary/90">
+                  <Button type="submit" size="sm" disabled={isPending} className="text-xs font-bold bg-primary text-primary-foreground hover:bg-primary/90" loading={isPending}>
                     {isPending ? "Creating Staff Login..." : "Create Staff Account"}
                   </Button>
                 </div>

@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import { cookies } from "next/headers";
-import { getCurrentProfile, canEditInventory } from "@/lib/auth/get-profile";
+import { getCurrentProfile, canEditInventory, getCurrentStore } from "@/lib/auth/get-profile";
 import { getAccountAccessBlock, accessBlockRedirectPath } from "@/lib/auth/account-access";
 import { createClient } from "@/lib/supabase/server";
 import { formatCurrency } from "@/lib/utils";
@@ -122,12 +122,8 @@ export default async function DashboardLayout({
     redirect(accessBlockRedirectPath("suspended"));
   }
 
-  const supabase = await createClient();
-  const { data: store } = await supabase
-    .from("stores")
-    .select("name, is_active, subscription_status, plan, trial_ends_at, paid_until, created_at")
-    .eq("id", profile.store_id)
-    .single();
+  // Already loaded with the profile (one query) — see getCurrentStore.
+  const store = await getCurrentStore();
 
   if (!store && !isImpersonating) {
     redirect(accessBlockRedirectPath("suspended"));

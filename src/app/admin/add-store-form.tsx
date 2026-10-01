@@ -126,7 +126,7 @@ export function AddStoreForm() {
               <Button type="button" variant="outline" onClick={() => setOpen(false)}>
                 {t("cancel")}
               </Button>
-              <Button type="submit" disabled={pending}>
+              <Button type="submit" disabled={pending} loading={pending}>
                 {pending ? t("creating") : t("create")}
               </Button>
             </DialogFooter>

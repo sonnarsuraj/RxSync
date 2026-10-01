@@ -1072,7 +1072,7 @@ export function ReportsClient({
                 <Button variant="outline" size="sm" onClick={() => downloadCSV("sales")} className="h-8 gap-2 flex-1 sm:flex-initial justify-center">
                   <Download className="w-3.5 h-3.5" /> Export Summary
                 </Button>
-                <Button variant="default" size="sm" onClick={handleDetailedExport} disabled={isExportingDetailed} className="h-8 gap-2 flex-1 sm:flex-initial justify-center">
+                <Button variant="default" size="sm" onClick={handleDetailedExport} disabled={isExportingDetailed} className="h-8 gap-2 flex-1 sm:flex-initial justify-center" loading={isExportingDetailed}>
                   <FileText className="w-3.5 h-3.5" /> {isExportingDetailed ? "Exporting..." : "Detailed Export"}
                 </Button>
               </div>
@@ -1432,7 +1432,7 @@ export function ReportsClient({
           <Card>
             <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between pb-2">
               <CardTitle className="text-base font-semibold">All Invoices</CardTitle>
-              <Button variant="default" size="sm" onClick={handleDetailedExport} disabled={isExportingDetailed} className="h-8 gap-2 w-full sm:w-auto justify-center">
+              <Button variant="default" size="sm" onClick={handleDetailedExport} disabled={isExportingDetailed} className="h-8 gap-2 w-full sm:w-auto justify-center" loading={isExportingDetailed}>
                 <FileText className="w-3.5 h-3.5" /> {isExportingDetailed ? "Exporting..." : "Detailed Export"}
               </Button>
             </CardHeader>
@@ -2216,8 +2216,7 @@ export function ReportsClient({
                   size="sm"
                   onClick={handleExportGSTRJson}
                   disabled={isExportingGSTRJson}
-                  className="flex-1 text-xs font-semibold gap-1.5 h-9 bg-primary text-primary-foreground cursor-pointer"
-                >
+                  className="flex-1 text-xs font-semibold gap-1.5 h-9 bg-primary text-primary-foreground cursor-pointer" loading={isExportingGSTRJson}>
                   <Download className="w-3.5 h-3.5" />
                   {isExportingGSTRJson ? "Exporting..." : "Download JSON"}
                 </Button>

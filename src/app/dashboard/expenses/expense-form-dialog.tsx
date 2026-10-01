@@ -212,7 +212,7 @@ export function ExpenseFormDialog({
             <Button type="button" variant="outline" onClick={() => setOpen(false)}>
               Cancel
             </Button>
-            <Button type="submit" disabled={pending}>
+            <Button type="submit" disabled={pending} loading={pending}>
               {pending ? "Saving..." : isEditing ? "Update Expense" : "Record Expense"}
             </Button>
           </DialogFooter>

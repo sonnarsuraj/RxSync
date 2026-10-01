@@ -137,7 +137,7 @@ export function PaymentFormFields({
         <Button type="button" variant="outline" onClick={onCancel}>
           {tCommon("cancel")}
         </Button>
-        <Button type="submit" disabled={pending}>
+        <Button type="submit" disabled={pending} loading={pending}>
           {pending ? tCommon("loading") : t("recordPayment")}
         </Button>
       </DialogFooter>

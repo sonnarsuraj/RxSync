@@ -111,8 +111,7 @@ export function ExtendTrialDialog({
             <Button
               type="button"
               disabled={isPending || !customDays}
-              onClick={() => handleExtend(Number(customDays))}
-            >
+              onClick={() => handleExtend(Number(customDays))} loading={isPending}>
               {isPending ? "Extending..." : "Extend"}
             </Button>
           </div>

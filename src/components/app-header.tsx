@@ -1,8 +1,7 @@
 import { UserNav } from "@/components/user-nav";
 import { HeaderTitle } from "@/components/header-title";
 import { HeaderTrialBadge } from "@/components/header-trial-badge";
-import { getCurrentProfile } from "@/lib/auth/get-profile";
-import { createClient } from "@/lib/supabase/server";
+import { getCurrentProfile, getCurrentStore } from "@/lib/auth/get-profile";
 import { getSubscriptionDisplay, type SubscriptionDisplay } from "@/lib/subscription-status";
 import { getUnseenFeedbackReplyCount } from "@/lib/actions/feedback";
 
@@ -18,15 +17,8 @@ export async function AppHeader({ subtitle }: { subtitle?: string } = {}) {
   let storeName = "Pharmacy Store";
   let unseenFeedbackCount = 0;
   if (profile?.store_id) {
-    const supabase = await createClient();
-    const [{ data: store }, feedbackCount] = await Promise.all([
-      supabase
-        .from("stores")
-        .select("name, subscription_status, plan, trial_ends_at, paid_until, created_at")
-        .eq("id", profile.store_id)
-        .single(),
-      getUnseenFeedbackReplyCount(),
-    ]);
+    // Store comes from the per-request cache the layout already filled.
+    const [store, feedbackCount] = await Promise.all([getCurrentStore(), getUnseenFeedbackReplyCount()]);
     if (store) {
       subscription = getSubscriptionDisplay(store);
       storeName = store.name;

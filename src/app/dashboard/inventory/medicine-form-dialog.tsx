@@ -538,7 +538,7 @@ export function MedicineFormDialog({
             <Button type="button" variant="outline" className="h-10 px-5 w-full sm:w-auto" onClick={() => setOpen(false)}>
               {tCommon("cancel")}
             </Button>
-            <Button type="submit" disabled={pending} className="h-10 px-6 font-semibold w-full sm:w-auto cursor-pointer">
+            <Button type="submit" disabled={pending} className="h-10 px-6 font-semibold w-full sm:w-auto cursor-pointer" loading={pending}>
               {pending ? tCommon("loading") : tCommon("save")}
             </Button>
           </div>
