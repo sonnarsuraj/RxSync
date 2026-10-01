@@ -38,6 +38,9 @@ export type StoreData = {
   subscription_status: string;
   is_active: boolean;
   trial_ends_at?: string | null;
+  paid_until?: string | null;
+  closed_at?: string | null;
+  owner_email?: string | null;
 };
 
 // Which statuses actually grant dashboard access — must match

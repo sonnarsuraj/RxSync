@@ -36,7 +36,28 @@ type Announcement = {
   type: "info" | "success" | "warning" | "destructive" | string;
   is_active: boolean;
   created_at: string;
+  audience?: string;
+  target_store_ids?: number[] | null;
+  starts_at?: string | null;
+  ends_at?: string | null;
 };
+
+const AUDIENCE_LABEL: Record<string, string> = {
+  all: "All stores",
+  trial: "Trial stores",
+  pro: "Pro stores",
+  free: "Free stores",
+  stores: "Chosen stores",
+};
+
+function scheduleLabel(a: Announcement): string | null {
+  const now = Date.now();
+  const fmt = (iso: string) => new Date(iso).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" });
+  if (a.starts_at && new Date(a.starts_at).getTime() > now) return `Starts ${fmt(a.starts_at)}`;
+  if (a.ends_at && new Date(a.ends_at).getTime() < now) return `Ended ${fmt(a.ends_at)}`;
+  if (a.ends_at) return `Until ${fmt(a.ends_at)}`;
+  return null;
+}
 
 const TYPE_CONFIG: Record<
   string,
@@ -255,6 +276,10 @@ export function AnnouncementListClient({
                             }`}
                           />
                           {a.is_active ? "Live Alert" : "Inactive"}
+                          {" · "}
+                          {AUDIENCE_LABEL[a.audience ?? "all"] ?? "All stores"}
+                          {a.audience === "stores" && a.target_store_ids ? ` (${a.target_store_ids.length})` : ""}
+                          {scheduleLabel(a) ? ` · ${scheduleLabel(a)}` : ""}
                         </Badge>
                       </TableCell>
                       <TableCell>

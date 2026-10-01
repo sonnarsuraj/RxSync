@@ -255,6 +255,42 @@ onboards store owners as tenants; shared Postgres schema, `store_id` + RLS isola
   in production until caught by an unrelated report query.
 
 ## Current status (as of 2026-10-01)
+**Admin panel batch, 2026-10-01: DONE, migration `20261001173334_admin_payments_health_lifecycle.sql`
+APPLIED LIVE.** Verified with 37/37 live RPC checks and a 13/13 Playwright run against a production build,
+zero browser errors, all test data deleted. Two-factor login for admin was deliberately left out at Suraj's request.
+- **Payments** (`subscription_payments`, `stores.paid_until`): manual recording only (upi/bank/cash/
+  cheque/gateway/other), with no gateway integration. `record_subscription_payment` makes the store Pro/active
+  and only ever moves paid_until forward. `void_subscription_payment` keeps the row (marked VOID) and
+  recomputes paid_until from the remaining payments. Receipts `SUB-YYYYMM-NNNN` are served at the top-level
+  `/subscription-receipt/[id]`, readable by the admin and that store's owner via RLS. Payment rows outlive a
+  deleted store (store_id → null, store_name snapshot). Admin UI: store row menu "Record payment"
+  (`record-subscription-payment-dialog.tsx`) and `/admin/payments` (totals, renewals to chase, void).
+  The admin dashboard MRR comes from real payments, falling back to plan-count × ₹1999 until the first one.
+- **Expiry rule** (all three must match): paid_until NULL = never expires. Reminder from 7 days before;
+  `PAYMENT_GRACE_DAYS = 7` after, then "past-due". Enforced in `getAccountAccessBlock` (lib/auth/
+  account-access.ts), `private.store_in_good_standing` (DB writes) and shown by
+  `getSubscriptionDisplay` → header badge plus the Settings subscription card (with payment history).
+  `paid_until`/`closed_at`/`close_reason` were added to `enforce_store_update_rules`, otherwise an
+  owner could extend their own paid_until through the cosmetic-fields RLS update.
+- **Lifecycle**: `admin_close_store` (suspend + reason) / `admin_reopen_store`. `admin_delete_store`
+  requires the typed store name and 30 days since closing, except test stores (`private.is_test_store`: zz-
+  name or every login on @example.com). It deletes in FK-safe order, returns login ids, and the action
+  then deletes those auth users. Export: `GET /admin/stores/[id]/export` → one .xlsx with a sheet per table
+  (exceljs, service-role, admin-gated, audited). Delete leftover test stores from `/admin/system`.
+- **Security**: "Log in as Store" now requires a reason (`impersonate-button.tsx`), stored in the
+  audit log. Owners see it in their Activity Log as "RxSync Support" (actions `admin.*` →
+  `Corrections.actions.admin_*`). Suspend, plan change, close and delete use `confirm-by-name-dialog.tsx`
+  (paste disabled, re-checked server-side).
+- **Store Health** `/admin/health`: `admin_store_activity()` RPC + `lib/admin-health.ts`
+  `computeStoreHealth` (weights documented there), a reasons list, a tailored WhatsApp nudge, and new-store setup
+  progress. **Platform Limits** `/admin/system`: `admin_platform_usage()` (DB size vs 500 MB,
+  table/store sizes) and emails today vs ~500/day from `email_send_log` (written by `lib/email.ts`).
+- **Feedback**: `feedback.priority` (low/normal/high/urgent), a work-queue sort, a "Needs reply" tab, and
+  >24h unanswered marked overdue. **Announcements**: `audience` (all/trial/pro/free/stores) +
+  `target_store_ids` + `starts_at`/`ends_at`, filtered by the store-side RLS policy (admins still see all).
+- **Route types**: after adding a route handler, run `npx next typegen` before `tsc`, or
+  `RouteContext<'/new/path'>` fails to type-check.
+
 **Correction tools batch, 2026-10-01 — code DONE, both migrations APPLIED LIVE 2026-10-01**
 Verified live 2026-10-01: 58/58 RPC checks (scratchpad script, throwaway store) plus an
 11-step Playwright run against a production build (`next build` + `next start -p 3100`), all
@@ -4896,7 +4932,9 @@ Root
     │   ├── trial-ended/       page.tsx · account-suspended/  page.tsx
     │   ├── terms/, privacy/, refund-policy/, faq/   page.tsx each (draft legal content
     │   │     + FAQ; cross-linked via components/legal-page-nav.tsx)
-    │   ├── admin/            platform-admin area
+    │   ├── admin/            platform-admin area (+ payments/, health/, system/, stores/[id]/export/route.ts,
+    │   │                     confirm-by-name-dialog.tsx, record-subscription-payment-dialog.tsx)
+    │   ├── subscription-receipt/[id]/  printable RxSync subscription receipt (admin + owner, RLS)
     │   │   ├── page.tsx, layout.tsx, admin-sidebar.tsx, analytics-charts.tsx
     │   │   ├── add-store-form.tsx, edit-store-dialog.tsx, reset-password-dialog.tsx
     │   │   ├── store-list-client.tsx, store-row-actions.tsx
@@ -4965,6 +5003,7 @@ Root
     ├── lib/
     │   ├── actions/            Server Actions — admin(-stores), announcements, auth, billing,
     │   │                      corrections (cancelSale, updateBatchDetails, reverse*Payment),
+    │   │                      admin-billing (payments, void, close/reopen/delete store, feedback priority),
     │   │                      customers, expenses (createExpense, updateExpense, deleteExpense),
     │   │                      locale, medicines (incl. bulkImportMedicines), onboarding
     │   │                      (completeOnboarding — Google-signup store/profile creation),

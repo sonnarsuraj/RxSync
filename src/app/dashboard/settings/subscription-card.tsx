@@ -3,9 +3,10 @@ import { CalendarClock, CheckCircle2, AlertTriangle, MessageCircle } from "lucid
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { formatDate } from "@/lib/utils";
+import { formatCurrency, formatDate } from "@/lib/utils";
 import { type SubscriptionDisplay } from "@/lib/subscription-status";
 import { buildWhatsAppShareUrl, SUPPORT_WHATSAPP_NUMBER } from "@/lib/whatsapp";
+import { createClient } from "@/lib/supabase/server";
 
 export async function SubscriptionCard({
   subscription,
@@ -18,6 +19,15 @@ export async function SubscriptionCard({
   const tCommon = await getTranslations("Common");
   const { status, statusLabel, isTrial, planLabel, daysRemaining, daysElapsed, trialEndsAt } = subscription;
   const blocked = status === "past_due" || status === "suspended" || status === "canceled";
+
+  // Owner-only via RLS (subscription_payments_owner_select); other roles
+  // simply get an empty list.
+  const supabase = await createClient();
+  const { data: payments } = await supabase
+    .from("subscription_payments")
+    .select("id, receipt_number, amount, paid_on, period_start, period_end, voided_at")
+    .order("paid_on", { ascending: false })
+    .limit(5);
 
   // Same manual upgrade path as the trial badge dialog and the trial-ended
   // page — kept consistent since the badge dialog's own "View Settings"
@@ -113,10 +123,44 @@ export async function SubscriptionCard({
             </div>
           </div>
         ) : (
-          <p className="text-xs text-muted-foreground">
-            {t("subscriptionMemberSince", { days: daysElapsed })}
-          </p>
+          <div className="flex flex-col gap-1">
+            {subscription.paidUntil ? (
+              <p
+                className={`text-sm font-semibold ${
+                  subscription.inGrace ? "text-destructive" : subscription.renewalDue ? "text-warning" : "text-foreground"
+                }`}
+              >
+                {tCommon("paidUntilLabel")}: {formatDate(subscription.paidUntil)}
+                {subscription.inGrace
+                  ? ` · ${tCommon("paymentOverdueGrace", { count: subscription.graceDaysLeft ?? 0 })}`
+                  : null}
+              </p>
+            ) : null}
+            <p className="text-xs text-muted-foreground">
+              {t("subscriptionMemberSince", { days: daysElapsed })}
+            </p>
+          </div>
         )}
+
+        {payments && payments.length > 0 ? (
+          <div className="flex flex-col gap-1.5 border-t border-border pt-3">
+            <p className="text-xs font-semibold text-foreground">{tCommon("paymentHistory")}</p>
+            {payments.map((p) => (
+              <a
+                key={p.id}
+                href={`/subscription-receipt/${p.id}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="flex items-center justify-between gap-3 rounded-md px-2 py-1.5 text-xs hover:bg-muted/60"
+              >
+                <span className={p.voided_at ? "text-muted-foreground line-through" : ""}>
+                  {p.receipt_number} · {formatDate(p.period_start)} – {formatDate(p.period_end)}
+                </span>
+                <span className="font-semibold">{formatCurrency(Number(p.amount))}</span>
+              </a>
+            ))}
+          </div>
+        ) : null}
       </CardContent>
     </Card>
   );

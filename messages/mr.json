@@ -47,7 +47,11 @@
     "trialEndsTodayTitle": "मोफत ट्रायल आज संपत आहे!",
     "trialEndsInDaysTitle": "मोफत ट्रायल {count} दिवसांत संपेल",
     "trialBannerSubtext": "तुमचे फार्मसी POS आणि बिलिंग विनाव्यत्यय सुरळीत चालू ठेवण्यासाठी {storeName} आता अपग्रेड करा.",
-    "dismissBannerTitle": "या सत्रासाठी चेतावणी बंद करा"
+    "dismissBannerTitle": "या सत्रासाठी चेतावणी बंद करा",
+    "renewsInDays": "{count, plural, =0 {आज नूतनीकरण} other {# दिवसांत नूतनीकरण}}",
+    "paymentOverdueGrace": "{count, plural, =0 {पेमेंट थकीत — शेवटचा दिवस} other {पेमेंट थकीत — # दिवस बाकी}}",
+    "paidUntilLabel": "पेमेंट वैध पर्यंत",
+    "paymentHistory": "पेमेंट इतिहास"
   },
   "Feedback": {
     "dialogTitle": "फीडबॅक पाठवा",
@@ -1038,7 +1042,15 @@
       "medicine_bulk_deactivate": "औषधे बल्क निष्क्रिय",
       "medicine_bulk_gst": "बल्क GST बदल",
       "medicine_bulk_price_percent": "बल्क किंमत बदल",
-      "team_member_updated": "टीम सदस्य संपादित"
-    }
+      "team_member_updated": "टीम सदस्य संपादित",
+      "admin_impersonate_store_start": "RxSync सपोर्टने तुमचे स्टोअर उघडले",
+      "admin_impersonate_store_end": "RxSync सपोर्ट सत्र संपले",
+      "admin_subscription_payment_recorded": "सबस्क्रिप्शन पेमेंट नोंदवले",
+      "admin_subscription_payment_voided": "सबस्क्रिप्शन पेमेंट रद्द",
+      "admin_store_closed": "स्टोअर बंद केले",
+      "admin_store_reopened": "स्टोअर पुन्हा उघडले",
+      "admin_store_data_exported": "स्टोअर डेटा एक्सपोर्ट केला"
+    },
+    "actorSupport": "RxSync सपोर्ट"
   }
 }

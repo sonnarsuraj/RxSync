@@ -80,6 +80,8 @@ export type AdminStore = {
   phone: string | null;
   address: string | null;
   trial_ends_at: string | null;
+  paid_until?: string | null;
+  closed_at?: string | null;
   owner_name?: string | null;
   owner_email?: string | null;
 };

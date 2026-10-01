@@ -39,7 +39,7 @@ const TEMPLATES = [
   },
 ];
 
-export function AddAnnouncementDialog() {
+export function AddAnnouncementDialog({ stores = [] }: { stores?: { id: number; name: string }[] }) {
   const [open, setOpen] = useState(false);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -47,6 +47,8 @@ export function AddAnnouncementDialog() {
   const [title, setTitle] = useState("");
   const [type, setType] = useState("info");
   const [message, setMessage] = useState("");
+  const [audience, setAudience] = useState("all");
+  const [storeFilter, setStoreFilter] = useState("");
 
   function applyTemplate(tpl: typeof TEMPLATES[0]) {
     setTitle(tpl.title);
@@ -58,8 +60,13 @@ export function AddAnnouncementDialog() {
     setPending(true);
     setError(null);
     try {
-      await createAnnouncement(formData);
+      const res = await createAnnouncement(formData);
+      if (res?.error) {
+        setError(res.error);
+        return;
+      }
       setOpen(false);
+      setAudience("all");
       setTitle("");
       setMessage("");
       setType("info");
@@ -161,6 +168,56 @@ export function AddAnnouncementDialog() {
                 placeholder="Enter details of the broadcast message..."
                 className="min-h-[90px] text-sm"
               />
+            </div>
+
+            <div className="grid gap-3 rounded-xl border border-border p-3">
+              <div className="grid gap-2">
+                <Label htmlFor="audience" className="text-xs font-semibold">Who should see it</Label>
+                <select
+                  id="audience"
+                  name="audience"
+                  value={audience}
+                  onChange={(e) => setAudience(e.target.value)}
+                  className="flex h-9 w-full rounded-xl border border-input bg-background px-3 text-sm"
+                >
+                  <option value="all">All pharmacies</option>
+                  <option value="trial">Trial stores only</option>
+                  <option value="pro">Pro (paying) stores only</option>
+                  <option value="free">Free plan stores only</option>
+                  <option value="stores">Specific stores…</option>
+                </select>
+              </div>
+              {audience === "stores" ? (
+                <div className="grid gap-1.5">
+                  <input
+                    value={storeFilter}
+                    onChange={(e) => setStoreFilter(e.target.value)}
+                    placeholder="Filter stores…"
+                    className="h-8 rounded-md border border-input bg-background px-2 text-xs"
+                  />
+                  <div className="flex max-h-36 flex-col gap-1 overflow-y-auto rounded-md border border-border p-2">
+                    {stores
+                      .filter((s) => s.name.toLowerCase().includes(storeFilter.toLowerCase()))
+                      .map((s) => (
+                        <label key={s.id} className="flex items-center gap-2 text-xs">
+                          <input type="checkbox" name="target_store_ids" value={s.id} className="accent-primary" />
+                          {s.name}
+                        </label>
+                      ))}
+                  </div>
+                </div>
+              ) : null}
+              <div className="grid grid-cols-2 gap-2">
+                <div className="grid gap-1.5">
+                  <Label htmlFor="starts_at" className="text-xs font-semibold">Show from (optional)</Label>
+                  <input id="starts_at" name="starts_at" type="datetime-local" className="h-9 rounded-xl border border-input bg-background px-2 text-xs" />
+                </div>
+                <div className="grid gap-1.5">
+                  <Label htmlFor="ends_at" className="text-xs font-semibold">Hide after (optional)</Label>
+                  <input id="ends_at" name="ends_at" type="datetime-local" className="h-9 rounded-xl border border-input bg-background px-2 text-xs" />
+                </div>
+              </div>
+              <p className="text-[11px] text-muted-foreground">Times are India time. Leave empty to show immediately and until you turn it off.</p>
             </div>
 
             {/* Real-time Banner Live Preview */}

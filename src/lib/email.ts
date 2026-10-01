@@ -2,6 +2,7 @@ import "server-only";
 import nodemailer, { type Transporter } from "nodemailer";
 import { cookies } from "next/headers";
 import { defaultLocale, isSupportedLocale, type Locale } from "@/i18n/config";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { EMAIL_BANNER_GIF_BASE64 } from "@/lib/email-banner";
 import { BANNER_CID, renderCodeEmail, type CodeEmailKind } from "@/lib/email-template";
 
@@ -49,22 +50,38 @@ export async function sendCodeEmail(to: string, code: string, kind: CodeEmailKin
     supportEmail: SMTP_USER,
   });
 
-  await getTransporter().sendMail({
-    from: `RxSync <${SMTP_USER}>`,
-    to,
-    subject,
-    text,
-    html,
-    // The animated header is embedded in the message itself (cid:), so it shows
-    // without hosting the image anywhere or needing a public site URL.
-    attachments: [
-      {
-        filename: "rxsync.gif",
-        content: Buffer.from(EMAIL_BANNER_GIF_BASE64, "base64"),
-        contentType: "image/gif",
-        cid: BANNER_CID,
-        contentDisposition: "inline",
-      },
-    ],
-  });
+  try {
+    await getTransporter().sendMail({
+      from: `RxSync <${SMTP_USER}>`,
+      to,
+      subject,
+      text,
+      html,
+      // The animated header is embedded in the message itself (cid:), so it shows
+      // without hosting the image anywhere or needing a public site URL.
+      attachments: [
+        {
+          filename: "rxsync.gif",
+          content: Buffer.from(EMAIL_BANNER_GIF_BASE64, "base64"),
+          contentType: "image/gif",
+          cid: BANNER_CID,
+          contentDisposition: "inline",
+        },
+      ],
+    });
+    await logEmailSend(kind, true);
+  } catch (error) {
+    await logEmailSend(kind, false);
+    throw error;
+  }
+}
+
+// Counts sends for the admin Platform Limits page (Gmail caps a mailbox at
+// roughly 500/day). Best-effort: a logging failure must never fail the email.
+async function logEmailSend(kind: string, ok: boolean) {
+  try {
+    await createAdminClient().from("email_send_log").insert({ kind, ok });
+  } catch {
+    // ignore
+  }
 }

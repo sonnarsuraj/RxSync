@@ -10,11 +10,18 @@ const IMPERSONATION_DURATION_SECONDS = 60 * 30; // 30 minutes — kept short sin
 // grants a platform admin full access to a real store's live data; the expiry cookie
 // below is set with the exact same maxAge so both cookies always expire together.
 
-export async function impersonateStore(storeId: number) {
+export async function impersonateStore(storeId: number, reason: string) {
   const profile = await getCurrentProfile(true); // pass true to skip impersonation check
 
   if (!profile || profile.role !== "platform_admin") {
     throw new Error("Unauthorized");
+  }
+
+  // Support access to a customer's live data always needs a stated reason —
+  // it's written to this store's audit log, which the owner can read.
+  const trimmedReason = (reason ?? "").trim().slice(0, 200);
+  if (trimmedReason.length < 3) {
+    return { error: "Please give a reason (min 3 characters)." };
   }
 
   const cookieStore = await cookies();
@@ -36,6 +43,7 @@ export async function impersonateStore(storeId: number) {
     storeId,
     action: "admin.impersonate_store_start",
     targetId: String(storeId),
+    details: { reason: trimmedReason, minutes: IMPERSONATION_DURATION_SECONDS / 60 },
   });
 
   redirect("/dashboard");

@@ -125,7 +125,7 @@ export default async function DashboardLayout({
   const supabase = await createClient();
   const { data: store } = await supabase
     .from("stores")
-    .select("name, is_active, subscription_status, plan, trial_ends_at, created_at")
+    .select("name, is_active, subscription_status, plan, trial_ends_at, paid_until, created_at")
     .eq("id", profile.store_id)
     .single();
 

@@ -22,7 +22,7 @@ export async function AppHeader({ subtitle }: { subtitle?: string } = {}) {
     const [{ data: store }, feedbackCount] = await Promise.all([
       supabase
         .from("stores")
-        .select("name, subscription_status, plan, trial_ends_at, created_at")
+        .select("name, subscription_status, plan, trial_ends_at, paid_until, created_at")
         .eq("id", profile.store_id)
         .single(),
       getUnseenFeedbackReplyCount(),

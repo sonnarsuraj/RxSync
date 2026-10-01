@@ -10,6 +10,9 @@ import {
   ShieldCheck,
   Pill,
   Activity,
+  IndianRupee,
+  HeartPulse,
+  Gauge,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -23,6 +26,16 @@ const adminNavItems = [
     title: "Stores",
     href: "/admin/stores",
     icon: Store,
+  },
+  {
+    title: "Payments",
+    href: "/admin/payments",
+    icon: IndianRupee,
+  },
+  {
+    title: "Store Health",
+    href: "/admin/health",
+    icon: HeartPulse,
   },
   {
     title: "Audit Logs",
@@ -48,6 +61,11 @@ const adminNavItems = [
     title: "Feedback",
     href: "/admin/feedback",
     icon: LifeBuoy,
+  },
+  {
+    title: "Platform Limits",
+    href: "/admin/system",
+    icon: Gauge,
   },
 ];
 

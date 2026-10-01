@@ -28,12 +28,17 @@ export function HeaderTrialBadge({ subscription, storeName = "Pharmacy Store", s
   const router = useRouter();
   const [open, setOpen] = useState(false);
 
-  if (!subscription || (!subscription.isTrial && subscription.status !== "past_due")) {
+  if (!subscription || (!subscription.isTrial && subscription.status !== "past_due" && !subscription.renewalDue)) {
     return null;
   }
 
+  // A paying store nearing (or just past) its paid-until date: renewal
+  // reminder, then a red "overdue" countdown through the grace period.
+  const isRenewal = !subscription.isTrial && subscription.status !== "past_due" && subscription.renewalDue;
   const daysRemaining = subscription.daysRemaining ?? 0;
-  const isUrgent = daysRemaining <= 3 || subscription.status === "past_due";
+  const isUrgent = isRenewal
+    ? subscription.inGrace || (subscription.paidDaysLeft ?? 0) <= 2
+    : daysRemaining <= 3 || subscription.status === "past_due";
 
   const supportEmail = "support.rxsync@gmail.com";
 
@@ -67,7 +72,11 @@ export function HeaderTrialBadge({ subscription, storeName = "Pharmacy Store", s
       >
         {isUrgent ? <AlertTriangle className="h-3.5 w-3.5 animate-pulse shrink-0" /> : <Clock className="h-3.5 w-3.5 shrink-0" />}
         <span>
-          {subscription.status === "past_due"
+          {isRenewal
+            ? subscription.inGrace
+              ? t("paymentOverdueGrace", { count: subscription.graceDaysLeft ?? 0 })
+              : t("renewsInDays", { count: Math.max(0, subscription.paidDaysLeft ?? 0) })
+            : subscription.status === "past_due"
             ? t("paymentPastDue")
             : daysRemaining === 0
             ? t("trialEndsToday")
@@ -102,6 +111,13 @@ export function HeaderTrialBadge({ subscription, storeName = "Pharmacy Store", s
                   {t("planWithStatus", { plan: subscription.planLabel, status: subscription.statusLabel })}
                 </span>
               </div>
+
+              {subscription.paidUntil ? (
+                <div className="flex justify-between items-center text-xs">
+                  <span className="text-muted-foreground">{t("paidUntilLabel")}</span>
+                  <span className="font-medium text-foreground">{formatDate(subscription.paidUntil)}</span>
+                </div>
+              ) : null}
 
               {subscription.trialEndsAt ? (
                 <div className="flex justify-between items-center text-xs">

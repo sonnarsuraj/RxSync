@@ -12,6 +12,16 @@ Full original functional/nonfunctional requirements and AI-assisted build plan: 
 
 Newest first. Each entry: date, decision, why.
 
+### 2026-10-01 — Subscriptions: manual payments with paid-until + 7-day grace; deletion only after 30-day closure
+
+There is no payment gateway, so payments are recorded by the admin (UPI/bank/cash/cheque). Each payment
+moves `paid_until` forward only. A void keeps the record and recomputes. NULL paid_until never expires,
+so no existing store could be locked out by the migration. The 7-day grace exists because Indian pharmacies
+often pay a few days late, and a hard cutoff would stop billing at the counter mid-day. Permanent store
+deletion requires closing first and waiting 30 days, giving the owner time to export or return. Test stores
+skip the wait. Payment records and the audit trail survive deletion because they are the platform's own
+accounting.
+
 ### 2026-10-01 — Merges move history through a balance-carrying trigger; bulk price raises cap at MRP
 
 Merging customers re-points ledger rows rather than posting transfer adjustments, so the kept

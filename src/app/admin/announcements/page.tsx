@@ -9,13 +9,14 @@ export default async function AnnouncementsPage() {
     .from("platform_announcements")
     .select("*")
     .order("created_at", { ascending: false });
+  const { data: stores } = await supabase.from("stores").select("id, name").is("closed_at", null).order("name");
 
   return (
     <div className="mx-auto flex w-full max-w-[1500px] flex-col gap-6 pb-8">
       <PageIntro
         title="Broadcast Announcements"
-        description="Send global alerts to all pharmacies on your platform."
-        action={<AddAnnouncementDialog />}
+        description="Send alerts to all pharmacies, a plan group, or chosen stores — optionally scheduled."
+        action={<AddAnnouncementDialog stores={stores ?? []} />}
       />
 
       <AnnouncementListClient announcements={announcementsData || []} />

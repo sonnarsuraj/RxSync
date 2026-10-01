@@ -14,7 +14,7 @@ export default async function AdminStoresPage() {
   const supabase = await createClient();
   const { data: storesData } = await supabase
     .from("stores")
-    .select("id, name, plan, subscription_status, is_active, created_at, gstin, phone, address, trial_ends_at")
+    .select("id, name, plan, subscription_status, is_active, created_at, gstin, phone, address, trial_ends_at, paid_until, closed_at")
     .order("created_at", { ascending: false });
 
   const rawStores = storesData || [];

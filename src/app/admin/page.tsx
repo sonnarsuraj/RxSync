@@ -38,7 +38,7 @@ export default async function AdminDashboardPage() {
   // 1. Fetch stores
   const { data: storesData } = await supabase
     .from("stores")
-    .select("id, name, plan, subscription_status, is_active, created_at, gstin, phone, address, trial_ends_at")
+    .select("id, name, plan, subscription_status, is_active, created_at, gstin, phone, address, trial_ends_at, paid_until, closed_at")
     .order("created_at", { ascending: false });
 
   const rawStores = storesData || [];
@@ -79,9 +79,40 @@ export default async function AdminDashboardPage() {
   const conversionRate = resolvedStores > 0 ? Math.round((proStores / resolvedStores) * 100) : 0;
   
   const MRR_PER_PRO = 1999;
-  const estimatedMrr = proStores * MRR_PER_PRO;
+
+  // Real revenue from recorded subscription payments. MRR = each non-void
+  // payment whose period covers today, spread evenly over its months. Until
+  // the first payment is recorded, fall back to the plan-count estimate.
+  const todayStr = new Date().toISOString().slice(0, 10);
+  const monthStart = `${todayStr.slice(0, 7)}-01`;
+  const { data: payments } = await supabase
+    .from("subscription_payments")
+    .select("amount, paid_on, period_start, period_end")
+    .is("voided_at", null);
+  const paymentRows = payments ?? [];
+  const collectedThisMonth = paymentRows
+    .filter((p) => p.paid_on >= monthStart)
+    .reduce((sum, p) => sum + Number(p.amount), 0);
+  const realMrr = Math.round(
+    paymentRows
+      .filter((p) => p.period_start <= todayStr && p.period_end >= todayStr)
+      .reduce((sum, p) => {
+        const days = (Date.parse(p.period_end) - Date.parse(p.period_start)) / 86_400_000 + 1;
+        return sum + Number(p.amount) / Math.max(1, days / 30.44);
+      }, 0),
+  );
+  const hasPayments = paymentRows.length > 0;
+  const estimatedMrr = hasPayments ? realMrr : proStores * MRR_PER_PRO;
   const estimatedArr = estimatedMrr * 12;
   const arpu = totalStores > 0 ? Math.round(estimatedMrr / totalStores) : 0;
+
+  // Paying stores whose paid-until is within 7 days, or already lapsed and
+  // inside the 7-day grace — the renewals to chase this week.
+  const renewalsDue = stores.filter((s) => {
+    if (s.subscription_status !== "active" || !s.paid_until) return false;
+    const daysLeft = differenceInDays(parseISO(s.paid_until), parseISO(todayStr));
+    return daysLeft <= 7 && daysLeft >= -7;
+  });
 
   // 3. Expiring trials check (trials ending within next 3 days)
   const now = new Date();
@@ -181,12 +212,30 @@ export default async function AdminDashboardPage() {
         </div>
       ) : null}
 
+      {renewalsDue.length > 0 ? (
+        <div className="flex items-center justify-between gap-3 rounded-xl border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-destructive">
+          <div className="flex min-w-0 items-center gap-2.5">
+            <AlertTriangle className="h-4 w-4 shrink-0" />
+            <div className="text-xs">
+              <strong className="font-bold">{renewalsDue.length} renewal{renewalsDue.length > 1 ? "s" : ""} due: </strong>
+              <span>
+                {renewalsDue.map((s) => `${s.name} (until ${s.paid_until})`).join(", ")} — collect payment and use
+                &quot;Record payment&quot;.
+              </span>
+            </div>
+          </div>
+          <Button variant="outline" size="sm" render={<Link href="/admin/payments" />} nativeButton={false} className="h-7 shrink-0 bg-card text-xs">
+            Payments &rarr;
+          </Button>
+        </div>
+      ) : null}
+
       {/* Top Metric Cards */}
       <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-4">
         <MetricCard
-          label="Est. MRR (Monthly Revenue)"
+          label={hasPayments ? "MRR (from payments)" : "Est. MRR (no payments recorded yet)"}
           value={`₹${estimatedMrr.toLocaleString("en-IN")}`}
-          hint={`ARR: ₹${estimatedArr.toLocaleString("en-IN")} · ${proStores} Pro stores`}
+          hint={`Collected this month ₹${collectedThisMonth.toLocaleString("en-IN")} · ARR ₹${estimatedArr.toLocaleString("en-IN")}`}
           tone="success"
         />
         <MetricCard

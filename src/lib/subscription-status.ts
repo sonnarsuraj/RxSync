@@ -1,3 +1,5 @@
+import { daysUntilDate, PAYMENT_GRACE_DAYS } from "@/lib/auth/account-access";
+
 /**
  * Shared display logic for a store's subscription/trial state — used by both
  * the profile dropdown (quick glance) and the Settings page (full detail),
@@ -13,6 +15,16 @@ export type SubscriptionDisplay = {
   /** Days since the store was created — shown alongside daysRemaining as "day N of a 14-day trial". */
   daysElapsed: number;
   trialEndsAt: string | null;
+  /** Paid-through date for a paying store (YYYY-MM-DD), null = no expiry. */
+  paidUntil: string | null;
+  /** Days until paidUntil (negative once past); null when there's no paidUntil. */
+  paidDaysLeft: number | null;
+  /** Renewal within the reminder window (7 days) or already in grace. */
+  renewalDue: boolean;
+  /** Past paidUntil but still inside the grace period. */
+  inGrace: boolean;
+  /** Days of grace left (only meaningful when inGrace). */
+  graceDaysLeft: number | null;
 };
 
 export function getSubscriptionDisplay(store: {
@@ -20,6 +32,7 @@ export function getSubscriptionDisplay(store: {
   plan: string;
   trial_ends_at: string | null;
   created_at: string;
+  paid_until?: string | null;
 }): SubscriptionDisplay {
   const isTrial = store.subscription_status === "trial";
   let daysRemaining: number | null = null;
@@ -40,6 +53,10 @@ export function getSubscriptionDisplay(store: {
       ? "Trial"
       : "Active";
 
+  const paidUntil = store.subscription_status === "active" ? (store.paid_until ?? null) : null;
+  const paidDaysLeft = paidUntil ? daysUntilDate(paidUntil) : null;
+  const inGrace = paidDaysLeft !== null && paidDaysLeft < 0 && paidDaysLeft >= -PAYMENT_GRACE_DAYS;
+
   return {
     status: store.subscription_status,
     statusLabel,
@@ -48,5 +65,10 @@ export function getSubscriptionDisplay(store: {
     daysRemaining,
     daysElapsed,
     trialEndsAt: store.trial_ends_at,
+    paidUntil,
+    paidDaysLeft,
+    renewalDue: paidDaysLeft !== null && paidDaysLeft <= 7,
+    inGrace,
+    graceDaysLeft: inGrace && paidDaysLeft !== null ? PAYMENT_GRACE_DAYS + paidDaysLeft : null,
   };
 }

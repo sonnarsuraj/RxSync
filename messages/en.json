@@ -47,7 +47,11 @@
     "trialEndsTodayTitle": "Free Trial Ends Today!",
     "trialEndsInDaysTitle": "{count, plural, one {Free Trial Ends in # Day} other {Free Trial Ends in # Days}}",
     "trialBannerSubtext": "Upgrade {storeName} now to keep your pharmacy POS & billing running smoothly without interruption.",
-    "dismissBannerTitle": "Dismiss warning for this session"
+    "dismissBannerTitle": "Dismiss warning for this session",
+    "renewsInDays": "{count, plural, =0 {Renews today} one {Renews in # day} other {Renews in # days}}",
+    "paymentOverdueGrace": "{count, plural, =0 {Payment overdue — last day} one {Payment overdue — # day left} other {Payment overdue — # days left}}",
+    "paidUntilLabel": "Paid until",
+    "paymentHistory": "Payment history"
   },
   "Feedback": {
     "dialogTitle": "Send feedback",
@@ -1038,7 +1042,15 @@
       "medicine_bulk_deactivate": "Medicines bulk-deactivated",
       "medicine_bulk_gst": "Bulk GST change",
       "medicine_bulk_price_percent": "Bulk price change",
-      "team_member_updated": "Team member edited"
-    }
+      "team_member_updated": "Team member edited",
+      "admin_impersonate_store_start": "RxSync Support opened your store",
+      "admin_impersonate_store_end": "RxSync Support session ended",
+      "admin_subscription_payment_recorded": "Subscription payment recorded",
+      "admin_subscription_payment_voided": "Subscription payment voided",
+      "admin_store_closed": "Store closed",
+      "admin_store_reopened": "Store reopened",
+      "admin_store_data_exported": "Store data exported"
+    },
+    "actorSupport": "RxSync Support"
   }
 }

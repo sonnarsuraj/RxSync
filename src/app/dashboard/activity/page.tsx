@@ -36,6 +36,7 @@ function summarize(details: Record<string, unknown> | null): string {
     if (value !== undefined && value !== null && value !== "") parts.push(`${prefix}${String(value)}`);
   };
   pick("sale_number", "#");
+  pick("receipt");
   pick("source_name");
   if (details.source_name && details.target_name) parts.push(`→ ${String(details.target_name)}`);
   pick("amount", "₹");
@@ -129,7 +130,8 @@ export default async function ActivityPage({
                           {formatDateTime(row.created_at)}
                         </TableCell>
                         <TableCell className="whitespace-nowrap">
-                          {(row.actor_id && nameById.get(row.actor_id)) || "—"}
+                          {(row.actor_id && nameById.get(row.actor_id)) ||
+                            (row.action.startsWith("admin.") ? t("actorSupport") : "—")}
                         </TableCell>
                         <TableCell className="whitespace-nowrap font-medium">
                           {t.has(actionKey) ? t(actionKey) : row.action}

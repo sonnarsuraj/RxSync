@@ -30,6 +30,7 @@ import { usePagination } from "@/hooks/use-pagination";
 import { cn } from "@/lib/utils";
 import { createClient } from "@/lib/supabase/client";
 import { updateFeedback, getFeedbackAttachmentUrl } from "@/lib/actions/feedback";
+import { updateFeedbackPriority } from "@/lib/actions/admin-billing";
 import { showErrorToast } from "@/lib/stale-deploy-error";
 import { isPlausiblePhone } from "@/lib/whatsapp";
 import { WhatsAppShareButton } from "@/components/whatsapp-share-button";
@@ -55,6 +56,8 @@ type FeedbackRow = {
   reply_attachment_path: string | null;
   reply_attachment_mime_type: string | null;
   created_at: string;
+  priority?: "low" | "normal" | "high" | "urgent";
+  reply_updated_at?: string | null;
   stores: { name: string } | null;
   profiles: { full_name: string; phone: string | null } | null;
 };
@@ -78,11 +81,76 @@ const STATUS_LABEL: Record<FeedbackRow["status"], string> = {
   resolved: "Resolved",
 };
 
-export function FeedbackListClient({ feedback }: { feedback: FeedbackRow[] }) {
-  const [filter, setFilter] = useState<"all" | FeedbackRow["status"]>("all");
+const PRIORITY_RANK = { urgent: 0, high: 1, normal: 2, low: 3 } as const;
+const OVERDUE_HOURS = 24;
+
+// Unresolved ticket with no reply from us yet → the ball is in our court.
+function waitingOnUs(f: FeedbackRow) {
+  return f.status !== "resolved" && !f.store_message;
+}
+
+function isOverdue(f: FeedbackRow) {
+  return waitingOnUs(f) && Date.now() - new Date(f.created_at).getTime() > OVERDUE_HOURS * 3_600_000;
+}
+
+function PriorityPicker({ row }: { row: FeedbackRow }) {
+  const [value, setValue] = useState(row.priority ?? "normal");
+  const [isPending, startTransition] = useTransition();
+  return (
+    <select
+      value={value}
+      disabled={isPending}
+      aria-label="Priority"
+      onClick={(e) => e.stopPropagation()}
+      onChange={(e) => {
+        const next = e.target.value as NonNullable<FeedbackRow["priority"]>;
+        const prev = value;
+        setValue(next);
+        startTransition(async () => {
+          const res = await updateFeedbackPriority(row.id, next);
+          if (res.error) {
+            setValue(prev);
+            toast.error(res.error);
+          }
+        });
+      }}
+      className={cn(
+        "h-7 rounded-md border border-input bg-background px-1.5 text-xs font-medium",
+        value === "urgent" && "border-destructive/50 text-destructive",
+        value === "high" && "text-warning",
+      )}
+    >
+      <option value="urgent">Urgent</option>
+      <option value="high">High</option>
+      <option value="normal">Normal</option>
+      <option value="low">Low</option>
+    </select>
+  );
+}
+
+export function FeedbackListClient({ feedback: unsorted }: { feedback: FeedbackRow[] }) {
+  const [filter, setFilter] = useState<"all" | "needs_reply" | FeedbackRow["status"]>("all");
   const [selected, setSelected] = useState<FeedbackRow | null>(null);
 
-  const visible = filter === "all" ? feedback : feedback.filter((f) => f.status === filter);
+  // Work queue order: unresolved first, then by priority, then oldest
+  // waiting first (the longest-ignored customer comes up top).
+  const feedback = [...unsorted].sort((a, b) => {
+    const ra = a.status === "resolved" ? 1 : 0;
+    const rb = b.status === "resolved" ? 1 : 0;
+    if (ra !== rb) return ra - rb;
+    if (ra === 1) return b.created_at.localeCompare(a.created_at);
+    const pa = PRIORITY_RANK[a.priority ?? "normal"];
+    const pb = PRIORITY_RANK[b.priority ?? "normal"];
+    if (pa !== pb) return pa - pb;
+    return a.created_at.localeCompare(b.created_at);
+  });
+
+  const visible =
+    filter === "all"
+      ? feedback
+      : filter === "needs_reply"
+        ? feedback.filter(waitingOnUs)
+        : feedback.filter((f) => f.status === filter);
   const {
     page,
     setPage,
@@ -95,6 +163,8 @@ export function FeedbackListClient({ feedback }: { feedback: FeedbackRow[] }) {
     open: feedback.filter((f) => f.status === "open").length,
     in_progress: feedback.filter((f) => f.status === "in_progress").length,
     resolved: feedback.filter((f) => f.status === "resolved").length,
+    needs_reply: feedback.filter(waitingOnUs).length,
+    overdue: feedback.filter(isOverdue).length,
   };
 
   if (feedback.length === 0) {
@@ -111,6 +181,9 @@ export function FeedbackListClient({ feedback }: { feedback: FeedbackRow[] }) {
         <Tabs value={filter} onValueChange={(v) => v && setFilter(v as typeof filter)}>
           <TabsList>
             <TabsTrigger value="all">All ({counts.all})</TabsTrigger>
+            <TabsTrigger value="needs_reply">
+              Needs reply ({counts.needs_reply}){counts.overdue ? ` · ${counts.overdue} overdue` : ""}
+            </TabsTrigger>
             <TabsTrigger value="open">Open ({counts.open})</TabsTrigger>
             <TabsTrigger value="in_progress">In Progress ({counts.in_progress})</TabsTrigger>
             <TabsTrigger value="resolved">Resolved ({counts.resolved})</TabsTrigger>
@@ -133,6 +206,7 @@ export function FeedbackListClient({ feedback }: { feedback: FeedbackRow[] }) {
           <TableHeader>
             <TableRow>
               <TableHead className="pl-4">Status</TableHead>
+              <TableHead>Priority</TableHead>
               <TableHead>Type</TableHead>
               <TableHead>Title</TableHead>
               <TableHead>Store</TableHead>
@@ -144,9 +218,26 @@ export function FeedbackListClient({ feedback }: { feedback: FeedbackRow[] }) {
             {pagedVisible.map((f) => {
               const Icon = TYPE_ICON[f.type];
               return (
-                <TableRow key={f.id} className="cursor-pointer" onClick={() => setSelected(f)}>
+                <TableRow
+                  key={f.id}
+                  className={cn("cursor-pointer", isOverdue(f) && "bg-destructive/5")}
+                  onClick={() => setSelected(f)}
+                >
                   <TableCell className="pl-4">
                     <Badge variant={STATUS_VARIANT[f.status]}>{STATUS_LABEL[f.status]}</Badge>
+                    {f.status !== "resolved" ? (
+                      <span
+                        className={cn(
+                          "mt-1 block text-[10px]",
+                          isOverdue(f) ? "font-semibold text-destructive" : "text-muted-foreground",
+                        )}
+                      >
+                        {waitingOnUs(f) ? (isOverdue(f) ? "Overdue · waiting on us" : "Waiting on us") : "Waiting on customer"}
+                      </span>
+                    ) : null}
+                  </TableCell>
+                  <TableCell>
+                    <PriorityPicker row={f} />
                   </TableCell>
                   <TableCell>
                     <span className="flex items-center gap-1.5 capitalize text-muted-foreground">

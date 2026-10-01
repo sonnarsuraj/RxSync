@@ -13,10 +13,26 @@
  */
 export type AccessBlockReason = "suspended" | "trial-ended" | "past-due" | "canceled";
 
+/**
+ * Days a paid store keeps working after `paid_until` before access stops.
+ * Must match the `+ 7` in private.store_in_good_standing (migration
+ * 20261001173334), which enforces the same rule on every write.
+ */
+export const PAYMENT_GRACE_DAYS = 7;
+
+/** Whole days from today (local date) until `date` (YYYY-MM-DD); negative once past. */
+export function daysUntilDate(date: string): number {
+  const today = new Date();
+  const todayUtc = Date.UTC(today.getFullYear(), today.getMonth(), today.getDate());
+  const [y, m, d] = date.slice(0, 10).split("-").map(Number);
+  return Math.round((Date.UTC(y, m - 1, d) - todayUtc) / 86_400_000);
+}
+
 export function getAccountAccessBlock(store: {
   is_active: boolean;
   subscription_status: string;
   trial_ends_at: string | null;
+  paid_until?: string | null;
 }): AccessBlockReason | null {
   switch (store.subscription_status) {
     case "past_due":
@@ -33,6 +49,10 @@ export function getAccountAccessBlock(store: {
       return null;
     case "active":
       if (!store.is_active) return "suspended";
+      // NULL paid_until = no expiry (Free plan / manually granted Pro).
+      if (store.paid_until && daysUntilDate(store.paid_until) < -PAYMENT_GRACE_DAYS) {
+        return "past-due";
+      }
       return null;
     default:
       if (!store.is_active) return "suspended";

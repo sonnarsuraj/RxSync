@@ -45,7 +45,7 @@ export default async function SettingsPage() {
   if (profile.store_id) {
     const { data } = await supabase
       .from("stores")
-      .select("subscription_status, plan, trial_ends_at, created_at")
+      .select("subscription_status, plan, trial_ends_at, paid_until, created_at")
       .eq("id", profile.store_id)
       .single();
     if (data) subscription = getSubscriptionDisplay(data);
