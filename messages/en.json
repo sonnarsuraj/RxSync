@@ -855,7 +855,10 @@
     "editPaymentSaleNotFound": "That sale could not be found.",
     "editPaymentCustomerNotFound": "That customer is no longer available — pick another.",
     "keyHoldBill": "Hold current bill",
-    "gstIncluded": "Includes GST {amount}"
+    "gstIncluded": "Includes GST {amount}",
+    "showQrToCustomer": "Show QR to customer · {amount}",
+    "upiRefPlaceholder": "UPI ref / UTR (optional)",
+    "cardRefPlaceholder": "Card approval code (optional)"
   },
   "Reports": {
     "tabGrossProfit": "Gross Profit",
@@ -1180,5 +1183,14 @@
     "tooLarge": "That image is too large. Please crop it tighter.",
     "notOwner": "Only the store owner can change invoice branding.",
     "saveFailed": "Could not save. Please try again."
+  },
+  "CheckoutQr": {
+    "title": "Scan & pay {amount}",
+    "amountFilled": "The amount is already filled in. Any UPI app: GPay, PhonePe, Paytm, BHIM.",
+    "enterAmount": "Ask the customer to enter the amount in their UPI app.",
+    "reference": "UPI ref / UTR (optional)",
+    "referencePlaceholder": "Last digits of the transaction ID",
+    "close": "Close",
+    "received": "Payment received, complete bill"
   }
 }

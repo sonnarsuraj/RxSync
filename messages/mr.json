@@ -855,7 +855,10 @@
     "editPaymentSaleNotFound": "ती विक्री सापडली नाही.",
     "editPaymentCustomerNotFound": "तो ग्राहक आता उपलब्ध नाही — दुसरा निवडा.",
     "keyHoldBill": "सध्याचे बिल होल्ड करा",
-    "gstIncluded": "GST {amount} समाविष्ट"
+    "gstIncluded": "GST {amount} समाविष्ट",
+    "showQrToCustomer": "ग्राहकाला QR दाखवा · {amount}",
+    "upiRefPlaceholder": "UPI रेफ / UTR (पर्यायी)",
+    "cardRefPlaceholder": "कार्ड अप्रूव्हल कोड (पर्यायी)"
   },
   "Reports": {
     "tabGrossProfit": "एकूण नफा",
@@ -1180,5 +1183,14 @@
     "tooLarge": "इमेज खूप मोठी आहे. कृपया आणखी जवळून क्रॉप करा.",
     "notOwner": "इनव्हॉइस ब्रँडिंग फक्त दुकानाचा मालक बदलू शकतो.",
     "saveFailed": "सेव्ह करता आलं नाही. कृपया पुन्हा प्रयत्न करा."
+  },
+  "CheckoutQr": {
+    "title": "स्कॅन करा आणि {amount} भरा",
+    "amountFilled": "रक्कम आधीच भरलेली आहे. कोणतंही UPI ॲप: GPay, PhonePe, Paytm, BHIM.",
+    "enterAmount": "ग्राहकाला UPI ॲपमध्ये रक्कम टाकायला सांगा.",
+    "reference": "UPI रेफ / UTR (पर्यायी)",
+    "referencePlaceholder": "ट्रान्झॅक्शन ID चे शेवटचे अंक",
+    "close": "बंद करा",
+    "received": "पेमेंट मिळालं, बिल पूर्ण करा"
   }
 }

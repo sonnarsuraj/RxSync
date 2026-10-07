@@ -16,11 +16,24 @@ export default async function BillingPage({
   if (!profile?.store_id) redirect("/dashboard");
 
   const supabase = await createClient();
-  const { data: customers } = await supabase
-    .from("customers")
-    .select("id, name, phone")
-    .eq("is_active", true)
-    .order("name");
+  const [{ data: customers }, { data: qrStore }] = await Promise.all([
+    supabase.from("customers").select("id, name, phone").eq("is_active", true).order("name"),
+    supabase
+      .from("stores")
+      .select("upi_vpa, upi_payee_name, upi_qr_payload, upi_qr_signed, upi_qr_image")
+      .eq("id", profile.store_id)
+      .maybeSingle<{ upi_vpa: string | null; upi_payee_name: string | null; upi_qr_payload: string | null; upi_qr_signed: boolean; upi_qr_image: string | null }>(),
+  ]);
+  const paymentQr =
+    qrStore && (qrStore.upi_qr_payload || qrStore.upi_qr_image)
+      ? {
+          payload: qrStore.upi_qr_payload,
+          signed: Boolean(qrStore.upi_qr_signed),
+          image: qrStore.upi_qr_image,
+          vpa: qrStore.upi_vpa,
+          payeeName: qrStore.upi_payee_name,
+        }
+      : null;
 
   // "Repeat bill" from a customer's history: pass the old bill's medicines
   // and quantities only. BillingClient re-prices them at today's selling
@@ -50,7 +63,7 @@ export default async function BillingPage({
   return (
     <div className="mx-auto flex w-full max-w-[1500px] flex-col gap-4">
       <PageIntro title={t("title")} description={t("subtitle")} />
-      <BillingClient storeId={profile.store_id} customers={customers ?? []} repeatSale={repeatSale} />
+      <BillingClient storeId={profile.store_id} customers={customers ?? []} repeatSale={repeatSale} paymentQr={paymentQr} />
     </div>
   );
 }

@@ -3,6 +3,7 @@
 import { z } from "zod";
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { getCurrentProfile } from "@/lib/auth/get-profile";
 import { logAuditEvent } from "@/lib/audit";
 
@@ -26,6 +27,8 @@ const checkoutSchema = z.object({
   prescriptionNote: z.string().trim().optional(),
   doctorName: z.string().trim().max(200).optional(),
   doctorRegNo: z.string().trim().max(100).optional(),
+  // UPI transaction ID (UTR) / card approval code typed at the counter.
+  paymentReference: z.string().trim().max(40).optional(),
 });
 
 export type CheckoutInput = z.infer<typeof checkoutSchema>;
@@ -86,6 +89,16 @@ export async function checkout(input: CheckoutInput): Promise<CheckoutResult> {
   }
 
   const saleId = data as number;
+
+  // create_sale doesn't take a reference; set it right after, scoped to the
+  // caller's own store (the store id came from their profile above).
+  if (d.paymentReference && (d.paymentMode === "upi" || d.paymentMode === "card")) {
+    await createAdminClient()
+      .from("sales")
+      .update({ payment_reference: d.paymentReference })
+      .eq("id", saleId)
+      .eq("store_id", Number(storeId));
+  }
 
   const { data: saleRow } = await supabase.from("sales").select("total").eq("id", saleId).single();
 

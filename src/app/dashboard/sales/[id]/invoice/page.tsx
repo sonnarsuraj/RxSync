@@ -733,6 +733,13 @@ export default async function InvoicePage(props: { params: Promise<{ id: string 
                       </td>
                     </tr>
                   ) : null}
+                  {sale.payment_reference ? (
+                    <tr>
+                      <td colSpan={2} className="px-3 pb-1.5 text-right text-[10px] text-gray-600">
+                        {String(sale.payment_mode).toUpperCase()} Ref: {sale.payment_reference}
+                      </td>
+                    </tr>
+                  ) : null}
                 </tbody>
               </table>
             </div>

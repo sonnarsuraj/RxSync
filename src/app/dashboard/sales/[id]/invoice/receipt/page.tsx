@@ -189,6 +189,12 @@ export default async function ThermalReceiptPage(props: { params: Promise<{ id: 
               <span>Paid ({sale.payment_mode.toUpperCase()})</span>
               <span>{formatCurrency(sale.amount_paid)}</span>
             </div>
+            {sale.payment_reference ? (
+              <div className="flex justify-between text-[10px]">
+                <span>Ref</span>
+                <span>{sale.payment_reference}</span>
+              </div>
+            ) : null}
           </div>
 
           {sale.prescription_note ? (

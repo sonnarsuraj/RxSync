@@ -34,6 +34,7 @@ import {
 } from "@/components/ui/table";
 import { Textarea } from "@/components/ui/textarea";
 import { checkout } from "@/lib/actions/billing";
+import { CheckoutQrDialog, type CheckoutPaymentQr } from "./checkout-qr-dialog";
 import { createClient } from "@/lib/supabase/client";
 import { cn, formatCurrency, formatStockWithPacks, round2 } from "@/lib/utils";
 
@@ -168,10 +169,12 @@ export function BillingClient({
   storeId,
   customers,
   repeatSale = null,
+  paymentQr = null,
 }: {
   storeId: number;
   customers: Customer[];
   repeatSale?: RepeatSale | null;
+  paymentQr?: CheckoutPaymentQr | null;
 }) {
   const t = useTranslations("Billing");
   const tCommon = useTranslations("Common");
@@ -269,6 +272,8 @@ export function BillingClient({
   const [amountPaidTouched, setAmountPaidTouched] = useState(false);
   const [prescriptionNote, setPrescriptionNote] = useState("");
   const [isPending, startTransition] = useTransition();
+  const [paymentReference, setPaymentReference] = useState("");
+  const [qrOpen, setQrOpen] = useState(false);
 
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const totalRef = useRef(0);
@@ -645,6 +650,8 @@ export function BillingClient({
     setPrescriptionNote("");
     setAmountPaidTouched(false);
     setPaymentMode("cash");
+    setPaymentReference("");
+    setQrOpen(false);
     setQuery("");
     setResults([]);
   }
@@ -825,6 +832,7 @@ export function BillingClient({
         prescriptionNote: prescriptionNote || undefined,
         doctorName: doctorName.trim() || undefined,
         doctorRegNo: doctorRegNo.trim() || undefined,
+        paymentReference: paymentMode === "upi" || paymentMode === "card" ? paymentReference.trim() || undefined : undefined,
       });
 
       if (result.error) {
@@ -1466,6 +1474,29 @@ export function BillingClient({
             </div>
           </div>
 
+          {paymentMode === "upi" || paymentMode === "card" ? (
+            <div className="flex flex-col gap-2">
+              {paymentMode === "upi" && paymentQr ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={cart.length === 0}
+                  onClick={() => setQrOpen(true)}
+                  className="h-10 cursor-pointer border-primary/40 font-semibold text-primary"
+                >
+                  {t("showQrToCustomer", { amount: formatCurrency(effectiveAmountPaid || total) })}
+                </Button>
+              ) : null}
+              <Input
+                value={paymentReference}
+                onChange={(e) => setPaymentReference(e.target.value.slice(0, 40))}
+                placeholder={paymentMode === "upi" ? t("upiRefPlaceholder") : t("cardRefPlaceholder")}
+                autoComplete="off"
+                className="h-9 text-sm"
+              />
+            </div>
+          ) : null}
+
           <div className="flex flex-col gap-2">
             <div className="flex items-center justify-between">
               <Label htmlFor="amountPaid">{t("amountPaid")}</Label>
@@ -1622,6 +1653,18 @@ export function BillingClient({
         </div>
       ) : null}
 
+      {paymentQr ? (
+        <CheckoutQrDialog
+          open={qrOpen}
+          onOpenChange={setQrOpen}
+          qr={paymentQr}
+          amount={round2(effectiveAmountPaid || total)}
+          reference={paymentReference}
+          onReferenceChange={setPaymentReference}
+          onConfirm={handleCheckout}
+          confirming={isPending}
+        />
+      ) : null}
       <CustomerFormDialog
         open={addCustomerOpen}
         onOpenChange={setAddCustomerOpen}
