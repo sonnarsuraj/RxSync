@@ -75,9 +75,13 @@ export async function PaymentQr({
   }
 
   const heading =
-    due > 0 ? `Scan & pay ${rupees(due)}` : payingByUpiNow ? `Pay ${rupees(amount)} by UPI` : "✓ Paid, thank you";
-  const sub =
-    amount > 0
+    due > 0 ? `Scan & pay ${rupees(due)}` : payingByUpiNow ? `UPI payment: ${rupees(amount)}` : "✓ Paid, thank you";
+  // A UPI bill is often marked "UPI" only after the customer already paid
+  // (scanned the counter standee), and its print / WhatsApp PDF reaches them
+  // right after. Say plainly not to pay again.
+  const sub = payingByUpiNow
+    ? "Already paid? No need to scan again."
+    : amount > 0
       ? amountInQr
         ? "Any UPI app: GPay, PhonePe, Paytm, BHIM"
         : "Enter the amount in your UPI app"
