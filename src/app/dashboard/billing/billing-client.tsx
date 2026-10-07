@@ -35,6 +35,7 @@ import {
 import { Textarea } from "@/components/ui/textarea";
 import { checkout } from "@/lib/actions/billing";
 import { CheckoutQrDialog, type CheckoutPaymentQr } from "./checkout-qr-dialog";
+import { createInvoiceShareLink } from "@/lib/invoice-pdf";
 import { createClient } from "@/lib/supabase/client";
 import { cn, formatCurrency, formatStockWithPacks, round2 } from "@/lib/utils";
 
@@ -859,11 +860,36 @@ export function BillingClient({
 
       const selCustomer = customerList.find((c) => String(c.id) === customerId);
       if (selCustomer?.phone) {
-        const waMsg = `Hello ${selCustomer.name},\nThank you for your purchase at our pharmacy!\nInvoice Total: ₹${total.toFixed(2)}\nView Invoice: ${typeof window !== "undefined" ? window.location.origin : ""}/dashboard/sales/${result.saleId}/invoice\n\nThank you!`;
+        const saleId = result.saleId as number;
+        const billTotal = typeof result.actualTotal === "number" ? result.actualTotal : total;
         toast.success(t("saleCompleted"), {
           action: {
             label: "WhatsApp Bill",
-            onClick: () => window.open(buildWhatsAppShareUrl(selCustomer.phone!, waMsg), "_blank"),
+            // The old message linked to /dashboard/... which a customer can't
+            // open (login required). Make the real PDF and send a 7-day link
+            // to it. The tab opens right away (popup blockers) and is pointed
+            // at WhatsApp once the PDF is uploaded.
+            onClick: () => {
+              const win = window.open("", "_blank");
+              void createInvoiceShareLink(saleId)
+                .then(({ url }) => {
+                  const msg = `Hello ${selCustomer.name},
+Thank you for your purchase!
+Invoice total: ₹${Number(billTotal).toFixed(2)}
+
+View / download your invoice (PDF): ${url}
+
+Thank you!`;
+                  const wa = buildWhatsAppShareUrl(selCustomer.phone!, msg);
+                  if (win) win.location.href = wa;
+                  else window.open(wa, "_blank");
+                })
+                .catch((e) => {
+                  console.error("WhatsApp bill PDF failed:", e);
+                  win?.close();
+                  toast.error("Couldn't prepare the invoice PDF. Open the invoice and use Share instead.");
+                });
+            },
           },
           cancel: {
             label: "Print Receipt",

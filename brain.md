@@ -276,6 +276,11 @@ onboards store owners as tenants; shared Postgres schema, `store_id` + RLS isola
 - **Payment requests**: `components/payment-request-button.tsx` (customer page + Outstanding) → `lib/actions/payment-request.ts`
   → signed link `lib/pay-link.ts` (HMAC with PAY_LINK_SECRET|SUPABASE_SECRET_KEY, 30 d) → public `/pay/[token]` (live
   balance, QR + upi:// deep link, recent credit bills FIFO-capped to the balance, store email language). `/pay` public in proxy.
+- **Share as PDF fix (2026-10-07)**: invoice-pdf.ts/receipt-pdf.ts now wait for the sheet to be laid out (readyState
+  complete + non-zero size) before html2canvas; on phones the race was lost ~50% ("Invalid argument passed to
+  jsPDF.scale"), verified 7/7 after. `createInvoiceShareLink` (upload + 7-day signed URL) shared by the invoice dialog
+  and billing's post-checkout "WhatsApp Bill" (which used to send a login-only /dashboard link). Phones get a
+  "Send PDF file" button (fresh tap; auto navigator.share after generation always lost user activation).
 - Admin store export replaces cells over Excel's 32,767-char limit (image data URLs) with a placeholder.
 
 **Payment QR on bills, 2026-10-07: code DONE, migration `20261007093000_store_payment_qr.sql` APPLIED LIVE 2026-10-07**. Owner, Settings → Pharmacy Store → `settings/payment-qr-card.tsx`: upload a photo of

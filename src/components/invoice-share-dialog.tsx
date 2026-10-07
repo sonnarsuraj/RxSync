@@ -16,39 +16,10 @@ import {
   DialogFooter,
   DialogTrigger,
 } from "@/components/ui/dialog";
-import { createClient } from "@/lib/supabase/client";
-import { generateInvoicePdfBlob } from "@/lib/invoice-pdf";
+import { canShareFileNatively, createInvoiceShareLink } from "@/lib/invoice-pdf";
 import { buildWhatsAppShareUrl, isPlausiblePhone } from "@/lib/whatsapp";
 
 type Step = "choice" | "generating" | "share";
-
-// Signed URL lifetime for a shared invoice PDF — long enough that a customer
-// who doesn't open the WhatsApp message right away can still use the link,
-// short enough that a stale link (invoice data is financial/PII) doesn't
-// stay live indefinitely.
-const SIGNED_URL_TTL_SECONDS = 60 * 60 * 24 * 7;
-
-// Windows/macOS Chromium browsers report navigator.canShare({files}) === true
-// too — Chrome on Windows has its own OS-level "Share" flyout (Mail, OneNote,
-// Phone Link, Nearby Sharing, a WhatsApp *desktop app* tile only if that app
-// is installed, etc.), which is a confusing dead end for a store owner who
-// just uses WhatsApp Web in the browser and doesn't have the desktop app
-// installed. The native file-share sheet is only actually a good outcome on
-// phones (Android/iOS), where picking WhatsApp attaches the real file
-// in-chat — so it's gated to those, and every other device (including
-// Windows/Mac/ChromeOS/tablets) goes straight to the upload+signed-link
-// flow below, which opens WhatsApp Web with the chat pre-filled instead.
-function isMobileDevice(): boolean {
-  if (typeof navigator === "undefined") return false;
-  const uaData = (navigator as { userAgentData?: { mobile?: boolean } }).userAgentData;
-  if (uaData && typeof uaData.mobile === "boolean") return uaData.mobile;
-  if (/Android|iPhone|iPad|iPod/i.test(navigator.userAgent)) return true;
-  // iPadOS Safari reports its platform as "Macintosh" by default (Apple's
-  // "Request Desktop Website" behavior since iPadOS 13, and userAgentData
-  // doesn't exist in Safari at all) — the standard way to still catch a real
-  // iPad is touch support on a "Mac" platform, since an actual Mac has none.
-  return navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1;
-}
 
 export function InvoiceShareDialog({
   saleId,
@@ -70,6 +41,7 @@ export function InvoiceShareDialog({
   const [phone, setPhone] = useState(customerPhone ?? "");
   const [message, setMessage] = useState("");
   const [pdfBlob, setPdfBlob] = useState<Blob | null>(null);
+  const [canShareFile, setCanShareFile] = useState(false);
 
   const invoiceUrl = `/dashboard/sales/${saleId}/invoice`;
 
@@ -90,63 +62,22 @@ export function InvoiceShareDialog({
   const handleGeneratePdf = async () => {
     setStep("generating");
     try {
-      const blob = await generateInvoicePdfBlob(saleId);
+      // Always make the PDF and its customer link. On a phone the OS share
+      // sheet (which attaches the real file in WhatsApp) is offered as a
+      // separate button on the next step: navigator.share only works within a
+      // few seconds of a tap, and generating the PDF takes longer than that,
+      // so calling it here silently failed on real phones.
+      const { blob, url } = await createInvoiceShareLink(saleId);
       setPdfBlob(blob);
-
-      // Prefer handing the OS the real PDF file directly on phones — the
-      // native "Share to..." sheet there attaches the actual file into the
-      // WhatsApp chat, not just a link. wa.me's click-to-chat link can only
-      // ever pre-fill text; native file attachment otherwise needs the paid
-      // WhatsApp Business Cloud API. Desktop browsers skip this entirely
-      // (see isMobileDevice's comment) and fall straight through to the
-      // upload+link flow below, which works with WhatsApp Web.
-      const file = new File([blob], `Invoice-${billNo}.pdf`, { type: "application/pdf" });
-      if (isMobileDevice() && typeof navigator.share === "function" && typeof navigator.canShare === "function" && navigator.canShare({ files: [file] })) {
-        try {
-          await navigator.share({
-            files: [file],
-            title: `Invoice #${billNo}`,
-            text: `Invoice #${billNo} — ₹${total.toFixed(2)}`,
-          });
-          setOpen(false);
-          return;
-        } catch (shareError) {
-          if (shareError instanceof Error && shareError.name === "AbortError") {
-            setStep("choice");
-            return;
-          }
-          // Any other failure (e.g. lost user-activation window on a slow
-          // device) — fall through to the link-based flow below instead of
-          // dead-ending.
-        }
-      }
-
-      const supabase = createClient();
-      const {
-        data: { user },
-      } = await supabase.auth.getUser();
-      if (!user) throw new Error("Not signed in");
-
-      const { data: profile } = await supabase
-        .from("profiles")
-        .select("store_id")
-        .eq("id", user.id)
-        .single();
-      if (!profile?.store_id) throw new Error("Store not found");
-
-      const path = `${profile.store_id}/invoice-${saleId}-${Date.now()}.pdf`;
-      const { error: uploadError } = await supabase.storage
-        .from("invoice-pdfs")
-        .upload(path, blob, { contentType: "application/pdf", upsert: false });
-      if (uploadError) throw uploadError;
-
-      const { data: signed, error: signError } = await supabase.storage
-        .from("invoice-pdfs")
-        .createSignedUrl(path, SIGNED_URL_TTL_SECONDS);
-      if (signError || !signed) throw signError ?? new Error("Could not create a share link");
-
+      setCanShareFile(canShareFileNatively(new File([blob], `Invoice-${billNo}.pdf`, { type: "application/pdf" })));
       setMessage(
-        `Hello ${customerName},\nHere is your invoice #${billNo} dated ${saleDateLabel}.\nTotal: ₹${total.toFixed(2)}\n\nView / download PDF: ${signed.signedUrl}\n\nThank you for shopping with us!`,
+        `Hello ${customerName},
+Here is your invoice #${billNo} dated ${saleDateLabel}.
+Total: ₹${total.toFixed(2)}
+
+View / download PDF: ${url}
+
+Thank you for shopping with us!`,
       );
       setStep("share");
     } catch (e) {
@@ -156,6 +87,20 @@ export function InvoiceShareDialog({
       console.error("Invoice PDF share failed:", e);
       toast.error("Couldn't generate the invoice PDF. Try Print instead.");
       setStep("choice");
+    }
+  };
+
+  // Fresh tap = fresh user activation, so the OS share sheet opens and
+  // WhatsApp attaches the actual PDF file.
+  const handleShareFile = async () => {
+    if (!pdfBlob) return;
+    const file = new File([pdfBlob], `Invoice-${billNo}.pdf`, { type: "application/pdf" });
+    try {
+      await navigator.share({ files: [file], title: `Invoice #${billNo}`, text: `Invoice #${billNo} — ₹${total.toFixed(2)}` });
+      setOpen(false);
+    } catch (e) {
+      if (e instanceof Error && e.name === "AbortError") return;
+      toast.error("Couldn't open the share menu. Use Send via WhatsApp below.");
     }
   };
 
@@ -248,6 +193,11 @@ export function InvoiceShareDialog({
               </DialogDescription>
             </DialogHeader>
             <div className="flex flex-col gap-3">
+              {canShareFile ? (
+                <Button type="button" onClick={handleShareFile} className="h-12 bg-[#25D366] text-base text-white hover:bg-[#128C7E]">
+                  <MessageCircle className="mr-1.5 h-5 w-5" /> Send PDF file (WhatsApp)
+                </Button>
+              ) : null}
               <div className="flex flex-col gap-1.5">
                 <Label htmlFor="invoice-share-phone">Phone number</Label>
                 <Input

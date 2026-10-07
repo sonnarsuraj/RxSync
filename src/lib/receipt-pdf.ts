@@ -47,10 +47,16 @@ function waitForReceiptElement(
         return;
       }
 
+      // Wait for the page's CSS to lay the sheet out: before that it has zero
+      // size and the PDF comes out empty / jsPDF throws (same race fixed in
+      // invoice-pdf.ts, lost about half the time on phones).
       const target = doc?.getElementById(TARGET_ELEMENT_ID) ?? null;
-      if (target) {
-        resolve({ iframe, target });
-        return;
+      if (target && doc?.readyState === "complete") {
+        const rect = target.getBoundingClientRect();
+        if (rect.width > 100 && rect.height > 100) {
+          resolve({ iframe, target });
+          return;
+        }
       }
 
       if (Date.now() - startedAt > LOAD_TIMEOUT_MS) {

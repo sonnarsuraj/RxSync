@@ -75,10 +75,18 @@ function waitForInvoiceElement(saleId: number): Promise<{ iframe: HTMLIFrameElem
         return;
       }
 
+      // The element exists in the HTML before the page's CSS has applied;
+      // until then the A4 sheet (inside a `hidden sm:block` wrapper) has zero
+      // size, html2canvas returns a 0x0 canvas and jsPDF throws "Invalid
+      // argument passed to jsPDF.scale". On phones this race was lost about
+      // half the time. Only resolve once the sheet is actually laid out.
       const target = doc?.getElementById(TARGET_ELEMENT_ID) ?? null;
-      if (target) {
-        resolve({ iframe, target });
-        return;
+      if (target && doc?.readyState === "complete") {
+        const rect = target.getBoundingClientRect();
+        if (rect.width > 100 && rect.height > 100) {
+          resolve({ iframe, target });
+          return;
+        }
       }
 
       if (Date.now() - startedAt > LOAD_TIMEOUT_MS) {
@@ -128,8 +136,50 @@ export async function generateInvoicePdfBlob(saleId: number): Promise<Blob> {
       windowWidth: CAPTURE_IFRAME_WIDTH,
     });
 
+    if (!canvas.width || !canvas.height) throw new Error("Invoice snapshot came out empty");
     return await canvasToMultiPageA4PdfBlob(canvas);
   } finally {
     iframe.remove();
   }
+}
+
+// Signed-link lifetime for a shared invoice PDF: long enough for a customer
+// who opens WhatsApp later, short enough that financial/PII data doesn't stay
+// public indefinitely.
+const SHARE_LINK_TTL_SECONDS = 60 * 60 * 24 * 7;
+
+/**
+ * Generate the invoice PDF and upload it to the store's private
+ * invoice-pdfs folder, returning the PDF and a 7-day signed link a customer
+ * can open without logging in. Used by the invoice page's share dialog and
+ * by billing's "WhatsApp Bill" right after checkout.
+ */
+export async function createInvoiceShareLink(saleId: number, existing?: Blob): Promise<{ blob: Blob; url: string }> {
+  const blob = existing ?? (await generateInvoicePdfBlob(saleId));
+  const { createClient } = await import("@/lib/supabase/client");
+  const supabase = createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) throw new Error("Not signed in");
+  const { data: profile } = await supabase.from("profiles").select("store_id").eq("id", user.id).single();
+  if (!profile?.store_id) throw new Error("Store not found");
+
+  const path = `${profile.store_id}/invoice-${saleId}-${Date.now()}.pdf`;
+  const { error: uploadError } = await supabase.storage.from("invoice-pdfs").upload(path, blob, { contentType: "application/pdf", upsert: false });
+  if (uploadError) throw uploadError;
+  const { data: signed, error: signError } = await supabase.storage.from("invoice-pdfs").createSignedUrl(path, SHARE_LINK_TTL_SECONDS);
+  if (signError || !signed) throw signError ?? new Error("Could not create a share link");
+  return { blob, url: signed.signedUrl };
+}
+
+/** True on phones/tablets that can hand a real PDF file to WhatsApp via the OS share sheet. */
+export function canShareFileNatively(file: File): boolean {
+  if (typeof navigator === "undefined") return false;
+  const uaData = (navigator as { userAgentData?: { mobile?: boolean } }).userAgentData;
+  const mobile =
+    uaData && typeof uaData.mobile === "boolean"
+      ? uaData.mobile
+      : /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  return mobile && typeof navigator.share === "function" && typeof navigator.canShare === "function" && navigator.canShare({ files: [file] });
 }
