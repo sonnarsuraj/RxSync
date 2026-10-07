@@ -4,6 +4,7 @@ import { Repeat } from "lucide-react";
 import { getTranslations } from "next-intl/server";
 import { CustomerFormDialog } from "../customer-form-dialog";
 import { RecordPaymentDialog } from "../record-payment-dialog";
+import { PaymentRequestButton } from "@/components/payment-request-button";
 import { PageIntro } from "@/components/page-intro";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -283,6 +284,15 @@ export default async function CustomerDetailPage({
               currentBalance={customer.credit_balance}
               trigger={<Button className="flex-1 sm:flex-none">{t("recordPayment")}</Button>}
             />
+            {customer.credit_balance > 0 ? (
+              <PaymentRequestButton
+                customerId={customer.id}
+                customerName={customer.name}
+                phone={customer.phone}
+                size="default"
+                className="flex-1 sm:flex-none"
+              />
+            ) : null}
             {canReversePayments ? (
               <CustomerManageActions
                 customerId={customer.id}

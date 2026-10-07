@@ -10,6 +10,7 @@ import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, Table
 import { formatCurrency } from "@/lib/utils";
 import { MetricCard } from "@/components/metric-card";
 import { WhatsAppShareButton } from "@/components/whatsapp-share-button";
+import { PaymentRequestButton } from "@/components/payment-request-button";
 
 export function OutstandingClient({
   outstandingCustomers,
@@ -89,12 +90,15 @@ export function OutstandingClient({
                           <Link href={`/dashboard/customers/${c.id}`} className="hover:underline">{formatCurrency(c.credit_balance)}</Link>
                         </TableCell>
                         <TableCell className="text-right">
+                          <div className="flex items-center justify-end gap-1">
+                          <PaymentRequestButton customerId={c.id} customerName={c.name} phone={c.phone} variant="ghost" iconOnly className="h-7 w-7 px-0 text-primary" />
                           <WhatsAppShareButton
                             size="icon-sm"
                             label=""
                             defaultPhone={c.phone}
                             message={`Hello ${c.name},\nThis is a friendly reminder that your outstanding credit balance is ${formatCurrency(c.credit_balance)}. Please arrange for payment at your earliest convenience. Thank you!`}
                           />
+                          </div>
                         </TableCell>
                       </TableRow>
                     ))

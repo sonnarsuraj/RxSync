@@ -1192,5 +1192,11 @@
     "referencePlaceholder": "Last digits of the transaction ID",
     "close": "Close",
     "received": "Payment received, complete bill"
+  },
+  "PaymentRequest": {
+    "label": "Request payment",
+    "message": "Namaste {name}, your outstanding amount at {store} is {amount}. You can pay securely by UPI here: {url}\nThank you!",
+    "copied": "Payment link copied. Paste it in WhatsApp or SMS.",
+    "failed": "Could not create the payment link. Please try again."
   }
 }

@@ -11,8 +11,10 @@ const AUTH_ONLY_PATHS = ["/login", "/signup", "/verify-email", "/forgot-password
 // The rest (/terms etc.) are reachable either way because a logged-in
 // customer re-reading a policy later shouldn't get redirected away from it.
 // /api/cron has no user session (pg_cron / Vercel Cron call it); the route
-// itself rejects anything without the CRON_SECRET bearer token.
-const ALWAYS_PUBLIC_PATHS = ["/", "/terms", "/privacy", "/refund-policy", "/faq", "/api/cron"];
+// itself rejects anything without the CRON_SECRET bearer token. /pay/<token>
+// is a customer's payment page, opened from WhatsApp without logging in;
+// the page itself verifies the signed token.
+const ALWAYS_PUBLIC_PATHS = ["/", "/terms", "/privacy", "/refund-policy", "/faq", "/api/cron", "/pay"];
 
 function matchesPath(pathname: string, paths: string[]) {
   return paths.some((path) => pathname === path || pathname.startsWith(`${path}/`));
