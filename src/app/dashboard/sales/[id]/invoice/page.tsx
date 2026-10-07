@@ -481,7 +481,7 @@ export default async function InvoicePage(props: { params: Promise<{ id: string 
           <div className="flex-1 min-h-[400px] flex flex-col border-b-[1.5px] border-black relative z-0">
             {/* Watermark */}
             <div className="absolute inset-0 flex items-center justify-center -z-10 overflow-hidden pointer-events-none opacity-[0.03] print:opacity-[0.03]">
-              <span className="text-[120px] font-black uppercase rotate-[-35deg] tracking-widest whitespace-nowrap">
+              <span className="font-black uppercase rotate-[-35deg] tracking-widest whitespace-nowrap" style={{ fontSize: watermarkFontSize(store?.name || "RXSYNC") }}>
                 {store?.name || "RXSYNC"}
               </span>
             </div>
@@ -653,7 +653,7 @@ export default async function InvoicePage(props: { params: Promise<{ id: string 
                     {store?.bank_details || "No Bank Details Provided"}
                   </p>
                 </div>
-                <div className="w-[200px] shrink-0 empty:hidden">
+                <div className="w-[220px] shrink-0 empty:hidden">
                   <PaymentQr store={store} amountDue={amountDue} billNo={sale.sale_number} billTotal={Number(sale.total)} paymentMode={sale.payment_mode} billedAt={sale.sale_date} cancelled={isCancelled} variant="a4" />
                 </div>
               </div>
@@ -697,4 +697,12 @@ async function PaymentQrCard(props: { store: StorePaymentQr | null; amountDue: n
   const qr = await PaymentQr({ ...props, variant: "thermal" });
   if (!qr) return null;
   return <div className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">{qr}</div>;
+}
+
+// The watermark runs diagonally (-35deg) across the items area (~790 x 370px
+// at its minimum height). A fixed size cut long store names off at both ends;
+// size it so the whole name fits. Measured in the browser: the rotated
+// height is about (0.46 x letters + 1.1) x font size; aim for 350px.
+function watermarkFontSize(name: string) {
+  return Math.max(16, Math.min(120, Math.floor(350 / (0.46 * name.length + 1.1))));
 }

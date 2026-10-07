@@ -1128,7 +1128,7 @@
     "modeDue": "Only bills with money due",
     "modeDueHint": "Nothing is printed on fully paid bills.",
     "modeAlways": "All bills (smart)",
-    "modeAlwaysHint": "Recommended. Amount filled in only when money is due, or when the customer is paying by UPI at the counter. Paid bills show “Paid, thank you” with a plain QR.",
+    "modeAlwaysHint": "Recommended. The QR prints on every bill. The amount is filled in only when money is due, or when the customer is paying by UPI at the counter.",
     "confirmUpi": "Yes, {vpa} is my account and customer payments should go here.",
     "confirmImage": "Yes, this is my payment QR and customer payments should go to it.",
     "securityNote": "Only the owner can change this. Every change is logged and emailed to you.",

@@ -11,8 +11,8 @@ import { upiPayloadForBill } from "@/lib/upi";
 //              - money is still due on the bill -> that amount
 //              - a UPI bill opened within 30 min of billing -> the bill amount
 //                (the customer is paying at the counter right now)
-//            otherwise: "Paid, thank you" with a plain QR (no amount), so a
-//            reprint never invites a second payment.
+//            otherwise a plain "Scan to pay" QR (no amount), so a reprint
+//            never asks for money. The bill never says "paid" either way.
 //   'due'    only on bills with money due; nothing on paid bills.
 
 export type StorePaymentQr = {
@@ -74,18 +74,10 @@ export async function PaymentQr({
     qrSvg = await QRCode.toString(payload, { type: "svg", errorCorrectionLevel: "M", margin: 0, width: size });
   }
 
-  const heading =
-    due > 0 ? `Scan & pay ${rupees(due)}` : payingByUpiNow ? `UPI payment: ${rupees(amount)}` : "✓ Paid, thank you";
-  // A UPI bill is often marked "UPI" only after the customer already paid
-  // (scanned the counter standee), and its print / WhatsApp PDF reaches them
-  // right after. Say plainly not to pay again.
-  const sub = payingByUpiNow
-    ? "Already paid? No need to scan again."
-    : amount > 0
-      ? amountInQr
-        ? "Any UPI app: GPay, PhonePe, Paytm, BHIM"
-        : "Enter the amount in your UPI app"
-      : "Scan to pay us next time";
+  // Neutral wording: the bill never claims "paid" (the store decides that, not
+  // the paper). Only the amount, when there is one to pay now.
+  const heading = amount > 0 ? `Scan & pay ${rupees(amount)}` : "Scan to pay";
+  const sub = amount > 0 && !amountInQr ? "Enter the amount in your UPI app" : "Any UPI app: GPay, PhonePe, Paytm, BHIM";
 
   const code = qrSvg ? (
     // Trusted output of the qrcode library (pure SVG markup, no user HTML).
