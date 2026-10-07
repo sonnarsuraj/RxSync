@@ -17,6 +17,7 @@ type Store = {
   address: string | null;
   gstin: string | null;
   drug_license_no: string | null;
+  logo_image: string | null;
   invoice_footer_text: string | null;
 } & StorePaymentQr;
 
@@ -50,7 +51,7 @@ export default async function ThermalReceiptPage(props: { params: Promise<{ id: 
     .select(`
       *,
       customers (name, phone),
-      stores (name, address, phone, gstin, drug_license_no, invoice_footer_text, upi_vpa, upi_payee_name, upi_qr_payload, upi_qr_signed, upi_qr_image, upi_qr_mode),
+      stores (name, address, phone, gstin, drug_license_no, logo_image, invoice_footer_text, upi_vpa, upi_payee_name, upi_qr_payload, upi_qr_signed, upi_qr_image, upi_qr_mode),
       sale_items (
         id,
         quantity,
@@ -103,6 +104,11 @@ export default async function ThermalReceiptPage(props: { params: Promise<{ id: 
           className="w-[300px] print:w-full bg-card print:bg-white border border-border print:border-none rounded-lg print:rounded-none shadow-sm print:shadow-none p-3 font-mono text-[11px] leading-snug text-foreground print:text-black"
         >
           <div className="text-center border-b border-dashed border-current pb-2 mb-2">
+            {store?.logo_image ? (
+              // Thermal printers are black-and-white: print the logo in greyscale.
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={store.logo_image} alt="" className="mx-auto mb-1 h-10 max-w-[140px] object-contain grayscale" />
+            ) : null}
             <p className="font-bold text-sm uppercase">{store?.name || "RxSync Pharmacy"}</p>
             {store?.address ? <p className="text-[10px]">{store.address}</p> : null}
             {store?.phone ? <p className="text-[10px]">Ph: {store.phone}</p> : null}

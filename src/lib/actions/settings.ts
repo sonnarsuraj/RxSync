@@ -105,7 +105,6 @@ const storeDetailsSchema = z.object({
   invoiceTitle: z.string().trim().optional(),
   invoiceFooterText: z.string().trim().optional(),
   invoiceNotes: z.string().trim().optional(),
-  signatureUrl: z.string().url("Must be a valid URL").optional().or(z.literal("")),
   bankDetails: z.string().trim().optional(),
   drugLicenseNo: z.string().trim().max(120).optional(),
 });
@@ -126,7 +125,6 @@ export async function updateStoreDetails(
     invoiceTitle: formData.get("invoiceTitle") || undefined,
     invoiceFooterText: formData.get("invoiceFooterText") || undefined,
     invoiceNotes: formData.get("invoiceNotes") || undefined,
-    signatureUrl: formData.get("signatureUrl") || undefined,
     bankDetails: formData.get("bankDetails") || undefined,
     drugLicenseNo: formData.get("drugLicenseNo") || undefined,
   });
@@ -163,7 +161,6 @@ export async function updateStoreDetails(
       invoice_title: parsed.data.invoiceTitle || null,
       invoice_footer_text: parsed.data.invoiceFooterText || null,
       invoice_notes: parsed.data.invoiceNotes || null,
-      signature_url: parsed.data.signatureUrl || null,
       bank_details: parsed.data.bankDetails || null,
       drug_license_no: parsed.data.drugLicenseNo || null,
     })

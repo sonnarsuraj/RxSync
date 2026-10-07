@@ -114,10 +114,6 @@ export function StoreForm({ store }: { store: Store }) {
               <Label htmlFor="bankDetails">{t("bankDetailsLabel")}</Label>
               <Input id="bankDetails" name="bankDetails" placeholder={t("bankDetailsPlaceholder")} defaultValue={store.bank_details ?? ""} />
             </div>
-            <div className="flex flex-col gap-2">
-              <Label htmlFor="signatureUrl">{t("signatureUrlLabel")}</Label>
-              <Input id="signatureUrl" name="signatureUrl" type="url" placeholder="https://example.com/signature.png" defaultValue={store.signature_url ?? ""} />
-            </div>
           </div>
           
           {state.error ? (

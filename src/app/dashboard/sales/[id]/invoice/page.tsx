@@ -33,6 +33,9 @@ type Store = {
   signature_url: string | null;
   bank_details: string | null;
   drug_license_no: string | null;
+  logo_image: string | null;
+  signature_image: string | null;
+  invoice_watermark: string | null;
 } & StorePaymentQr;
 
 type SaleItem = {
@@ -76,7 +79,7 @@ export default async function InvoicePage(props: { params: Promise<{ id: string 
     .select(`
       *,
       customers (name, phone, address, gst_number, fssai_number, drug_license_no),
-      stores (name, address, phone, gstin, drug_license_no, invoice_title, invoice_footer_text, invoice_notes, signature_url, bank_details, upi_vpa, upi_payee_name, upi_qr_payload, upi_qr_signed, upi_qr_image, upi_qr_mode),
+      stores (name, address, phone, gstin, drug_license_no, logo_image, signature_image, invoice_watermark, invoice_title, invoice_footer_text, invoice_notes, signature_url, bank_details, upi_vpa, upi_payee_name, upi_qr_payload, upi_qr_signed, upi_qr_image, upi_qr_mode),
       sale_items (
         id,
         quantity,
@@ -462,13 +465,19 @@ export default async function InvoicePage(props: { params: Promise<{ id: string 
             
             {/* Seller Info */}
             <div className="w-[55%] p-3 border-r-[1.5px] border-black flex flex-col justify-between">
-              <div>
+              <div className="flex items-start gap-3">
+                {store?.logo_image ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={store.logo_image} alt="" className="h-14 max-w-[110px] shrink-0 object-contain" />
+                ) : null}
+                <div className="min-w-0">
                 <h1 className="text-2xl font-bold text-blue-800 print:text-black uppercase tracking-wide">
                   {store?.name || "RxSync Pharmacy"}
                 </h1>
                 <div className="text-gray-800 print:text-black mt-2 text-xs uppercase leading-relaxed">
                   {store?.address && <p>{store.address}</p>}
                   {store?.phone && <p>Phone : <span className="font-medium">{store.phone}</span></p>}
+                </div>
                 </div>
               </div>
               <div className="mt-4 text-gray-900">
@@ -530,11 +539,18 @@ export default async function InvoicePage(props: { params: Promise<{ id: string 
           {/* We use a min-height here to stretch the invoice body out. */}
           <div className="flex-1 min-h-[400px] flex flex-col border-b-[1.5px] border-black relative z-0">
             {/* Watermark */}
-            <div className="absolute inset-0 flex items-center justify-center -z-10 overflow-hidden pointer-events-none opacity-[0.03] print:opacity-[0.03]">
-              <span className="font-black uppercase rotate-[-35deg] tracking-widest whitespace-nowrap" style={{ fontSize: watermarkFontSize(store?.name || "RXSYNC") }}>
-                {store?.name || "RXSYNC"}
-              </span>
-            </div>
+            {store?.invoice_watermark === "none" ? null : store?.invoice_watermark === "logo" && store.logo_image ? (
+              <div className="absolute inset-0 flex items-center justify-center -z-10 overflow-hidden pointer-events-none opacity-[0.05] print:opacity-[0.05]">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={store.logo_image} alt="" className="max-h-[300px] max-w-[60%] object-contain grayscale" />
+              </div>
+            ) : (
+              <div className="absolute inset-0 flex items-center justify-center -z-10 overflow-hidden pointer-events-none opacity-[0.03] print:opacity-[0.03]">
+                <span className="font-black uppercase rotate-[-35deg] tracking-widest whitespace-nowrap" style={{ fontSize: watermarkFontSize(store?.name || "RXSYNC") }}>
+                  {store?.name || "RXSYNC"}
+                </span>
+              </div>
+            )}
 
             <table className="w-full text-center border-collapse flex-1" style={{ minHeight: "400px", height: "100%" }}>
               <thead className="bg-gray-100 print:bg-transparent font-semibold border-b-[1.5px] border-black text-[11px] text-gray-800 h-[30px]">
@@ -756,9 +772,9 @@ export default async function InvoicePage(props: { params: Promise<{ id: string 
               <div className="w-1/2 p-2 flex flex-col justify-between items-center text-[10px]">
                 <div className="font-bold text-gray-800 text-center uppercase">For {store?.name || "RXSYNC"}</div>
                 <div className="h-12 w-24 flex items-end justify-center">
-                  {store?.signature_url ? (
+                  {store?.signature_image || store?.signature_url ? (
                     // eslint-disable-next-line @next/next/no-img-element
-                    <img src={store.signature_url} alt="Signature" className="h-full w-full object-contain mix-blend-multiply opacity-90" />
+                    <img src={(store.signature_image || store.signature_url) as string} alt="Signature" className="h-full w-full object-contain mix-blend-multiply opacity-90" />
                   ) : (
                     <span className="text-gray-400 italic">Authorized Signatory</span>
                   )}

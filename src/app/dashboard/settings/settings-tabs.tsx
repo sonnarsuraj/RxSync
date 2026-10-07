@@ -12,6 +12,7 @@ import { PreferencesForm } from "./preferences-form";
 import { TeamManagement } from "./team-management";
 import { EmailReportsForm, type EmailReportSettings } from "./email-reports-form";
 import { PaymentQrCard } from "./payment-qr-card";
+import { InvoiceBrandingCard } from "./invoice-branding-card";
 
 type StoreData = {
   id: number;
@@ -25,6 +26,9 @@ type StoreData = {
   signature_url: string | null;
   bank_details: string | null;
   drug_license_no?: string | null;
+  logo_image?: string | null;
+  signature_image?: string | null;
+  invoice_watermark?: string;
   upi_vpa?: string | null;
   upi_payee_name?: string | null;
   upi_qr_payload?: string | null;
@@ -161,6 +165,13 @@ export function SettingsTabs({
           <TabsContent value="store" className="mt-0 focus-visible:outline-none">
             <div className="flex flex-col gap-6">
               <StoreForm store={store} />
+              <InvoiceBrandingCard
+                initial={{
+                  logo: store.logo_image ?? null,
+                  signature: store.signature_image ?? store.signature_url ?? null,
+                  watermark: store.invoice_watermark === "logo" || store.invoice_watermark === "none" ? store.invoice_watermark : "name",
+                }}
+              />
               <PaymentQrCard
                 storeName={store.name}
                 saved={{

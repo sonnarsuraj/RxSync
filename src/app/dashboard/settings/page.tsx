@@ -34,6 +34,9 @@ export default async function SettingsPage() {
     signature_url: string | null;
     bank_details: string | null;
     drug_license_no: string | null;
+    logo_image: string | null;
+    signature_image: string | null;
+    invoice_watermark: string;
     upi_vpa: string | null;
     upi_payee_name: string | null;
     upi_qr_payload: string | null;
@@ -45,7 +48,7 @@ export default async function SettingsPage() {
   if (profile.role === "owner" && profile.store_id) {
     const { data } = await supabase
       .from("stores")
-      .select("id, name, gstin, phone, address, invoice_title, invoice_footer_text, invoice_notes, signature_url, bank_details, drug_license_no, upi_vpa, upi_payee_name, upi_qr_payload, upi_qr_signed, upi_qr_image, upi_qr_mode")
+      .select("id, name, gstin, phone, address, invoice_title, invoice_footer_text, invoice_notes, signature_url, bank_details, drug_license_no, logo_image, signature_image, invoice_watermark, upi_vpa, upi_payee_name, upi_qr_payload, upi_qr_signed, upi_qr_image, upi_qr_mode")
       .eq("id", profile.store_id)
       .single();
     store = data;
