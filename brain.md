@@ -259,8 +259,7 @@ onboards store owners as tenants; shared Postgres schema, `store_id` + RLS isola
   in production until caught by an unrelated report query.
 
 ## Current status (as of 2026-10-01)
-**Payment QR on bills, 2026-10-07: code DONE, migration `20261007093000_store_payment_qr.sql` NOT YET APPLIED**
-(rolled-back dry run passed). Owner, Settings → Pharmacy Store → `settings/payment-qr-card.tsx`: upload a photo of
+**Payment QR on bills, 2026-10-07: code DONE, migration `20261007093000_store_payment_qr.sql` APPLIED LIVE 2026-10-07**. Owner, Settings → Pharmacy Store → `settings/payment-qr-card.tsx`: upload a photo of
 their Paytm/PhonePe/GPay/bank QR → browser decodes it (@zxing core, multi-pass: full + ≤1600px, Hybrid + GlobalHistogram
 binarizer, TRY_HARDER; tested on branded standee, tilted dim 3000×4000 photo, Paytm screenshot, harsh low-contrast
 shot: all read) → confirm → saved. Unreadable → react-easy-crop square crop → re-decode → else the cropped PNG
