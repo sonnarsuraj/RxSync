@@ -259,6 +259,25 @@ onboards store owners as tenants; shared Postgres schema, `store_id` + RLS isola
   in production until caught by an unrelated report query.
 
 ## Current status (as of 2026-10-01)
+**Invoice + payments batch, 2026-10-07: code DONE; migrations `20261007170000_invoice_compliance_igst_dl`,
+`20261007180000_invoice_branding`, `20261007190000_sale_payment_reference` (all dry-run tested).**
+- **IGST**: trigger `sales_apply_place_of_supply` (BEFORE INSERT/UPDATE OF customer_id, cgst/sgst/igst) moves tax to
+  `sales.igst_amount` when store and customer GSTIN state codes (`private.gstin_state`) differ; total/subtotal never
+  change. create_sale untouched. Invoice/receipt/daily email/GSTR exports handle IGST. GSTR B2B now built from customer
+  GSTINs (`lib/gst-states.ts` place of supply); B2C excludes them; HSN + 3B have IGST; returns follow their bill's side.
+- **Invoice**: tax summary rebuilt from lines net of bill discount and reconciled to stored totals (largest row takes
+  the paisa); totals = Taxable value + tax = Grand total, discount as a note. Customer GSTIN/FSSAI/DL + Place of Supply,
+  store D.L. No. (`stores.drug_license_no`, `customers.drug_license_no`). Watermark size = f(name length).
+- **Branding**: `stores.logo_image` / `signature_image` (data URLs) via `components/image-crop-dialog.tsx` (react-easy-crop;
+  signature mode makes paper transparent + trims) in `settings/invoice-branding-card.tsx` + `lib/actions/invoice-branding.ts`;
+  `invoice_watermark` name|logo|none. signature_url kept as fallback, its input removed from store-form.
+- **Checkout**: `billing/checkout-qr-dialog.tsx` (big QR with amount, "Payment received, complete bill" → handleCheckout);
+  optional `sales.payment_reference` (UTR/card code) set after create_sale by `checkout` (admin client, store-scoped).
+- **Payment requests**: `components/payment-request-button.tsx` (customer page + Outstanding) → `lib/actions/payment-request.ts`
+  → signed link `lib/pay-link.ts` (HMAC with PAY_LINK_SECRET|SUPABASE_SECRET_KEY, 30 d) → public `/pay/[token]` (live
+  balance, QR + upi:// deep link, recent credit bills FIFO-capped to the balance, store email language). `/pay` public in proxy.
+- Admin store export replaces cells over Excel's 32,767-char limit (image data URLs) with a placeholder.
+
 **Payment QR on bills, 2026-10-07: code DONE, migration `20261007093000_store_payment_qr.sql` APPLIED LIVE 2026-10-07**. Owner, Settings → Pharmacy Store → `settings/payment-qr-card.tsx`: upload a photo of
 their Paytm/PhonePe/GPay/bank QR → browser decodes it (@zxing core, multi-pass: full + ≤1600px, Hybrid + GlobalHistogram
 binarizer, TRY_HARDER; tested on branded standee, tilted dim 3000×4000 photo, Paytm screenshot, harsh low-contrast
@@ -5002,6 +5021,7 @@ Root
     │   ├── api/chat/          route.ts (POST, streamText+OpenRouter, auth-gated)
     │   ├── api/cron/daily-summary/ route.ts (GET+POST, Bearer CRON_SECRET; pg_cron + Vercel Cron)
     │   ├── api/cron/daily-ops/   route.ts (renewal reminders + admin brief, pg_cron 10:00/13:00 IST)
+    │   ├── pay/[token]/          public UPI payment page for udhaar customers (signed link)
     │   ├── login/            page.tsx, login-form.tsx (incl. "Continue with Google" button —
     │   │                      Firebase signInWithPopup bridged to supabase.auth.signInWithIdToken,
     │   │                      no server route involved, see 2026-09-07 status note)
@@ -5110,6 +5130,7 @@ Root
     │   │                        Gmail budget), time.ts · app-url.ts (getAppBaseUrl)
     │   ├── renewals/             stages.ts, template.ts, service.ts · admin-digest/ template.ts, service.ts
     │   ├── email-ui.ts, email-log.ts (preview/resend all kinds), cron-auth.ts
+    │   ├── upi.ts (UPI QR parse/build), bill-due.ts, gst-states.ts, pay-link.ts
     │   ├── whatsapp.ts           normalizeIndianPhone, buildWhatsAppShareUrl — shared by
     │   │                        whatsapp-share-button.tsx, no server/client boundary issue
     │   ├── invoice-pdf.ts        generateInvoicePdfBlob(saleId) — client-only, snapshots the

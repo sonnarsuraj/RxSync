@@ -12,6 +12,17 @@ Full original functional/nonfunctional requirements and AI-assisted build plan: 
 
 Newest first. Each entry: date, decision, why.
 
+### 2026-10-07 — IGST by trigger; payment links show the live balance
+
+Interstate B2B sales (store and customer GSTIN state codes differ) must carry IGST. A BEFORE trigger on sales moves
+the tax between CGST+SGST and IGST, instead of changing create_sale and update_sale_payment, the riskiest code in the
+app. The total and taxable value never change, and issued bills are never rewritten. Over-the-counter sales without a
+customer GSTIN stay intrastate (place of supply = the store). Customer payment links name only the store and the
+customer (HMAC-signed, 30-day expiry). The page always shows the live outstanding balance, so a link sent weeks ago
+never asks for a stale amount. Its bill list is FIFO-capped to that balance, because udhaar payments clear the oldest
+bills first. The checkout QR can't see the bank, so "Payment received" stays the cashier's confirmation; the optional
+UTR field is there for reconciliation.
+
 ### 2026-10-07 — Payment QR: read the owner's UPI code and print our own QR, crop only as fallback
 
 Owners asked to put their Paytm/PhonePe QR on bills. Printing their photo would be blurry, inconsistent in
