@@ -1,6 +1,7 @@
 "use server";
 
 import { createClient } from "@/lib/supabase/server";
+import { normalizeGstin, placeOfSupply } from "@/lib/gst-states";
 import { computeLineGst, type GstLineItem } from "@/lib/gst-calculations";
 import { getStartOfTodayIST } from "@/lib/date-utils";
 
@@ -94,6 +95,7 @@ export async function getDetailedSalesCSV(days: number) {
       discount_amount,
       cgst_amount,
       sgst_amount,
+      igst_amount,
       total,
       payment_mode,
       status,
@@ -130,6 +132,7 @@ export async function getDetailedSalesCSV(days: number) {
     "Sale Discount",
     "Sale CGST",
     "Sale SGST",
+    "Sale IGST",
     "Sale Grand Total",
     "Payment Mode"
   ];
@@ -159,6 +162,7 @@ export async function getDetailedSalesCSV(days: number) {
           sale.discount_amount,
           sale.cgst_amount,
           sale.sgst_amount,
+          sale.igst_amount,
           sale.total,
           sale.payment_mode
         ];
@@ -179,6 +183,7 @@ export async function getDetailedSalesCSV(days: number) {
         sale.discount_amount,
         sale.cgst_amount,
         sale.sgst_amount,
+        sale.igst_amount,
         sale.total,
         sale.payment_mode
       ];
@@ -206,7 +211,7 @@ async function fetchReturnLines(
     .select(`
       quantity,
       refund_amount,
-      sale_items!inner ( gst_percent ),
+      sale_items!inner ( gst_percent, sales!inner ( igst_amount, customers ( gst_number ) ) ),
       medicines ( hsn_code, name, unit_label ),
       sale_returns!inner ( return_date, store_id )
     `)
@@ -218,7 +223,7 @@ async function fetchReturnLines(
     {
       quantity: number;
       refund_amount: number;
-      sale_items: { gst_percent: number | null };
+      sale_items: { gst_percent: number | null; sales: { igst_amount: number | null; customers: { gst_number: string | null } | null } | null };
       medicines: { hsn_code: string | null; name: string | null; unit_label: string | null } | null;
     }[]
   >();
@@ -233,6 +238,9 @@ async function fetchReturnLines(
       quantity: row.quantity,
       taxable,
       gst,
+      // Same side as the original bill: an interstate bill's return reverses IGST.
+      interstate: Number(row.sale_items?.sales?.igst_amount ?? 0) > 0,
+      b2b: Boolean(normalizeGstin(row.sale_items?.sales?.customers?.gst_number)),
     };
   });
 }
@@ -257,13 +265,15 @@ export async function getGSTRReportCSV(exportType: "b2b" | "b2c" | "hsn" | "gstr
       discount_amount,
       cgst_amount,
       sgst_amount,
+      igst_amount,
       total,
       payment_mode,
       status,
       customers (
         name,
         phone,
-        address
+        address,
+        gst_number
       ),
       sale_items (
         id,
@@ -304,6 +314,18 @@ export async function getGSTRReportCSV(exportType: "b2b" | "b2c" | "hsn" | "gstr
     : "27-Maharashtra";
 
   const rows: string[] = [];
+  const csv = (cells: (string | number)[]) => cells.map((cell) => `"${String(cell).replace(/"/g, '""')}"`).join(",");
+
+  // A sale is B2B when its customer has a valid GSTIN (captured on the
+  // customer since 2026-10-01); interstate when the sales_apply_place_of_supply
+  // trigger moved its tax to IGST.
+  const saleGstin = (sale: { customers: unknown }) =>
+    normalizeGstin((sale.customers as { gst_number?: string | null } | null)?.gst_number);
+  const isInterstate = (sale: { igst_amount?: number | null }) => Number(sale.igst_amount ?? 0) > 0;
+  const gstDate = (iso: string) =>
+    new Intl.DateTimeFormat("en-GB", { day: "2-digit", month: "short", year: "numeric", timeZone: "Asia/Kolkata" })
+      .format(new Date(iso))
+      .replace(/ /g, "-");
 
   if (exportType === "b2b") {
     const headers = [
@@ -318,18 +340,47 @@ export async function getGSTRReportCSV(exportType: "b2b" | "b2c" | "hsn" | "gstr
       "Invoice Type",
       "Rate",
       "Taxable Value",
+      "Integrated Tax Amount",
       "Central Tax Amount",
       "State Tax Amount",
       "Cess Amount"
     ];
     rows.push(headers.map(h => `"${h}"`).join(","));
 
-    // Always empty today, deliberately — customers has no gstin column (only
-    // stores does), and nothing in this app's UI ever captures a customer's
-    // GSTIN, so there's no reliable way to identify a B2B sale yet. Every
-    // sale is treated as B2C below rather than guessing from unset/free-text
-    // data. Add a real customers.gstin field (+ a form field to capture it)
-    // before this can report anything.
+    // One row per invoice per tax rate (GSTR-1 table 4A shape). B2B credit
+    // notes belong in CDNR, which this export doesn't build; they are left
+    // out here rather than netted (see the b2c branch).
+    for (const sale of sales ?? []) {
+      const gstin = saleGstin(sale);
+      if (!gstin) continue;
+      const items = (sale.sale_items as any[]) ?? [];
+      const byRate = new Map<number, { taxable: number; gst: number }>();
+      for (const { item, taxable, gst } of computeAdjustedSaleLines(sale, items)) {
+        const rate = item.gst_percent || 0;
+        const cur = byRate.get(rate) ?? { taxable: 0, gst: 0 };
+        byRate.set(rate, { taxable: cur.taxable + taxable, gst: cur.gst + gst });
+      }
+      const inter = isInterstate(sale);
+      for (const [rate, v] of byRate.entries()) {
+        rows.push(csv([
+          gstin,
+          (sale.customers as { name?: string } | null)?.name ?? "",
+          sale.sale_number,
+          gstDate(sale.sale_date),
+          Number(sale.total).toFixed(2),
+          placeOfSupply(gstin) ?? "",
+          "N",
+          "",
+          "Regular B2B",
+          rate,
+          v.taxable.toFixed(2),
+          inter ? v.gst.toFixed(2) : "0.00",
+          inter ? "0.00" : (v.gst / 2).toFixed(2),
+          inter ? "0.00" : (v.gst / 2).toFixed(2),
+          "0.00",
+        ]));
+      }
+    }
   } else if (exportType === "b2c") {
     const headers = [
       "Type",
@@ -345,8 +396,9 @@ export async function getGSTRReportCSV(exportType: "b2b" | "b2c" | "hsn" | "gstr
 
     const rateTotals = new Map<number, { taxable: number; gst: number }>();
 
-    // Every sale is B2C — see the b2b branch above for why.
+    // Sales to customers without a GSTIN (B2B ones are in the b2b export).
     for (const sale of sales ?? []) {
+      if (saleGstin(sale)) continue;
       const items = (sale.sale_items as any[]) ?? [];
       for (const { item, taxable, gst } of computeAdjustedSaleLines(sale, items)) {
         const gstRate = item.gst_percent || 0;
@@ -359,6 +411,7 @@ export async function getGSTRReportCSV(exportType: "b2b" | "b2c" | "hsn" | "gstr
     // fetchReturnLines above) — they never get their own CDNUR table.
     const returnLines = await fetchReturnLines(supabase, storeId, startDate, endDate);
     for (const r of returnLines) {
+      if (r.b2b) continue;
       const curr = rateTotals.get(r.gstPercent) || { taxable: 0, gst: 0 };
       rateTotals.set(r.gstPercent, { taxable: curr.taxable - r.taxable, gst: curr.gst - r.gst });
     }
@@ -384,6 +437,7 @@ export async function getGSTRReportCSV(exportType: "b2b" | "b2c" | "hsn" | "gstr
       "Total Quantity",
       "Total Value",
       "Taxable Value",
+      "Integrated Tax Amount",
       "Central Tax Amount",
       "State Tax Amount",
       "Cess Amount"
@@ -398,6 +452,7 @@ export async function getGSTRReportCSV(exportType: "b2b" | "b2c" | "hsn" | "gstr
       totalVal: number;
       taxableVal: number;
       gstVal: number;
+      igstVal: number;
     };
 
     const hsnMap = new Map<string, HsnSummary>();
@@ -408,6 +463,7 @@ export async function getGSTRReportCSV(exportType: "b2b" | "b2c" | "hsn" | "gstr
 
     for (const sale of sales ?? []) {
       const items = (sale.sale_items as any[]) ?? [];
+      const inter = isInterstate(sale);
       for (const { item, taxable, gst } of computeAdjustedSaleLines(sale, items)) {
         const hsn = item.medicines?.hsn_code?.trim() || "3004";
         const desc = item.medicines?.name || "Medicines";
@@ -421,6 +477,7 @@ export async function getGSTRReportCSV(exportType: "b2b" | "b2c" | "hsn" | "gstr
           totalVal: 0,
           taxableVal: 0,
           gstVal: 0,
+          igstVal: 0,
         };
 
         hsnMap.set(key, {
@@ -428,7 +485,8 @@ export async function getGSTRReportCSV(exportType: "b2b" | "b2c" | "hsn" | "gstr
           qty: existing.qty + item.quantity + (item.free_quantity || 0),
           totalVal: existing.totalVal + taxable + gst,
           taxableVal: existing.taxableVal + taxable,
-          gstVal: existing.gstVal + gst,
+          gstVal: existing.gstVal + (inter ? 0 : gst),
+          igstVal: existing.igstVal + (inter ? gst : 0),
         });
       }
     }
@@ -446,13 +504,15 @@ export async function getGSTRReportCSV(exportType: "b2b" | "b2c" | "hsn" | "gstr
         totalVal: 0,
         taxableVal: 0,
         gstVal: 0,
+        igstVal: 0,
       };
       hsnMap.set(key, {
         ...existing,
         qty: existing.qty - r.quantity,
         totalVal: existing.totalVal - (r.taxable + r.gst),
         taxableVal: existing.taxableVal - r.taxable,
-        gstVal: existing.gstVal - r.gst,
+        gstVal: existing.gstVal - (r.interstate ? 0 : r.gst),
+        igstVal: existing.igstVal - (r.interstate ? r.gst : 0),
       });
     }
 
@@ -465,6 +525,7 @@ export async function getGSTRReportCSV(exportType: "b2b" | "b2c" | "hsn" | "gstr
         val.qty,
         val.totalVal.toFixed(2),
         val.taxableVal.toFixed(2),
+        val.igstVal.toFixed(2),
         halfGst.toFixed(2),
         halfGst.toFixed(2),
         "0.00"
@@ -484,14 +545,19 @@ export async function getGSTRReportCSV(exportType: "b2b" | "b2c" | "hsn" | "gstr
     let taxableSuppliesValue = 0;
     let taxableCgst = 0;
     let taxableSgst = 0;
+    let taxableIgst = 0;
     let nilSuppliesValue = 0;
 
     for (const sale of sales ?? []) {
       const items = (sale.sale_items as any[]) ?? [];
+      const inter = isInterstate(sale);
       for (const { item, taxable, gst } of computeAdjustedSaleLines(sale, items)) {
         const gstRate = item.gst_percent || 0;
         if (gstRate === 0) {
           nilSuppliesValue += taxable;
+        } else if (inter) {
+          taxableSuppliesValue += taxable;
+          taxableIgst += gst;
         } else {
           taxableSuppliesValue += taxable;
           taxableCgst += gst / 2;
@@ -504,6 +570,9 @@ export async function getGSTRReportCSV(exportType: "b2b" | "b2c" | "hsn" | "gstr
     for (const r of returnLinesForGstr3b) {
       if (r.gstPercent === 0) {
         nilSuppliesValue -= r.taxable;
+      } else if (r.interstate) {
+        taxableSuppliesValue -= r.taxable;
+        taxableIgst -= r.gst;
       } else {
         taxableSuppliesValue -= r.taxable;
         taxableCgst -= r.gst / 2;
@@ -514,7 +583,7 @@ export async function getGSTRReportCSV(exportType: "b2b" | "b2c" | "hsn" | "gstr
     rows.push([
       "(a) Outward taxable supplies (other than zero rated, nil rated and exempted)",
       taxableSuppliesValue.toFixed(2),
-      "0.00",
+      taxableIgst.toFixed(2),
       taxableCgst.toFixed(2),
       taxableSgst.toFixed(2),
       "0.00"
@@ -584,13 +653,15 @@ export async function getGSTR1JsonExport(period: FilingPeriod) {
       discount_amount,
       cgst_amount,
       sgst_amount,
+      igst_amount,
       total,
       payment_mode,
       status,
       customers (
         name,
         phone,
-        address
+        address,
+        gst_number
       ),
       sale_items (
         id,

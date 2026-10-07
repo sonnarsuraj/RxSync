@@ -11,11 +11,15 @@ import { getCurrentProfile } from "@/lib/auth/get-profile";
 import { InvoiceShareDialog } from "@/components/invoice-share-dialog";
 import { PaymentQr, type StorePaymentQr } from "@/components/payment-qr";
 import { billAmountDue } from "@/lib/bill-due";
+import { normalizeGstin, placeOfSupply } from "@/lib/gst-states";
 
 type Customer = {
   name: string;
   phone: string | null;
   address: string | null;
+  gst_number: string | null;
+  fssai_number: string | null;
+  drug_license_no: string | null;
 };
 
 type Store = {
@@ -28,6 +32,7 @@ type Store = {
   invoice_notes: string | null;
   signature_url: string | null;
   bank_details: string | null;
+  drug_license_no: string | null;
 } & StorePaymentQr;
 
 type SaleItem = {
@@ -56,6 +61,7 @@ type GSTSummaryRow = {
   taxableValue: number;
   cgst: number;
   sgst: number;
+  igst: number;
 };
 
 export default async function InvoicePage(props: { params: Promise<{ id: string }> }) {
@@ -69,8 +75,8 @@ export default async function InvoicePage(props: { params: Promise<{ id: string 
     .from("sales")
     .select(`
       *,
-      customers (name, phone, address),
-      stores (name, address, phone, gstin, invoice_title, invoice_footer_text, invoice_notes, signature_url, bank_details, upi_vpa, upi_payee_name, upi_qr_payload, upi_qr_signed, upi_qr_image, upi_qr_mode),
+      customers (name, phone, address, gst_number, fssai_number, drug_license_no),
+      stores (name, address, phone, gstin, drug_license_no, invoice_title, invoice_footer_text, invoice_notes, signature_url, bank_details, upi_vpa, upi_payee_name, upi_qr_payload, upi_qr_signed, upi_qr_image, upi_qr_mode),
       sale_items (
         id,
         quantity,
@@ -164,25 +170,53 @@ export default async function InvoicePage(props: { params: Promise<{ id: string 
     return isOldEra ? gross : gross / (1 + item.gst_percent / 100);
   };
 
-  const gstSummaryMap = new Map<number, GSTSummaryRow>();
-  items.forEach(item => {
+  // Tax summary by rate. Built from the lines, net of the bill-level discount
+  // (same ratio create_sale applies), then reconciled so its totals equal the
+  // bill's stored figures to the paisa (rounding each line separately used to
+  // print 664.30 here against 664.29 in the totals). Interstate bills (the
+  // sales_apply_place_of_supply trigger moved the tax to IGST) get one IGST
+  // column instead of CGST + SGST.
+  const storedCgst = Number(sale.cgst_amount);
+  const storedSgst = Number(sale.sgst_amount);
+  const storedIgst = Number(sale.igst_amount ?? 0);
+  const isInterstate = storedIgst > 0;
+  const preDiscountTotal = items.reduce((sum, item) => sum + lineNetInclusive(item), 0);
+  const discountRatio = preDiscountTotal > 0 ? Math.min(1, Math.max(0, Number(sale.discount_amount) / preDiscountTotal)) : 0;
+
+  const byRate = new Map<number, { taxable: number; tax: number }>();
+  for (const item of items) {
     const rate = item.gst_percent || 0;
-    const taxInclusive = lineNetInclusive(item);
-    const taxable = Number(lineTaxable(item).toFixed(2));
-    const taxAmount = taxInclusive - taxable;
-    const cgst = Number((taxAmount / 2).toFixed(2));
-    const sgst = Number((taxAmount / 2).toFixed(2));
-
-    if (!gstSummaryMap.has(rate)) {
-      gstSummaryMap.set(rate, { rate, taxableValue: 0, cgst: 0, sgst: 0 });
-    }
-    const row = gstSummaryMap.get(rate)!;
-    row.taxableValue += taxable;
-    row.cgst += cgst;
-    row.sgst += sgst;
-  });
-
-  const gstSummary = Array.from(gstSummaryMap.values()).sort((a, b) => a.rate - b.rate);
+    const inclusive = lineNetInclusive(item) * (1 - discountRatio);
+    const taxable = lineTaxable(item) * (1 - discountRatio);
+    const row = byRate.get(rate) ?? { taxable: 0, tax: 0 };
+    row.taxable += taxable;
+    row.tax += inclusive - taxable;
+    byRate.set(rate, row);
+  }
+  const round2 = (n: number) => Math.round(n * 100) / 100;
+  const gstSummary: GSTSummaryRow[] = [...byRate.entries()]
+    .sort(([a], [b]) => a - b)
+    .map(([rate, v]) => {
+      const tax = round2(v.tax);
+      const half = round2(tax / 2);
+      return isInterstate
+        ? { rate, taxableValue: round2(v.taxable), cgst: 0, sgst: 0, igst: tax }
+        : { rate, taxableValue: round2(v.taxable), cgst: half, sgst: round2(tax - half), igst: 0 };
+    });
+  // Put any leftover paisa on the biggest row so every column total matches the bill.
+  if (gstSummary.length > 0) {
+    const biggest = gstSummary.reduce((a, b) => (b.taxableValue > a.taxableValue ? b : a));
+    const settle = (key: "taxableValue" | "cgst" | "sgst" | "igst", target: number) => {
+      const diff = round2(target - gstSummary.reduce((sum, r) => sum + r[key], 0));
+      biggest[key] = round2(biggest[key] + diff);
+    };
+    settle("taxableValue", Number(sale.subtotal));
+    settle("cgst", storedCgst);
+    settle("sgst", storedSgst);
+    settle("igst", storedIgst);
+  }
+  const customerGstin = normalizeGstin(customer?.gst_number);
+  const supplyPlace = customerGstin ? placeOfSupply(customerGstin) : null;
 
   return (
     <>
@@ -258,11 +292,13 @@ export default async function InvoicePage(props: { params: Promise<{ id: string 
               <p className="font-bold text-base text-blue-800">{store?.name || "RxSync Pharmacy"}</p>
               {store?.phone && <p className="text-xs text-gray-600">Ph: {store.phone}</p>}
               <p className="text-xs font-medium text-gray-700 mt-0.5">GSTIN: {store?.gstin || "URP"}</p>
+              {store?.drug_license_no ? <p className="text-xs text-gray-600">D.L.: {store.drug_license_no}</p> : null}
             </div>
             <div className="text-right">
               <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Billed To</p>
               <p className="font-bold text-base text-gray-900">{customer?.name || "Cash Customer"}</p>
               {customer?.phone && <p className="text-xs text-gray-600">Ph: {customer.phone}</p>}
+              {customerGstin ? <p className="text-xs text-gray-700 font-medium">GSTIN: {customerGstin}</p> : null}
               {sale.doctor_name ? (
                 <p className="text-xs text-gray-700 font-medium mt-1">
                   Dr. {sale.doctor_name}{sale.doctor_reg_no ? ` (Reg: ${sale.doctor_reg_no})` : ""}
@@ -330,7 +366,7 @@ export default async function InvoicePage(props: { params: Promise<{ id: string 
         {/* Totals Summary Card */}
         <div className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm space-y-2.5">
           <div className="flex justify-between text-xs text-gray-600">
-            <span>Subtotal</span>
+            <span>Taxable value</span>
             <span>{formatCurrency(sale.subtotal)}</span>
           </div>
           {sale.discount_amount > 0 && (
@@ -339,14 +375,23 @@ export default async function InvoicePage(props: { params: Promise<{ id: string 
               <span>-{formatCurrency(sale.discount_amount)}</span>
             </div>
           )}
-          <div className="flex justify-between text-xs text-gray-600">
-            <span>CGST</span>
-            <span>{formatCurrency(sale.cgst_amount)}</span>
-          </div>
-          <div className="flex justify-between text-xs text-gray-600">
-            <span>SGST</span>
-            <span>{formatCurrency(sale.sgst_amount)}</span>
-          </div>
+          {isInterstate ? (
+            <div className="flex justify-between text-xs text-gray-600">
+              <span>IGST</span>
+              <span>{formatCurrency(storedIgst)}</span>
+            </div>
+          ) : (
+            <>
+              <div className="flex justify-between text-xs text-gray-600">
+                <span>CGST</span>
+                <span>{formatCurrency(sale.cgst_amount)}</span>
+              </div>
+              <div className="flex justify-between text-xs text-gray-600">
+                <span>SGST</span>
+                <span>{formatCurrency(sale.sgst_amount)}</span>
+              </div>
+            </>
+          )}
 
           <div className="pt-2 border-t border-gray-200 flex justify-between items-center bg-gray-900 text-white p-3 rounded-lg mt-2">
             <div>
@@ -426,8 +471,9 @@ export default async function InvoicePage(props: { params: Promise<{ id: string 
                   {store?.phone && <p>Phone : <span className="font-medium">{store.phone}</span></p>}
                 </div>
               </div>
-              <div className="mt-4 font-bold text-gray-900 text-sm">
-                GSTIN : {store?.gstin || "URP"}
+              <div className="mt-4 text-gray-900">
+                <div className="font-bold text-sm">GSTIN : {store?.gstin || "URP"}</div>
+                {store?.drug_license_no ? <div className="text-[11px] font-semibold mt-0.5">D.L. No. : {store.drug_license_no}</div> : null}
               </div>
             </div>
 
@@ -442,6 +488,10 @@ export default async function InvoicePage(props: { params: Promise<{ id: string 
                 <div className="uppercase text-gray-700 mt-1">
                   {customer?.address && <p>{customer.address}</p>}
                   {customer?.phone && <p className="mt-1">Ph.No.: {customer.phone}</p>}
+                  {customerGstin ? <p className="mt-1 font-semibold text-gray-900">GSTIN: {customerGstin}</p> : null}
+                  {customer?.drug_license_no ? <p className="font-medium">D.L. No.: {customer.drug_license_no}</p> : null}
+                  {customer?.fssai_number ? <p className="font-medium">FSSAI: {customer.fssai_number}</p> : null}
+                  {supplyPlace ? <p className="font-medium">Place of Supply: {supplyPlace}</p> : null}
                   {sale.doctor_name && (
                     <p className="mt-1 font-medium text-gray-900">
                       Prescribed By: Dr. {sale.doctor_name}
@@ -565,8 +615,14 @@ export default async function InvoicePage(props: { params: Promise<{ id: string 
                   <tr>
                     <th className="border-r border-black p-1.5 text-left w-24">CLASS</th>
                     <th className="border-r border-black p-1.5">TAXABLE VAL</th>
-                    <th className="border-r border-black p-1.5">CGST</th>
-                    <th className="p-1.5">SGST</th>
+                    {isInterstate ? (
+                      <th className="p-1.5">IGST</th>
+                    ) : (
+                      <>
+                        <th className="border-r border-black p-1.5">CGST</th>
+                        <th className="p-1.5">SGST</th>
+                      </>
+                    )}
                   </tr>
                 </thead>
                 <tbody className="border-t border-black text-gray-800">
@@ -574,16 +630,28 @@ export default async function InvoicePage(props: { params: Promise<{ id: string 
                     <tr key={row.rate}>
                       <td className="border-r border-black p-1.5 text-left font-medium">GST {row.rate.toFixed(2)}%</td>
                       <td className="border-r border-black p-1.5 text-right">{row.taxableValue.toFixed(2)}</td>
-                      <td className="border-r border-black p-1.5 text-right">{row.cgst.toFixed(2)}</td>
-                      <td className="p-1.5 text-right">{row.sgst.toFixed(2)}</td>
+                      {isInterstate ? (
+                        <td className="p-1.5 text-right">{row.igst.toFixed(2)}</td>
+                      ) : (
+                        <>
+                          <td className="border-r border-black p-1.5 text-right">{row.cgst.toFixed(2)}</td>
+                          <td className="p-1.5 text-right">{row.sgst.toFixed(2)}</td>
+                        </>
+                      )}
                     </tr>
                   ))}
                   {gstSummary.length === 0 && (
                     <tr>
                       <td className="border-r border-black p-1.5 text-left text-gray-400 italic">No Tax Applied</td>
                       <td className="border-r border-black p-1.5 text-right">0.00</td>
-                      <td className="border-r border-black p-1.5 text-right">0.00</td>
-                      <td className="p-1.5 text-right">0.00</td>
+                      {isInterstate ? (
+                        <td className="p-1.5 text-right">0.00</td>
+                      ) : (
+                        <>
+                          <td className="border-r border-black p-1.5 text-right">0.00</td>
+                          <td className="p-1.5 text-right">0.00</td>
+                        </>
+                      )}
                     </tr>
                   )}
                 </tbody>
@@ -593,12 +661,18 @@ export default async function InvoicePage(props: { params: Promise<{ id: string 
                     <td className="border-r border-black p-1.5 text-right">
                       {gstSummary.reduce((acc, val) => acc + val.taxableValue, 0).toFixed(2)}
                     </td>
-                    <td className="border-r border-black p-1.5 text-right">
-                      {gstSummary.reduce((acc, val) => acc + val.cgst, 0).toFixed(2)}
-                    </td>
-                    <td className="p-1.5 text-right">
-                      {gstSummary.reduce((acc, val) => acc + val.sgst, 0).toFixed(2)}
-                    </td>
+                    {isInterstate ? (
+                      <td className="p-1.5 text-right">{gstSummary.reduce((acc, val) => acc + val.igst, 0).toFixed(2)}</td>
+                    ) : (
+                      <>
+                        <td className="border-r border-black p-1.5 text-right">
+                          {gstSummary.reduce((acc, val) => acc + val.cgst, 0).toFixed(2)}
+                        </td>
+                        <td className="p-1.5 text-right">
+                          {gstSummary.reduce((acc, val) => acc + val.sgst, 0).toFixed(2)}
+                        </td>
+                      </>
+                    )}
                   </tr>
                 </tfoot>
               </table>
@@ -608,26 +682,41 @@ export default async function InvoicePage(props: { params: Promise<{ id: string 
             <div className="w-[35%] bg-white">
               <table className="w-full border-collapse h-full text-xs whitespace-nowrap">
                 <tbody>
+                  {/* Taxable value + tax = grand total exactly. The discount is
+                      already inside the taxable value, so it is shown as a
+                      note, not as a row that looks like it is deducted again. */}
                   <tr>
-                    <td className="p-1.5 pl-3 font-semibold text-gray-700">SUB TOTAL</td>
-                    <td className="p-1.5 text-right pr-3 font-medium">{sale.subtotal.toFixed(2)}</td>
+                    <td className="p-1.5 pl-3 font-semibold text-gray-700">TAXABLE VALUE</td>
+                    <td className="p-1.5 text-right pr-3 font-medium">{Number(sale.subtotal).toFixed(2)}</td>
                   </tr>
-                  <tr>
-                    <td className="p-1.5 pl-3 font-semibold text-gray-700">Discount</td>
-                    <td className="p-1.5 text-right pr-3 font-medium">{sale.discount_amount.toFixed(2)}</td>
-                  </tr>
-                  <tr>
-                    <td className="p-1.5 pl-3 font-semibold text-gray-700">CGST</td>
-                    <td className="p-1.5 text-right pr-3 font-medium">{sale.cgst_amount.toFixed(2)}</td>
-                  </tr>
-                  <tr>
-                    <td className="p-1.5 pl-3 font-semibold text-gray-700">SGST</td>
-                    <td className="p-1.5 text-right pr-3 font-medium">{sale.sgst_amount.toFixed(2)}</td>
-                  </tr>
+                  {isInterstate ? (
+                    <tr>
+                      <td className="p-1.5 pl-3 font-semibold text-gray-700">IGST</td>
+                      <td className="p-1.5 text-right pr-3 font-medium">{storedIgst.toFixed(2)}</td>
+                    </tr>
+                  ) : (
+                    <>
+                      <tr>
+                        <td className="p-1.5 pl-3 font-semibold text-gray-700">CGST</td>
+                        <td className="p-1.5 text-right pr-3 font-medium">{storedCgst.toFixed(2)}</td>
+                      </tr>
+                      <tr>
+                        <td className="p-1.5 pl-3 font-semibold text-gray-700">SGST</td>
+                        <td className="p-1.5 text-right pr-3 font-medium">{storedSgst.toFixed(2)}</td>
+                      </tr>
+                    </>
+                  )}
                   <tr className="border-t-[1.5px] border-black text-sm bg-gray-50 print:bg-transparent">
                     <td className="p-2 pl-3 font-black text-gray-900 tracking-wide">GRAND TOTAL</td>
-                    <td className="p-2 text-right pr-3 font-black text-gray-900">{sale.total.toFixed(2)}</td>
+                    <td className="p-2 text-right pr-3 font-black text-gray-900">{Number(sale.total).toFixed(2)}</td>
                   </tr>
+                  {Number(sale.discount_amount) > 0 ? (
+                    <tr>
+                      <td colSpan={2} className="px-3 pb-1.5 text-right text-[10px] text-gray-600">
+                        Includes discount of {Number(sale.discount_amount).toFixed(2)}
+                      </td>
+                    </tr>
+                  ) : null}
                 </tbody>
               </table>
             </div>

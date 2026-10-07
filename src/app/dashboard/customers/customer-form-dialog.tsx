@@ -30,6 +30,7 @@ type Customer = {
   credit_limit?: number | null;
   gst_number?: string | null;
   fssai_number?: string | null;
+  drug_license_no?: string | null;
 };
 
 const initialState: CustomerFormState = {};
@@ -152,6 +153,16 @@ export function CustomerFormDialog({
                   defaultValue={customer?.fssai_number ?? ""}
                 />
               </div>
+            </div>
+            <div className="flex flex-col gap-2">
+              <Label htmlFor="drugLicenseNo">{t("drugLicenseNo")}</Label>
+              <Input
+                id="drugLicenseNo"
+                name="drugLicenseNo"
+                maxLength={120}
+                placeholder={t("drugLicenseNoPlaceholder")}
+                defaultValue={customer?.drug_license_no ?? ""}
+              />
             </div>
             <div className="flex flex-col gap-2">
               <Label htmlFor="creditLimit">{t("creditLimit")}</Label>

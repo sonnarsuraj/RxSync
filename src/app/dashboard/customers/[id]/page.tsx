@@ -92,7 +92,7 @@ export default async function CustomerDetailPage({
   const [{ data: customer }, { data: transactions }, { data: sales }] = await Promise.all([
     supabase
       .from("customers")
-      .select("id, name, phone, address, area, gst_number, fssai_number, credit_balance, credit_limit, is_active, stores(name)")
+      .select("id, name, phone, address, area, gst_number, fssai_number, drug_license_no, credit_balance, credit_limit, is_active, stores(name)")
       .eq("id", customerId)
       .single(),
     supabase
@@ -228,10 +228,11 @@ export default async function CustomerDetailPage({
             {customer.address ? (
               <p className="mt-1 text-sm text-muted-foreground">{customer.address}</p>
             ) : null}
-            {customer.gst_number || customer.fssai_number ? (
+            {customer.gst_number || customer.fssai_number || customer.drug_license_no ? (
               <p className="mt-1 flex flex-wrap gap-x-3 text-xs text-muted-foreground">
                 {customer.gst_number ? <span>{t("gstNumber")}: {customer.gst_number}</span> : null}
                 {customer.fssai_number ? <span>{t("fssaiNumber")}: {customer.fssai_number}</span> : null}
+                {customer.drug_license_no ? <span>{t("drugLicenseNo")}: {customer.drug_license_no}</span> : null}
               </p>
             ) : null}
           </div>

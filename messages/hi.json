@@ -767,7 +767,9 @@
     "inactiveCustomers": "निष्क्रिय ग्राहक",
     "showActive": "सक्रिय दिखाएं",
     "showInactive": "निष्क्रिय दिखाएं",
-    "repeatBill": "यह बिल दोहराएं"
+    "repeatBill": "यह बिल दोहराएं",
+    "drugLicenseNo": "ड्रग लाइसेंस नंबर",
+    "drugLicenseNoPlaceholder": "उदा. 20B: MH-KOL-123456, 21B: MH-KOL-123457"
   },
   "Billing": {
     "title": "बिलिंग",
@@ -939,7 +941,9 @@
     "themeSystem": "सिस्टम",
     "errorInvalidInput": "कृपया फ़ॉर्म फ़ील्ड जांचें और फिर से प्रयास करें।",
     "errorInvalidPhone": "एक मान्य 10-अंकों का फ़ोन नंबर दर्ज करें।",
-    "errorInvalidGstin": "एक मान्य 15-अक्षर का GSTIN दर्ज करें (जैसे 27ABCDE1234F1Z5)।"
+    "errorInvalidGstin": "एक मान्य 15-अक्षर का GSTIN दर्ज करें (जैसे 27ABCDE1234F1Z5)।",
+    "drugLicenseNo": "ड्रग लाइसेंस नंबर",
+    "drugLicenseNoPlaceholder": "उदा. 20B: MH-KOL-123456, 21B: MH-KOL-123457"
   },
   "Corrections": {
     "reasonLabel": "कारण",

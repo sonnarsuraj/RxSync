@@ -37,6 +37,7 @@ type Store = {
   invoice_notes: string | null;
   signature_url: string | null;
   bank_details: string | null;
+  drug_license_no?: string | null;
 };
 
 export function StoreForm({ store }: { store: Store }) {
@@ -76,6 +77,16 @@ export function StoreForm({ store }: { store: Store }) {
                 name="phone"
                 type="tel"
                 defaultValue={store.phone ?? ""}
+              />
+            </div>
+            <div className="col-span-2 flex flex-col gap-2">
+              <Label htmlFor="drugLicenseNo">{t("drugLicenseNo")}</Label>
+              <Input
+                id="drugLicenseNo"
+                name="drugLicenseNo"
+                maxLength={120}
+                placeholder={t("drugLicenseNoPlaceholder")}
+                defaultValue={store.drug_license_no ?? ""}
               />
             </div>
           </div>

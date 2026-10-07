@@ -13,6 +13,9 @@ const customerSchema = z.object({
   area: z.string().trim().optional(),
   gstNumber: z.string().trim().max(20).optional(),
   fssaiNumber: z.string().trim().max(20).optional(),
+  // GSTIN stored upper-case without spaces so the state code (first two
+  // digits) reliably drives IGST vs CGST+SGST on bills.
+  drugLicenseNo: z.string().trim().max(120).optional(),
   creditLimit: z.coerce.number().min(0).max(99999999.99).optional(),
 });
 
@@ -30,6 +33,7 @@ function parseCustomerForm(formData: FormData) {
     area: formData.get("area") || undefined,
     gstNumber: formData.get("gstNumber") || undefined,
     fssaiNumber: formData.get("fssaiNumber") || undefined,
+    drugLicenseNo: formData.get("drugLicenseNo") || undefined,
     creditLimit: formData.get("creditLimit") || undefined,
   });
 }
@@ -67,8 +71,9 @@ export async function createCustomer(
       phone: parsed.data.phone || null,
       address: parsed.data.address || null,
       area: parsed.data.area || null,
-      gst_number: parsed.data.gstNumber || null,
+      gst_number: parsed.data.gstNumber ? parsed.data.gstNumber.replace(/\s/g, "").toUpperCase() : null,
       fssai_number: parsed.data.fssaiNumber || null,
+      drug_license_no: parsed.data.drugLicenseNo || null,
       credit_limit: parsed.data.creditLimit ?? null,
     })
     .select("id, name, phone")
@@ -97,8 +102,9 @@ export async function updateCustomer(
       phone: parsed.data.phone || null,
       address: parsed.data.address || null,
       area: parsed.data.area || null,
-      gst_number: parsed.data.gstNumber || null,
+      gst_number: parsed.data.gstNumber ? parsed.data.gstNumber.replace(/\s/g, "").toUpperCase() : null,
       fssai_number: parsed.data.fssaiNumber || null,
+      drug_license_no: parsed.data.drugLicenseNo || null,
       credit_limit: parsed.data.creditLimit ?? null,
     })
     .eq("id", customerId);

@@ -767,7 +767,9 @@
     "inactiveCustomers": "Deactivated customers",
     "showActive": "Show active",
     "showInactive": "Show deactivated",
-    "repeatBill": "Repeat this bill"
+    "repeatBill": "Repeat this bill",
+    "drugLicenseNo": "Drug Licence No.",
+    "drugLicenseNoPlaceholder": "e.g. 20B: MH-KOL-123456, 21B: MH-KOL-123457"
   },
   "Billing": {
     "title": "Billing",
@@ -939,7 +941,9 @@
     "themeSystem": "System",
     "errorInvalidInput": "Please check the form fields and try again.",
     "errorInvalidPhone": "Enter a valid 10-digit phone number.",
-    "errorInvalidGstin": "Enter a valid 15-character GSTIN (e.g. 27ABCDE1234F1Z5)."
+    "errorInvalidGstin": "Enter a valid 15-character GSTIN (e.g. 27ABCDE1234F1Z5).",
+    "drugLicenseNo": "Drug Licence No.",
+    "drugLicenseNoPlaceholder": "e.g. 20B: MH-KOL-123456, 21B: MH-KOL-123457"
   },
   "Corrections": {
     "reasonLabel": "Reason",

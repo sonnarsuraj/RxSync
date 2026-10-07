@@ -24,6 +24,7 @@ type StoreData = {
   invoice_notes: string | null;
   signature_url: string | null;
   bank_details: string | null;
+  drug_license_no?: string | null;
   upi_vpa?: string | null;
   upi_payee_name?: string | null;
   upi_qr_payload?: string | null;

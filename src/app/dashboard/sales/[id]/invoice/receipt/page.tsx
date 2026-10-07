@@ -16,6 +16,7 @@ type Store = {
   phone: string | null;
   address: string | null;
   gstin: string | null;
+  drug_license_no: string | null;
   invoice_footer_text: string | null;
 } & StorePaymentQr;
 
@@ -49,7 +50,7 @@ export default async function ThermalReceiptPage(props: { params: Promise<{ id: 
     .select(`
       *,
       customers (name, phone),
-      stores (name, address, phone, gstin, invoice_footer_text, upi_vpa, upi_payee_name, upi_qr_payload, upi_qr_signed, upi_qr_image, upi_qr_mode),
+      stores (name, address, phone, gstin, drug_license_no, invoice_footer_text, upi_vpa, upi_payee_name, upi_qr_payload, upi_qr_signed, upi_qr_image, upi_qr_mode),
       sale_items (
         id,
         quantity,
@@ -106,6 +107,7 @@ export default async function ThermalReceiptPage(props: { params: Promise<{ id: 
             {store?.address ? <p className="text-[10px]">{store.address}</p> : null}
             {store?.phone ? <p className="text-[10px]">Ph: {store.phone}</p> : null}
             <p className="text-[10px]">GSTIN: {store?.gstin || "URP"}</p>
+            {store?.drug_license_no ? <p className="text-[10px]">D.L.: {store.drug_license_no}</p> : null}
           </div>
 
           {sale.status === "cancelled" ? (
@@ -145,24 +147,34 @@ export default async function ThermalReceiptPage(props: { params: Promise<{ id: 
           </div>
 
           <div className="border-t border-dashed border-current pt-1.5 mt-1 space-y-0.5">
+            {/* Taxable value + tax = total; the discount is already inside it. */}
             <div className="flex justify-between">
-              <span>Subtotal</span>
+              <span>Taxable value</span>
               <span>{formatCurrency(sale.subtotal)}</span>
             </div>
-            {sale.discount_amount > 0 ? (
+            {Number(sale.igst_amount ?? 0) > 0 ? (
               <div className="flex justify-between">
-                <span>Discount</span>
-                <span>-{formatCurrency(sale.discount_amount)}</span>
+                <span>IGST</span>
+                <span>{formatCurrency(sale.igst_amount)}</span>
+              </div>
+            ) : (
+              <>
+                <div className="flex justify-between">
+                  <span>CGST</span>
+                  <span>{formatCurrency(sale.cgst_amount)}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span>SGST</span>
+                  <span>{formatCurrency(sale.sgst_amount)}</span>
+                </div>
+              </>
+            )}
+            {sale.discount_amount > 0 ? (
+              <div className="flex justify-between text-[10px]">
+                <span>(includes discount)</span>
+                <span>{formatCurrency(sale.discount_amount)}</span>
               </div>
             ) : null}
-            <div className="flex justify-between">
-              <span>CGST</span>
-              <span>{formatCurrency(sale.cgst_amount)}</span>
-            </div>
-            <div className="flex justify-between">
-              <span>SGST</span>
-              <span>{formatCurrency(sale.sgst_amount)}</span>
-            </div>
             <div className="flex justify-between font-bold text-sm border-t border-current pt-1 mt-1">
               <span>TOTAL</span>
               <span>{formatCurrency(sale.total)}</span>
