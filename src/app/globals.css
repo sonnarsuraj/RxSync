@@ -380,3 +380,18 @@
     }
   }
 }
+
+/* A4 documents (tax invoice, credit notes) are laid out at a fixed 794px
+   (A4 width at 96dpi) so the on-screen sheet, the PDF snapshot and the paper
+   all match. Paper has margins, so the printable width is smaller than 794px:
+   scale the whole sheet down instead of letting the right-hand columns
+   (GST%, Amount, totals, signature) fall off the page. 0.92 x 794 = 730px,
+   which fits A4 at the 8mm @page margin these pages set (733px usable). */
+@media print {
+  .a4-print-sheet {
+    width: 794px !important;
+    min-width: 794px !important;
+    max-width: none !important;
+    zoom: 0.92;
+  }
+}

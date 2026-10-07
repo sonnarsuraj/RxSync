@@ -97,9 +97,11 @@ export default async function SaleCreditNotePage(props: { params: Promise<{ id: 
         </div>
       </div>
 
+      {/* Same A4 page box as the tax invoice; .a4-print-sheet (globals.css) scales the 794px sheet to fit it. */}
+      <style dangerouslySetInnerHTML={{ __html: "@media print { @page { size: A4 portrait; margin: 8mm; } }" }} />
       {/* Desktop & Print A4 Document View (sm: and above) */}
       <div className="hidden sm:block min-h-screen bg-neutral-100 py-6 sm:py-12 px-2 sm:px-4 print:py-0 print:px-0 print:bg-white overflow-x-auto print:overflow-visible font-sans text-neutral-900">
-        <div style={{ width: "794px", minWidth: "794px" }} className="mx-auto bg-white shadow-2xl ring-1 ring-neutral-200/60 print:shadow-none print:ring-0 relative flex flex-col overflow-hidden rounded-xl print:rounded-none print:w-full print:min-w-0">
+        <div style={{ width: "794px", minWidth: "794px" }} className="a4-print-sheet mx-auto bg-white shadow-2xl ring-1 ring-neutral-200/60 print:shadow-none print:ring-0 relative flex flex-col overflow-hidden rounded-xl print:rounded-none">
         <div className="absolute top-6 right-6 print:hidden z-10">
           <PrintButton />
         </div>

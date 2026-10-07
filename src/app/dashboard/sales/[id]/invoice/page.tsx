@@ -186,7 +186,7 @@ export default async function InvoicePage(props: { params: Promise<{ id: string 
         @media print {
           @page {
             size: A4 portrait;
-            margin: 15mm;
+            margin: 8mm;
           }
         }
       `}} />
@@ -400,7 +400,7 @@ export default async function InvoicePage(props: { params: Promise<{ id: string 
         {/* A4 Container — fixed 794px A4 width. id is the capture target for
             client-side PDF generation (invoice-share-dialog.tsx snapshots
             exactly this element out of an off-screen iframe). */}
-        <div id="invoice-print-sheet" style={{ width: "794px", minWidth: "794px" }} className="mx-auto bg-white border border-gray-300 print:border-none shadow-xl print:shadow-none relative flex flex-col text-[12px] leading-snug print:w-full print:max-w-none print:min-w-0">
+        <div id="invoice-print-sheet" style={{ width: "794px", minWidth: "794px" }} className="a4-print-sheet mx-auto bg-white border border-gray-300 print:border-none shadow-xl print:shadow-none relative flex flex-col text-[12px] leading-snug">
 
         {/* Invoice Border Wrapper */}
         <div className="border-[1.5px] border-black m-2 print:m-0 flex flex-col h-full">

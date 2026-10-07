@@ -154,7 +154,7 @@ export default async function DashboardLayout({
           canRecordSupplierPayment={canEditInventory(profile.role)}
         />
       </div>
-      <div className="flex flex-1 flex-col overflow-hidden">
+      <div className="flex flex-1 flex-col overflow-hidden print:overflow-visible">
         <div className="print:hidden flex flex-col">
           {isImpersonating && <ImpersonationBanner expiresAt={impersonationExpiresAt} />}
           <Suspense fallback={null}>
