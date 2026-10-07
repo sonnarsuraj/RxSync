@@ -179,7 +179,7 @@ export default async function ThermalReceiptPage(props: { params: Promise<{ id: 
             </div>
           ) : null}
 
-          <PaymentQr store={store} amountDue={amountDue} billNo={sale.sale_number} cancelled={sale.status === "cancelled"} variant="thermal" />
+          <PaymentQr store={store} amountDue={amountDue} billNo={sale.sale_number} billTotal={Number(sale.total)} paymentMode={sale.payment_mode} billedAt={sale.sale_date} cancelled={sale.status === "cancelled"} variant="thermal" />
 
           <div className="text-center border-t border-dashed border-current pt-1.5 mt-1.5 text-[10px]">
             <p>{store?.invoice_footer_text || "Thank you for your business!"}</p>

@@ -88,7 +88,7 @@ export async function setPaymentQrMode(mode: "due" | "always"): Promise<Result> 
 export async function removePaymentQr(): Promise<Result> {
   const owner = await requireOwner();
   if (!owner) return { error: "notOwner" };
-  return persist(owner.store_id as number, { vpa: null, payee: null, payload: null, signed: false, image: null, mode: "due" });
+  return persist(owner.store_id as number, { vpa: null, payee: null, payload: null, signed: false, image: null, mode: "always" });
 }
 
 async function persist(

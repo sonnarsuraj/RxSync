@@ -168,7 +168,7 @@ export function SettingsTabs({
                   payload: store.upi_qr_payload ?? null,
                   signed: Boolean(store.upi_qr_signed),
                   image: store.upi_qr_image ?? null,
-                  mode: store.upi_qr_mode === "always" ? "always" : "due",
+                  mode: store.upi_qr_mode === "due" ? "due" : "always",
                 }}
               />
             </div>

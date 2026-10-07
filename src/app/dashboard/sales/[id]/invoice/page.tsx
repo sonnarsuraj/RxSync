@@ -357,7 +357,7 @@ export default async function InvoicePage(props: { params: Promise<{ id: string 
           </div>
         </div>
 
-        <PaymentQrCard store={store} amountDue={amountDue} billNo={sale.sale_number} cancelled={isCancelled} />
+        <PaymentQrCard store={store} amountDue={amountDue} billNo={sale.sale_number} billTotal={Number(sale.total)} paymentMode={sale.payment_mode} billedAt={sale.sale_date} cancelled={isCancelled} />
 
         {/* A4 Paper Note */}
         <div className="text-center py-2">
@@ -654,7 +654,7 @@ export default async function InvoicePage(props: { params: Promise<{ id: string 
                   </p>
                 </div>
                 <div className="w-[200px] shrink-0 empty:hidden">
-                  <PaymentQr store={store} amountDue={amountDue} billNo={sale.sale_number} cancelled={isCancelled} variant="a4" />
+                  <PaymentQr store={store} amountDue={amountDue} billNo={sale.sale_number} billTotal={Number(sale.total)} paymentMode={sale.payment_mode} billedAt={sale.sale_date} cancelled={isCancelled} variant="a4" />
                 </div>
               </div>
             </div>
@@ -693,7 +693,7 @@ export default async function InvoicePage(props: { params: Promise<{ id: string 
 }
 
 // Phone view: the owner can turn the screen to the customer to scan.
-async function PaymentQrCard(props: { store: StorePaymentQr | null; amountDue: number; billNo: string; cancelled: boolean }) {
+async function PaymentQrCard(props: { store: StorePaymentQr | null; amountDue: number; billNo: string; billTotal: number; paymentMode: string; billedAt: string; cancelled: boolean }) {
   const qr = await PaymentQr({ ...props, variant: "thermal" });
   if (!qr) return null;
   return <div className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">{qr}</div>;

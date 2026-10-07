@@ -266,8 +266,8 @@ shot: all read) → confirm → saved. Unreadable → react-easy-crop square cro
 (data URL, ≤300 KB) prints as-is. Or type a UPI ID. `lib/upi.ts` (pure): parse/serialize with %20, signed merchant
 codes (`sign=`) kept byte-for-byte (never add am), `upiPayloadForBill` adds am/cu/tn. `components/payment-qr.tsx`
 (server, `qrcode` → inline SVG) on A4 invoice (beside bank details), phone invoice view and thermal receipt; amount =
-`lib/bill-due.ts` (total − amount_paid − returns). `upi_qr_mode` 'due' (default: only while due, for that amount) |
-'always' (paid bills: no amount). Security: owner-only `set_store_payment_qr` RPC + audit (old→new UPI) + email alert
+`lib/bill-due.ts` (total − amount_paid − returns). `upi_qr_mode` 'always' = smart default (every bill; amount only when
+due, or a UPI bill within 30 min of billing; paid bills: "✓ Paid, thank you" + plain QR) | 'due' (only bills with money due). Security: owner-only `set_store_payment_qr` RPC + audit (old→new UPI) + email alert
 (`lib/actions/payment-qr.ts`); trigger `stores_guard_payment_qr` refuses any other change to the upi_* columns.
 Printed QR ≈24 mm, version 7, 0.53 mm modules; round-trip decode verified.
 

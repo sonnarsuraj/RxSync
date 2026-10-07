@@ -5,10 +5,15 @@ import { upiPayloadForBill } from "@/lib/upi";
 // Server component: the QR is drawn as inline SVG, so it is razor-sharp on any
 // printer, in the WhatsApp PDF, and needs no image hosting.
 //
-// When it shows (stores.upi_qr_mode):
-//   'due'    (default) only while money is due on the bill, for that amount,
-//            so nobody pays twice by scanning a settled bill.
-//   'always' also on paid bills, but then without an amount.
+// What it shows (stores.upi_qr_mode):
+//   'always' (default, "smart") on every bill, but the amount is filled in only
+//            when the customer should pay now:
+//              - money is still due on the bill -> that amount
+//              - a UPI bill opened within 30 min of billing -> the bill amount
+//                (the customer is paying at the counter right now)
+//            otherwise: "Paid, thank you" with a plain QR (no amount), so a
+//            reprint never invites a second payment.
+//   'due'    only on bills with money due; nothing on paid bills.
 
 export type StorePaymentQr = {
   upi_vpa: string | null;
@@ -21,16 +26,28 @@ export type StorePaymentQr = {
 
 const rupees = (n: number) => `₹${n.toLocaleString("en-IN", { minimumFractionDigits: n % 1 ? 2 : 0, maximumFractionDigits: 2 })}`;
 
+// A UPI bill is "being paid now" for this long after billing (counter + print).
+const UPI_COUNTER_WINDOW_MS = 30 * 60 * 1000;
+function isRecent(iso: string) {
+  return Date.now() - Date.parse(iso) < UPI_COUNTER_WINDOW_MS;
+}
+
 export async function PaymentQr({
   store,
   amountDue,
   billNo,
+  billTotal,
+  paymentMode,
+  billedAt,
   cancelled,
   variant,
 }: {
   store: StorePaymentQr | null;
   amountDue: number;
   billNo: string;
+  billTotal: number;
+  paymentMode: string;
+  billedAt: string;
   cancelled: boolean;
   variant: "a4" | "thermal";
 }) {
@@ -39,7 +56,9 @@ export async function PaymentQr({
   if (!hasCode && !store.upi_qr_image) return null;
 
   const due = Math.max(0, Math.round(amountDue * 100) / 100);
-  if (due <= 0 && store.upi_qr_mode !== "always") return null;
+  const payingByUpiNow = due <= 0 && paymentMode === "upi" && isRecent(billedAt);
+  const amount = due > 0 ? due : payingByUpiNow ? Math.round(billTotal * 100) / 100 : 0;
+  if (amount <= 0 && store.upi_qr_mode === "due") return null;
 
   const size = variant === "a4" ? 96 : 120;
   let qrSvg: string | null = null;
@@ -48,15 +67,21 @@ export async function PaymentQr({
   if (hasCode) {
     const payload = upiPayloadForBill(
       { payload: store.upi_qr_payload as string, signed: Boolean(store.upi_qr_signed) },
-      due > 0 ? due : null,
+      amount > 0 ? amount : null,
       `Bill ${billNo}`,
     );
-    amountInQr = due > 0 && !store.upi_qr_signed;
+    amountInQr = amount > 0 && !store.upi_qr_signed;
     qrSvg = await QRCode.toString(payload, { type: "svg", errorCorrectionLevel: "M", margin: 0, width: size });
   }
 
-  const heading = due > 0 ? `Scan & pay ${rupees(due)}` : "Scan to pay";
-  const sub = due > 0 && !amountInQr ? "Enter the amount in your UPI app" : "Any UPI app: GPay, PhonePe, Paytm, BHIM";
+  const heading =
+    due > 0 ? `Scan & pay ${rupees(due)}` : payingByUpiNow ? `Pay ${rupees(amount)} by UPI` : "✓ Paid, thank you";
+  const sub =
+    amount > 0
+      ? amountInQr
+        ? "Any UPI app: GPay, PhonePe, Paytm, BHIM"
+        : "Enter the amount in your UPI app"
+      : "Scan to pay us next time";
 
   const code = qrSvg ? (
     // Trusted output of the qrcode library (pure SVG markup, no user HTML).

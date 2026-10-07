@@ -244,7 +244,7 @@ export function PaymentQrCard({ storeName, saved }: { storeName: string; saved: 
     <div className="flex flex-col gap-2">
       <Label>{t("showOn")}</Label>
       <div className="grid gap-2 sm:grid-cols-2">
-        {(["due", "always"] as const).map((m) => (
+        {(["always", "due"] as const).map((m) => (
           <button
             key={m}
             type="button"
