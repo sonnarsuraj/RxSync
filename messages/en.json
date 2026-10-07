@@ -1143,6 +1143,7 @@
     "change": "Change",
     "removeConfirm": "Remove the payment QR from your bills?",
     "removed": "Payment QR removed",
-    "cancel": "Cancel"
+    "cancel": "Cancel",
+    "cannotOpen": "We couldn't open this photo. Please use a JPG or PNG, or take a screenshot of the QR."
   }
 }

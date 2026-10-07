@@ -150,10 +150,19 @@ export function PaymentQrCard({ storeName, saved }: { storeName: string; saved: 
       return;
     }
     const url = URL.createObjectURL(file);
+    // The browser must be able to open the photo at all (e.g. iPhone HEIC
+    // often can't be opened on a computer): say so instead of hanging.
+    try {
+      await loadImage(url);
+    } catch {
+      URL.revokeObjectURL(url);
+      toast.error(t("cannotOpen"));
+      return;
+    }
     setPhoto(url);
     setNotice(null);
     setStage("scanning");
-    const text = await readQr(url);
+    const text = await readQr(url).catch(() => null);
     const upi = text ? parseUpiQr(text) : null;
     if (upi) {
       await showDraft({ kind: "upi", upi });
@@ -169,7 +178,7 @@ export function PaymentQrCard({ storeName, saved }: { storeName: string; saved: 
   async function applyCrop() {
     if (!photo || !area) return;
     const canvas = await cropToCanvas(photo, area);
-    const text = await readQr(canvas);
+    const text = await readQr(canvas).catch(() => null);
     const upi = text ? parseUpiQr(text) : null;
     if (upi) {
       toast.success(t("readAfterCrop"));
@@ -284,9 +293,12 @@ export function PaymentQrCard({ storeName, saved }: { storeName: string; saved: 
                     {saved.vpa ? (saved.signed ? t("signedNote") : t("amountNote")) : t("imageNote")}
                   </p>
                 </div>
-                <div className="flex shrink-0 gap-2">
+                <div className="flex shrink-0 flex-wrap gap-2">
                   <Button variant="outline" size="sm" onClick={() => fileRef.current?.click()} disabled={pending}>
                     {t("change")}
+                  </Button>
+                  <Button variant="ghost" size="sm" onClick={() => setStage("manual")} disabled={pending}>
+                    {t("typeUpi")}
                   </Button>
                   <Button variant="ghost" size="sm" onClick={remove} disabled={pending} className="text-muted-foreground hover:text-destructive">
                     <Trash2 className="h-4 w-4" />
