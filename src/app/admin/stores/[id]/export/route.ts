@@ -72,8 +72,14 @@ function addSheet(wb: ExcelJS.Workbook, name: string, rows: Record<string, unkno
     ws.addRow(
       Object.fromEntries(
         columns.map((c) => {
-          const v = row[c];
-          return [c, v !== null && typeof v === "object" ? JSON.stringify(v) : v];
+          const raw = row[c];
+          const v = raw !== null && typeof raw === "object" ? JSON.stringify(raw) : raw;
+          // Excel caps a cell at 32,767 characters; uploaded logo / signature /
+          // QR images (data URLs) are far longer and would break the file.
+          if (typeof v === "string" && v.length > 32_000) {
+            return [c, v.startsWith("data:image/") ? `(image, ${Math.round(v.length / 1024)} KB, not included)` : `${v.slice(0, 32_000)}…`];
+          }
+          return [c, v];
         }),
       ),
     );

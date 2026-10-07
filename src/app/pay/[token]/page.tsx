@@ -78,7 +78,19 @@ export default async function PayPage(props: { params: Promise<{ token: string }
   }
 
   const due = Math.max(0, Math.round(Number(customer.credit_balance) * 100) / 100);
-  const creditBills = (bills ?? []).filter((b) => Number(b.total) - Number(b.amount_paid) > 0.009).slice(0, 5);
+  // Udhaar payments clear the oldest bills first, so what is still owed is made
+  // of the most recent credit bills. Walk back from the newest until they
+  // account for the live balance; the last one may be only partly pending.
+  const creditBills: { sale_number: string; sale_date: string; pending: number }[] = [];
+  let left = due;
+  for (const b of bills ?? []) {
+    if (left <= 0.009 || creditBills.length >= 5) break;
+    const unpaid = Number(b.total) - Number(b.amount_paid);
+    if (unpaid <= 0.009) continue;
+    const pending = Math.min(unpaid, left);
+    creditBills.push({ sale_number: b.sale_number, sale_date: b.sale_date, pending });
+    left -= pending;
+  }
   const payload =
     store.upi_qr_payload && due > 0
       ? upiPayloadForBill({ payload: store.upi_qr_payload, signed: Boolean(store.upi_qr_signed) }, due, `Dues ${customer.name}`.slice(0, 50))
@@ -154,7 +166,7 @@ export default async function PayPage(props: { params: Promise<{ token: string }
                   <td className="py-1.5">
                     {new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short", timeZone: "Asia/Kolkata" }).format(new Date(b.sale_date))}
                   </td>
-                  <td className="py-1.5 text-right font-medium">{rupees(Number(b.total) - Number(b.amount_paid))}</td>
+                  <td className="py-1.5 text-right font-medium">{rupees(Math.round(b.pending * 100) / 100)}</td>
                 </tr>
               ))}
             </tbody>
