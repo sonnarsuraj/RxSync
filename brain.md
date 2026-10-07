@@ -233,6 +233,10 @@ onboards store owners as tenants; shared Postgres schema, `store_id` + RLS isola
   then fails its server render and silently falls back to client rendering). Found by a live
   browser test 2026-10-01 on the customers list, broken since the pagination commit 9fb3221.
 - `Select.Value` needs an explicit `(value) => label` formatter — no auto-resolve.
+- **A4 printables** (tax invoice, credit notes) are a fixed 794px sheet: give it `className="a4-print-sheet"`
+  (globals.css scales it with `zoom: 0.92` in print) and an `@page { size: A4 portrait; margin: 8mm }` style.
+  Never rely on `print:w-full` there (the inline 794px width wins), and keep the dashboard layout column
+  `print:overflow-visible`; together these cut off GST%/Amount/totals on paper until 2026-10-07.
 - Composition uses `render={<X/>}` prop, not `asChild`.
 - Full generated Supabase TS types unavailable (needs Docker); use `.returns<T>()` per-query.
 - Never `git push` — Suraj pushes manually.
