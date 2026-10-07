@@ -259,6 +259,19 @@ onboards store owners as tenants; shared Postgres schema, `store_id` + RLS isola
   in production until caught by an unrelated report query.
 
 ## Current status (as of 2026-10-01)
+**Payment QR on bills, 2026-10-07: code DONE, migration `20261007093000_store_payment_qr.sql` NOT YET APPLIED**
+(rolled-back dry run passed). Owner, Settings → Pharmacy Store → `settings/payment-qr-card.tsx`: upload a photo of
+their Paytm/PhonePe/GPay/bank QR → browser decodes it (@zxing core, multi-pass: full + ≤1600px, Hybrid + GlobalHistogram
+binarizer, TRY_HARDER; tested on branded standee, tilted dim 3000×4000 photo, Paytm screenshot, harsh low-contrast
+shot: all read) → confirm → saved. Unreadable → react-easy-crop square crop → re-decode → else the cropped PNG
+(data URL, ≤300 KB) prints as-is. Or type a UPI ID. `lib/upi.ts` (pure): parse/serialize with %20, signed merchant
+codes (`sign=`) kept byte-for-byte (never add am), `upiPayloadForBill` adds am/cu/tn. `components/payment-qr.tsx`
+(server, `qrcode` → inline SVG) on A4 invoice (beside bank details), phone invoice view and thermal receipt; amount =
+`lib/bill-due.ts` (total − amount_paid − returns). `upi_qr_mode` 'due' (default: only while due, for that amount) |
+'always' (paid bills: no amount). Security: owner-only `set_store_payment_qr` RPC + audit (old→new UPI) + email alert
+(`lib/actions/payment-qr.ts`); trigger `stores_guard_payment_qr` refuses any other change to the upi_* columns.
+Printed QR ≈24 mm, version 7, 0.53 mm modules; round-trip decode verified.
+
 **Speed + loading feedback, 2026-10-01.** Measured on a production build: each Supabase round trip from
 India is about 260 ms, and every page made 3–5 of them one after another before rendering. Page server time
 went from 1.2–1.9 s to 0.6–1.0 s. Rules to keep:

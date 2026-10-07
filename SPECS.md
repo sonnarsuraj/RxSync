@@ -12,6 +12,16 @@ Full original functional/nonfunctional requirements and AI-assisted build plan: 
 
 Newest first. Each entry: date, decision, why.
 
+### 2026-10-07 — Payment QR: read the owner's UPI code and print our own QR, crop only as fallback
+
+Owners asked to put their Paytm/PhonePe QR on bills. Printing their photo would be blurry, inconsistent in
+size, and the customer would type the amount. A UPI QR is just text, so the browser reads it and RxSync prints a
+fresh QR with the amount due filled in. A manual square crop is the fallback, and the cropped image is printed
+as is. Signed merchant codes are printed unchanged, because adding an amount breaks the signature. By default the QR
+shows only while money is due on the bill, so nobody pays twice from an old bill. Because this setting decides
+where money goes, only the owner can change it, through one audited RPC; a trigger blocks every other path, and
+every change emails the owner.
+
 ### 2026-10-01 — Renewal reminders escalate by stage, once per period; admin gets a daily brief instead of checking pages
 
 Reminders go to owners at 10:00 IST: 7 days before, due day, grace, final warning, then lapsed. Each stage is

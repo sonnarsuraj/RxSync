@@ -9,6 +9,8 @@ import { EditPaymentButton } from "./edit-payment-button";
 import { CancelBillButton } from "./cancel-bill-button";
 import { getCurrentProfile } from "@/lib/auth/get-profile";
 import { InvoiceShareDialog } from "@/components/invoice-share-dialog";
+import { PaymentQr, type StorePaymentQr } from "@/components/payment-qr";
+import { billAmountDue } from "@/lib/bill-due";
 
 type Customer = {
   name: string;
@@ -26,7 +28,7 @@ type Store = {
   invoice_notes: string | null;
   signature_url: string | null;
   bank_details: string | null;
-};
+} & StorePaymentQr;
 
 type SaleItem = {
   id: number;
@@ -68,7 +70,7 @@ export default async function InvoicePage(props: { params: Promise<{ id: string 
     .select(`
       *,
       customers (name, phone, address),
-      stores (name, address, phone, gstin, invoice_title, invoice_footer_text, invoice_notes, signature_url, bank_details),
+      stores (name, address, phone, gstin, invoice_title, invoice_footer_text, invoice_notes, signature_url, bank_details, upi_vpa, upi_payee_name, upi_qr_payload, upi_qr_signed, upi_qr_image, upi_qr_mode),
       sale_items (
         id,
         quantity,
@@ -114,6 +116,8 @@ export default async function InvoicePage(props: { params: Promise<{ id: string 
   // Cancel is owner/pharmacist-only (cancel_sale enforces the same) and only
   // for a bill with no returns yet — a partly-returned bill keeps using
   // Return Items for the rest, see the migration's rationale.
+  const amountDue = await billAmountDue(supabase, sale);
+
   const profile = await getCurrentProfile();
   const isCompleted = sale.status === "completed";
   const isCancelled = sale.status === "cancelled";
@@ -352,6 +356,8 @@ export default async function InvoicePage(props: { params: Promise<{ id: string 
             <span className="text-2xl font-black">{formatCurrency(sale.total)}</span>
           </div>
         </div>
+
+        <PaymentQrCard store={store} amountDue={amountDue} billNo={sale.sale_number} cancelled={isCancelled} />
 
         {/* A4 Paper Note */}
         <div className="text-center py-2">
@@ -636,16 +642,19 @@ export default async function InvoicePage(props: { params: Promise<{ id: string 
                 <span className="text-gray-600 font-semibold mr-1">Amount in Words:</span>
                 <span className="font-bold text-gray-900">{numberToWords(sale.total)}</span>
               </div>
-              <div className="flex gap-6 mt-4">
-                <div className="w-1/2">
+              <div className="flex gap-4 mt-4">
+                <div className="flex-1 min-w-0">
                   <h4 className="font-bold text-[10px] text-gray-500 uppercase tracking-wider mb-1">Terms & Conditions</h4>
                   <p className="text-[10px] leading-relaxed text-gray-700 whitespace-pre-wrap">{termsText}</p>
                 </div>
-                <div className="w-1/2">
+                <div className="flex-1 min-w-0">
                   <h4 className="font-bold text-[10px] text-gray-500 uppercase tracking-wider mb-1">Bank Details</h4>
                   <p className="text-[10px] leading-relaxed text-gray-700 whitespace-pre-wrap font-medium">
                     {store?.bank_details || "No Bank Details Provided"}
                   </p>
+                </div>
+                <div className="w-[200px] shrink-0 empty:hidden">
+                  <PaymentQr store={store} amountDue={amountDue} billNo={sale.sale_number} cancelled={isCancelled} variant="a4" />
                 </div>
               </div>
             </div>
@@ -681,4 +690,11 @@ export default async function InvoicePage(props: { params: Promise<{ id: string 
     </div>
     </>
   );
+}
+
+// Phone view: the owner can turn the screen to the customer to scan.
+async function PaymentQrCard(props: { store: StorePaymentQr | null; amountDue: number; billNo: string; cancelled: boolean }) {
+  const qr = await PaymentQr({ ...props, variant: "thermal" });
+  if (!qr) return null;
+  return <div className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">{qr}</div>;
 }

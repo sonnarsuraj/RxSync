@@ -11,6 +11,7 @@ import { StoreForm } from "./store-form";
 import { PreferencesForm } from "./preferences-form";
 import { TeamManagement } from "./team-management";
 import { EmailReportsForm, type EmailReportSettings } from "./email-reports-form";
+import { PaymentQrCard } from "./payment-qr-card";
 
 type StoreData = {
   id: number;
@@ -23,6 +24,12 @@ type StoreData = {
   invoice_notes: string | null;
   signature_url: string | null;
   bank_details: string | null;
+  upi_vpa?: string | null;
+  upi_payee_name?: string | null;
+  upi_qr_payload?: string | null;
+  upi_qr_signed?: boolean;
+  upi_qr_image?: string | null;
+  upi_qr_mode?: string;
 } | null;
 
 const TAB_TRIGGER_CLASS =
@@ -151,7 +158,20 @@ export function SettingsTabs({
       <div className="w-full">
         {store && (
           <TabsContent value="store" className="mt-0 focus-visible:outline-none">
-            <StoreForm store={store} />
+            <div className="flex flex-col gap-6">
+              <StoreForm store={store} />
+              <PaymentQrCard
+                storeName={store.name}
+                saved={{
+                  vpa: store.upi_vpa ?? null,
+                  payeeName: store.upi_payee_name ?? null,
+                  payload: store.upi_qr_payload ?? null,
+                  signed: Boolean(store.upi_qr_signed),
+                  image: store.upi_qr_image ?? null,
+                  mode: store.upi_qr_mode === "always" ? "always" : "due",
+                }}
+              />
+            </div>
           </TabsContent>
         )}
 

@@ -3,6 +3,8 @@ import { createClient } from "@/lib/supabase/server";
 import { formatCurrency, formatDate } from "@/lib/utils";
 import { formatVoucherTime } from "@/lib/receipt-utils";
 import { ReceiptPrintButton } from "./print-button";
+import { PaymentQr, type StorePaymentQr } from "@/components/payment-qr";
+import { billAmountDue } from "@/lib/bill-due";
 
 type Customer = {
   name: string;
@@ -15,7 +17,7 @@ type Store = {
   address: string | null;
   gstin: string | null;
   invoice_footer_text: string | null;
-};
+} & StorePaymentQr;
 
 type SaleItem = {
   id: number;
@@ -47,7 +49,7 @@ export default async function ThermalReceiptPage(props: { params: Promise<{ id: 
     .select(`
       *,
       customers (name, phone),
-      stores (name, address, phone, gstin, invoice_footer_text),
+      stores (name, address, phone, gstin, invoice_footer_text, upi_vpa, upi_payee_name, upi_qr_payload, upi_qr_signed, upi_qr_image, upi_qr_mode),
       sale_items (
         id,
         quantity,
@@ -67,6 +69,7 @@ export default async function ThermalReceiptPage(props: { params: Promise<{ id: 
   const customer = sale.customers as unknown as Customer | null;
   const store = sale.stores as unknown as Store | null;
   const items = (sale.sale_items as unknown as SaleItem[]) || [];
+  const amountDue = await billAmountDue(supabase, sale);
 
   // Sales before 2026-07-16 stored unit_price EXCLUSIVE of GST — see brain.md
   // "Standing conventions". Mirrors the same branch used on the A4 invoice.
@@ -175,6 +178,8 @@ export default async function ThermalReceiptPage(props: { params: Promise<{ id: 
               Rx: {sale.prescription_note}
             </div>
           ) : null}
+
+          <PaymentQr store={store} amountDue={amountDue} billNo={sale.sale_number} cancelled={sale.status === "cancelled"} variant="thermal" />
 
           <div className="text-center border-t border-dashed border-current pt-1.5 mt-1.5 text-[10px]">
             <p>{store?.invoice_footer_text || "Thank you for your business!"}</p>
