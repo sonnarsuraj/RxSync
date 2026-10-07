@@ -32,6 +32,11 @@ export function parseUpiQr(text: string): ParsedUpi | null {
   if (!/^upi:\/\/pay\?/i.test(raw)) return null;
   const query = raw.slice(raw.indexOf("?") + 1);
   const params = new URLSearchParams(query);
+  // A code with any field repeated (e.g. two payee IDs) is refused: apps
+  // disagree on which copy wins, so a tampered QR could show the owner one
+  // UPI ID while customers' apps pay another.
+  const keys = [...params.keys()].map((k) => k.toLowerCase());
+  if (new Set(keys).size !== keys.length) return null;
   const vpa = (params.get("pa") ?? "").trim();
   if (!isValidVpa(vpa)) return null;
   const name = params.get("pn")?.trim() || null;
@@ -64,8 +69,10 @@ export function upiFromVpa(vpa: string, payeeName: string | null): ParsedUpi {
 export function upiPayloadForBill(stored: { payload: string; signed: boolean }, amount: number | null, note: string | null): string {
   if (stored.signed) return stored.payload;
   const params = new URLSearchParams(stored.payload.slice(stored.payload.indexOf("?") + 1));
-  if (amount !== null && amount > 0) {
-    params.set("am", amount.toFixed(2));
+  // Only a real, positive amount (after rounding to paise) is filled in.
+  const paise = amount !== null && Number.isFinite(amount) ? Math.round(amount * 100) : 0;
+  if (paise > 0) {
+    params.set("am", (paise / 100).toFixed(2));
     params.set("cu", "INR");
   } else {
     params.delete("am");

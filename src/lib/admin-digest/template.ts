@@ -47,7 +47,7 @@ function storeList(title: string, emoji: string, rows: DigestStore[], baseUrl: s
           <div class="rx-muted" style="font:13px/1.45 ${BODY};color:${C.muted}">${esc(r.detail)}</div>
         </td>
         <td align="right" valign="middle" class="rx-row" style="padding:10px 0 10px 8px;border-bottom:1px dashed ${C.border};white-space:nowrap">
-          ${r.whatsappUrl ? `<a href="${esc(r.whatsappUrl)}" style="font:700 12px/1 ${BODY};color:${C.sage};text-decoration:none;border:1px solid ${C.sage};border-radius:999px;padding:6px 10px">WhatsApp</a>` : ""}
+          ${r.whatsappUrl && /^https:\/\//.test(r.whatsappUrl) ? `<a href="${esc(r.whatsappUrl)}" style="font:700 12px/1 ${BODY};color:${C.sage};text-decoration:none;border:1px solid ${C.sage};border-radius:999px;padding:6px 10px">WhatsApp</a>` : ""}
         </td>
       </tr>`,
     )

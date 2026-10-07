@@ -276,6 +276,11 @@ onboards store owners as tenants; shared Postgres schema, `store_id` + RLS isola
 - **Payment requests**: `components/payment-request-button.tsx` (customer page + Outstanding) → `lib/actions/payment-request.ts`
   → signed link `lib/pay-link.ts` (HMAC with PAY_LINK_SECRET|SUPABASE_SECRET_KEY, 30 d) → public `/pay/[token]` (live
   balance, QR + upi:// deep link, recent credit bills FIFO-capped to the balance, store email language). `/pay` public in proxy.
+- **Negative-test pass (2026-10-08)**: ~4,980 scenarios (logic fuzz 4,125 / DB rolled-back 428 / live HTTP 426, all 0 fail
+  after fixes). Fixed: UPI codes with a repeated field are refused (two `pa` = payee spoofing); amounts <1 paisa / NaN /
+  Infinity never reach `am`; digest only links https; pay page says "refresh" (not "expired") on DB errors; migration
+  `20261008090000_payment_email_hardening` (set_store_payment_qr validates after trim, code must pay the confirmed ID with
+  exactly one `pa`; stricter email regex; send_time < 24:00). Scripts kept in the session scratchpad only.
 - **Share as PDF fix (2026-10-07)**: invoice-pdf.ts/receipt-pdf.ts now wait for the sheet to be laid out (readyState
   complete + non-zero size) before html2canvas; on phones the race was lost ~50% ("Invalid argument passed to
   jsPDF.scale"), verified 7/7 after. `createInvoiceShareLink` (upload + 7-day signed URL) shared by the invoice dialog
