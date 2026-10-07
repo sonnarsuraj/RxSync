@@ -260,7 +260,7 @@ onboards store owners as tenants; shared Postgres schema, `store_id` + RLS isola
 
 ## Current status (as of 2026-10-01)
 **Invoice + payments batch, 2026-10-07: code DONE; migrations `20261007170000_invoice_compliance_igst_dl`,
-`20261007180000_invoice_branding`, `20261007190000_sale_payment_reference` (all dry-run tested).**
+`20261007180000_invoice_branding`, `20261007190000_sale_payment_reference` APPLIED LIVE 2026-10-07.**
 - **IGST**: trigger `sales_apply_place_of_supply` (BEFORE INSERT/UPDATE OF customer_id, cgst/sgst/igst) moves tax to
   `sales.igst_amount` when store and customer GSTIN state codes (`private.gstin_state`) differ; total/subtotal never
   change. create_sale untouched. Invoice/receipt/daily email/GSTR exports handle IGST. GSTR B2B now built from customer
