@@ -11,11 +11,15 @@ const saleReturnSchema = z.object({
     .array(
       z.object({
         saleItemId: z.number().int(),
-        quantity: z.number().int().min(1),
+        quantity: z.number().int().min(1).max(100000),
       }),
     )
-    .min(1),
-  reason: z.string().trim().optional(),
+    .min(1)
+    .max(500)
+    // One entry per line; create_sale_return does enforce the cumulative
+    // limit, but a duplicated line is never a legitimate request.
+    .refine((items) => new Set(items.map((i) => i.saleItemId)).size === items.length),
+  reason: z.string().trim().max(300).optional(),
 });
 
 export type CreateSaleReturnInput = z.infer<typeof saleReturnSchema>;

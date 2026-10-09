@@ -365,13 +365,79 @@
     animation: gst-arrow-nudge 1.6s ease-in-out infinite;
   }
 
+  /* Gentle beacon pulse on the chat launcher button — subtle, calming, and alive */
+  @keyframes chat-beacon-ring {
+    0%, 100% {
+      box-shadow: 0 0 0 0 color-mix(in oklch, var(--primary) 35%, transparent),
+                  0 8px 16px -2px rgba(0, 0, 0, 0.12),
+                  0 3px 6px -2px rgba(0, 0, 0, 0.08);
+    }
+    50% {
+      box-shadow: 0 0 0 9px color-mix(in oklch, var(--primary) 0%, transparent),
+                  0 12px 24px -2px color-mix(in oklch, var(--primary) 25%, transparent),
+                  0 4px 8px -2px rgba(0, 0, 0, 0.1);
+    }
+  }
+
+  .chat-beacon {
+    animation: chat-beacon-ring 3.4s ease-in-out infinite;
+  }
+
+  /* Audio waveform equalizer animation for hands-free counter speech & voice input */
+  @keyframes audio-waveform {
+    0%, 100% {
+      transform: scaleY(0.25);
+    }
+    50% {
+      transform: scaleY(1);
+    }
+  }
+
+  .waveform-bar-1 {
+    animation: audio-waveform 0.6s ease-in-out infinite;
+    transform-origin: bottom;
+  }
+  .waveform-bar-2 {
+    animation: audio-waveform 0.8s ease-in-out infinite 0.15s;
+    transform-origin: bottom;
+  }
+  .waveform-bar-3 {
+    animation: audio-waveform 0.5s ease-in-out infinite 0.3s;
+    transform-origin: bottom;
+  }
+  .waveform-bar-4 {
+    animation: audio-waveform 0.7s ease-in-out infinite 0.1s;
+    transform-origin: bottom;
+  }
+
+  /* Shimmer wave effect for tool execution cards */
+  @keyframes card-shimmer {
+    0% {
+      background-position: -200% 0;
+    }
+    100% {
+      background-position: 200% 0;
+    }
+  }
+  .card-shimmer {
+    background: linear-gradient(90deg, rgba(255, 255, 255, 0) 0%, color-mix(in oklch, var(--primary) 12%, transparent) 50%, rgba(255, 255, 255, 0) 100%);
+    background-size: 200% 100%;
+    animation: card-shimmer 2.2s infinite;
+  }
+
   @media (prefers-reduced-motion: reduce) {
     .receipt-line,
     .receipt-card-feed,
     .barcode-scan-line,
     .fefo-pulse,
     .gst-arrow,
-    .day-progress-line {
+    .day-progress-line,
+    .chat-beacon,
+    .waveform-bar-1,
+    .waveform-bar-2,
+    .waveform-bar-3,
+    .waveform-bar-4,
+    .card-shimmer {
       animation: none;
     }
 

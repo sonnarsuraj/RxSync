@@ -114,6 +114,7 @@ export async function getQuickMedicineStock(rawQuery: string) {
 
   return {
     medicines: medicines.map((m) => ({
+      id: m.id,
       name: m.name,
       quantityOnHand: `${stockByMedicineId.get(m.id) ?? 0} ${m.unit_label}`,
     })),
@@ -131,7 +132,7 @@ export async function getQuickCustomerBalance(rawQuery: string) {
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("customers")
-    .select("name, phone, credit_balance")
+    .select("id, name, phone, credit_balance")
     .eq("store_id", profile.store_id)
     .or(`name.ilike.%${q}%,phone.ilike.%${q}%`)
     .limit(5);
@@ -141,9 +142,171 @@ export async function getQuickCustomerBalance(rawQuery: string) {
 
   return {
     customers: data.map((row) => ({
+      id: row.id,
       name: row.name,
       phone: row.phone,
       outstandingBalance: formatCurrency(row.credit_balance),
     })),
   };
 }
+
+export async function getQuickInvoiceDetails(identifier?: number | string) {
+  const profile = await getCurrentProfile();
+  if (!profile || !profile.store_id) return { error: "No store selected." };
+
+  const supabase = await createClient();
+  let query = supabase
+    .from("sales")
+    .select(`
+      id,
+      sale_number,
+      sale_date,
+      status,
+      payment_mode,
+      total,
+      discount_amount,
+      amount_paid,
+      customers (id, name, phone, credit_balance),
+      sale_items (
+        id,
+        quantity,
+        free_quantity,
+        mrp,
+        unit_price,
+        line_total,
+        medicines (name, unit_label),
+        medicine_batches (batch_no, expiry_date)
+      )
+    `)
+    .eq("store_id", profile.store_id);
+
+  if (typeof identifier === "number") {
+    query = query.eq("id", identifier);
+  } else if (typeof identifier === "string" && identifier.trim()) {
+    const clean = identifier.replace(/[,()%_]/g, "").trim();
+    const asNum = parseInt(clean, 10);
+    if (!isNaN(asNum) && clean === String(asNum)) {
+      query = query.or(`id.eq.${asNum},sale_number.ilike.%${clean}%`);
+    } else {
+      query = query.ilike("sale_number", `%${clean}%`);
+    }
+  } else {
+    // Latest completed sale
+    query = query.order("sale_date", { ascending: false }).limit(1);
+  }
+
+  const { data, error } = await query.maybeSingle();
+  if (error || !data) return { error: "Could not find invoice." };
+
+  const cust = (data.customers as unknown) as { id: number; name: string; phone: string | null; credit_balance: number | null } | null;
+  const items = ((data.sale_items as unknown) as Array<{
+    id: number;
+    quantity: number;
+    free_quantity: number;
+    mrp: number;
+    unit_price: number;
+    line_total: number;
+    medicines: { name: string; unit_label: string } | null;
+    medicine_batches: { batch_no: string; expiry_date: string } | null;
+  }> | null) ?? [];
+
+  return {
+    sale: {
+      id: data.id,
+      invoiceNo: data.sale_number,
+      saleDate: data.sale_date,
+      status: data.status,
+      paymentMethod: data.payment_mode,
+      total: formatCurrency(Number(data.total)),
+      rawTotal: Number(data.total),
+      amountPaid: formatCurrency(Number(data.amount_paid)),
+      discountAmount: Number(data.discount_amount) > 0 ? formatCurrency(Number(data.discount_amount)) : null,
+      customerName: cust?.name ?? "Cash Customer",
+      customerPhone: cust?.phone ?? null,
+      customerCreditBalance: cust?.credit_balance ? formatCurrency(Number(cust.credit_balance)) : null,
+      items: items.map((it) => ({
+        name: it.medicines?.name ?? "Medicine",
+        quantity: `${it.quantity}${it.free_quantity > 0 ? ` + ${it.free_quantity} free` : ""} ${it.medicines?.unit_label ?? ""}`.trim(),
+        batchNo: it.medicine_batches?.batch_no ?? "-",
+        expiryDate: it.medicine_batches?.expiry_date ? it.medicine_batches.expiry_date.slice(0, 7) : "-",
+        unitPrice: formatCurrency(Number(it.unit_price)),
+        lineTotal: formatCurrency(Number(it.line_total)),
+      })),
+    },
+  };
+}
+
+export async function getQuickSupplierPayables(rawQuery?: string) {
+  const profile = await getCurrentProfile();
+  if (!profile || !profile.store_id) return { suppliers: [], note: "No store selected." };
+
+  const supabase = await createClient();
+  let query = supabase
+    .from("suppliers")
+    .select("id, name, phone, payable_balance")
+    .eq("store_id", profile.store_id)
+    .order("payable_balance", { ascending: false });
+
+  if (rawQuery?.trim()) {
+    const q = rawQuery.replace(/[,()%_]/g, "").trim();
+    query = query.ilike("name", `%${q}%`);
+  } else {
+    query = query.gt("payable_balance", 0).limit(8);
+  }
+
+  const { data, error } = await query;
+  if (error) return { error: "Could not fetch supplier payables." };
+  if (!data?.length) return { suppliers: [], note: "No supplier payables found." };
+
+  return {
+    suppliers: data.map((s) => ({
+      id: s.id,
+      name: s.name,
+      phone: s.phone,
+      payableBalance: formatCurrency(Number(s.payable_balance)),
+    })),
+  };
+}
+
+export async function getQuickTopSellingMedicines(limit = 5) {
+  const profile = await getCurrentProfile();
+  if (!profile || !profile.store_id) return { medicines: [], note: "No store selected." };
+
+  const supabase = await createClient();
+  const thirtyDaysAgo = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString();
+
+  const { data, error } = await supabase
+    .from("sale_items")
+    .select("quantity, line_total, medicines!inner(id, name, unit_label), sales!inner(sale_date, status, store_id)")
+    .eq("sales.store_id", profile.store_id)
+    .eq("sales.status", "completed")
+    .gte("sales.sale_date", thirtyDaysAgo);
+
+  if (error) return { error: "Could not fetch top selling medicines." };
+  if (!data?.length) return { medicines: [], note: "No completed sales recorded in the last 30 days." };
+
+  const map = new Map<number, { id: number; name: string; unit_label: string; quantity: number; revenue: number }>();
+  for (const row of data) {
+    const med = row.medicines as unknown as { id: number; name: string; unit_label: string } | null;
+    if (!med) continue;
+    const prev = map.get(med.id) ?? { id: med.id, name: med.name, unit_label: med.unit_label, quantity: 0, revenue: 0 };
+    prev.quantity += Number(row.quantity || 0);
+    prev.revenue += Number(row.line_total || 0);
+    map.set(med.id, prev);
+  }
+
+  const sorted = Array.from(map.values())
+    .sort((a, b) => b.quantity - a.quantity)
+    .slice(0, limit);
+
+  return {
+    medicines: sorted.map((m, idx) => ({
+      rank: idx + 1,
+      medicineId: m.id,
+      name: m.name,
+      quantitySold: `${m.quantity} ${m.unit_label}`,
+      revenue: formatCurrency(m.revenue),
+    })),
+  };
+}
+

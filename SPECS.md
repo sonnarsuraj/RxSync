@@ -12,6 +12,19 @@ Full original functional/nonfunctional requirements and AI-assisted build plan: 
 
 Newest first. Each entry: date, decision, why.
 
+### 2026-10-09 — Edit Bill: edit the same bill in place, with history, inside the GST window
+
+Reverses the 2026-10-01 "no line-item editing" call, because store owners kept asking for it. A bill is edited in
+place: the invoice number stays the same, and `sale_revisions` keeps a before-snapshot of every edit. We didn't use
+cancel-and-reissue because a second bill number confuses the customer. Edits are allowed only until the 10th of the
+next month, before GSTR-1 is filed, so a filed return is never contradicted; after that, Return Items is the only
+correction. Lines already on the bill keep their billed price, and only newly added lines take today's price, so an
+edit can never quietly re-price the bill. Stock goes back to and comes from the exact batch on each line, never a
+FEFO re-pick. A bill with a return can't be edited, because returns point at bill lines. A walk-in bill whose total
+drops must refund the difference, and a customer bill may keep it as advance. History is on screen only and never
+printed. Bill money columns can now only change through the RPCs: a guard trigger blocks the direct UPDATE that the
+`sales_update` RLS policy otherwise allowed.
+
 ### 2026-10-07 — IGST by trigger; payment links show the live balance
 
 Interstate B2B sales (store and customer GSTIN state codes differ) must carry IGST. A BEFORE trigger on sales moves

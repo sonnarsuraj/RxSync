@@ -95,7 +95,7 @@ export function ChatToolResult({ part }: { part: ToolPart }) {
     }
 
     case "tool-searchCustomerBalance": {
-      const customers = output.customers as { name: string; phone?: string; outstandingBalance: string }[] | undefined;
+      const customers = output.customers as { id?: number; name: string; phone?: string; outstandingBalance: string }[] | undefined;
       if (!customers?.length) return null;
       return (
         <ToolCard title={t("customerBalanceLabel")}>
@@ -114,6 +114,7 @@ export function ChatToolResult({ part }: { part: ToolPart }) {
                 key={i}
                 label={customer.name}
                 value={customer.outstandingBalance}
+                href={customer.id ? `/dashboard/customers/${customer.id}` : undefined}
                 whatsappAction={
                   handleCustomerWhatsApp ? (
                     <button
@@ -127,6 +128,17 @@ export function ChatToolResult({ part }: { part: ToolPart }) {
                     </button>
                   ) : null
                 }
+                actionButton={
+                  customer.id ? (
+                    <Link
+                      href={`/dashboard/customers/${customer.id}`}
+                      className="inline-flex items-center gap-1 text-[10px] font-medium text-primary hover:underline bg-primary/10 px-2 py-0.5 rounded-full transition-colors hover:bg-primary/20"
+                      title={t("viewCustomerLedger")}
+                    >
+                      {t("viewCustomerLedger")}
+                    </Link>
+                  ) : null
+                }
               />
             );
           })}
@@ -135,12 +147,26 @@ export function ChatToolResult({ part }: { part: ToolPart }) {
     }
 
     case "tool-searchMedicineStock": {
-      const medicines = output.medicines as { name: string; quantityOnHand: string }[] | undefined;
+      const medicines = output.medicines as { id?: number; name: string; quantityOnHand: string }[] | undefined;
       if (!medicines?.length) return null;
       return (
         <ToolCard title={t("medicineStockLabel")}>
           {medicines.map((medicine, i) => (
-            <ToolRow key={i} label={medicine.name} value={medicine.quantityOnHand} />
+            <ToolRow
+              key={i}
+              label={medicine.name}
+              value={medicine.quantityOnHand}
+              href={`/dashboard/inventory?q=${encodeURIComponent(medicine.name)}`}
+              actionButton={
+                <Link
+                  href="/dashboard/billing"
+                  className="inline-flex items-center gap-1 text-[10px] font-medium text-primary hover:underline bg-primary/10 px-2 py-0.5 rounded-full transition-colors hover:bg-primary/20"
+                  title={t("billMedicineNow")}
+                >
+                  {t("billMedicineNow")}
+                </Link>
+              }
+            />
           ))}
         </ToolCard>
       );
@@ -183,6 +209,145 @@ export function ChatToolResult({ part }: { part: ToolPart }) {
       );
     }
 
+    case "tool-getInvoiceDetails": {
+      const sale = output.sale as
+        | {
+            id: number;
+            invoiceNo: string;
+            saleDate: string;
+            status: string;
+            paymentMethod: string;
+            total: string;
+            amountPaid: string;
+            customerName: string;
+            customerPhone?: string | null;
+            customerCreditBalance?: string | null;
+            items: Array<{
+              name: string;
+              quantity: string;
+              batchNo: string;
+              expiryDate: string;
+              lineTotal: string;
+            }>;
+          }
+        | undefined;
+      if (!sale) return null;
+
+      const handleWhatsAppInvoice = () => {
+        const lines = [
+          `*Invoice ${sale.invoiceNo} - RxSync*`,
+          `Customer: ${sale.customerName}`,
+          `Payment: ${sale.paymentMethod.toUpperCase()} | Amount: ${sale.total}`,
+          "",
+          "*Items:*",
+          ...sale.items.map((it, idx) => `${idx + 1}. ${it.name} (${it.quantity}) — ${it.lineTotal}`),
+          "\nThank you for choosing us!",
+        ];
+        const text = encodeURIComponent(lines.join("\n"));
+        if (sale.customerPhone && isPlausiblePhone(sale.customerPhone)) {
+          window.open(buildWhatsAppShareUrl(sale.customerPhone, lines.join("\n")), "_blank", "noopener,noreferrer");
+        } else {
+          window.open(`https://wa.me/?text=${text}`, "_blank", "noopener,noreferrer");
+        }
+      };
+
+      return (
+        <ToolCard
+          title={`${t("invoiceDetailsLabel")} — #${sale.invoiceNo}`}
+          footer={
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <Link
+                  href={`/dashboard/sales/${sale.id}/invoice`}
+                  className="inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline"
+                >
+                  <span>{t("viewInvoice")}</span>
+                  <ArrowUpRight className="size-3.5" />
+                </Link>
+                <Link
+                  href={`/dashboard/sales/${sale.id}/edit`}
+                  className="inline-flex items-center gap-1 text-xs font-medium text-muted-foreground hover:text-foreground hover:underline"
+                >
+                  <span>{t("editInvoiceBill")}</span>
+                </Link>
+              </div>
+              <button
+                type="button"
+                onClick={handleWhatsAppInvoice}
+                className="flex items-center gap-1.5 text-xs font-medium text-[#25D366] transition-colors hover:text-[#128C7E]"
+              >
+                <MessageCircle className="size-3.5" />
+                {t("shareInvoiceWhatsApp")}
+              </button>
+            </div>
+          }
+        >
+          <div className="flex flex-col gap-1 px-3 py-2 text-xs bg-secondary/20">
+            <div className="flex justify-between items-center text-muted-foreground">
+              <span>{sale.customerName}</span>
+              <span className="capitalize font-medium text-foreground">{sale.paymentMethod}</span>
+            </div>
+            {sale.customerCreditBalance && (
+              <span className="text-[11px] text-destructive">
+                {t("customerBalanceLabel")}: {sale.customerCreditBalance}
+              </span>
+            )}
+          </div>
+          {sale.items.map((item, i) => (
+            <ToolRow
+              key={i}
+              label={`${item.name} (${item.batchNo})`}
+              value={`${item.quantity} · ${item.lineTotal}`}
+            />
+          ))}
+          <div className="flex justify-between items-center px-3 py-2 bg-secondary/30 font-semibold text-xs">
+            <span>{t("revenueLabel")}</span>
+            <Badge variant="success">{sale.total}</Badge>
+          </div>
+        </ToolCard>
+      );
+    }
+
+    case "tool-getSupplierPayables": {
+      const suppliers = output.suppliers as
+        | { id: number; name: string; phone?: string; payableBalance: string }[]
+        | undefined;
+      if (!suppliers?.length) return null;
+      return (
+        <ToolCard title={t("supplierPayablesLabel")}>
+          {suppliers.map((s, i) => (
+            <ToolRow
+              key={i}
+              label={s.name}
+              value={s.payableBalance}
+              variant="warning"
+              href={`/dashboard/suppliers/${s.id}`}
+            />
+          ))}
+        </ToolCard>
+      );
+    }
+
+    case "tool-getTopSellingMedicines": {
+      const medicines = output.medicines as
+        | { rank: number; medicineId?: number; name: string; quantitySold: string; revenue: string }[]
+        | undefined;
+      if (!medicines?.length) return null;
+      return (
+        <ToolCard title={t("topMedicinesLabel")}>
+          {medicines.map((m, i) => (
+            <ToolRow
+              key={i}
+              label={`#${m.rank} ${m.name}`}
+              value={`${m.quantitySold} · ${m.revenue}`}
+              variant="success"
+              href={m.medicineId ? `/dashboard/purchases/new?medicineId=${m.medicineId}` : undefined}
+            />
+          ))}
+        </ToolCard>
+      );
+    }
+
     default:
       return null;
   }
@@ -211,18 +376,21 @@ function ToolRow({
   variant = "outline",
   href,
   whatsappAction,
+  actionButton,
 }: {
   label: string;
   value: string;
   variant?: "outline" | "warning" | "destructive" | "success" | "secondary";
   href?: string;
   whatsappAction?: React.ReactNode;
+  actionButton?: React.ReactNode;
 }) {
   const content = (
     <>
       <span className="truncate text-sm">{label}</span>
       <span className="flex shrink-0 items-center gap-1.5">
         <Badge variant={variant}>{value}</Badge>
+        {actionButton}
         {whatsappAction}
         {href && <ArrowUpRight className="size-3.5 text-muted-foreground" />}
       </span>

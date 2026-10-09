@@ -52,6 +52,11 @@ function getPageContextDescription(path?: string): string {
   if (path.startsWith("/dashboard/inventory")) return "Inventory Catalog (viewing medicine stock, batches, expiry dates, adjusting stock)";
   if (path.startsWith("/dashboard/purchases/new")) return "New Purchase Bill Entry (receiving stock from suppliers)";
   if (path.startsWith("/dashboard/purchases")) return "Purchases History (supplier invoices and stock entries)";
+  const invoiceMatch = path.match(/\/dashboard\/sales\/(\d+)\/invoice/);
+  if (invoiceMatch) {
+    return `Sale Invoice View (Viewing Tax Invoice for Sale ID #${invoiceMatch[1]}, printable invoice sheet, items, and payments)`;
+  }
+  if (path.startsWith("/dashboard/sales")) return "Sales History & Bills Directory";
   if (path.match(/\/dashboard\/customers\/\d+/)) {
     const id = path.split("/").pop();
     return `Customer Detail Page (Customer ID #${id}, showing their merged billing ledger, advance or Udhaar debt)`;
@@ -165,7 +170,7 @@ function buildTools(supabase: SupabaseClient, storeId: number | null) {
         if (!q) return { customers: [], note: "No usable search text." };
         let query = supabase
           .from("customers")
-          .select("name, phone, credit_balance")
+          .select("id, name, phone, credit_balance")
           .or(`name.ilike.%${q}%,phone.ilike.%${q}%`)
           .limit(5);
         if (storeId) query = query.eq("store_id", storeId);
@@ -174,6 +179,7 @@ function buildTools(supabase: SupabaseClient, storeId: number | null) {
         if (!data?.length) return { customers: [], note: "No matching customer found." };
         return {
           customers: data.map((row) => ({
+            id: row.id,
             name: row.name,
             phone: row.phone,
             outstandingBalance: formatCurrency(row.credit_balance),
@@ -283,6 +289,7 @@ function buildTools(supabase: SupabaseClient, storeId: number | null) {
 
         return {
           medicines: medicines.map((m) => ({
+            id: m.id,
             name: m.name,
             quantityOnHand: `${stockByMedicineId.get(m.id) ?? 0} ${m.unit_label}`,
           })),
@@ -306,6 +313,162 @@ function buildTools(supabase: SupabaseClient, storeId: number | null) {
         const { data, error } = await query.maybeSingle();
         if (error) return { error: "Could not check GST setup." };
         return { gstinSet: !!data?.gstin, gstin: data?.gstin ?? null };
+      },
+    }),
+
+    getInvoiceDetails: tool({
+      description:
+        "Look up full details of a specific sales invoice / bill (by ID or invoice number, or for the current invoice on screen). " +
+        "Returns invoice number, date, customer details, payment method, totals, and line items (medicine, quantity, batch, expiry, price).",
+      inputSchema: z.object({
+        saleId: z.number().int().optional().describe("Sale ID (e.g. 915)"),
+        invoiceNo: z.string().optional().describe("Invoice number (e.g. INV-20261009-0001)"),
+      }),
+      execute: async ({ saleId, invoiceNo }) => {
+        let query = supabase
+          .from("sales")
+          .select(`
+            id,
+            sale_number,
+            sale_date,
+            status,
+            payment_mode,
+            total,
+            discount_amount,
+            amount_paid,
+            customers (id, name, phone, credit_balance),
+            sale_items (
+              id,
+              quantity,
+              free_quantity,
+              mrp,
+              unit_price,
+              line_total,
+              medicines (name, unit_label),
+              medicine_batches (batch_no, expiry_date)
+            )
+          `);
+        if (storeId) query = query.eq("store_id", storeId);
+        if (saleId) {
+          query = query.eq("id", saleId);
+        } else if (invoiceNo) {
+          query = query.ilike("sale_number", `%${invoiceNo.trim()}%`);
+        } else {
+          query = query.order("sale_date", { ascending: false }).limit(1);
+        }
+        const { data, error } = await query.maybeSingle();
+        if (error || !data) return { error: "Could not find invoice." };
+
+        const cust = (data.customers as unknown) as { id: number; name: string; phone: string | null; credit_balance: number | null } | null;
+        const items = ((data.sale_items as unknown) as Array<{
+          id: number;
+          quantity: number;
+          free_quantity: number;
+          mrp: number;
+          unit_price: number;
+          line_total: number;
+          medicines: { name: string; unit_label: string } | null;
+          medicine_batches: { batch_no: string; expiry_date: string } | null;
+        }> | null) ?? [];
+
+        return {
+          sale: {
+            id: data.id,
+            invoiceNo: data.sale_number,
+            saleDate: data.sale_date,
+            status: data.status,
+            paymentMethod: data.payment_mode,
+            total: formatCurrency(Number(data.total)),
+            rawTotal: Number(data.total),
+            amountPaid: formatCurrency(Number(data.amount_paid)),
+            discountAmount: Number(data.discount_amount) > 0 ? formatCurrency(Number(data.discount_amount)) : null,
+            customerName: cust?.name ?? "Cash Customer",
+            customerPhone: cust?.phone ?? null,
+            customerCreditBalance: cust?.credit_balance ? formatCurrency(Number(cust.credit_balance)) : null,
+            items: items.map((it) => ({
+              name: it.medicines?.name ?? "Medicine",
+              quantity: `${it.quantity}${it.free_quantity > 0 ? ` + ${it.free_quantity} free` : ""} ${it.medicines?.unit_label ?? ""}`.trim(),
+              batchNo: it.medicine_batches?.batch_no ?? "-",
+              expiryDate: it.medicine_batches?.expiry_date ? it.medicine_batches.expiry_date.slice(0, 7) : "-",
+              unitPrice: formatCurrency(Number(it.unit_price)),
+              lineTotal: formatCurrency(Number(it.line_total)),
+            })),
+          },
+        };
+      },
+    }),
+
+    getSupplierPayables: tool({
+      description: "Look up supplier payables (amounts owed to suppliers/distributors) for this store.",
+      inputSchema: z.object({
+        query: z.string().optional().describe("Optional supplier name to search for"),
+      }),
+      execute: async ({ query: rawQuery }) => {
+        let q = supabase
+          .from("suppliers")
+          .select("id, name, phone, payable_balance")
+          .order("payable_balance", { ascending: false });
+        if (storeId) q = q.eq("store_id", storeId);
+        if (rawQuery?.trim()) {
+          const sanitized = rawQuery.replace(/[,()%_]/g, "").trim();
+          q = q.ilike("name", `%${sanitized}%`);
+        } else {
+          q = q.gt("payable_balance", 0).limit(8);
+        }
+        const { data, error } = await q;
+        if (error) return { error: "Could not fetch supplier payables." };
+        if (!data?.length) return { suppliers: [], note: "No supplier payables found." };
+        return {
+          suppliers: data.map((s) => ({
+            id: s.id,
+            name: s.name,
+            phone: s.phone,
+            payableBalance: formatCurrency(Number(s.payable_balance)),
+          })),
+        };
+      },
+    }),
+
+    getTopSellingMedicines: tool({
+      description: "Get the top selling medicines by quantity sold in the last 30 days.",
+      inputSchema: z.object({
+        limit: z.number().int().min(1).max(10).optional().describe("Number of items to return (default 5)"),
+      }),
+      execute: async ({ limit = 5 }) => {
+        const thirtyDaysAgo = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString();
+        let query = supabase
+          .from("sale_items")
+          .select("quantity, line_total, medicines!inner(id, name, unit_label), sales!inner(sale_date, status, store_id)")
+          .eq("sales.status", "completed")
+          .gte("sales.sale_date", thirtyDaysAgo);
+        if (storeId) query = query.eq("sales.store_id", storeId);
+        const { data, error } = await query;
+        if (error) return { error: "Could not fetch top selling medicines." };
+        if (!data?.length) return { medicines: [], note: "No completed sales recorded in the last 30 days." };
+
+        const map = new Map<number, { id: number; name: string; unit_label: string; quantity: number; revenue: number }>();
+        for (const row of data) {
+          const med = row.medicines as unknown as { id: number; name: string; unit_label: string } | null;
+          if (!med) continue;
+          const prev = map.get(med.id) ?? { id: med.id, name: med.name, unit_label: med.unit_label, quantity: 0, revenue: 0 };
+          prev.quantity += Number(row.quantity || 0);
+          prev.revenue += Number(row.line_total || 0);
+          map.set(med.id, prev);
+        }
+
+        const sorted = Array.from(map.values())
+          .sort((a, b) => b.quantity - a.quantity)
+          .slice(0, limit);
+
+        return {
+          medicines: sorted.map((m, idx) => ({
+            rank: idx + 1,
+            medicineId: m.id,
+            name: m.name,
+            quantitySold: `${m.quantity} ${m.unit_label}`,
+            revenue: formatCurrency(m.revenue),
+          })),
+        };
       },
     }),
   };
@@ -395,10 +558,10 @@ export async function POST(req: Request) {
       "Pharmacist, Accountant, and Staff, each with different access. Use this to answer " +
       "'how do I do X in RxSync' questions concretely, pointing to the relevant section " +
       "(e.g. Inventory, Billing, Reports, Settings) by name. You also have tools to look up " +
-      "this store's live data (low stock, expiring batches, today's sales, a customer's " +
-      "credit balance, a specific medicine's stock, whether the store's GSTIN is set, or the " +
-      "status of a previously filed feedback ticket) — use them whenever the question calls " +
-      "for current numbers or a status check instead of guessing. Be concise and practical.\n\n" +
+      "this store's live data (low stock, expiring batches, today's sales, customer balance, " +
+      "medicine stock, invoice details, supplier payables, top sellers, GSTIN setup, " +
+      "or ticket status) — use them whenever the question calls for verified data or invoices. " +
+      "Be concise and practical.\n\n" +
       `User role: "${profile.role}". ` +
       `Current active screen: "${pageContext}" (URL: ${currentPath || "/dashboard"}). ` +
       "If the user asks context-dependent questions about what is on their screen (e.g. 'what is their balance', " +
@@ -439,10 +602,9 @@ export async function POST(req: Request) {
       "ask one more question first.\n\n" +
       "If asked something outside your knowledge or outside the scope of running a pharmacy " +
       "business, say so plainly instead of guessing. The chat UI renders a small subset of " +
-      "markdown: **bold** and simple lists (either \"- item\" or \"1. item\" lines). You may " +
-      "use those where they genuinely help, but never use headers, tables, code fences, or " +
-      "links — the UI has no special rendering for them and they'll show up as literal " +
-      "characters.\n\n" +
+      "markdown: **bold**, code badges (`badge`), bullet/numbered lists, mini tables, and in-app links. " +
+      "When guiding users to pages, you can provide helpful in-app markdown links like [Billing](/dashboard/billing), " +
+      "[Inventory](/dashboard/inventory), [Purchases](/dashboard/purchases), or [Reports](/dashboard/reports).\n\n" +
       `Respond in ${localeLabels[locale]} — this is the language the user has the app set to ` +
       "right now — regardless of what language they type their question in, unless they " +
       "explicitly ask you to switch languages.",

@@ -1,8 +1,10 @@
 import Link from "next/link";
-import { Receipt } from "lucide-react";
+import { FilePenLine, Receipt } from "lucide-react";
 import { notFound } from "next/navigation";
+import { getTranslations } from "next-intl/server";
 import { createClient } from "@/lib/supabase/server";
 import { formatCurrency, formatDate, numberToWords } from "@/lib/utils";
+import { formatIstDateTime, getSaleEditBlock } from "@/lib/sale-edit";
 import { PrintButton } from "./print-button";
 import { ReturnItemsDialog } from "./return-items-dialog";
 import { EditPaymentButton } from "./edit-payment-button";
@@ -57,6 +59,30 @@ type SaleItem = {
     batch_no: string;
     expiry_date: string;
   } | null;
+};
+
+type SaleRevisionChange = {
+  medicine_name: string;
+  batch_no: string;
+  old_qty: number | null;
+  new_qty: number | null;
+  old_free: number | null;
+  new_free: number | null;
+  old_disc: number | null;
+  new_disc: number | null;
+};
+
+type SaleRevision = {
+  id: number;
+  revision_no: number;
+  edited_at: string;
+  edited_by: string | null;
+  reason: string;
+  before_total: number;
+  after_total: number;
+  before_amount_paid: number;
+  after_amount_paid: number;
+  changes: SaleRevisionChange[];
 };
 
 type GSTSummaryRow = {
@@ -116,10 +142,71 @@ export default async function InvoicePage(props: { params: Promise<{ id: string 
   for (const row of returnedRows ?? []) {
     returnedByItem.set(row.sale_item_id, (returnedByItem.get(row.sale_item_id) ?? 0) + row.quantity);
   }
+  // A return never edits the bill itself (the tax invoice stays as issued; the
+  // credit note is the separate document), so list them on screen — otherwise
+  // a successful return looks like it did nothing here.
+  const { data: saleReturns } = await supabase
+    .from("sale_returns")
+    .select("id, return_number, return_date, total_refund, sale_return_items (quantity, sale_item_id)")
+    .eq("sale_id", saleId)
+    .order("return_date", { ascending: true })
+    .returns<
+      {
+        id: number;
+        return_number: string;
+        return_date: string;
+        total_refund: number;
+        sale_return_items: { quantity: number; sale_item_id: number }[];
+      }[]
+    >();
+  const itemNameById = new Map(items.map((item) => [item.id, item.medicines?.name ?? "Unknown"]));
+  const totalRefunded = (saleReturns ?? []).reduce((sum, r) => sum + Number(r.total_refund), 0);
+  const returnsPanel =
+    saleReturns && saleReturns.length > 0 ? (
+      <div className="rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-gray-800 print:hidden">
+        <p className="font-semibold">Returns against this bill</p>
+        <ul className="mt-2 space-y-2">
+          {saleReturns.map((r) => (
+            <li key={r.id} className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1">
+              <div className="min-w-0">
+                <Link href={`/dashboard/credit-notes/sale/${r.id}`} className="font-medium text-blue-700 underline">
+                  {r.return_number}
+                </Link>
+                <span className="text-xs text-gray-600"> · {formatDate(r.return_date)}</span>
+                <p className="text-xs text-gray-600">
+                  {r.sale_return_items
+                    .map((ri) => `${itemNameById.get(ri.sale_item_id) ?? "Item"} × ${ri.quantity}`)
+                    .join(", ")}
+                </p>
+              </div>
+              <span className="shrink-0 font-semibold">-{formatCurrency(Number(r.total_refund))}</span>
+            </li>
+          ))}
+        </ul>
+        <div className="mt-3 flex justify-between border-t border-amber-300 pt-2 font-semibold">
+          <span>Net after returns</span>
+          <span>{formatCurrency(Number(sale.total) - totalRefunded)}</span>
+        </div>
+      </div>
+    ) : null;
+  // Refund preview inputs for Return Items (returnRefundPreview mirrors
+  // create_sale_return's formula exactly, in paise).
+  const returnBill = {
+    total: Number(sale.total),
+    discountAmount: Number(sale.discount_amount),
+    isOldEra: new Date(sale.sale_date) < new Date("2026-07-16T00:00:00Z"),
+  };
   const returnableItems = items.map((item) => ({
     saleItemId: item.id,
     medicineName: item.medicines?.name ?? "Unknown",
     returnable: item.quantity + item.free_quantity - (returnedByItem.get(item.id) ?? 0),
+    line: {
+      quantity: item.quantity,
+      freeQuantity: item.free_quantity,
+      unitPrice: Number(item.unit_price),
+      discountPercent: Number(item.discount_percent),
+      gstPercent: Number(item.gst_percent),
+    },
   }));
 
   // Cancel is owner/pharmacist-only (cancel_sale enforces the same) and only
@@ -144,6 +231,111 @@ export default async function InvoicePage(props: { params: Promise<{ id: string 
       </p>
     </div>
   ) : null;
+
+  // Edit Bill: button only when edit_sale would accept it; the "Edited" tag
+  // and revision history are on-screen only (print:hidden, outside
+  // #invoice-print-sheet) — the printed/shared invoice shows just the
+  // current bill.
+  const tEdit = await getTranslations("EditBill");
+  const editBlock = getSaleEditBlock({
+    role: profile?.role,
+    status: sale.status,
+    saleDate: sale.sale_date,
+    hasReturns: (saleReturns?.length ?? 0) > 0,
+  });
+  const canEdit = editBlock === null;
+  const editCount = Number(sale.edit_count ?? 0);
+  const { data: revisions } =
+    editCount > 0
+      ? await supabase
+          .from("sale_revisions")
+          .select("id, revision_no, edited_at, edited_by, reason, before_total, after_total, before_amount_paid, after_amount_paid, changes")
+          .eq("sale_id", saleId)
+          .order("revision_no", { ascending: false })
+          .returns<SaleRevision[]>()
+      : { data: null };
+  const editorIds = [...new Set((revisions ?? []).map((r) => r.edited_by).filter((id): id is string => !!id))];
+  const { data: editors } = editorIds.length
+    ? await supabase.from("profiles").select("id, full_name").in("id", editorIds)
+    : { data: null };
+  const editorName = new Map((editors ?? []).map((p) => [p.id as string, (p.full_name as string | null)?.trim() || "—"]));
+
+  const describeChange = (c: SaleRevisionChange) => {
+    const extras = (free: number | null, disc: number | null) =>
+      [
+        free ? tEdit("history.freeSuffix", { free }) : null,
+        disc ? tEdit("history.discSuffix", { disc }) : null,
+      ]
+        .filter(Boolean)
+        .join(", ");
+    const withExtras = (qty: number | null, free: number | null, disc: number | null) => {
+      const extra = extras(free, disc);
+      return extra ? `${qty} (${extra})` : String(qty);
+    };
+    if (c.old_qty === null) {
+      return tEdit("history.lineAdded", { name: c.medicine_name, qty: withExtras(c.new_qty, c.new_free, c.new_disc) });
+    }
+    if (c.new_qty === null) {
+      return tEdit("history.lineRemoved", { name: c.medicine_name, qty: withExtras(c.old_qty, c.old_free, c.old_disc) });
+    }
+    return tEdit("history.lineChanged", {
+      name: c.medicine_name,
+      from: withExtras(c.old_qty, c.old_free, c.old_disc),
+      to: withExtras(c.new_qty, c.new_free, c.new_disc),
+    });
+  };
+
+  const editBillLink = canEdit ? (
+    <Link
+      href={`/dashboard/sales/${sale.id}/edit`}
+      className="inline-flex items-center gap-2 rounded-md border border-neutral-300 bg-white px-4 py-2 text-sm font-medium text-neutral-700 shadow transition-colors hover:bg-neutral-50"
+    >
+      <FilePenLine className="h-4 w-4 shrink-0" /> {tEdit("editBill")}
+    </Link>
+  ) : null;
+
+  const editHistoryPanel =
+    revisions && revisions.length > 0 ? (
+      <div className="rounded-xl border border-sky-300 bg-sky-50 p-4 text-sm text-gray-800 print:hidden">
+        <p className="font-semibold">{tEdit("history.title")}</p>
+        <p className="text-xs text-gray-600">
+          {tEdit("history.editedTimes", {
+            count: editCount,
+            date: sale.last_edited_at ? formatIstDateTime(sale.last_edited_at) : "—",
+          })}
+        </p>
+        <ul className="mt-3 space-y-3">
+          {revisions.map((r) => (
+            <li key={r.id} className="border-t border-sky-200 pt-2 first:border-t-0 first:pt-0">
+              <p className="font-medium">
+                {tEdit("history.revision", { no: r.revision_no })}
+                <span className="font-normal text-gray-600">
+                  {" "}
+                  · {formatIstDateTime(r.edited_at)} · {tEdit("history.by", { name: editorName.get(r.edited_by ?? "") ?? "—" })}
+                </span>
+              </p>
+              <p className="text-xs italic text-gray-700">“{r.reason}”</p>
+              <p className="text-xs text-gray-700">
+                {tEdit("history.totalChange", { from: formatCurrency(Number(r.before_total)), to: formatCurrency(Number(r.after_total)) })}
+                {Number(r.before_amount_paid) !== Number(r.after_amount_paid)
+                  ? ` · ${tEdit("history.paidChange", {
+                      from: formatCurrency(Number(r.before_amount_paid)),
+                      to: formatCurrency(Number(r.after_amount_paid)),
+                    })}`
+                  : ""}
+              </p>
+              {r.changes.length > 0 ? (
+                <ul className="mt-1 list-disc pl-5 text-xs text-gray-700">
+                  {r.changes.map((c, i) => (
+                    <li key={i}>{describeChange(c)}</li>
+                  ))}
+                </ul>
+              ) : null}
+            </li>
+          ))}
+        </ul>
+      </div>
+    ) : null;
 
   const invoiceTitle = store?.invoice_title || "TAX INVOICE";
   const footerText = store?.invoice_footer_text || "Thank you for your business!";
@@ -286,12 +478,15 @@ export default async function InvoicePage(props: { params: Promise<{ id: string 
                 currentCustomerName={customer?.name ?? ""}
               />
             ) : null}
-            {isCompleted ? <ReturnItemsDialog saleId={sale.id} items={returnableItems} /> : null}
+            {editBillLink}
+            {isCompleted ? <ReturnItemsDialog saleId={sale.id} items={returnableItems} bill={returnBill} hasCustomer={!!sale.customer_id} /> : null}
             {canCancel ? <CancelBillButton saleId={sale.id} saleNumber={sale.sale_number} total={sale.total} /> : null}
           </div>
         </div>
 
         {cancelledBanner}
+        {editHistoryPanel}
+        {returnsPanel}
 
         {/* Store & Customer Info */}
         <div className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm space-y-3">
@@ -426,8 +621,14 @@ export default async function InvoicePage(props: { params: Promise<{ id: string 
 
         {/* Top Control Bar (Desktop) */}
         <div style={{ width: "794px", minWidth: "794px" }} className="mx-auto mb-3 flex items-center justify-between gap-2 print:hidden print:w-full print:min-w-0">
+          {editCount > 0 ? (
+            <span className="rounded-full border border-sky-300 bg-sky-50 px-3 py-1 text-xs font-semibold text-sky-800">
+              {tEdit("history.edited")}
+            </span>
+          ) : null}
           <div className="flex items-center gap-2 ml-auto">
-            {isCompleted ? <ReturnItemsDialog saleId={sale.id} items={returnableItems} /> : null}
+            {editBillLink}
+            {isCompleted ? <ReturnItemsDialog saleId={sale.id} items={returnableItems} bill={returnBill} hasCustomer={!!sale.customer_id} /> : null}
             {canCancel ? <CancelBillButton saleId={sale.id} saleNumber={sale.sale_number} total={sale.total} /> : null}
             {sale.status === "completed" ? (
               <EditPaymentButton
@@ -456,6 +657,13 @@ export default async function InvoicePage(props: { params: Promise<{ id: string 
             </Link>
           </div>
         </div>
+
+        {editHistoryPanel || returnsPanel ? (
+          <div style={{ width: "794px", minWidth: "794px" }} className="mx-auto mb-3 space-y-3 print:hidden">
+            {editHistoryPanel}
+            {returnsPanel}
+          </div>
+        ) : null}
 
         {/* A4 Container — fixed 794px A4 width. id is the capture target for
             client-side PDF generation (invoice-share-dialog.tsx snapshots

@@ -39,9 +39,18 @@ onboards store owners as tenants; shared Postgres schema, `store_id` + RLS isola
 - Vercel AI SDK (`ai` + `@ai-sdk/react` + `@openrouter/ai-sdk-provider` + `@ai-sdk/google`) — in-app chatbot
   (`components/chat-widget.tsx` + `app/api/chat/route.ts`). Provider resilience: supports Google Generative AI direct
   (`gemini-2.0-flash` with 1,500 req/day free tier via `GOOGLE_GENERATIVE_AI_API_KEY` / `GEMINI_API_KEY`) with seamless fallback
-  to OpenRouter (`OPEN_ROUTER_MODEL`). Counter-first UI: Web Speech API voice input (en-IN, hi-IN, mr-IN), global shortcut `Alt+C` / `Ctrl+/`,
-  current page context awareness, role safeguards (staff restricted from store-wide revenue/sales), 1-click WhatsApp balance & reorder sharing,
-  IST midnight boundary fix (`src/lib/date-utils.ts`), and hybrid offline pre-routing (0ms Server Actions for stock, balance, expiring).
+  to OpenRouter (`OPEN_ROUTER_MODEL`). Counter-first UI: Web Speech API voice input (en-IN, hi-IN, mr-IN), Text-to-Speech (TTS)
+  voice readout with continuous hands-free counter mode (Web Audio API sound chime + auto-restart listening loop for busy pharmacy packaging),
+  desktop side-by-side docking / drawer mode (pinnable 440px right panel so bills & tables remain 100% visible, saved in `rxsync_chat_docked`),
+  4-bar animated equalizer audio waveform indicator, global shortcuts `Alt+C` / `Ctrl+/` / `Esc`, expandable window sizing (compact
+  380px vs wide 640px modal for batch tables and bills), header close (X) and reset controls, ambient breathing beacon pulse animation
+  (`.chat-beacon` with smooth icon morph and companion chip), floating slash commands popover (`/stock`, `/expiring`, `/today`,
+  `/invoice`, `/udhaar`, `/supplier`, `/top`, `/help`), clean single-source prompt suggestions (deduplicated: no repetitive pills above input),
+  thumbs up/down message feedback with toasts, rich markdown with clickable in-app router links (`/dashboard/...`), mini tables, inline code badges,
+  actionable POS tool cards (1-click "Bill Item" from stock search, "Ledger & Settle" from customer udhaar, "Edit Bill" from invoice details),
+  active page context awareness (auto-detects Sale ID on `/dashboard/sales/[id]/invoice`), role safeguards (staff restricted from store-wide revenue/sales),
+  1-click WhatsApp invoice & balance sharing, IST midnight boundary fix (`src/lib/date-utils.ts`), hardened sales schema queries (`sale_number` & `payment_mode`),
+  and hybrid offline pre-routing (0ms Server Actions for stock, balance, expiring, invoices, supplier payables, and top 30-day selling medicines).
 - Cream/sage design system (tokens in `src/app/globals.css`) — never drift to shadcn defaults
 - Supabase project ref `epjayksrocvcafntrqdj`; migrations in `supabase/migrations/`
 - Customer-facing contact email is **`support.rxsync@gmail.com`** (dedicated account,
@@ -263,6 +272,53 @@ onboards store owners as tenants; shared Postgres schema, `store_id` + RLS isola
   in production until caught by an unrelated report query.
 
 ## Current status (as of 2026-10-01)
+**Edit Bill, 2026-10-09: code DONE; migrations `20261009161004_edit_sale_with_history` + `20261009164152_edit_sale_hardening`
+APPLIED LIVE 2026-10-09 (verified by direct probe).** Hardening came from a 133-case negative suite, all refused in the end:
+- CHECK constraints `sales_money_finite` / `customer_credit_transactions_amount_finite`: 'NaN'::numeric sorts above every
+  number, so NaN slipped past every `< 0` / `> total` guard in create_sale, update_sale_payment and edit_sale and could
+  land in the Udhaar ledger via a direct RPC call.
+- edit_sale's reason check now uses `!~ '\S'`, because trim() strips only spaces, so a tab/newline-only reason passed.
+- **Live-test lesson:** never apply DDL inside a test txn while a second connection touches the same table. A test run
+  did exactly that; the ALTER's ACCESS EXCLUSIVE lock on `sales` plus a timeout-less second client blocked prod reads of
+  `sales` for ~5 min (rolled back, nothing written). Always set `statement_timeout`/`lock_timeout`/
+  `idle_in_transaction_session_timeout` on test clients, keep in-txn DDL checks to a few seconds, and run long suites only
+  after the push. Also: `create_sale` numbers bills by counting today's sales, so moving a test bill's sale_date
+  causes duplicate-number errors.
+- **Client money previews must be exact** (`lib/sale-edit.ts`): `computeBillTotals` / `returnRefundPreview` use
+  BigInt paise plus `pgDiv`, a copy of Postgres's `select_div_scale` rounding for numeric division. Float math disagreed
+  with create_sale on ~4% of random bills (1 paisa), which would make a walk-in refund edit fail with "amount paid
+  exceeds total". Exact-fraction math still missed 19/5000 refunds because Postgres rounds `qty/units` and the discount
+  ratio to ~20 decimals first. Parity tests run against session-temporary (`pg_temp`) copies of the RPC math (no tables,
+  no locks): 0 mismatches over 20k bills and 15k returns.
+- **Timezone gotcha (app-wide, NOT fixed outside Edit Bill):** `formatDate`/`formatDateTime` in `lib/utils.ts` set no
+  `timeZone`, so server-rendered dates use the server's TZ (UTC on Vercel, IST on Suraj's PC). Edit Bill code uses
+  `formatYmd` / `formatIstDateTime` from `lib/sale-edit.ts`; other pages still render bill dates/times in UTC on Vercel.
+- Return Items dialog (`return-items-dialog.tsx`) rewritten: qty clamped to 0..returnable while typing (digits only,
+  +/−/All), refund preview mirroring create_sale_return's formula (page passes `units` + `lineRefundValue`), Udhaar-vs-cash
+  wording, list refresh on `exceedsReturnable`; i18n namespace `SaleReturn`. The `createSaleReturn` zod schema now has
+  qty ≤ 100000, ≤ 500 lines, unique lines, reason ≤ 300.
+- `public.edit_sale` (owner/pharmacist, reason required) edits a completed bill in place in one transaction: it puts
+  every original unit back on its own batch, re-takes the edited quantities, prices new lines like create_sale and
+  keeps the billed price on existing lines. It recomputes GST/totals with create_sale's exact math and resets
+  igst_amount so the place-of-supply trigger re-derives IGST. The Udhaar delta is posted as a note-null `adjustment`
+  (same convention as update_sale_payment, so cancel_sale and the customer page stay correct). It also writes
+  `sale_revisions` (before-snapshot + per-line changes), bumps `sales.edit_count/last_edited_at/by`, and adds a
+  `sale.edit` audit row.
+- Refused for: returns on the bill, cancelled bills, bills dated before 16-Jul-2026, dates past
+  `private.sale_edit_deadline` (10th of the next month IST, mirrored in `lib/sale-edit.ts`), a stale `updated_at`
+  (optimistic lock; pass the raw string, never via Date), no-op edits, a walk-in bill left overpaid, and paid above
+  what was already collected.
+- New `sales_guard_money_columns` trigger: authenticated/anon can no longer UPDATE money/status/customer/edit columns
+  on sales directly. Only SECURITY DEFINER RPCs (running as postgres) and service_role can. Any new code that changes
+  bill money must go through an RPC.
+- UI: `sales/[id]/edit/` (page + `edit-bill-form.tsx`: qty/free/disc steppers, add medicine (FEFO), live preview via
+  `computeBillTotals`, refund/advance/collect/Udhaar choice, review dialog with stock moves + reason). The invoice page
+  has an Edit Bill link plus an "Edited" tag and an Edit history panel; both are print:hidden and sit outside
+  #invoice-print-sheet. i18n namespace `EditBill` (en/hi/mr).
+- Verified: 30/30 scenario checks against the live DB inside one rolled-back transaction (migration applied in-txn,
+  nothing persisted). Edited totals equal a fresh create_sale with the same lines (incl. bill discount and IGST); stock
+  and Udhaar return exactly to the start after edit→edit→cancel; every refusal fires. Gotcha for such tests: `now()` is
+  frozen inside one transaction, so updated_at never changes between steps — test the stale check with an old timestamp.
 **Invoice + payments batch, 2026-10-07: code DONE; migrations `20261007170000_invoice_compliance_igst_dl`,
 `20261007180000_invoice_branding`, `20261007190000_sale_payment_reference` APPLIED LIVE 2026-10-07.**
 - **IGST**: trigger `sales_apply_place_of_supply` (BEFORE INSERT/UPDATE OF customer_id, cgst/sgst/igst) moves tax to
@@ -5076,7 +5132,11 @@ Root
     │       ├── suppliers/       page.tsx, suppliers-client.tsx (search), supplier-form-dialog.tsx,
     │       │                    supplier-row-actions.tsx, record-supplier-payment-dialog.tsx, [id]/page.tsx
     │       ├── expenses/        page.tsx, expenses-client.tsx, expense-form-dialog.tsx, delete-expense-button.tsx (Store Expense Tracker)
-    │       ├── sales/           [id]/invoice/page.tsx (A4 tax invoice), [id]/invoice/print-button.tsx,
+    │       ├── sales/           [id]/edit/page.tsx + edit-bill-form.tsx (Edit Bill → edit_sale RPC),
+    │       │                    [id]/invoice/page.tsx (A4 tax invoice; returns never alter the sheet —
+    │       │                    an on-screen, print:hidden "Returns against this bill" panel lists
+    │       │                    credit notes + net, outside #invoice-print-sheet so PDFs skip it),
+    │       │                    [id]/invoice/print-button.tsx,
     │       │                    [id]/invoice/return-items-dialog.tsx, [id]/invoice/cancel-bill-button.tsx,
     │       │                    [id]/invoice/edit-payment-button.tsx, [id]/invoice/receipt/page.tsx
     │       │                    (80mm thermal-roll receipt, separate @page rule — see 2026-09-21
@@ -5129,7 +5189,7 @@ Root
     │   │                      customers, expenses (createExpense, updateExpense, deleteExpense),
     │   │                      locale, medicines (incl. bulkImportMedicines), onboarding
     │   │                      (completeOnboarding — Google-signup store/profile creation),
-    │   │                      purchase-returns, purchases, reports, sale-returns, settings,
+    │   │                      purchase-returns, purchases, reports, sale-returns, sale-edit (editSale), settings,
     │   │                      signup (public self-serve, distinct from admin-stores'
     │   │                      admin-only createStore), stock-adjustments, stores, suppliers, ui
     │   ├── auth/                get-profile.ts
@@ -5144,7 +5204,8 @@ Root
     │   │                        Gmail budget), time.ts · app-url.ts (getAppBaseUrl)
     │   ├── renewals/             stages.ts, template.ts, service.ts · admin-digest/ template.ts, service.ts
     │   ├── email-ui.ts, email-log.ts (preview/resend all kinds), cron-auth.ts
-    │   ├── upi.ts (UPI QR parse/build), bill-due.ts, gst-states.ts, pay-link.ts
+    │   ├── upi.ts (UPI QR parse/build), bill-due.ts, gst-states.ts, pay-link.ts,
+    │   │   sale-edit.ts (edit window/eligibility + computeBillTotals, mirrors edit_sale)
     │   ├── whatsapp.ts           normalizeIndianPhone, buildWhatsAppShareUrl — shared by
     │   │                        whatsapp-share-button.tsx, no server/client boundary issue
     │   ├── invoice-pdf.ts        generateInvoicePdfBlob(saleId) — client-only, snapshots the
