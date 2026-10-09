@@ -50,13 +50,15 @@ export default async function PurchaseCreditNotePage(props: { params: Promise<{ 
       {/* Mobile Smartphone Card View (< sm) */}
       <div className="block sm:hidden print:hidden p-4 space-y-4 bg-gray-50 min-h-screen text-neutral-900">
         <div className="flex flex-col gap-3 rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
-          <div className="flex items-center justify-between">
-            <div>
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div className="min-w-0">
               <span className="text-xs font-semibold uppercase tracking-wider text-amber-600">Debit Note</span>
               <h1 className="text-xl font-bold text-gray-900">#{creditNote.return_number}</h1>
               <p className="text-xs text-muted-foreground">{formatDate(creditNote.return_date)}</p>
             </div>
-            <PrintButton />
+            <div className="shrink-0 [&>button]:whitespace-nowrap">
+              <PrintButton />
+            </div>
           </div>
           {purchase && (
             <p className="text-xs text-gray-600 border-t border-gray-100 pt-2">

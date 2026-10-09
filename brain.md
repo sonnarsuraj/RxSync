@@ -238,6 +238,10 @@ onboards store owners as tenants; shared Postgres schema, `store_id` + RLS isola
   Never rely on `print:w-full` there (the inline 794px width wins), and keep the dashboard layout column
   `print:overflow-visible`; together these cut off GST%/Amount/totals on paper until 2026-10-07.
 - Composition uses `render={<X/>}` prop, not `asChild`.
+- **Phone widths (360–412px)**: `DialogContent` gives its children `min-w-0` and `SelectValue` clips, so a long
+  label no longer widens a dialog off-screen (2026-10-09). Still: a row of buttons must `flex-wrap` or use a
+  grid (the invoice phone toolbar is `grid-cols-2`), and a wide table needs a stacked phone layout when its key
+  figure would hide behind a sideways scroll (payment receipt voucher). Check with a 360px Playwright run.
 - Full generated Supabase TS types unavailable (needs Docker); use `.returns<T>()` per-query.
 - Never `git push` — Suraj pushes manually.
 - Migrations get applied to the live DB via `npx supabase db push --db-url "$SUPABASE_DB_URL"`

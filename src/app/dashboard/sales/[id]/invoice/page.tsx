@@ -235,28 +235,47 @@ export default async function InvoicePage(props: { params: Promise<{ id: string 
       <div className="block sm:hidden print:hidden p-4 space-y-4 bg-gray-50 min-h-screen text-neutral-900">
         {/* Top Control Bar */}
         <div className="flex flex-col gap-3 rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
-          <div className="flex items-center justify-between">
-            <div>
+          <div className="flex items-start justify-between gap-3">
+            <div className="min-w-0">
               <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">{invoiceTitle}</span>
               <h1 className="text-xl font-bold text-gray-900">#{sale.sale_number}</h1>
               <p className="text-xs text-muted-foreground">{formatDate(sale.sale_date)}</p>
             </div>
-            <div className="flex flex-col items-end gap-1">
+            <div className="flex shrink-0 flex-col items-end gap-1 text-right">
               {isCancelled ? (
                 <span className="text-xs font-medium text-red-700 bg-red-50 px-2 py-0.5 rounded-full border border-red-200">
                   Cancelled
+                </span>
+              ) : amountDue > 0 ? (
+                <span className="text-xs font-medium text-amber-800 bg-amber-50 px-2 py-0.5 rounded-full border border-amber-200">
+                  Due {formatCurrency(amountDue)}
                 </span>
               ) : (
                 <span className="text-xs font-medium text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200">
                   Paid
                 </span>
               )}
-              <span className="text-xs text-muted-foreground">Admin</span>
+              <span className="max-w-[9rem] truncate text-xs text-muted-foreground">{salesmanName}</span>
             </div>
           </div>
-          <div className="flex items-center gap-2 pt-2 border-t border-gray-100">
-            {isCompleted ? <ReturnItemsDialog saleId={sale.id} items={returnableItems} /> : null}
-            {canCancel ? <CancelBillButton saleId={sale.id} saleNumber={sale.sale_number} total={sale.total} /> : null}
+          {/* Two equal columns so every action stays on screen at phone width. */}
+          <div className="grid grid-cols-2 gap-2 pt-2 border-t border-gray-100 [&>*]:h-10 [&>*]:w-full [&>*]:min-w-0 [&>*]:justify-center [&>*]:px-2">
+            <PrintButton />
+            <InvoiceShareDialog
+              saleId={sale.id}
+              billNo={sale.sale_number}
+              customerName={customer?.name ?? "Cash Customer"}
+              customerPhone={customer?.phone ?? null}
+              total={sale.total}
+              saleDateLabel={formatDate(sale.sale_date)}
+              label="Share"
+            />
+            <Link
+              href={`/dashboard/sales/${sale.id}/invoice/receipt`}
+              className="inline-flex items-center gap-2 rounded-md border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50"
+            >
+              <Receipt className="h-4 w-4 shrink-0" /> Thermal Receipt
+            </Link>
             {sale.status === "completed" ? (
               <EditPaymentButton
                 saleId={sale.id}
@@ -267,21 +286,8 @@ export default async function InvoicePage(props: { params: Promise<{ id: string 
                 currentCustomerName={customer?.name ?? ""}
               />
             ) : null}
-            <InvoiceShareDialog
-              saleId={sale.id}
-              billNo={sale.sale_number}
-              customerName={customer?.name ?? "Cash Customer"}
-              customerPhone={customer?.phone ?? null}
-              total={sale.total}
-              saleDateLabel={formatDate(sale.sale_date)}
-            />
-            <PrintButton />
-            <Link
-              href={`/dashboard/sales/${sale.id}/invoice/receipt`}
-              className="inline-flex items-center gap-2 rounded-md border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50"
-            >
-              <Receipt className="h-4 w-4" /> Thermal Receipt
-            </Link>
+            {isCompleted ? <ReturnItemsDialog saleId={sale.id} items={returnableItems} /> : null}
+            {canCancel ? <CancelBillButton saleId={sale.id} saleNumber={sale.sale_number} total={sale.total} /> : null}
           </div>
         </div>
 

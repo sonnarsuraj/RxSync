@@ -28,6 +28,7 @@ export function InvoiceShareDialog({
   customerPhone,
   total,
   saleDateLabel,
+  label,
 }: {
   saleId: number;
   billNo: string;
@@ -35,6 +36,8 @@ export function InvoiceShareDialog({
   customerPhone: string | null;
   total: number;
   saleDateLabel: string;
+  /** Show a labelled "Share" button instead of the compact ⋮ icon (phone toolbar). */
+  label?: string;
 }) {
   const [open, setOpen] = useState(false);
   const [step, setStep] = useState<Step>("choice");
@@ -126,16 +129,26 @@ Thank you for shopping with us!`,
     <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogTrigger
         render={
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon-sm"
-            className="text-muted-foreground hover:text-primary"
-            title="Invoice options"
-          />
+          label ? (
+            <Button type="button" variant="outline" className="gap-2" title="Invoice options" />
+          ) : (
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-sm"
+              className="text-muted-foreground hover:text-primary"
+              title="Invoice options"
+            />
+          )
         }
       >
-        <MoreVertical className="h-4 w-4" />
+        {label ? (
+          <>
+            <MessageCircle className="h-4 w-4" /> {label}
+          </>
+        ) : (
+          <MoreVertical className="h-4 w-4" />
+        )}
       </DialogTrigger>
       <DialogContent className="sm:max-w-lg">
         {step === "choice" && (
@@ -145,9 +158,9 @@ Thank you for shopping with us!`,
               <DialogDescription>What would you like to do with this invoice?</DialogDescription>
             </DialogHeader>
             <div className="flex flex-col gap-2">
-              <Button type="button" variant="outline" className="justify-start gap-2 h-auto py-3" onClick={handlePrint}>
+              <Button type="button" variant="outline" className="justify-start gap-2 h-auto py-3 whitespace-normal" onClick={handlePrint}>
                 <Printer className="h-4 w-4 shrink-0" />
-                <div className="text-left">
+                <div className="min-w-0 text-left">
                   <div className="font-medium">Open &amp; Print Invoice</div>
                   <div className="text-xs text-muted-foreground font-normal">Opens the printable invoice in a new tab</div>
                 </div>
@@ -155,11 +168,11 @@ Thank you for shopping with us!`,
               <Button
                 type="button"
                 variant="outline"
-                className="justify-start gap-2 h-auto py-3 text-[#25D366] hover:text-[#128C7E] hover:bg-[#25D366]/10 border-[#25D366]/30"
+                className="justify-start gap-2 h-auto py-3 whitespace-normal text-[#25D366] hover:text-[#128C7E] hover:bg-[#25D366]/10 border-[#25D366]/30"
                 onClick={handleGeneratePdf}
               >
                 <MessageCircle className="h-4 w-4 shrink-0" />
-                <div className="text-left">
+                <div className="min-w-0 text-left">
                   <div className="font-medium">Share as PDF on WhatsApp</div>
                   <div className="text-xs opacity-80 font-normal">Generates the invoice as a PDF and shares it via WhatsApp</div>
                 </div>
