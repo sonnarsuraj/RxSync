@@ -4,8 +4,7 @@ import { z } from "zod";
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { getCurrentProfile } from "@/lib/auth/get-profile";
-import { logAuditEvent } from "@/lib/audit";
+import { getCurrentProfile, canEditInventory } from "@/lib/auth/get-profile";
 
 const checkoutSchema = z.object({
   customerId: z.number().int().nullable().optional(),
@@ -111,62 +110,122 @@ export async function checkout(input: CheckoutInput): Promise<CheckoutResult> {
 const updateSalePaymentSchema = z.object({
   saleId: z.number().int(),
   paymentMode: z.enum(["cash", "card", "upi", "credit"]),
-  amountPaid: z.number().min(0),
+  amountPaid: z.number().finite().min(0).max(1e11),
   customerId: z.number().int().nullable(),
+  reason: z.string().trim().min(1).max(300),
+  // Raw sales.updated_at as loaded — never round-trip through Date (µs precision).
+  expectedUpdatedAt: z.string().min(1),
 });
 
 export type UpdateSalePaymentInput = z.infer<typeof updateSalePaymentSchema>;
 export type UpdateSalePaymentResult = { error?: string };
 
-// Fixes a payment-mode mistake noticed after the fact (staff clicked cash
-// instead of Udhaar, or vice versa) — corrects sales.payment_mode/
-// amount_paid/customer_id and reconciles customer_credit_transactions via
-// the update_sale_payment RPC, rather than leaving the customer's balance
-// silently wrong. Scoped to any active staff of the store (same gate
-// create_sale itself uses) since this corrects the exact same action they
-// can already perform unrestricted.
+export type SalePaymentContext = {
+  saleNumber: string;
+  total: number;
+  amountPaid: number;
+  paymentMode: "cash" | "card" | "upi" | "credit";
+  customerId: number | null;
+  customerName: string | null;
+  hasReturns: boolean;
+  updatedAt: string;
+  canEdit: boolean;
+};
+
+// Edit Payment always works from the bill as it is NOW (Daily Collection's
+// row data can be stale), and the save is rejected if it changed since.
+export async function getSalePaymentContext(saleId: number): Promise<SalePaymentContext | null> {
+  if (!Number.isInteger(saleId)) return null;
+  const profile = await getCurrentProfile();
+  if (!profile?.store_id) return null;
+
+  const supabase = await createClient();
+  const [{ data: sale }, { count: returnCount }] = await Promise.all([
+    supabase
+      .from("sales")
+      .select("sale_number, total, amount_paid, payment_mode, customer_id, updated_at, customers(name)")
+      .eq("id", saleId)
+      .eq("store_id", profile.store_id)
+      .returns<
+        {
+          sale_number: string;
+          total: number;
+          amount_paid: number;
+          payment_mode: SalePaymentContext["paymentMode"];
+          customer_id: number | null;
+          updated_at: string;
+          customers: { name: string } | null;
+        }[]
+      >()
+      .maybeSingle(),
+    supabase.from("sale_returns").select("id", { count: "exact", head: true }).eq("sale_id", saleId),
+  ]);
+  if (!sale) return null;
+
+  return {
+    saleNumber: sale.sale_number,
+    total: Number(sale.total),
+    amountPaid: Number(sale.amount_paid),
+    paymentMode: sale.payment_mode,
+    customerId: sale.customer_id,
+    customerName: sale.customers?.name ?? null,
+    hasReturns: (returnCount ?? 0) > 0,
+    updatedAt: sale.updated_at,
+    canEdit: canEditInventory(profile.role),
+  };
+}
+
+const PAYMENT_ERROR_MATCHERS: [RegExp, string][] = [
+  [/changed by someone else/, "editPaymentStale"],
+  [/owner or pharmacist|not authorized/, "editPaymentNotAuthorized"],
+  [/reason is required/, "editPaymentReasonRequired"],
+  [/more than the bill total/, "editPaymentAboveTotal"],
+  [/negative|valid amount/, "editPaymentInvalidInput"],
+  [/nothing changed/, "editPaymentNothingChanged"],
+  [/has returns/, "editPaymentHasReturns"],
+  [/credit limit/, "creditLimitExceededError"],
+  [/customer must be selected/, "customerRequiredForCredit"],
+  [/completed sale/, "editPaymentCannotEditNonCompleted"],
+  [/customer \d+ not found/, "editPaymentCustomerNotFound"],
+  [/sale \d+ not found/, "editPaymentSaleNotFound"],
+];
+
+// Corrects a bill's payment mode / amount paid / customer and reconciles the
+// customer's Udhaar via update_sale_payment (migration
+// 20261009181809_harden_update_sale_payment.sql): owner/pharmacist only,
+// reason required, 0 <= paid <= bill total, optimistic lock, history row.
+// The RPC writes its own audit_logs row.
 export async function updateSalePaymentMode(
   input: UpdateSalePaymentInput,
 ): Promise<UpdateSalePaymentResult> {
   const parsed = updateSalePaymentSchema.safeParse(input);
-  if (!parsed.success) return { error: "invalidInput" };
+  if (!parsed.success) {
+    const reasonMissing = parsed.error.issues.some((issue) => issue.path[0] === "reason");
+    return { error: reasonMissing ? "editPaymentReasonRequired" : "editPaymentInvalidInput" };
+  }
   const d = parsed.data;
 
   const profile = await getCurrentProfile();
-  if (!profile?.store_id) return { error: "notAuthorized" };
+  if (!profile?.store_id || !canEditInventory(profile.role)) return { error: "editPaymentNotAuthorized" };
 
   const supabase = await createClient();
   const { error } = await supabase.rpc("update_sale_payment", {
     p_sale_id: d.saleId,
     p_store_id: profile.store_id,
     p_payment_mode: d.paymentMode,
-    p_amount_paid: d.amountPaid,
+    p_amount_paid: Math.round(d.amountPaid * 100) / 100,
     p_customer_id: d.customerId,
+    p_reason: d.reason,
+    p_expected_updated_at: d.expectedUpdatedAt,
   });
 
   if (error) {
-    if (error.message.includes("credit limit")) return { error: "creditLimitExceededError" };
-    if (error.message.includes("customer must be selected")) return { error: "customerRequiredForCredit" };
-    if (error.message.includes("completed sale")) return { error: "cannotEditNonCompletedSale" };
-    // Must come before the generic "not found" check below — the RPC's own
-    // customer-not-found exception ("customer % not found for this store")
-    // also contains the substring "not found", and would otherwise match
-    // that broader check first and wrongly claim the *sale* wasn't found.
-    if (error.message.includes("customer") && error.message.includes("not found")) return { error: "customerNotFound" };
-    if (error.message.includes("not found")) return { error: "saleNotFound" };
-    return { error: "saveFailed" };
+    const match = PAYMENT_ERROR_MATCHERS.find(([pattern]) => pattern.test(error.message));
+    return { error: match ? match[1] : "editPaymentSaveFailed" };
   }
 
-  await logAuditEvent({
-    actorId: profile.id,
-    storeId: profile.store_id,
-    action: "sale.payment_mode_updated",
-    targetId: String(d.saleId),
-    details: { paymentMode: d.paymentMode, amountPaid: d.amountPaid, customerId: d.customerId },
-  });
-
   revalidatePath("/dashboard/daily-collection");
-  revalidatePath("/dashboard/customers");
+  revalidatePath("/dashboard/customers", "layout");
   revalidatePath("/dashboard/reports");
   revalidatePath(`/dashboard/sales/${d.saleId}/invoice`);
   return {};

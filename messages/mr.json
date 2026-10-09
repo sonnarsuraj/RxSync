@@ -895,7 +895,33 @@
     "gstIncluded": "GST {amount} समाविष्ट",
     "showQrToCustomer": "ग्राहकाला QR दाखवा · {amount}",
     "upiRefPlaceholder": "UPI रेफ / UTR (पर्यायी)",
-    "cardRefPlaceholder": "कार्ड अप्रूव्हल कोड (पर्यायी)"
+    "cardRefPlaceholder": "कार्ड अप्रूव्हल कोड (पर्यायी)",
+    "editPaymentButton": "पेमेंट बदला",
+    "editPaymentAboveTotal": "भरलेली रक्कम बिलाच्या एकूण रकमेपेक्षा जास्त असू शकत नाही.",
+    "editPaymentEnterAmount": "भरलेली रक्कम टाका (काहीच मिळाले नसेल तर 0).",
+    "editPaymentNothingChanged": "सेव्ह करण्यासाठी मोड, रक्कम किंवा ग्राहक बदला.",
+    "editPaymentReasonRequired": "या बदलाचे कारण लिहा.",
+    "editPaymentStale": "हे बिल दुसऱ्या डिव्हाइसवर बदलले गेले. ते पुन्हा लोड केले आहे — तपासून पुन्हा सेव्ह करा.",
+    "editPaymentHasReturns": "या बिलावर रिटर्न आहे, त्यामुळे ग्राहक बदलता येणार नाही.",
+    "editPaymentRecordedAboveTotal": "या बिलावर सध्या {amount} भरलेले नोंदवले आहे — बिलापेक्षा जास्त. प्रत्यक्ष मिळालेली रक्कम टाका.",
+    "editPaymentFullyPaid": "पूर्ण भरले ({amount})",
+    "editPaymentNothingPaid": "काहीच भरले नाही",
+    "editPaymentWalkIn": "वॉक-इन ग्राहक",
+    "editPaymentCustomerLockedReturns": "बदलता येणार नाही कारण या बिलावर रिटर्न आहे.",
+    "editPaymentSearchCustomer": "नाव किंवा फोनने ग्राहक शोधा",
+    "editPaymentNoCustomers": "ग्राहक सापडला नाही.",
+    "editPaymentDue": "बाकी {amount}",
+    "editPaymentAdvance": "ॲडव्हान्स {amount}",
+    "editPaymentNoDues": "बाकी नाही",
+    "editPaymentLimit": "मर्यादा {amount}",
+    "editPaymentKeepCustomer": "{name} च ठेवा",
+    "editPaymentRemovedFrom": "{name} यांच्या उधारीतून {amount} कमी होईल.",
+    "editPaymentAddedTo": "{amount} {name} यांच्या उधारीत जोडले जाईल.",
+    "editPaymentReducedFor": "{name} यांची उधारी {amount} ने कमी होईल.",
+    "editPaymentBalanceAfter": "नंतरची शिल्लक: {amount}.",
+    "editPaymentNoUdhaarChange": "कोणाचीही उधारी बदलणार नाही.",
+    "editPaymentReasonLabel": "कारण (आवश्यक, एडिट इतिहासात राहील)",
+    "editPaymentReasonPlaceholder": "उदा. कॅशमध्ये बिल झाले, ग्राहकाने UPI ने दिले"
   },
   "Reports": {
     "tabGrossProfit": "एकूण नफा",
@@ -1349,7 +1375,10 @@
       "lineRemoved": "{name}: काढले (आधी {qty})",
       "lineChanged": "{name}: प्रमाण {from} → {to}",
       "freeSuffix": "+{free} फ्री",
-      "discSuffix": "{disc}% सूट"
+      "discSuffix": "{disc}% सूट",
+      "modeChange": "पेमेंट मोड {from} → {to}",
+      "customerChange": "ग्राहक {from} → {to}",
+      "walkIn": "वॉक-इन"
     }
   },
   "SaleReturn": {

@@ -293,6 +293,35 @@ APPLIED LIVE 2026-10-09 (verified by direct probe).** Hardening came from a 133-
 - **Timezone gotcha (app-wide, NOT fixed outside Edit Bill):** `formatDate`/`formatDateTime` in `lib/utils.ts` set no
   `timeZone`, so server-rendered dates use the server's TZ (UTC on Vercel, IST on Suraj's PC). Edit Bill code uses
   `formatYmd` / `formatIstDateTime` from `lib/sale-edit.ts`; other pages still render bill dates/times in UTC on Vercel.
+- **Edit Payment hardened, 2026-10-09** (migration `20261009181809_harden_update_sale_payment`, APPLIED LIVE). Found live:
+  the dialog saved "paid ₹30,000" on a ₹1,700 walk-in bill. `update_sale_payment` now has 7 args (`+ p_reason,
+  p_expected_updated_at`; the old 5-arg version was dropped) and enforces:
+  - owner/pharmacist only, a reason, and 0 ≤ paid ≤ bill total (NaN refused)
+  - the optimistic lock and no-op refusal
+  - no customer change once the bill has a return
+  - the credit-limit check only when the customer would owe more (the old code blocked paying down an over-limit customer)
+  - each edit writes a `sale_revisions` row (`before_snapshot.kind = 'payment'` with before/after mode + customer;
+    the invoice history panel renders it) plus a `sale.payment_edit` audit row
+  The dialog (`daily-collection/edit-sale-payment-dialog.tsx`, props now just `saleId/open/onOpenChange`) loads the bill
+  fresh via `getSalePaymentContext` (billing.ts). Its amount field rejects empty input instead of treating it as 0; the
+  customer list is searchable and shows balance + limit; one line says whose Udhaar changes and by how much. The invoice
+  shows Edit Payment only to owner/pharmacist. Verified: 25 scenarios before and after the push (rolled back).
+  Correction to an earlier claim: moving a *walk-in* bill with a cash-refunded return onto a customer posts the right
+  Udhaar (refund cash already left the drawer); the real gap was customer→customer moves, now blocked.
+- **Advance rule** (migration `20261009183703_update_sale_payment_keep_advance`, APPLIED LIVE): paid above the bill total
+  is allowed only when it's the advance a customer bill already holds (Edit Bill's "keep as advance" stores it as
+  amount_paid > total). It can be kept or reduced but not raised or moved to another customer. Without this, Edit
+  Payment's "paid ≤ total" would push owners to wipe real advances. Gotcha caught by the test: the check must read
+  `p_customer_id`, because `v_new_customer_id` is assigned later in the function.
+- **Billing saved cash TENDERED as paid** (`billing-client.tsx` checkout): in cash mode the amount box shows "change
+  due", but the full tendered amount was stored. Now `min(tendered, total)` is sent. Data corrected 2026-10-09 through
+  the RPC, with reasons in edit history: bill 915 (₹30,000 test entry → ₹1,700) and Kirti Enterprises INV-20260929-0001
+  (₹1,987.20 tendered → ₹1,589.76; no balance change). The only remaining paid > total row is cancelled test bill
+  INV-20261001-0001 (left as history).
+- **Daily Collection now counts money actually received** (`daily-collection/page.tsx`): min(amount_paid, total)
+  under the bill's mode, with the paid part of an Udhaar-mode bill counted as cash and the unpaid rest under "Udhaar
+  Sales Billed". Walk-in returns in the period are subtracted as cash refunds (`cashRefundsTotal`, shown in Cash Outflow
+  and Net Drawer). It previously added each bill's full total under its mode and ignored refunds.
 - Return Items dialog (`return-items-dialog.tsx`) rewritten: qty clamped to 0..returnable while typing (digits only,
   +/−/All), refund preview mirroring create_sale_return's formula (page passes `units` + `lineRefundValue`), Udhaar-vs-cash
   wording, list refresh on `exceedsReturnable`; i18n namespace `SaleReturn`. The `createSaleReturn` zod schema now has

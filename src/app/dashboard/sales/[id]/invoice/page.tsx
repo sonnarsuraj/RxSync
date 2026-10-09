@@ -83,6 +83,13 @@ type SaleRevision = {
   before_amount_paid: number;
   after_amount_paid: number;
   changes: SaleRevisionChange[];
+  // Payment edits (update_sale_payment) store kind 'payment' with before/after mode + customer.
+  before_snapshot: {
+    kind?: string;
+    payment_mode?: string;
+    customer_id?: number | null;
+    after?: { payment_mode?: string; customer_id?: number | null };
+  } | null;
 };
 
 type GSTSummaryRow = {
@@ -244,12 +251,14 @@ export default async function InvoicePage(props: { params: Promise<{ id: string 
     hasReturns: (saleReturns?.length ?? 0) > 0,
   });
   const canEdit = editBlock === null;
+  // Edit Payment: owner/pharmacist on a completed bill (update_sale_payment enforces the same).
+  const canEditPayment = isCompleted && (profile?.role === "owner" || profile?.role === "pharmacist");
   const editCount = Number(sale.edit_count ?? 0);
   const { data: revisions } =
     editCount > 0
       ? await supabase
           .from("sale_revisions")
-          .select("id, revision_no, edited_at, edited_by, reason, before_total, after_total, before_amount_paid, after_amount_paid, changes")
+          .select("id, revision_no, edited_at, edited_by, reason, before_total, after_total, before_amount_paid, after_amount_paid, changes, before_snapshot")
           .eq("sale_id", saleId)
           .order("revision_no", { ascending: false })
           .returns<SaleRevision[]>()
@@ -258,6 +267,27 @@ export default async function InvoicePage(props: { params: Promise<{ id: string 
   const { data: editors } = editorIds.length
     ? await supabase.from("profiles").select("id, full_name").in("id", editorIds)
     : { data: null };
+  const tBilling = await getTranslations("Billing");
+  const modeLabel = (mode?: string) =>
+    mode === "cash" ? tBilling("paymentCash")
+      : mode === "card" ? tBilling("paymentCard")
+        : mode === "upi" ? tBilling("paymentUpi")
+          : mode === "credit" ? tBilling("paymentCredit")
+            : "—";
+  const revisionCustomerIds = [
+    ...new Set(
+      (revisions ?? [])
+        .filter((r) => r.before_snapshot?.kind === "payment")
+        .flatMap((r) => [r.before_snapshot?.customer_id, r.before_snapshot?.after?.customer_id])
+        .filter((id): id is number => typeof id === "number"),
+    ),
+  ];
+  const { data: revisionCustomers } = revisionCustomerIds.length
+    ? await supabase.from("customers").select("id, name").in("id", revisionCustomerIds)
+    : { data: null };
+  const customerNameById = new Map((revisionCustomers ?? []).map((c) => [Number(c.id), c.name as string]));
+  const customerLabel = (id?: number | null) =>
+    id == null ? tEdit("history.walkIn") : (customerNameById.get(Number(id)) ?? "—");
   const editorName = new Map((editors ?? []).map((p) => [p.id as string, (p.full_name as string | null)?.trim() || "—"]));
 
   const describeChange = (c: SaleRevisionChange) => {
@@ -324,6 +354,26 @@ export default async function InvoicePage(props: { params: Promise<{ id: string 
                     })}`
                   : ""}
               </p>
+              {r.before_snapshot?.kind === "payment" ? (
+                <ul className="mt-1 list-disc pl-5 text-xs text-gray-700">
+                  {r.before_snapshot.payment_mode !== r.before_snapshot.after?.payment_mode ? (
+                    <li>
+                      {tEdit("history.modeChange", {
+                        from: modeLabel(r.before_snapshot.payment_mode),
+                        to: modeLabel(r.before_snapshot.after?.payment_mode),
+                      })}
+                    </li>
+                  ) : null}
+                  {(r.before_snapshot.customer_id ?? null) !== (r.before_snapshot.after?.customer_id ?? null) ? (
+                    <li>
+                      {tEdit("history.customerChange", {
+                        from: customerLabel(r.before_snapshot.customer_id),
+                        to: customerLabel(r.before_snapshot.after?.customer_id),
+                      })}
+                    </li>
+                  ) : null}
+                </ul>
+              ) : null}
               {r.changes.length > 0 ? (
                 <ul className="mt-1 list-disc pl-5 text-xs text-gray-700">
                   {r.changes.map((c, i) => (
@@ -468,16 +518,7 @@ export default async function InvoicePage(props: { params: Promise<{ id: string 
             >
               <Receipt className="h-4 w-4 shrink-0" /> Thermal Receipt
             </Link>
-            {sale.status === "completed" ? (
-              <EditPaymentButton
-                saleId={sale.id}
-                total={sale.total}
-                currentMode={sale.payment_mode}
-                currentAmountPaid={sale.amount_paid}
-                currentCustomerId={sale.customer_id}
-                currentCustomerName={customer?.name ?? ""}
-              />
-            ) : null}
+            {canEditPayment ? <EditPaymentButton saleId={sale.id} /> : null}
             {editBillLink}
             {isCompleted ? <ReturnItemsDialog saleId={sale.id} items={returnableItems} bill={returnBill} hasCustomer={!!sale.customer_id} /> : null}
             {canCancel ? <CancelBillButton saleId={sale.id} saleNumber={sale.sale_number} total={sale.total} /> : null}
@@ -630,16 +671,7 @@ export default async function InvoicePage(props: { params: Promise<{ id: string 
             {editBillLink}
             {isCompleted ? <ReturnItemsDialog saleId={sale.id} items={returnableItems} bill={returnBill} hasCustomer={!!sale.customer_id} /> : null}
             {canCancel ? <CancelBillButton saleId={sale.id} saleNumber={sale.sale_number} total={sale.total} /> : null}
-            {sale.status === "completed" ? (
-              <EditPaymentButton
-                saleId={sale.id}
-                total={sale.total}
-                currentMode={sale.payment_mode}
-                currentAmountPaid={sale.amount_paid}
-                currentCustomerId={sale.customer_id}
-                currentCustomerName={customer?.name ?? ""}
-              />
-            ) : null}
+            {canEditPayment ? <EditPaymentButton saleId={sale.id} /> : null}
             <InvoiceShareDialog
               saleId={sale.id}
               billNo={sale.sale_number}

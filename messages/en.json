@@ -895,7 +895,33 @@
     "gstIncluded": "Includes GST {amount}",
     "showQrToCustomer": "Show QR to customer · {amount}",
     "upiRefPlaceholder": "UPI ref / UTR (optional)",
-    "cardRefPlaceholder": "Card approval code (optional)"
+    "cardRefPlaceholder": "Card approval code (optional)",
+    "editPaymentButton": "Edit Payment",
+    "editPaymentAboveTotal": "Amount paid can't be more than the bill total.",
+    "editPaymentEnterAmount": "Enter the amount paid (0 if nothing was paid).",
+    "editPaymentNothingChanged": "Change the mode, amount or customer to save.",
+    "editPaymentReasonRequired": "Enter a reason for this change.",
+    "editPaymentStale": "This bill was changed on another device. It has been reloaded — check and save again.",
+    "editPaymentHasReturns": "This bill has a return, so its customer can't be changed.",
+    "editPaymentRecordedAboveTotal": "This bill currently records {amount} paid — more than the bill. Set the amount that was really paid.",
+    "editPaymentFullyPaid": "Fully paid ({amount})",
+    "editPaymentNothingPaid": "Nothing paid",
+    "editPaymentWalkIn": "Walk-in customer",
+    "editPaymentCustomerLockedReturns": "can't be changed because this bill has a return.",
+    "editPaymentSearchCustomer": "Search customer by name or phone",
+    "editPaymentNoCustomers": "No customers match.",
+    "editPaymentDue": "Due {amount}",
+    "editPaymentAdvance": "Advance {amount}",
+    "editPaymentNoDues": "No dues",
+    "editPaymentLimit": "limit {amount}",
+    "editPaymentKeepCustomer": "Keep {name}",
+    "editPaymentRemovedFrom": "{amount} Udhaar removed from {name}.",
+    "editPaymentAddedTo": "{amount} will be added to {name}'s Udhaar.",
+    "editPaymentReducedFor": "{name}'s Udhaar goes down by {amount}.",
+    "editPaymentBalanceAfter": "Balance after: {amount}.",
+    "editPaymentNoUdhaarChange": "No Udhaar balance changes.",
+    "editPaymentReasonLabel": "Reason (required, kept in edit history)",
+    "editPaymentReasonPlaceholder": "e.g. billed as cash, customer paid by UPI"
   },
   "Reports": {
     "tabGrossProfit": "Gross Profit",
@@ -1349,7 +1375,10 @@
       "lineRemoved": "{name}: removed (was {qty})",
       "lineChanged": "{name}: qty {from} → {to}",
       "freeSuffix": "+{free} free",
-      "discSuffix": "{disc}% off"
+      "discSuffix": "{disc}% off",
+      "modeChange": "Payment mode {from} → {to}",
+      "customerChange": "Customer {from} → {to}",
+      "walkIn": "Walk-in"
     }
   },
   "SaleReturn": {

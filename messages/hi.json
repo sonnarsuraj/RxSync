@@ -895,7 +895,33 @@
     "gstIncluded": "GST {amount} शामिल",
     "showQrToCustomer": "ग्राहक को QR दिखाएँ · {amount}",
     "upiRefPlaceholder": "UPI रेफ़ / UTR (वैकल्पिक)",
-    "cardRefPlaceholder": "कार्ड अप्रूवल कोड (वैकल्पिक)"
+    "cardRefPlaceholder": "कार्ड अप्रूवल कोड (वैकल्पिक)",
+    "editPaymentButton": "भुगतान बदलें",
+    "editPaymentAboveTotal": "भुगतान राशि बिल की कुल राशि से ज़्यादा नहीं हो सकती।",
+    "editPaymentEnterAmount": "भुगतान राशि डालें (कुछ नहीं मिला तो 0)।",
+    "editPaymentNothingChanged": "सेव करने के लिए मोड, राशि या ग्राहक बदलें।",
+    "editPaymentReasonRequired": "इस बदलाव का कारण लिखें।",
+    "editPaymentStale": "यह बिल किसी दूसरे डिवाइस पर बदला गया। इसे फिर से लोड किया गया है — जाँचकर फिर सेव करें।",
+    "editPaymentHasReturns": "इस बिल पर रिटर्न है, इसलिए ग्राहक नहीं बदला जा सकता।",
+    "editPaymentRecordedAboveTotal": "इस बिल पर अभी {amount} भुगतान दर्ज है — बिल से ज़्यादा। जो सच में मिला वह राशि डालें।",
+    "editPaymentFullyPaid": "पूरा भुगतान ({amount})",
+    "editPaymentNothingPaid": "कुछ नहीं मिला",
+    "editPaymentWalkIn": "वॉक-इन ग्राहक",
+    "editPaymentCustomerLockedReturns": "नहीं बदला जा सकता क्योंकि इस बिल पर रिटर्न है।",
+    "editPaymentSearchCustomer": "नाम या फ़ोन से ग्राहक खोजें",
+    "editPaymentNoCustomers": "कोई ग्राहक नहीं मिला।",
+    "editPaymentDue": "बकाया {amount}",
+    "editPaymentAdvance": "एडवांस {amount}",
+    "editPaymentNoDues": "कोई बकाया नहीं",
+    "editPaymentLimit": "सीमा {amount}",
+    "editPaymentKeepCustomer": "{name} ही रखें",
+    "editPaymentRemovedFrom": "{name} के उधार से {amount} हटेगा।",
+    "editPaymentAddedTo": "{amount} {name} के उधार में जुड़ेगा।",
+    "editPaymentReducedFor": "{name} का उधार {amount} कम होगा।",
+    "editPaymentBalanceAfter": "बाद में बैलेंस: {amount}।",
+    "editPaymentNoUdhaarChange": "किसी का उधार नहीं बदलेगा।",
+    "editPaymentReasonLabel": "कारण (ज़रूरी, एडिट इतिहास में रहेगा)",
+    "editPaymentReasonPlaceholder": "जैसे: कैश में बिल हुआ, ग्राहक ने UPI से दिया"
   },
   "Reports": {
     "tabGrossProfit": "सकल लाभ",
@@ -1349,7 +1375,10 @@
       "lineRemoved": "{name}: हटाई गई (पहले {qty})",
       "lineChanged": "{name}: मात्रा {from} → {to}",
       "freeSuffix": "+{free} फ्री",
-      "discSuffix": "{disc}% छूट"
+      "discSuffix": "{disc}% छूट",
+      "modeChange": "भुगतान मोड {from} → {to}",
+      "customerChange": "ग्राहक {from} → {to}",
+      "walkIn": "वॉक-इन"
     }
   },
   "SaleReturn": {

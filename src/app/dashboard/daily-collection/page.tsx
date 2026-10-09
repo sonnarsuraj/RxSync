@@ -42,6 +42,16 @@ export default async function DailyCollectionPage(props: {
     .lte("created_at", endDateISO)
     .order("created_at", { ascending: false });
 
+  // Returns made in the period. A walk-in bill's refund is cash handed back
+  // over the counter (create_sale_return posts no ledger row for it); a
+  // customer bill's return credits their Udhaar instead, so it never leaves
+  // the drawer.
+  let returnsQuery = supabase
+    .from("sale_returns")
+    .select("id, total_refund, return_date, sales!inner(customer_id, status)")
+    .gte("return_date", startDateISO)
+    .lte("return_date", endDateISO);
+
   let expensesQuery = supabase
     .from("expenses")
     .select("id, title, category, amount, payment_mode, expense_date, note")
@@ -54,9 +64,10 @@ export default async function DailyCollectionPage(props: {
     customerPaymentsQuery = customerPaymentsQuery.eq("store_id", profile.store_id);
     supplierPaymentsQuery = supplierPaymentsQuery.eq("store_id", profile.store_id);
     expensesQuery = expensesQuery.eq("store_id", profile.store_id);
+    returnsQuery = returnsQuery.eq("store_id", profile.store_id);
   }
 
-  const [{ data: sales }, { data: customerPayments }, { data: supplierPayments }, { data: expenses }] = await Promise.all([
+  const [{ data: sales }, { data: customerPayments }, { data: supplierPayments }, { data: expenses }, { data: saleReturns }] = await Promise.all([
     salesQuery.returns<
       {
         id: number;
@@ -77,6 +88,9 @@ export default async function DailyCollectionPage(props: {
     >(),
     expensesQuery.returns<
       { id: number; title: string; category: string; amount: number; payment_mode: string; expense_date: string; note: string | null }[]
+    >(),
+    returnsQuery.returns<
+      { id: number; total_refund: number; return_date: string; sales: { customer_id: number | null; status: string } | null }[]
     >(),
   ]);
 
@@ -102,10 +116,16 @@ export default async function DailyCollectionPage(props: {
 
   for (const sale of sales ?? []) {
     const amount = Number(sale.total);
-    if (sale.payment_mode === "cash") cashTotal += amount;
-    else if (sale.payment_mode === "upi") upiTotal += amount;
-    else if (sale.payment_mode === "card") cardTotal += amount;
-    else if (sale.payment_mode === "credit") creditSalesTotal += amount;
+    // What was actually collected at the counter (capped at the bill — a
+    // stray amount_paid above the total is never money received), and the
+    // unpaid rest is Udhaar. Counting the full total under the bill's mode
+    // overstated cash/UPI/card on every part-paid bill.
+    const collected = Math.min(Math.max(Number(sale.amount_paid), 0), amount);
+    if (sale.payment_mode === "upi") upiTotal += collected;
+    else if (sale.payment_mode === "card") cardTotal += collected;
+    // cash, and the part paid up-front on an Udhaar bill (taken in cash at the counter)
+    else cashTotal += collected;
+    creditSalesTotal += amount - collected;
 
     customerActivity.push({
       id: `sale-${sale.id}`,
@@ -172,7 +192,11 @@ export default async function DailyCollectionPage(props: {
     .filter((r) => r.paymentMode === "cash")
     .reduce((sum, row) => sum + row.amount, 0);
 
-  const totalCollected = cashTotal + upiTotal + cardTotal + creditCollectedTotal;
+  const cashRefundsTotal = (saleReturns ?? [])
+    .filter((r) => r.sales && r.sales.customer_id === null && r.sales.status !== "cancelled")
+    .reduce((sum, r) => sum + Number(r.total_refund), 0);
+
+  const totalCollected = cashTotal + upiTotal + cardTotal + creditCollectedTotal - cashRefundsTotal;
   const netCashFlow = totalCollected - supplierPaidTotal - expensesTotal;
 
   return (
@@ -189,6 +213,7 @@ export default async function DailyCollectionPage(props: {
           cardTotal,
           creditSalesTotal,
           creditCollectedTotal,
+          cashRefundsTotal,
           totalCollected,
           supplierPaidTotal,
           expensesTotal,

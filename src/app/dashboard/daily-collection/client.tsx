@@ -85,6 +85,8 @@ export function DailyCollectionClient({
     cardTotal: number;
     creditSalesTotal: number;
     creditCollectedTotal: number;
+    /** Walk-in returns refunded over the counter in this period (cash out of the drawer). */
+    cashRefundsTotal?: number;
     totalCollected: number;
     supplierPaidTotal: number;
     expensesTotal?: number;
@@ -169,6 +171,7 @@ export function DailyCollectionClient({
     `  Cash: ${formatCurrency(summary.cashTotal)}`,
     `  UPI/Card: ${formatCurrency(summary.upiTotal + summary.cardTotal)}`,
     `  Credit Repayments: ${formatCurrency(summary.creditCollectedTotal)}`,
+    `  Less refunds (walk-in returns): -${formatCurrency(summary.cashRefundsTotal || 0)}`,
     `Paid to Suppliers: ${formatCurrency(summary.supplierPaidTotal)}`,
     `Store Expenses: ${formatCurrency(summary.expensesTotal || 0)} (Cash: ${formatCurrency(summary.cashExpensesTotal || 0)})`,
     `Net Cash Flow: ${formatCurrency(summary.netCashFlow)}`,
@@ -247,16 +250,16 @@ export function DailyCollectionClient({
           Payment Method Breakdown (Received vs Credit Issued)
         </h3>
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          <MetricCard label="Counter Cash Inflow" value={formatCurrency(summary.cashTotal)} hint="From cash sales" />
+          <MetricCard label="Counter Cash Inflow" value={formatCurrency(summary.cashTotal)} hint="Cash actually received on bills" />
           <MetricCard
-            label="Cash Outflow (Expenses)"
-            value={formatCurrency(summary.cashExpensesTotal || 0)}
-            hint="Paid from drawer"
-            tone={summary.cashExpensesTotal && summary.cashExpensesTotal > 0 ? "warning" : "default"}
+            label="Cash Outflow (Expenses + Refunds)"
+            value={formatCurrency((summary.cashExpensesTotal || 0) + (summary.cashRefundsTotal || 0))}
+            hint={`Expenses ${formatCurrency(summary.cashExpensesTotal || 0)} · Refunds ${formatCurrency(summary.cashRefundsTotal || 0)}`}
+            tone={(summary.cashExpensesTotal || 0) + (summary.cashRefundsTotal || 0) > 0 ? "warning" : "default"}
           />
           <MetricCard
             label="Net Drawer Cash (गल्ला शिल्लक)"
-            value={formatCurrency(summary.cashTotal - (summary.cashExpensesTotal || 0))}
+            value={formatCurrency(summary.cashTotal - (summary.cashExpensesTotal || 0) - (summary.cashRefundsTotal || 0))}
             hint="Expected in physical cash drawer"
             tone="success"
           />
@@ -618,11 +621,6 @@ export function DailyCollectionClient({
       {editingSale && editingSale.saleId ? (
         <EditSalePaymentDialog
           saleId={editingSale.saleId}
-          total={editingSale.total ?? editingSale.amount}
-          currentMode={(editingSale.mode as "cash" | "card" | "upi" | "credit") ?? "cash"}
-          currentAmountPaid={editingSale.amountPaid ?? editingSale.amount}
-          currentCustomerId={editingSale.customerId}
-          currentCustomerName={editingSale.customerName}
           open={!!editingSale}
           onOpenChange={(open) => {
             if (!open) setEditingSale(null);

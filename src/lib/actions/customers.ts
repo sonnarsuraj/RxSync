@@ -185,6 +185,7 @@ export type CustomerPaymentOption = {
   name: string;
   phone: string | null;
   balance: number;
+  creditLimit: number | null;
 };
 
 // Feeds the nav's quick-payment search dialog. Explicit store_id filter
@@ -198,7 +199,7 @@ export async function getCustomersForPayment(): Promise<CustomerPaymentOption[]>
   const supabase = await createClient();
   const { data } = await supabase
     .from("customers")
-    .select("id, name, phone, credit_balance")
+    .select("id, name, phone, credit_balance, credit_limit")
     .eq("store_id", profile.store_id)
     .eq("is_active", true)
     .order("name");
@@ -208,5 +209,6 @@ export async function getCustomersForPayment(): Promise<CustomerPaymentOption[]>
     name: c.name,
     phone: c.phone,
     balance: c.credit_balance,
+    creditLimit: c.credit_limit === null ? null : Number(c.credit_limit),
   }));
 }

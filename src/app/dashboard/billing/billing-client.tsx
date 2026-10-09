@@ -816,7 +816,12 @@ export function BillingClient({
     }
 
     startTransition(async () => {
-      const paid = paymentMode === "credit" ? 0 : effectiveAmountPaid;
+      // In cash mode the amount box is the cash TENDERED (the screen shows
+      // "change due"); the change goes back to the customer, so only up to the
+      // bill total was paid. Saving the tendered amount recorded e.g. "paid
+      // ₹1,987.20" on a ₹1,589.76 bill (INV-20260929-0001). UPI/card can't
+      // overpay either.
+      const paid = paymentMode === "credit" ? 0 : Math.min(effectiveAmountPaid, total);
       const result = await checkout({
         customerId: customerId ? Number(customerId) : null,
         items: cart.map((item) => ({

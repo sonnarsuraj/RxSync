@@ -12,6 +12,16 @@ Full original functional/nonfunctional requirements and AI-assisted build plan: 
 
 Newest first. Each entry: date, decision, why.
 
+### 2026-10-09 — Edit Payment: same guard rails as Edit Bill; Daily Collection counts cash received
+
+A live test saved "paid ₹30,000" on a ₹1,700 walk-in bill. Edit Payment was deliberately open to every staff member
+(2026-10-01) with no limits, on the theory that it only fixes a mis-clicked payment mode. In practice it moves real
+money between customer ledgers, so it now matches Edit Bill: owner/pharmacist only, a required reason, a history entry
+on the invoice, an optimistic lock, and paid capped at the bill total. Bills with a return can't change customer,
+because the return's credit row would stay with the old customer. Daily Collection now reports what was actually
+collected, not each bill's total under its payment mode, and subtracts walk-in cash refunds. Otherwise the drawer
+figure is wrong on every part-paid bill or bill with a return.
+
 ### 2026-10-09 — Edit Bill: edit the same bill in place, with history, inside the GST window
 
 Reverses the 2026-10-01 "no line-item editing" call, because store owners kept asking for it. A bill is edited in
