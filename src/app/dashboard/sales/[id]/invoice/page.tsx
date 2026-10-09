@@ -1,12 +1,13 @@
 import Link from "next/link";
-import { FilePenLine, Receipt } from "lucide-react";
+import { FilePenLine, History, Receipt, RotateCcw } from "lucide-react";
 import { notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import { createClient } from "@/lib/supabase/server";
 import { formatCurrency, formatDate, numberToWords } from "@/lib/utils";
-import { formatIstDateTime, getSaleEditBlock } from "@/lib/sale-edit";
+import { getSaleEditBlock } from "@/lib/sale-edit";
 import { PrintButton } from "./print-button";
 import { ReturnItemsDialog } from "./return-items-dialog";
+import { ReturnsDisplayToggle } from "./returns-display";
 import { EditPaymentButton } from "./edit-payment-button";
 import { CancelBillButton } from "./cancel-bill-button";
 import { getCurrentProfile } from "@/lib/auth/get-profile";
@@ -14,6 +15,9 @@ import { InvoiceShareDialog } from "@/components/invoice-share-dialog";
 import { PaymentQr, type StorePaymentQr } from "@/components/payment-qr";
 import { billAmountDue } from "@/lib/bill-due";
 import { normalizeGstin, placeOfSupply } from "@/lib/gst-states";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { InvoiceNotices } from "./invoice-notices";
 
 type Customer = {
   name: string;
@@ -143,11 +147,13 @@ export default async function InvoicePage(props: { params: Promise<{ id: string 
 
   const { data: returnedRows } = await supabase
     .from("sale_return_items")
-    .select("sale_item_id, quantity")
+    .select("sale_item_id, quantity, refund_amount")
     .in("sale_item_id", items.map((item) => item.id));
   const returnedByItem = new Map<number, number>();
+  const refundByItem = new Map<number, number>();
   for (const row of returnedRows ?? []) {
     returnedByItem.set(row.sale_item_id, (returnedByItem.get(row.sale_item_id) ?? 0) + row.quantity);
+    refundByItem.set(row.sale_item_id, (refundByItem.get(row.sale_item_id) ?? 0) + Number(row.refund_amount));
   }
   // A return never edits the bill itself (the tax invoice stays as issued; the
   // credit note is the separate document), so list them on screen — otherwise
@@ -168,36 +174,22 @@ export default async function InvoicePage(props: { params: Promise<{ id: string 
     >();
   const itemNameById = new Map(items.map((item) => [item.id, item.medicines?.name ?? "Unknown"]));
   const totalRefunded = (saleReturns ?? []).reduce((sum, r) => sum + Number(r.total_refund), 0);
-  const returnsPanel =
-    saleReturns && saleReturns.length > 0 ? (
-      <div className="rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-gray-800 print:hidden">
-        <p className="font-semibold">Returns against this bill</p>
-        <ul className="mt-2 space-y-2">
-          {saleReturns.map((r) => (
-            <li key={r.id} className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1">
-              <div className="min-w-0">
-                <Link href={`/dashboard/credit-notes/sale/${r.id}`} className="font-medium text-blue-700 underline">
-                  {r.return_number}
-                </Link>
-                <span className="text-xs text-gray-600"> · {formatDate(r.return_date)}</span>
-                <p className="text-xs text-gray-600">
-                  {r.sale_return_items
-                    .map((ri) => `${itemNameById.get(ri.sale_item_id) ?? "Item"} × ${ri.quantity}`)
-                    .join(", ")}
-                </p>
-              </div>
-              <span className="shrink-0 font-semibold">-{formatCurrency(Number(r.total_refund))}</span>
-            </li>
-          ))}
-        </ul>
-        <div className="mt-3 flex justify-between border-t border-amber-300 pt-2 font-semibold">
-          <span>Net after returns</span>
-          <span>{formatCurrency(Number(sale.total) - totalRefunded)}</span>
-        </div>
-      </div>
-    ) : null;
-  // Refund preview inputs for Return Items (returnRefundPreview mirrors
-  // create_sale_return's formula exactly, in paise).
+  // What the customer's copy must show after returns. The tax invoice's own
+  // figures (lines, GST, GRAND TOTAL) stay as issued — GST requires a return
+  // to be a credit note against the original invoice, not a rewrite — so the
+  // print/PDF/receipt add the returns on top: per line, and LESS RETURNS →
+  // NET AMOUNT under the grand total.
+  const hasReturns = totalRefunded > 0;
+  const netAfterReturns = Math.round((Number(sale.total) - totalRefunded) * 100) / 100;
+  // Store owner's choice (asked after each return, switchable on this page):
+  // "clean" prints the bill as it stands now — remaining items, recalculated
+  // totals, no return marks; "marked" prints the original lines with the
+  // returns marked, LESS RETURNS and NET AMOUNT.
+  const returnsDisplay: "clean" | "marked" =
+    (sale as { returns_display?: string | null }).returns_display === "marked" ? "marked" : "clean";
+  const showReturnMarks = hasReturns && returnsDisplay === "marked";
+  const cleanReturns = hasReturns && returnsDisplay === "clean";
+  const returnNumbers = (saleReturns ?? []).map((r) => r.return_number).join(", ");
   const returnBill = {
     total: Number(sale.total),
     discountAmount: Number(sale.discount_amount),
@@ -216,12 +208,10 @@ export default async function InvoicePage(props: { params: Promise<{ id: string 
     },
   }));
 
-  // Cancel is owner/pharmacist-only (cancel_sale enforces the same) and only
-  // for a bill with no returns yet — a partly-returned bill keeps using
-  // Return Items for the rest, see the migration's rationale.
   const amountDue = await billAmountDue(supabase, sale);
 
   const profile = await getCurrentProfile();
+  const canChooseReturnsDisplay = ["owner", "pharmacist", "accountant"].includes(profile?.role ?? "");
   const isCompleted = sale.status === "completed";
   const isCancelled = sale.status === "cancelled";
   const canCancel =
@@ -229,10 +219,11 @@ export default async function InvoicePage(props: { params: Promise<{ id: string 
     returnedByItem.size === 0 &&
     !!profile &&
     ["owner", "pharmacist", "platform_admin"].includes(profile.role);
+
   const cancelledBanner = isCancelled ? (
-    <div className="rounded-md border-2 border-red-600 bg-red-50 px-4 py-2 text-center text-red-700">
+    <div className="rounded-xl border border-destructive/30 bg-destructive/10 px-4 py-2.5 text-center text-destructive">
       <p className="text-base font-bold uppercase tracking-widest">Cancelled</p>
-      <p className="text-xs">
+      <p className="text-xs text-destructive/80 mt-0.5">
         {sale.cancelled_at ? formatDate(sale.cancelled_at) : null}
         {sale.cancel_reason ? ` · ${sale.cancel_reason}` : null}
       </p>
@@ -286,106 +277,19 @@ export default async function InvoicePage(props: { params: Promise<{ id: string 
     ? await supabase.from("customers").select("id, name").in("id", revisionCustomerIds)
     : { data: null };
   const customerNameById = new Map((revisionCustomers ?? []).map((c) => [Number(c.id), c.name as string]));
-  const customerLabel = (id?: number | null) =>
-    id == null ? tEdit("history.walkIn") : (customerNameById.get(Number(id)) ?? "—");
   const editorName = new Map((editors ?? []).map((p) => [p.id as string, (p.full_name as string | null)?.trim() || "—"]));
 
-  const describeChange = (c: SaleRevisionChange) => {
-    const extras = (free: number | null, disc: number | null) =>
-      [
-        free ? tEdit("history.freeSuffix", { free }) : null,
-        disc ? tEdit("history.discSuffix", { disc }) : null,
-      ]
-        .filter(Boolean)
-        .join(", ");
-    const withExtras = (qty: number | null, free: number | null, disc: number | null) => {
-      const extra = extras(free, disc);
-      return extra ? `${qty} (${extra})` : String(qty);
-    };
-    if (c.old_qty === null) {
-      return tEdit("history.lineAdded", { name: c.medicine_name, qty: withExtras(c.new_qty, c.new_free, c.new_disc) });
-    }
-    if (c.new_qty === null) {
-      return tEdit("history.lineRemoved", { name: c.medicine_name, qty: withExtras(c.old_qty, c.old_free, c.old_disc) });
-    }
-    return tEdit("history.lineChanged", {
-      name: c.medicine_name,
-      from: withExtras(c.old_qty, c.old_free, c.old_disc),
-      to: withExtras(c.new_qty, c.new_free, c.new_disc),
-    });
-  };
-
   const editBillLink = canEdit ? (
-    <Link
-      href={`/dashboard/sales/${sale.id}/edit`}
-      className="inline-flex items-center gap-2 rounded-md border border-neutral-300 bg-white px-4 py-2 text-sm font-medium text-neutral-700 shadow transition-colors hover:bg-neutral-50"
+    <Button
+      variant="outline"
+      size="sm"
+      className="gap-2 shadow-xs"
+      render={<Link href={`/dashboard/sales/${sale.id}/edit`} />}
     >
-      <FilePenLine className="h-4 w-4 shrink-0" /> {tEdit("editBill")}
-    </Link>
+      <FilePenLine className="h-4 w-4 shrink-0" />
+      <span>{tEdit("editBill")}</span>
+    </Button>
   ) : null;
-
-  const editHistoryPanel =
-    revisions && revisions.length > 0 ? (
-      <div className="rounded-xl border border-sky-300 bg-sky-50 p-4 text-sm text-gray-800 print:hidden">
-        <p className="font-semibold">{tEdit("history.title")}</p>
-        <p className="text-xs text-gray-600">
-          {tEdit("history.editedTimes", {
-            count: editCount,
-            date: sale.last_edited_at ? formatIstDateTime(sale.last_edited_at) : "—",
-          })}
-        </p>
-        <ul className="mt-3 space-y-3">
-          {revisions.map((r) => (
-            <li key={r.id} className="border-t border-sky-200 pt-2 first:border-t-0 first:pt-0">
-              <p className="font-medium">
-                {tEdit("history.revision", { no: r.revision_no })}
-                <span className="font-normal text-gray-600">
-                  {" "}
-                  · {formatIstDateTime(r.edited_at)} · {tEdit("history.by", { name: editorName.get(r.edited_by ?? "") ?? "—" })}
-                </span>
-              </p>
-              <p className="text-xs italic text-gray-700">“{r.reason}”</p>
-              <p className="text-xs text-gray-700">
-                {tEdit("history.totalChange", { from: formatCurrency(Number(r.before_total)), to: formatCurrency(Number(r.after_total)) })}
-                {Number(r.before_amount_paid) !== Number(r.after_amount_paid)
-                  ? ` · ${tEdit("history.paidChange", {
-                      from: formatCurrency(Number(r.before_amount_paid)),
-                      to: formatCurrency(Number(r.after_amount_paid)),
-                    })}`
-                  : ""}
-              </p>
-              {r.before_snapshot?.kind === "payment" ? (
-                <ul className="mt-1 list-disc pl-5 text-xs text-gray-700">
-                  {r.before_snapshot.payment_mode !== r.before_snapshot.after?.payment_mode ? (
-                    <li>
-                      {tEdit("history.modeChange", {
-                        from: modeLabel(r.before_snapshot.payment_mode),
-                        to: modeLabel(r.before_snapshot.after?.payment_mode),
-                      })}
-                    </li>
-                  ) : null}
-                  {(r.before_snapshot.customer_id ?? null) !== (r.before_snapshot.after?.customer_id ?? null) ? (
-                    <li>
-                      {tEdit("history.customerChange", {
-                        from: customerLabel(r.before_snapshot.customer_id),
-                        to: customerLabel(r.before_snapshot.after?.customer_id),
-                      })}
-                    </li>
-                  ) : null}
-                </ul>
-              ) : null}
-              {r.changes.length > 0 ? (
-                <ul className="mt-1 list-disc pl-5 text-xs text-gray-700">
-                  {r.changes.map((c, i) => (
-                    <li key={i}>{describeChange(c)}</li>
-                  ))}
-                </ul>
-              ) : null}
-            </li>
-          ))}
-        </ul>
-      </div>
-    ) : null;
 
   const invoiceTitle = store?.invoice_title || "TAX INVOICE";
   const footerText = store?.invoice_footer_text || "Thank you for your business!";
@@ -428,11 +332,25 @@ export default async function InvoicePage(props: { params: Promise<{ id: string 
   const preDiscountTotal = items.reduce((sum, item) => sum + lineNetInclusive(item), 0);
   const discountRatio = preDiscountTotal > 0 ? Math.min(1, Math.max(0, Number(sale.discount_amount) / preDiscountTotal)) : 0;
 
+  // Share of each line still with the customer after returns (clean mode
+  // only): 1 − refund ÷ the line's post-discount value — the same proration
+  // create_sale_return used to compute that refund.
+  const remainingFactor = (item: SaleItem) => {
+    if (!cleanReturns) return 1;
+    const returned = returnedByItem.get(item.id) ?? 0;
+    if (returned >= item.quantity + item.free_quantity) return 0;
+    const full = lineNetInclusive(item) * (1 - discountRatio);
+    if (full <= 0) return 1;
+    return Math.min(1, Math.max(0, 1 - (refundByItem.get(item.id) ?? 0) / full));
+  };
+
   const byRate = new Map<number, { taxable: number; tax: number }>();
   for (const item of items) {
+    // A line returned in full has no rate row on the updated invoice.
+    if (remainingFactor(item) === 0) continue;
     const rate = item.gst_percent || 0;
-    const inclusive = lineNetInclusive(item) * (1 - discountRatio);
-    const taxable = lineTaxable(item) * (1 - discountRatio);
+    const inclusive = lineNetInclusive(item) * (1 - discountRatio) * remainingFactor(item);
+    const taxable = lineTaxable(item) * (1 - discountRatio) * remainingFactor(item);
     const row = byRate.get(rate) ?? { taxable: 0, tax: 0 };
     row.taxable += taxable;
     row.tax += inclusive - taxable;
@@ -455,13 +373,71 @@ export default async function InvoicePage(props: { params: Promise<{ id: string 
       const diff = round2(target - gstSummary.reduce((sum, r) => sum + r[key], 0));
       biggest[key] = round2(biggest[key] + diff);
     };
-    settle("taxableValue", Number(sale.subtotal));
-    settle("cgst", storedCgst);
-    settle("sgst", storedSgst);
-    settle("igst", storedIgst);
+    if (cleanReturns) {
+      // Recalculated bill: tax per rate as computed; taxable value takes the
+      // leftover paisa so taxable + tax equals the net amount exactly.
+      const taxSum = gstSummary.reduce((sum, r) => sum + r.cgst + r.sgst + r.igst, 0);
+      settle("taxableValue", round2(netAfterReturns - taxSum));
+    } else {
+      settle("taxableValue", Number(sale.subtotal));
+      settle("cgst", storedCgst);
+      settle("sgst", storedSgst);
+      settle("igst", storedIgst);
+    }
   }
+  const sumSummary = (key: "cgst" | "sgst" | "igst") => round2(gstSummary.reduce((sum, r) => sum + r[key], 0));
+  const shownCgst = cleanReturns ? sumSummary("cgst") : storedCgst;
+  const shownSgst = cleanReturns ? sumSummary("sgst") : storedSgst;
+  const shownIgst = cleanReturns ? sumSummary("igst") : storedIgst;
+  const shownTotal = cleanReturns ? netAfterReturns : Number(sale.total);
+  const shownSubtotal = cleanReturns ? round2(netAfterReturns - shownCgst - shownSgst - shownIgst) : Number(sale.subtotal);
+  // Returns refund their share of the bill discount, so what's left of it scales with the bill.
+  const shownDiscount =
+    cleanReturns && Number(sale.total) > 0
+      ? round2((Number(sale.discount_amount) * netAfterReturns) / Number(sale.total))
+      : Number(sale.discount_amount);
+  const shownItems = cleanReturns
+    ? items.filter((item) => (returnedByItem.get(item.id) ?? 0) < item.quantity + item.free_quantity)
+    : items;
+  // Returned units come off the paid quantity first, then the free units.
+  const shownQty = (item: SaleItem) =>
+    cleanReturns ? Math.max(0, item.quantity - (returnedByItem.get(item.id) ?? 0)) : item.quantity;
+  const shownFree = (item: SaleItem) => {
+    if (!cleanReturns) return item.free_quantity;
+    const returned = returnedByItem.get(item.id) ?? 0;
+    return returned <= item.quantity ? item.free_quantity : Math.max(0, item.quantity + item.free_quantity - returned);
+  };
+  const shownLineAmount = (item: SaleItem) => round2(lineNetInclusive(item) * remainingFactor(item));
   const customerGstin = normalizeGstin(customer?.gst_number);
   const supplyPlace = customerGstin ? placeOfSupply(customerGstin) : null;
+
+  const noticesElement = (
+    <>
+    {hasReturns && canChooseReturnsDisplay ? (
+      <div className="mb-3 print:hidden">
+        <ReturnsDisplayToggle saleId={sale.id} current={returnsDisplay} />
+      </div>
+    ) : null}
+    <InvoiceNotices
+      revisions={revisions}
+      editCount={editCount}
+      lastEditedAt={sale.last_edited_at}
+      editorNames={Object.fromEntries(editorName)}
+      customerNames={Object.fromEntries(customerNameById)}
+      modeLabels={{
+        cash: tBilling("paymentCash"),
+        card: tBilling("paymentCard"),
+        upi: tBilling("paymentUpi"),
+        credit: tBilling("paymentCredit"),
+      }}
+      saleReturns={saleReturns}
+      originalTotal={Number(sale.total)}
+      totalRefunded={totalRefunded}
+      netAfterReturns={netAfterReturns}
+      itemNames={Object.fromEntries(itemNameById)}
+    />
+    </>
+  );
 
   return (
     <>
@@ -474,35 +450,48 @@ export default async function InvoicePage(props: { params: Promise<{ id: string 
         }
       `}} />
       {/* --- MOBILE VIEW (Native card layout for smartphones < sm) --- */}
-      <div className="block sm:hidden print:hidden p-4 space-y-4 bg-gray-50 min-h-screen text-neutral-900">
-        {/* Top Control Bar */}
-        <div className="flex flex-col gap-3 rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
+      <div className="block sm:hidden print:hidden p-4 space-y-4 bg-background min-h-screen text-foreground">
+        {/* Top Control Bar Card */}
+        <div className="flex flex-col gap-3.5 rounded-xl border border-border bg-card p-4 shadow-xs text-card-foreground">
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0">
               <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">{invoiceTitle}</span>
-              <h1 className="text-xl font-bold text-gray-900">#{sale.sale_number}</h1>
+              <h1 className="font-heading text-xl font-bold text-foreground">#{sale.sale_number}</h1>
               <p className="text-xs text-muted-foreground">{formatDate(sale.sale_date)}</p>
             </div>
-            <div className="flex shrink-0 flex-col items-end gap-1 text-right">
+            <div className="flex shrink-0 flex-col items-end gap-1.5 text-right">
               {isCancelled ? (
-                <span className="text-xs font-medium text-red-700 bg-red-50 px-2 py-0.5 rounded-full border border-red-200">
-                  Cancelled
-                </span>
+                <Badge variant="destructive">Cancelled</Badge>
               ) : amountDue > 0 ? (
-                <span className="text-xs font-medium text-amber-800 bg-amber-50 px-2 py-0.5 rounded-full border border-amber-200">
-                  Due {formatCurrency(amountDue)}
-                </span>
+                <Badge variant="warning">Due {formatCurrency(amountDue)}</Badge>
               ) : (
-                <span className="text-xs font-medium text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200">
-                  Paid
-                </span>
+                <Badge variant="success">Paid · {modeLabel(sale.payment_mode)}</Badge>
               )}
               <span className="max-w-[9rem] truncate text-xs text-muted-foreground">{salesmanName}</span>
             </div>
           </div>
-          {/* Two equal columns so every action stays on screen at phone width. */}
-          <div className="grid grid-cols-2 gap-2 pt-2 border-t border-gray-100 [&>*]:h-10 [&>*]:w-full [&>*]:min-w-0 [&>*]:justify-center [&>*]:px-2">
-            <PrintButton />
+
+          {/* Badges for Edit and Returns on Mobile */}
+          {(editCount > 0 || hasReturns) && (
+            <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+              {editCount > 0 ? (
+                <Badge variant="outline" className="gap-1 border-border bg-muted/60 text-foreground font-medium text-[11px]">
+                  <History className="size-3 text-primary" />
+                  <span>{tEdit("history.edited")} ({editCount})</span>
+                </Badge>
+              ) : null}
+              {hasReturns ? (
+                <Badge variant="outline" className="gap-1 border-warning/40 bg-warning/15 text-warning font-medium text-[11px]">
+                  <RotateCcw className="size-3 text-warning" />
+                  <span>{saleReturns?.length} {saleReturns?.length === 1 ? "Return" : "Returns"} (-{formatCurrency(totalRefunded)})</span>
+                </Badge>
+              ) : null}
+            </div>
+          )}
+
+          {/* Primary Action Buttons: Print & Share */}
+          <div className="grid grid-cols-2 gap-2 pt-2 border-t border-border/60">
+            <PrintButton className="w-full justify-center h-9" />
             <InvoiceShareDialog
               saleId={sale.id}
               billNo={sale.sale_number}
@@ -510,42 +499,72 @@ export default async function InvoicePage(props: { params: Promise<{ id: string 
               customerPhone={customer?.phone ?? null}
               total={sale.total}
               saleDateLabel={formatDate(sale.sale_date)}
-              label="Share"
+              label="WhatsApp"
+              className="w-full justify-center h-9"
             />
-            <Link
-              href={`/dashboard/sales/${sale.id}/invoice/receipt`}
-              className="inline-flex items-center gap-2 rounded-md border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50"
+          </div>
+
+          {/* Secondary Actions on Mobile */}
+          <div className="flex flex-col gap-2">
+            <Button
+              variant="outline"
+              className="w-full justify-center h-9 gap-2 shadow-xs"
+              render={<Link href={`/dashboard/sales/${sale.id}/invoice/receipt`} />}
             >
-              <Receipt className="h-4 w-4 shrink-0" /> Thermal Receipt
-            </Link>
-            {canEditPayment ? <EditPaymentButton saleId={sale.id} /> : null}
-            {editBillLink}
-            {isCompleted ? <ReturnItemsDialog saleId={sale.id} items={returnableItems} bill={returnBill} hasCustomer={!!sale.customer_id} /> : null}
-            {canCancel ? <CancelBillButton saleId={sale.id} saleNumber={sale.sale_number} total={sale.total} /> : null}
+              <Receipt className="h-4 w-4 shrink-0" />
+              <span>Thermal Receipt</span>
+            </Button>
+
+            {(canEdit || isCompleted || canEditPayment || canCancel) && (
+              <div className="grid grid-cols-2 gap-2 pt-1 border-t border-border/40 [&>*]:w-full [&>*]:justify-center [&>*]:h-9">
+                {editBillLink}
+                {isCompleted ? (
+                  <ReturnItemsDialog
+                    saleId={sale.id}
+                    returnsDisplay={returnsDisplay}
+                    canChooseDisplay={canChooseReturnsDisplay}
+                    items={returnableItems}
+                    bill={returnBill}
+                    hasCustomer={!!sale.customer_id}
+                    className="w-full justify-center"
+                  />
+                ) : null}
+                {canEditPayment ? <EditPaymentButton saleId={sale.id} className="w-full justify-center" /> : null}
+                {canCancel ? (
+                  <CancelBillButton
+                    saleId={sale.id}
+                    saleNumber={sale.sale_number}
+                    total={sale.total}
+                    className="w-full justify-center"
+                  />
+                ) : null}
+              </div>
+            )}
           </div>
         </div>
 
         {cancelledBanner}
-        {editHistoryPanel}
-        {returnsPanel}
+
+        {/* Collapsible Notice Cards for Returns & Revisions */}
+        {noticesElement}
 
         {/* Store & Customer Info */}
-        <div className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm space-y-3">
+        <div className="rounded-xl border border-border bg-card p-4 shadow-xs space-y-3 text-card-foreground">
           <div className="flex justify-between items-start">
             <div>
               <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Store</p>
-              <p className="font-bold text-base text-blue-800">{store?.name || "RxSync Pharmacy"}</p>
-              {store?.phone && <p className="text-xs text-gray-600">Ph: {store.phone}</p>}
-              <p className="text-xs font-medium text-gray-700 mt-0.5">GSTIN: {store?.gstin || "URP"}</p>
-              {store?.drug_license_no ? <p className="text-xs text-gray-600">D.L.: {store.drug_license_no}</p> : null}
+              <p className="font-heading font-bold text-base text-primary">{store?.name || "RxSync Pharmacy"}</p>
+              {store?.phone && <p className="text-xs text-muted-foreground">Ph: {store.phone}</p>}
+              <p className="text-xs font-medium text-foreground mt-0.5">GSTIN: {store?.gstin || "URP"}</p>
+              {store?.drug_license_no ? <p className="text-xs text-muted-foreground">D.L.: {store.drug_license_no}</p> : null}
             </div>
             <div className="text-right">
               <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Billed To</p>
-              <p className="font-bold text-base text-gray-900">{customer?.name || "Cash Customer"}</p>
-              {customer?.phone && <p className="text-xs text-gray-600">Ph: {customer.phone}</p>}
-              {customerGstin ? <p className="text-xs text-gray-700 font-medium">GSTIN: {customerGstin}</p> : null}
+              <p className="font-heading font-bold text-base text-foreground">{customer?.name || "Cash Customer"}</p>
+              {customer?.phone && <p className="text-xs text-muted-foreground">Ph: {customer.phone}</p>}
+              {customerGstin ? <p className="text-xs text-foreground font-medium">GSTIN: {customerGstin}</p> : null}
               {sale.doctor_name ? (
-                <p className="text-xs text-gray-700 font-medium mt-1">
+                <p className="text-xs text-muted-foreground font-medium mt-1">
                   Dr. {sale.doctor_name}{sale.doctor_reg_no ? ` (Reg: ${sale.doctor_reg_no})` : ""}
                 </p>
               ) : null}
@@ -558,49 +577,63 @@ export default async function InvoicePage(props: { params: Promise<{ id: string 
           <p className="text-xs font-bold uppercase tracking-wider text-muted-foreground px-1">
             Items ({items.length})
           </p>
-          {items.map((item, idx) => {
+          {cleanReturns && shownItems.length === 0 ? (
+            <p className="rounded-xl border border-border bg-card p-3 text-center text-sm font-semibold text-muted-foreground">
+              All items on this bill were returned.
+            </p>
+          ) : null}
+          {shownItems.map((item, idx) => {
             const mfg = item.medicines?.company?.substring(0, 8).toUpperCase() || "";
             const expDate = item.medicine_batches?.expiry_date 
               ? new Date(item.medicine_batches.expiry_date) 
               : null;
             const expStr = expDate ? `${(expDate.getMonth() + 1).toString().padStart(2, '0')}/${expDate.getFullYear().toString().slice(-2)}` : "—";
-            const lineAmt = lineNetInclusive(item);
+            const lineAmt = shownLineAmount(item);
 
             return (
-              <div key={item.id} className="rounded-xl border border-gray-200 bg-white p-3.5 shadow-sm space-y-2">
+              <div key={item.id} className="rounded-xl border border-border bg-card p-3.5 shadow-xs space-y-2 text-card-foreground">
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
-                    <p className="font-bold text-sm text-gray-900 leading-snug">
+                    <p className="font-bold text-sm text-foreground leading-snug">
                       {idx + 1}. {item.medicines?.name}
+                      {showReturnMarks && (returnedByItem.get(item.id) ?? 0) >= item.quantity + item.free_quantity ? (
+                        <span className="ml-1 text-[10px] font-bold text-destructive">(RETURNED)</span>
+                      ) : null}
                     </p>
                     <div className="flex items-center gap-2 text-[11px] text-muted-foreground mt-0.5">
-                      {mfg && <span className="font-medium text-gray-700">{mfg}</span>}
+                      {mfg && <span className="font-medium text-foreground">{mfg}</span>}
                       {item.medicines?.hsn_code && <span>HSN: {item.medicines.hsn_code}</span>}
                     </div>
                   </div>
                   <div className="text-right shrink-0">
-                    <p className="font-bold text-base text-gray-900">{formatCurrency(lineAmt)}</p>
+                    <p className="font-bold text-base text-foreground">{formatCurrency(lineAmt)}</p>
+                    {showReturnMarks && refundByItem.get(item.id) ? (
+                      <p className="text-[10px] font-semibold text-destructive">−{formatCurrency(refundByItem.get(item.id) ?? 0)} returned</p>
+                    ) : null}
                     <p className="text-[10px] text-muted-foreground">GST {item.gst_percent}%</p>
                   </div>
                 </div>
 
-                <div className="grid grid-cols-4 gap-2 pt-2 border-t border-gray-100 text-xs text-center bg-gray-50/80 p-2 rounded-lg">
+                <div className="grid grid-cols-4 gap-2 pt-2 border-t border-border/50 text-xs text-center bg-muted/40 p-2 rounded-lg">
                   <div>
                     <span className="text-[10px] text-muted-foreground block">Qty</span>
-                    <span className="font-bold text-gray-800">{item.quantity}</span>
-                    {item.free_quantity > 0 && <span className="text-[10px] text-emerald-600 block">+{item.free_quantity} free</span>}
+                    <span className="font-bold text-foreground">{shownQty(item)}</span>
+                    {shownFree(item) > 0 && <span className="text-[10px] text-primary font-medium block">+{shownFree(item)} free</span>}
+                    {showReturnMarks && returnedByItem.get(item.id) ? (
+                      <span className="text-[10px] font-semibold text-destructive block">−{returnedByItem.get(item.id)} ret.</span>
+                    ) : null}
                   </div>
                   <div>
                     <span className="text-[10px] text-muted-foreground block">Rate</span>
-                    <span className="font-medium text-gray-800">₹{item.unit_price.toFixed(2)}</span>
+                    <span className="font-medium text-foreground">₹{item.unit_price.toFixed(2)}</span>
                   </div>
                   <div>
                     <span className="text-[10px] text-muted-foreground block">Batch</span>
-                    <span className="font-medium text-gray-800 truncate block">{item.medicine_batches?.batch_no || "—"}</span>
+                    <span className="font-medium text-foreground truncate block">{item.medicine_batches?.batch_no || "—"}</span>
                   </div>
                   <div>
                     <span className="text-[10px] text-muted-foreground block">Exp</span>
-                    <span className="font-medium text-gray-800">{expStr}</span>
+                    <span className="font-medium text-foreground">{expStr}</span>
                   </div>
                 </div>
               </div>
@@ -609,45 +642,62 @@ export default async function InvoicePage(props: { params: Promise<{ id: string 
         </div>
 
         {/* Totals Summary Card */}
-        <div className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm space-y-2.5">
-          <div className="flex justify-between text-xs text-gray-600">
+        <div className="rounded-xl border border-border bg-card p-4 shadow-xs space-y-2.5 text-card-foreground">
+          <div className="flex justify-between text-xs text-muted-foreground">
             <span>Taxable value</span>
-            <span>{formatCurrency(sale.subtotal)}</span>
+            <span>{formatCurrency(shownSubtotal)}</span>
           </div>
-          {sale.discount_amount > 0 && (
-            <div className="flex justify-between text-xs text-emerald-700 font-medium">
+          {shownDiscount > 0 && (
+            <div className="flex justify-between text-xs text-primary font-medium">
               <span>Discount</span>
-              <span>-{formatCurrency(sale.discount_amount)}</span>
+              <span>-{formatCurrency(shownDiscount)}</span>
             </div>
           )}
           {isInterstate ? (
-            <div className="flex justify-between text-xs text-gray-600">
+            <div className="flex justify-between text-xs text-muted-foreground">
               <span>IGST</span>
-              <span>{formatCurrency(storedIgst)}</span>
+              <span>{formatCurrency(shownIgst)}</span>
             </div>
           ) : (
             <>
-              <div className="flex justify-between text-xs text-gray-600">
+              <div className="flex justify-between text-xs text-muted-foreground">
                 <span>CGST</span>
-                <span>{formatCurrency(sale.cgst_amount)}</span>
+                <span>{formatCurrency(shownCgst)}</span>
               </div>
-              <div className="flex justify-between text-xs text-gray-600">
+              <div className="flex justify-between text-xs text-muted-foreground">
                 <span>SGST</span>
-                <span>{formatCurrency(sale.sgst_amount)}</span>
+                <span>{formatCurrency(shownSgst)}</span>
               </div>
             </>
           )}
 
-          <div className="pt-2 border-t border-gray-200 flex justify-between items-center bg-gray-900 text-white p-3 rounded-lg mt-2">
+          <div className="pt-2 border-t border-border flex justify-between items-center bg-secondary/80 border border-border text-foreground p-3.5 rounded-xl mt-2">
             <div>
-              <span className="text-xs font-semibold text-gray-300 uppercase tracking-wider block">Grand Total</span>
-              <span className="text-[10px] text-gray-400 block">{numberToWords(sale.total)}</span>
+              <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider block">Grand Total</span>
+              <span className="text-[10px] text-muted-foreground block">{numberToWords(shownTotal)}</span>
             </div>
-            <span className="text-2xl font-black">{formatCurrency(sale.total)}</span>
+            <span className="font-heading text-2xl font-black text-foreground">{formatCurrency(shownTotal)}</span>
           </div>
+          {showReturnMarks ? (
+            <>
+              <div className="flex justify-between text-xs font-semibold text-destructive">
+                <span>
+                  Less: returns <span className="font-normal text-muted-foreground">({returnNumbers})</span>
+                </span>
+                <span>−{formatCurrency(totalRefunded)}</span>
+              </div>
+              <div className="flex justify-between items-center rounded-xl border-2 border-warning/40 bg-warning/5 p-3.5">
+                <div>
+                  <span className="text-xs font-semibold uppercase tracking-wider block text-warning">Net Amount</span>
+                  <span className="text-[10px] text-muted-foreground block">{numberToWords(netAfterReturns)}</span>
+                </div>
+                <span className="font-heading text-2xl font-black text-foreground">{formatCurrency(netAfterReturns)}</span>
+              </div>
+            </>
+          ) : null}
         </div>
 
-        <PaymentQrCard store={store} amountDue={amountDue} billNo={sale.sale_number} billTotal={Number(sale.total)} paymentMode={sale.payment_mode} billedAt={sale.sale_date} cancelled={isCancelled} />
+        <PaymentQrCard store={store} amountDue={amountDue} billNo={sale.sale_number} billTotal={shownTotal} paymentMode={sale.payment_mode} billedAt={sale.sale_date} cancelled={isCancelled} />
 
         {/* A4 Paper Note */}
         <div className="text-center py-2">
@@ -658,44 +708,121 @@ export default async function InvoicePage(props: { params: Promise<{ id: string 
       </div>
 
       {/* --- DESKTOP & PRINT VIEW (Full A4 Paper Document Sheet) --- */}
-      <div className="hidden sm:block min-h-screen bg-gray-100 py-12 print:py-0 print:bg-white overflow-x-auto print:overflow-visible font-sans text-neutral-900 selection:bg-blue-100">
+      <div className="hidden sm:block min-h-screen py-6 print:py-0 print:bg-white overflow-x-auto print:overflow-visible font-sans text-foreground selection:bg-primary/20">
 
         {/* Top Control Bar (Desktop) */}
-        <div style={{ width: "794px", minWidth: "794px" }} className="mx-auto mb-3 flex items-center justify-between gap-2 print:hidden print:w-full print:min-w-0">
-          {editCount > 0 ? (
-            <span className="rounded-full border border-sky-300 bg-sky-50 px-3 py-1 text-xs font-semibold text-sky-800">
-              {tEdit("history.edited")}
-            </span>
-          ) : null}
-          <div className="flex items-center gap-2 ml-auto">
-            {editBillLink}
-            {isCompleted ? <ReturnItemsDialog saleId={sale.id} items={returnableItems} bill={returnBill} hasCustomer={!!sale.customer_id} /> : null}
-            {canCancel ? <CancelBillButton saleId={sale.id} saleNumber={sale.sale_number} total={sale.total} /> : null}
-            {canEditPayment ? <EditPaymentButton saleId={sale.id} /> : null}
-            <InvoiceShareDialog
-              saleId={sale.id}
-              billNo={sale.sale_number}
-              customerName={customer?.name ?? "Cash Customer"}
-              customerPhone={customer?.phone ?? null}
-              total={sale.total}
-              saleDateLabel={formatDate(sale.sale_date)}
-            />
-            <PrintButton />
-            <Link
-              href={`/dashboard/sales/${sale.id}/invoice/receipt`}
-              className="inline-flex items-center gap-2 rounded-md border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50"
-            >
-              <Receipt className="h-4 w-4" /> Thermal Receipt
-            </Link>
+        <div
+          style={{ width: "794px", minWidth: "794px" }}
+          className="mx-auto mb-4 rounded-xl border border-border bg-card p-4 text-card-foreground shadow-xs print:hidden print:w-full print:min-w-0"
+        >
+          {/* Main Row: Header + Status Badges on Left, Primary Document CTAs on Right */}
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-3">
+              <div>
+                <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground block">
+                  {invoiceTitle}
+                </span>
+                <h1 className="font-heading text-lg font-bold text-foreground">
+                  #{sale.sale_number}
+                </h1>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-1.5 pl-3 border-l border-border/80">
+                {isCancelled ? (
+                  <Badge variant="destructive">Cancelled</Badge>
+                ) : amountDue > 0 ? (
+                  <Badge variant="warning">Due {formatCurrency(amountDue)}</Badge>
+                ) : (
+                  <Badge variant="success">Paid · {modeLabel(sale.payment_mode)}</Badge>
+                )}
+
+                {editCount > 0 ? (
+                  <Badge
+                    variant="outline"
+                    className="gap-1 border-border bg-muted/60 text-foreground font-medium"
+                  >
+                    <History className="size-3 text-primary" />
+                    <span>{tEdit("history.edited")} ({editCount})</span>
+                  </Badge>
+                ) : null}
+
+                {hasReturns ? (
+                  <Badge
+                    variant="outline"
+                    className="gap-1 border-warning/40 bg-warning/15 text-warning font-medium"
+                  >
+                    <RotateCcw className="size-3 text-warning" />
+                    <span>
+                      {saleReturns?.length} {saleReturns?.length === 1 ? "Return" : "Returns"}
+                    </span>
+                  </Badge>
+                ) : null}
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2 ml-auto">
+              <Button
+                variant="outline"
+                size="sm"
+                className="gap-2 shadow-xs"
+                render={<Link href={`/dashboard/sales/${sale.id}/invoice/receipt`} />}
+              >
+                <Receipt className="h-4 w-4 shrink-0" />
+                <span>Thermal Receipt</span>
+              </Button>
+
+              <InvoiceShareDialog
+                saleId={sale.id}
+                billNo={sale.sale_number}
+                customerName={customer?.name ?? "Cash Customer"}
+                customerPhone={customer?.phone ?? null}
+                total={sale.total}
+                saleDateLabel={formatDate(sale.sale_date)}
+                label="WhatsApp"
+                size="sm"
+              />
+
+              <PrintButton size="sm" />
+            </div>
           </div>
+
+          {/* Secondary Management Row (if management actions available) */}
+          {(canEdit || isCompleted || canEditPayment || canCancel) ? (
+            <div className="mt-3.5 flex flex-wrap items-center justify-between gap-2 border-t border-border/60 pt-3">
+              <span className="text-xs font-medium text-muted-foreground">
+                Bill Actions:
+              </span>
+              <div className="flex flex-wrap items-center gap-2">
+                {editBillLink}
+                {isCompleted ? (
+                  <ReturnItemsDialog
+                    saleId={sale.id}
+                    returnsDisplay={returnsDisplay}
+                    canChooseDisplay={canChooseReturnsDisplay}
+                    items={returnableItems}
+                    bill={returnBill}
+                    hasCustomer={!!sale.customer_id}
+                    size="sm"
+                  />
+                ) : null}
+                {canEditPayment ? <EditPaymentButton saleId={sale.id} size="sm" /> : null}
+                {canCancel ? (
+                  <CancelBillButton
+                    saleId={sale.id}
+                    saleNumber={sale.sale_number}
+                    total={sale.total}
+                    size="sm"
+                  />
+                ) : null}
+              </div>
+            </div>
+          ) : null}
         </div>
 
-        {editHistoryPanel || returnsPanel ? (
-          <div style={{ width: "794px", minWidth: "794px" }} className="mx-auto mb-3 space-y-3 print:hidden">
-            {editHistoryPanel}
-            {returnsPanel}
-          </div>
-        ) : null}
+        {/* Notice Cards (Edit History & Returns) */}
+        <div style={{ width: "794px", minWidth: "794px" }} className="mx-auto mb-4 print:hidden">
+          {noticesElement}
+        </div>
 
         {/* A4 Container — fixed 794px A4 width. id is the capture target for
             client-side PDF generation (invoice-share-dialog.tsx snapshots
@@ -818,7 +945,14 @@ export default async function InvoicePage(props: { params: Promise<{ id: string 
                 </tr>
               </thead>
               <tbody className="align-top">
-                {items.map((item, idx) => {
+                {cleanReturns && shownItems.length === 0 ? (
+                  <tr>
+                    <td colSpan={14} className="py-3 text-center text-xs font-bold text-gray-700">
+                      All items on this bill were returned.
+                    </td>
+                  </tr>
+                ) : null}
+                {shownItems.map((item, idx) => {
                   const mfg = item.medicines?.company?.substring(0, 4).toUpperCase() || "";
                   const expDate = item.medicine_batches?.expiry_date 
                     ? new Date(item.medicine_batches.expiry_date) 
@@ -832,17 +966,30 @@ export default async function InvoicePage(props: { params: Promise<{ id: string 
                       <td className="border-r border-black py-1.5 px-1 text-gray-600">{item.medicines?.hsn_code || ""}</td>
                       <td className="border-r border-black py-1.5 px-2 text-left font-bold text-gray-900 truncate">
                         {item.medicines?.name}
+                        {showReturnMarks && (returnedByItem.get(item.id) ?? 0) >= item.quantity + item.free_quantity ? (
+                          <span className="ml-1 text-[9px] font-bold text-red-700">(RETURNED)</span>
+                        ) : null}
                       </td>
                       <td className="border-r border-black py-1.5 px-1">{item.medicines?.pack_size || 1}</td>
-                      <td className="border-r border-black py-1.5 px-1 font-semibold">{item.quantity}</td>
-                      <td className="border-r border-black py-1.5 px-1">{item.free_quantity > 0 ? item.free_quantity : ""}</td>
+                      <td className="border-r border-black py-1.5 px-1 font-semibold">
+                        {shownQty(item)}
+                        {showReturnMarks && returnedByItem.get(item.id) ? (
+                          <div className="text-[9px] font-semibold leading-tight text-red-700">−{returnedByItem.get(item.id)} ret.</div>
+                        ) : null}
+                      </td>
+                      <td className="border-r border-black py-1.5 px-1">{shownFree(item) > 0 ? shownFree(item) : ""}</td>
                       <td className="border-r border-black py-1.5 px-1">{item.medicine_batches?.batch_no || ""}</td>
                       <td className="border-r border-black py-1.5 px-1">{expStr}</td>
                       <td className="border-r border-black py-1.5 px-1 text-right">{item.mrp.toFixed(2)}</td>
                       <td className="border-r border-black py-1.5 px-1 text-right">{item.unit_price.toFixed(2)}</td>
                       <td className="border-r border-black py-1.5 px-1">{item.discount_percent > 0 ? item.discount_percent.toFixed(2) : ""}</td>
                       <td className="border-r border-black py-1.5 px-1">{item.gst_percent > 0 ? item.gst_percent.toFixed(2) : ""}</td>
-                      <td className="py-1.5 px-2 text-right font-bold text-gray-900">{lineNetInclusive(item).toFixed(2)}</td>
+                      <td className="py-1.5 px-2 text-right font-bold text-gray-900">
+                        {shownLineAmount(item).toFixed(2)}
+                        {showReturnMarks && refundByItem.get(item.id) ? (
+                          <div className="text-[9px] font-semibold leading-tight text-red-700">−{(refundByItem.get(item.id) ?? 0).toFixed(2)}</div>
+                        ) : null}
+                      </td>
                     </tr>
                   );
                 })}
@@ -949,33 +1096,48 @@ export default async function InvoicePage(props: { params: Promise<{ id: string 
                       note, not as a row that looks like it is deducted again. */}
                   <tr>
                     <td className="p-1.5 pl-3 font-semibold text-gray-700">TAXABLE VALUE</td>
-                    <td className="p-1.5 text-right pr-3 font-medium">{Number(sale.subtotal).toFixed(2)}</td>
+                    <td className="p-1.5 text-right pr-3 font-medium">{shownSubtotal.toFixed(2)}</td>
                   </tr>
                   {isInterstate ? (
                     <tr>
                       <td className="p-1.5 pl-3 font-semibold text-gray-700">IGST</td>
-                      <td className="p-1.5 text-right pr-3 font-medium">{storedIgst.toFixed(2)}</td>
+                      <td className="p-1.5 text-right pr-3 font-medium">{shownIgst.toFixed(2)}</td>
                     </tr>
                   ) : (
                     <>
                       <tr>
                         <td className="p-1.5 pl-3 font-semibold text-gray-700">CGST</td>
-                        <td className="p-1.5 text-right pr-3 font-medium">{storedCgst.toFixed(2)}</td>
+                        <td className="p-1.5 text-right pr-3 font-medium">{shownCgst.toFixed(2)}</td>
                       </tr>
                       <tr>
                         <td className="p-1.5 pl-3 font-semibold text-gray-700">SGST</td>
-                        <td className="p-1.5 text-right pr-3 font-medium">{storedSgst.toFixed(2)}</td>
+                        <td className="p-1.5 text-right pr-3 font-medium">{shownSgst.toFixed(2)}</td>
                       </tr>
                     </>
                   )}
                   <tr className="border-t-[1.5px] border-black text-sm bg-gray-50 print:bg-transparent">
                     <td className="p-2 pl-3 font-black text-gray-900 tracking-wide">GRAND TOTAL</td>
-                    <td className="p-2 text-right pr-3 font-black text-gray-900">{Number(sale.total).toFixed(2)}</td>
+                    <td className="p-2 text-right pr-3 font-black text-gray-900">{shownTotal.toFixed(2)}</td>
                   </tr>
-                  {Number(sale.discount_amount) > 0 ? (
+                  {showReturnMarks ? (
+                    <>
+                      <tr className="text-red-700">
+                        <td className="p-1.5 pl-3 font-semibold">
+                          LESS: RETURNS
+                          <div className="text-[9px] font-normal text-gray-600 whitespace-normal">{returnNumbers}</div>
+                        </td>
+                        <td className="p-1.5 text-right pr-3 font-semibold align-top">−{totalRefunded.toFixed(2)}</td>
+                      </tr>
+                      <tr className="border-t-[1.5px] border-black text-sm bg-gray-50 print:bg-transparent">
+                        <td className="p-2 pl-3 font-black text-gray-900 tracking-wide">NET AMOUNT</td>
+                        <td className="p-2 text-right pr-3 font-black text-gray-900">{netAfterReturns.toFixed(2)}</td>
+                      </tr>
+                    </>
+                  ) : null}
+                  {shownDiscount > 0 ? (
                     <tr>
                       <td colSpan={2} className="px-3 pb-1.5 text-right text-[10px] text-gray-600">
-                        Includes discount of {Number(sale.discount_amount).toFixed(2)}
+                        Includes discount of {shownDiscount.toFixed(2)}
                       </td>
                     </tr>
                   ) : null}
@@ -997,8 +1159,8 @@ export default async function InvoicePage(props: { params: Promise<{ id: string 
             {/* Terms & Bank */}
             <div className="w-[65%] border-r-[1.5px] border-black p-3 flex flex-col justify-between">
               <div>
-                <span className="text-gray-600 font-semibold mr-1">Amount in Words:</span>
-                <span className="font-bold text-gray-900">{numberToWords(sale.total)}</span>
+                <span className="text-gray-600 font-semibold mr-1">{showReturnMarks ? "Net Amount in Words:" : "Amount in Words:"}</span>
+                <span className="font-bold text-gray-900">{numberToWords(hasReturns ? netAfterReturns : Number(sale.total))}</span>
               </div>
               <div className="flex gap-4 mt-4">
                 <div className="flex-1 min-w-0">
@@ -1012,7 +1174,7 @@ export default async function InvoicePage(props: { params: Promise<{ id: string 
                   </p>
                 </div>
                 <div className="w-[220px] shrink-0 empty:hidden">
-                  <PaymentQr store={store} amountDue={amountDue} billNo={sale.sale_number} billTotal={Number(sale.total)} paymentMode={sale.payment_mode} billedAt={sale.sale_date} cancelled={isCancelled} variant="a4" />
+                  <PaymentQr store={store} amountDue={amountDue} billNo={sale.sale_number} billTotal={shownTotal} paymentMode={sale.payment_mode} billedAt={sale.sale_date} cancelled={isCancelled} variant="a4" />
                 </div>
               </div>
             </div>

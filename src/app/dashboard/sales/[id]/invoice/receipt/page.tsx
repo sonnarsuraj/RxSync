@@ -73,6 +73,25 @@ export default async function ThermalReceiptPage(props: { params: Promise<{ id: 
   const items = (sale.sale_items as unknown as SaleItem[]) || [];
   const amountDue = await billAmountDue(supabase, sale);
 
+  // Returns: the receipt the customer takes home shows them, same as the A4
+  // invoice (the bill's own figures stay as issued; returns are added on top).
+  const { data: saleReturns } = await supabase
+    .from("sale_returns")
+    .select("return_number, total_refund, sale_return_items (sale_item_id, quantity, refund_amount)")
+    .eq("sale_id", saleId)
+    .order("return_date", { ascending: true })
+    .returns<{ return_number: string; total_refund: number; sale_return_items: { sale_item_id: number; quantity: number; refund_amount: number }[] }[]>();
+  const returnedByItem = new Map<number, number>();
+  const refundByItem = new Map<number, number>();
+  for (const r of saleReturns ?? []) {
+    for (const ri of r.sale_return_items) {
+      returnedByItem.set(ri.sale_item_id, (returnedByItem.get(ri.sale_item_id) ?? 0) + ri.quantity);
+      refundByItem.set(ri.sale_item_id, (refundByItem.get(ri.sale_item_id) ?? 0) + Number(ri.refund_amount));
+    }
+  }
+  const totalRefunded = (saleReturns ?? []).reduce((sum, r) => sum + Number(r.total_refund), 0);
+  const netAfterReturns = Math.round((Number(sale.total) - totalRefunded) * 100) / 100;
+
   // Sales before 2026-07-16 stored unit_price EXCLUSIVE of GST — see brain.md
   // "Standing conventions". Mirrors the same branch used on the A4 invoice.
   const PRICING_FORMULA_CUTOVER = new Date("2026-07-16T00:00:00Z");
@@ -81,6 +100,71 @@ export default async function ThermalReceiptPage(props: { params: Promise<{ id: 
     const gross = item.quantity * item.unit_price * (1 - item.discount_percent / 100);
     return isOldEra ? gross * (1 + item.gst_percent / 100) : gross;
   };
+
+  // Same store-owner choice as the A4 invoice (sales.returns_display):
+  // 'clean' prints what the customer kept with the totals scaled to the net
+  // amount; 'marked' prints the original lines with the returns marked.
+  const round2 = (n: number) => Math.round(n * 100) / 100;
+  const hasReturns = totalRefunded > 0;
+  const cleanReturns = hasReturns && (sale as { returns_display?: string | null }).returns_display !== "marked";
+  const showReturnMarks = hasReturns && !cleanReturns;
+  const preDiscountTotal = items.reduce((sum, item) => sum + lineNetInclusive(item), 0);
+  const discountRatio = preDiscountTotal > 0 ? Math.min(1, Math.max(0, Number(sale.discount_amount) / preDiscountTotal)) : 0;
+  const remainingFactor = (item: SaleItem) => {
+    if (!cleanReturns) return 1;
+    if ((returnedByItem.get(item.id) ?? 0) >= item.quantity + item.free_quantity) return 0;
+    const full = lineNetInclusive(item) * (1 - discountRatio);
+    return full > 0 ? Math.min(1, Math.max(0, 1 - (refundByItem.get(item.id) ?? 0) / full)) : 1;
+  };
+  const shownItems = cleanReturns
+    ? items.filter((item) => (returnedByItem.get(item.id) ?? 0) < item.quantity + item.free_quantity)
+    : items;
+  const shownQty = (item: SaleItem) =>
+    cleanReturns ? Math.max(0, item.quantity - (returnedByItem.get(item.id) ?? 0)) : item.quantity;
+  const shownFree = (item: SaleItem) => {
+    if (!cleanReturns) return item.free_quantity;
+    const returned = returnedByItem.get(item.id) ?? 0;
+    return returned <= item.quantity ? item.free_quantity : Math.max(0, item.quantity + item.free_quantity - returned);
+  };
+  // Clean mode: tax rebuilt per GST rate from what each line still holds —
+  // exactly the A4 invoice's method, so the two copies always agree. (Scaling
+  // the bill's tax by net/total is wrong when the returned items carry a
+  // different GST rate than the kept ones.)
+  const lineTaxable = (item: SaleItem) => {
+    const gross = item.quantity * item.unit_price * (1 - item.discount_percent / 100);
+    return isOldEra ? gross : gross / (1 + item.gst_percent / 100);
+  };
+  const taxByRate = new Map<number, number>();
+  for (const item of items) {
+    const factor = remainingFactor(item);
+    if (factor === 0) continue;
+    const rate = item.gst_percent || 0;
+    const tax = (lineNetInclusive(item) - lineTaxable(item)) * (1 - discountRatio) * factor;
+    taxByRate.set(rate, (taxByRate.get(rate) ?? 0) + tax);
+  }
+  const isInterstate = Number(sale.igst_amount ?? 0) > 0;
+  let rebuiltCgst = 0;
+  let rebuiltSgst = 0;
+  let rebuiltIgst = 0;
+  for (const raw of taxByRate.values()) {
+    const tax = round2(raw);
+    const half = round2(tax / 2);
+    if (isInterstate) rebuiltIgst += tax;
+    else {
+      rebuiltCgst += half;
+      rebuiltSgst += round2(tax - half);
+    }
+  }
+  const shownIgst = cleanReturns ? round2(rebuiltIgst) : Number(sale.igst_amount ?? 0);
+  const shownCgst = cleanReturns ? round2(rebuiltCgst) : Number(sale.cgst_amount);
+  const shownSgst = cleanReturns ? round2(rebuiltSgst) : Number(sale.sgst_amount);
+  const shownTotal = cleanReturns ? netAfterReturns : Number(sale.total);
+  const shownSubtotal = cleanReturns ? round2(shownTotal - shownIgst - shownCgst - shownSgst) : Number(sale.subtotal);
+  // Returns refund their share of the bill discount, so what's left of it scales with the bill.
+  const shownDiscount =
+    cleanReturns && Number(sale.total) > 0
+      ? round2((Number(sale.discount_amount) * netAfterReturns) / Number(sale.total))
+      : Number(sale.discount_amount);
 
   return (
     <>
@@ -129,8 +213,11 @@ export default async function ThermalReceiptPage(props: { params: Promise<{ id: 
           </div>
 
           <div className="border-t border-dashed border-current pt-1.5">
-            {items.map((item, idx) => {
-              const amount = lineNetInclusive(item);
+            {cleanReturns && shownItems.length === 0 ? (
+              <p className="mb-1.5 text-center text-[10px] font-bold">ALL ITEMS ON THIS BILL WERE RETURNED</p>
+            ) : null}
+            {shownItems.map((item, idx) => {
+              const amount = round2(lineNetInclusive(item) * remainingFactor(item));
               return (
                 <div key={item.id} className="mb-1.5">
                   <div className="flex justify-between gap-1">
@@ -141,12 +228,18 @@ export default async function ThermalReceiptPage(props: { params: Promise<{ id: 
                   </div>
                   <div className="flex justify-between text-[10px] text-muted-foreground print:text-neutral-600 pl-3">
                     <span>
-                      {item.quantity} x {item.unit_price.toFixed(2)}
-                      {item.free_quantity > 0 ? ` (+${item.free_quantity} free)` : ""}
+                      {shownQty(item)} x {item.unit_price.toFixed(2)}
+                      {shownFree(item) > 0 ? ` (+${shownFree(item)} free)` : ""}
                       {item.discount_percent > 0 ? ` -${item.discount_percent}%` : ""}
                     </span>
                     {item.medicine_batches?.batch_no ? <span>B:{item.medicine_batches.batch_no}</span> : null}
                   </div>
+                  {showReturnMarks && returnedByItem.get(item.id) ? (
+                    <div className="pl-3 text-[10px] font-bold">
+                      RETURNED {returnedByItem.get(item.id)}
+                      {(returnedByItem.get(item.id) ?? 0) >= item.quantity + item.free_quantity ? " (ALL)" : ""}
+                    </div>
+                  ) : null}
                 </div>
               );
             })}
@@ -156,38 +249,50 @@ export default async function ThermalReceiptPage(props: { params: Promise<{ id: 
             {/* Taxable value + tax = total; the discount is already inside it. */}
             <div className="flex justify-between">
               <span>Taxable value</span>
-              <span>{formatCurrency(sale.subtotal)}</span>
+              <span>{formatCurrency(shownSubtotal)}</span>
             </div>
             {Number(sale.igst_amount ?? 0) > 0 ? (
               <div className="flex justify-between">
                 <span>IGST</span>
-                <span>{formatCurrency(sale.igst_amount)}</span>
+                <span>{formatCurrency(shownIgst)}</span>
               </div>
             ) : (
               <>
                 <div className="flex justify-between">
                   <span>CGST</span>
-                  <span>{formatCurrency(sale.cgst_amount)}</span>
+                  <span>{formatCurrency(shownCgst)}</span>
                 </div>
                 <div className="flex justify-between">
                   <span>SGST</span>
-                  <span>{formatCurrency(sale.sgst_amount)}</span>
+                  <span>{formatCurrency(shownSgst)}</span>
                 </div>
               </>
             )}
-            {sale.discount_amount > 0 ? (
+            {shownDiscount > 0 ? (
               <div className="flex justify-between text-[10px]">
                 <span>(includes discount)</span>
-                <span>{formatCurrency(sale.discount_amount)}</span>
+                <span>{formatCurrency(shownDiscount)}</span>
               </div>
             ) : null}
             <div className="flex justify-between font-bold text-sm border-t border-current pt-1 mt-1">
               <span>TOTAL</span>
-              <span>{formatCurrency(sale.total)}</span>
+              <span>{formatCurrency(shownTotal)}</span>
             </div>
+            {showReturnMarks ? (
+              <>
+                <div className="flex justify-between text-[10px]">
+                  <span>Less returns ({(saleReturns ?? []).map((r) => r.return_number).join(", ")})</span>
+                  <span>-{formatCurrency(totalRefunded)}</span>
+                </div>
+                <div className="flex justify-between font-bold text-sm border-t border-current pt-1">
+                  <span>NET</span>
+                  <span>{formatCurrency(netAfterReturns)}</span>
+                </div>
+              </>
+            ) : null}
             <div className="flex justify-between text-[10px] pt-0.5">
               <span>Paid ({sale.payment_mode.toUpperCase()})</span>
-              <span>{formatCurrency(sale.amount_paid)}</span>
+              <span>{formatCurrency(cleanReturns ? Math.min(Number(sale.amount_paid), shownTotal) : sale.amount_paid)}</span>
             </div>
             {sale.payment_reference ? (
               <div className="flex justify-between text-[10px]">
@@ -203,7 +308,7 @@ export default async function ThermalReceiptPage(props: { params: Promise<{ id: 
             </div>
           ) : null}
 
-          <PaymentQr store={store} amountDue={amountDue} billNo={sale.sale_number} billTotal={Number(sale.total)} paymentMode={sale.payment_mode} billedAt={sale.sale_date} cancelled={sale.status === "cancelled"} variant="thermal" />
+          <PaymentQr store={store} amountDue={amountDue} billNo={sale.sale_number} billTotal={shownTotal} paymentMode={sale.payment_mode} billedAt={sale.sale_date} cancelled={sale.status === "cancelled"} variant="thermal" />
 
           <div className="text-center border-t border-dashed border-current pt-1.5 mt-1.5 text-[10px]">
             <p>{store?.invoice_footer_text || "Thank you for your business!"}</p>

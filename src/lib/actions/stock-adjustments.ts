@@ -20,7 +20,7 @@ const adjustStockSchema = z
   .object({
     medicineId: z.number().int(),
     batchId: z.number().int().nullable(),
-    quantityDelta: z.number().int().refine((v) => v !== 0, "quantityRequired"),
+    quantityDelta: z.number().int().min(-100000).max(100000).refine((v) => v !== 0, "quantityRequired"),
     reason: z.enum(REASONS),
     note: z.string().trim().optional(),
     batchNo: z.string().trim().optional(),

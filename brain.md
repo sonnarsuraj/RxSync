@@ -318,6 +318,32 @@ APPLIED LIVE 2026-10-09 (verified by direct probe).** Hardening came from a 133-
   the RPC, with reasons in edit history: bill 915 (₹30,000 test entry → ₹1,700) and Kirti Enterprises INV-20260929-0001
   (₹1,987.20 tendered → ₹1,589.76; no balance change). The only remaining paid > total row is cancelled test bill
   INV-20261001-0001 (left as history).
+- **How the customer's copy shows returns is the store owner's choice** (`sales.returns_display`, migration
+  `20261009200107`, APPLIED LIVE). It's asked after each return (`returns-display.tsx` → `ReturnsDisplayChoiceDialog`)
+  and switchable on the invoice page (`ReturnsDisplayToggle`, print:hidden). It drives the A4 sheet (= Share-as-PDF),
+  the mobile view and the thermal receipt.
+  - `'clean'` (default): only the items/units the customer kept. Each line's value is scaled by `remainingFactor`
+    (1 − refund ÷ the line's post-discount value, the create_sale_return proration). The GST summary is rebuilt from
+    those values and taxable is settled so taxable + tax = net; GRAND TOTAL = net, with no marks.
+  - `'marked'`: the original lines plus "−N ret.", (RETURNED), LESS: RETURNS → NET AMOUNT.
+  The stored bill, credit notes and reports are identical in both modes. Writable by owner/pharmacist/accountant via
+  `setReturnsDisplay` (sales_update RLS; not a guarded money column). Edit Bill already rewrites lines, so its history
+  stays on screen only. Edit Bill stays blocked once a bill has a return.
+- **Money/stock audit, 2026-10-09** (migrations `20261009191749_money_stock_hardening` + `20261009194500_quantity_ceilings`,
+  APPLIED LIVE). 56 probes as owner/staff/accountant (rolled back; scratchpad `audit-probes.cjs`): 24 holes, now 0, with
+  11 normal actions verified still working. What changed:
+  - **Direct-write policies:** medicine_batches INSERT/UPDATE, purchases INSERT/UPDATE and purchase_items INSERT are now
+    platform-admin only. The app writes these only through RPCs, which run as `postgres` (RLS not forced).
+  - **Payment insert policies:** customer and supplier `payment` inserts must be amount < 0, with no sale_id/purchase_id
+    and no reversal_of. Supplier payments are owner/pharmacist/accountant only (also checked in `recordSupplierPayment`).
+  - **Expenses policies:** split into select/insert/update/delete; writes are owner/accountant only (= `canManageExpenses`).
+  - **`customers_guard_credit_limit` trigger:** only owner/pharmacist may set or change a credit limit.
+  - **Finite/sane CHECKs:** money columns on purchases, purchase_items, medicine_batches, medicines (`gst_percent` 0–28 is
+    NOT VALID because one existing medicine has GST 49%), sale_items, customers.credit_limit, the supplier ledger and
+    expenses. `abs(x) < bound` is the NaN-safe form, because `x >= 0` passes NaN.
+  - **Quantity ceilings:** 100,000 per line or adjustment, 1,000,000 per batch.
+  - **`create_sale`** caps paid at the bill total.
+  **New tenant tables must follow the same pattern:** no direct-write policy unless the app needs it, plus NaN-safe CHECKs.
 - **Daily Collection now counts money actually received** (`daily-collection/page.tsx`): min(amount_paid, total)
   under the bill's mode, with the paid part of an Udhaar-mode bill counted as cash and the unpaid rest under "Udhaar
   Sales Billed". Walk-in returns in the period are subtracted as cash refunds (`cashRefundsTotal`, shown in Cash Outflow
@@ -5162,9 +5188,10 @@ Root
     │       │                    supplier-row-actions.tsx, record-supplier-payment-dialog.tsx, [id]/page.tsx
     │       ├── expenses/        page.tsx, expenses-client.tsx, expense-form-dialog.tsx, delete-expense-button.tsx (Store Expense Tracker)
     │       ├── sales/           [id]/edit/page.tsx + edit-bill-form.tsx (Edit Bill → edit_sale RPC),
-    │       │                    [id]/invoice/page.tsx (A4 tax invoice; returns never alter the sheet —
-    │       │                    an on-screen, print:hidden "Returns against this bill" panel lists
-    │       │                    credit notes + net, outside #invoice-print-sheet so PDFs skip it),
+    │       │                    [id]/invoice/page.tsx (A4 tax invoice & native mobile card view; on-screen
+    │       │                    actions & notices styled with cream/sage theme tokens outside #invoice-print-sheet),
+    │       │                    [id]/invoice/invoice-notices.tsx (collapsible, compact theme-cohesive accordions
+    │       │                    for credit notes & edit revisions; print:hidden),
     │       │                    [id]/invoice/print-button.tsx,
     │       │                    [id]/invoice/return-items-dialog.tsx, [id]/invoice/cancel-bill-button.tsx,
     │       │                    [id]/invoice/edit-payment-button.tsx, [id]/invoice/receipt/page.tsx

@@ -1407,6 +1407,17 @@
     "errors": {
       "exceedsReturnable": "Some of these units were already returned on another device. The list has been refreshed.",
       "saveFailed": "Could not save the return. Please try again."
-    }
+    },
+    "displayTitle": "How should the invoice show this return?",
+    "displayDescription": "This only changes what is printed and shared with the customer. Stock, money and reports are the same either way.",
+    "displayClean": "Updated invoice only",
+    "displayCleanHint": "Prints only the items the customer kept, with the new total. No return marks.",
+    "displayMarked": "Show returns on invoice",
+    "displayMarkedHint": "Prints the original items with the returns marked, then Less returns and Net amount.",
+    "displayGstNote": "Either way, the original invoice and the credit note stay in your records and GST reports.",
+    "displayKeep": "Not now",
+    "displaySave": "Save",
+    "displayUpdated": "Invoice print updated.",
+    "toggleLabel": "Printed invoice shows:"
   }
 }

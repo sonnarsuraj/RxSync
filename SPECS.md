@@ -12,6 +12,16 @@ Full original functional/nonfunctional requirements and AI-assisted build plan: 
 
 Newest first. Each entry: date, decision, why.
 
+### 2026-10-09 — Returns show on the customer's copy; money/stock writes only through checked functions
+
+Store owners edit or return items precisely so the customer gets an updated bill, so the printed/shared invoice and the
+receipt now show each return (returned qty, refund, LESS RETURNS, NET AMOUNT) instead of only the original figures.
+The tax invoice's own rows stay as issued, because GST treats a return as a credit note against the original invoice.
+A follow-up audit (56 attack attempts) found 24 more holes of the Edit Payment kind: tables the app only ever writes
+through RPCs still allowed direct writes, payment rows could carry any sign or a bill link, and NaN slipped through
+every ">= 0" check. The rule now: money and stock change only through SECURITY DEFINER functions or narrowly shaped
+direct inserts, and every money column has a NaN-safe bound.
+
 ### 2026-10-09 — Edit Payment: same guard rails as Edit Bill; Daily Collection counts cash received
 
 A live test saved "paid ₹30,000" on a ₹1,700 walk-in bill. Edit Payment was deliberately open to every staff member

@@ -20,6 +20,7 @@ import { Label } from "@/components/ui/label";
 import { cn, formatCurrency } from "@/lib/utils";
 import { createSaleReturn } from "@/lib/actions/sale-returns";
 import { returnRefundPreview, type ReturnBill, type ReturnLine } from "@/lib/sale-edit";
+import { ReturnsDisplayChoiceDialog, type ReturnsDisplay } from "./returns-display";
 
 type ReturnableItem = {
   saleItemId: number;
@@ -40,11 +41,21 @@ export function ReturnItemsDialog({
   items,
   bill,
   hasCustomer,
+  returnsDisplay,
+  canChooseDisplay,
+  className,
+  size = "default",
 }: {
   saleId: number;
   items: ReturnableItem[];
   bill: ReturnBill;
   hasCustomer: boolean;
+  /** How the printed invoice currently shows returns. */
+  returnsDisplay: ReturnsDisplay;
+  /** Owner/pharmacist/accountant: asked after saving how the invoice should show the return. */
+  canChooseDisplay: boolean;
+  className?: string;
+  size?: "default" | "sm";
 }) {
   const t = useTranslations("SaleReturn");
   const router = useRouter();
@@ -54,6 +65,7 @@ export function ReturnItemsDialog({
   const [capped, setCapped] = useState<Record<number, boolean>>({});
   const [reason, setReason] = useState("");
   const [isPending, startTransition] = useTransition();
+  const [choiceOpen, setChoiceOpen] = useState(false);
 
   const returnableItems = items.filter((item) => item.returnable > 0);
 
@@ -119,19 +131,30 @@ export function ReturnItemsDialog({
       setOpen(false);
       reset();
       router.refresh();
+      if (canChooseDisplay) setChoiceOpen(true);
     });
   }
 
   return (
+    <>
+    <ReturnsDisplayChoiceDialog
+      key={String(choiceOpen)}
+      saleId={saleId}
+      open={choiceOpen}
+      onOpenChange={setChoiceOpen}
+      current={returnsDisplay}
+    />
     <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogTrigger
         render={
-          <button
+          <Button
             type="button"
-            className="inline-flex items-center gap-2 rounded-md border border-neutral-300 bg-white px-4 py-2 text-sm font-medium text-neutral-700 shadow transition-colors hover:bg-neutral-50"
+            variant="outline"
+            size={size}
+            className={cn("gap-2 shadow-xs", className)}
           >
-            <RotateCcw className="h-4 w-4" /> {t("returnItems")}
-          </button>
+            <RotateCcw className="h-4 w-4 shrink-0" /> {t("returnItems")}
+          </Button>
         }
       />
       <DialogContent className="flex flex-col max-h-[90vh] w-[95vw] sm:max-w-xl md:max-w-2xl p-0 gap-0 overflow-hidden">
@@ -258,5 +281,6 @@ export function ReturnItemsDialog({
         </form>
       </DialogContent>
     </Dialog>
+    </>
   );
 }

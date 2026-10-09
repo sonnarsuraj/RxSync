@@ -17,6 +17,7 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { canShareFileNatively, createInvoiceShareLink } from "@/lib/invoice-pdf";
+import { cn } from "@/lib/utils";
 import { buildWhatsAppShareUrl, isPlausiblePhone } from "@/lib/whatsapp";
 
 type Step = "choice" | "generating" | "share";
@@ -29,6 +30,8 @@ export function InvoiceShareDialog({
   total,
   saleDateLabel,
   label,
+  size = "default",
+  className,
 }: {
   saleId: number;
   billNo: string;
@@ -36,8 +39,14 @@ export function InvoiceShareDialog({
   customerPhone: string | null;
   total: number;
   saleDateLabel: string;
-  /** Show a labelled "Share" button instead of the compact ⋮ icon (phone toolbar). */
+  /**
+   * Labelled WhatsApp button for a toolbar that already has its own Print
+   * button: it skips the Print / WhatsApp choice and goes straight to the PDF.
+   * Without it, a compact ⋮ icon that offers both (bill lists).
+   */
   label?: string;
+  size?: "default" | "sm";
+  className?: string;
 }) {
   const [open, setOpen] = useState(false);
   const [step, setStep] = useState<Step>("choice");
@@ -54,6 +63,7 @@ export function InvoiceShareDialog({
       setStep("choice");
       setPhone(customerPhone ?? "");
       setPdfBlob(null);
+      if (label) void handleGeneratePdf();
     }
   };
 
@@ -89,7 +99,8 @@ Thank you for shopping with us!`,
       // one plain-language message with a working fallback instead.
       console.error("Invoice PDF share failed:", e);
       toast.error("Couldn't generate the invoice PDF. Try Print instead.");
-      setStep("choice");
+      if (label) setOpen(false);
+      else setStep("choice");
     }
   };
 
@@ -130,7 +141,13 @@ Thank you for shopping with us!`,
       <DialogTrigger
         render={
           label ? (
-            <Button type="button" variant="outline" className="gap-2" title="Invoice options" />
+            <Button
+              type="button"
+              variant="outline"
+              size={size}
+              className={cn("gap-2 shadow-xs text-[#128C7E] border-[#25D366]/40 hover:bg-[#25D366]/10 hover:text-[#128C7E]", className)}
+              title="Share the invoice PDF on WhatsApp"
+            />
           ) : (
             <Button
               type="button"
@@ -198,11 +215,8 @@ Thank you for shopping with us!`,
             <DialogHeader>
               <DialogTitle>Share via WhatsApp</DialogTitle>
               <DialogDescription>
-                Enter the recipient&apos;s number and review the message before sending. &quot;Send via
-                WhatsApp&quot; opens WhatsApp Web (if you&apos;re logged in on this browser) or the
-                WhatsApp app with this chat ready — it can only pre-fill this text, not attach a
-                file directly, so if you&apos;d rather send the actual PDF, download it below and
-                attach it yourself in the same chat.
+                Check the number and message, then send. WhatsApp opens with this text and the PDF
+                link ready; to send the PDF file itself, download it and attach it in the chat.
               </DialogDescription>
             </DialogHeader>
             <div className="flex flex-col gap-3">
@@ -237,8 +251,8 @@ Thank you for shopping with us!`,
               )}
             </div>
             <DialogFooter>
-              <Button type="button" variant="outline" onClick={() => setStep("choice")}>
-                Back
+              <Button type="button" variant="outline" onClick={() => (label ? setOpen(false) : setStep("choice"))}>
+                {label ? "Cancel" : "Back"}
               </Button>
               <Button
                 type="button"

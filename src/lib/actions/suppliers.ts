@@ -143,6 +143,9 @@ export async function recordSupplierPayment(
 
   const profile = await getCurrentProfile();
   if (!profile) return { error: "notAuthenticated", fields };
+  // Paying a supplier is cash going out: owner, pharmacist or accountant only
+  // (the supplier_payable_transactions insert policy enforces the same).
+  if (!["owner", "pharmacist", "accountant"].includes(profile.role)) return { error: "notAuthorized", fields };
 
   const supabase = await createClient();
   const { data: supplier } = await supabase

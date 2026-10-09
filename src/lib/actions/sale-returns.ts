@@ -3,6 +3,7 @@
 import { z } from "zod";
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
+import { getCurrentProfile } from "@/lib/auth/get-profile";
 import { firstZodErrorCode } from "@/lib/validators";
 
 const saleReturnSchema = z.object({
@@ -60,4 +61,40 @@ export async function createSaleReturn(
   revalidatePath("/dashboard/reports");
   revalidatePath("/dashboard");
   return { returnId: returnId as number };
+}
+
+const returnsDisplaySchema = z.object({
+  saleId: z.number().int(),
+  mode: z.enum(["clean", "marked"]),
+});
+
+/**
+ * Store owner's choice of how the printed/shared invoice shows returns
+ * ('clean' = only what the customer kept, recalculated; 'marked' = original
+ * lines with returns marked). Display only — money, credit notes and reports
+ * are unaffected. Owner/pharmacist/accountant (the sales_update RLS policy).
+ */
+export async function setReturnsDisplay(
+  input: z.infer<typeof returnsDisplaySchema>,
+): Promise<{ error?: string }> {
+  const parsed = returnsDisplaySchema.safeParse(input);
+  if (!parsed.success) return { error: "invalidInput" };
+
+  const profile = await getCurrentProfile();
+  if (!profile?.store_id || !["owner", "pharmacist", "accountant"].includes(profile.role)) {
+    return { error: "notAuthorized" };
+  }
+
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("sales")
+    .update({ returns_display: parsed.data.mode })
+    .eq("id", parsed.data.saleId)
+    .eq("store_id", profile.store_id)
+    .select("id");
+  if (error || !data?.length) return { error: "saveFailed" };
+
+  revalidatePath(`/dashboard/sales/${parsed.data.saleId}/invoice`);
+  revalidatePath(`/dashboard/sales/${parsed.data.saleId}/invoice/receipt`);
+  return {};
 }
