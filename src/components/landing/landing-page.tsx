@@ -34,7 +34,10 @@ import {
   X,
   Zap,
 } from "lucide-react";
+import { getLocale } from "next-intl/server";
 import { LanguageSwitcher } from "@/components/language-switcher";
+import { getLandingCopy } from "@/components/landing/landing-copy";
+import { MobileNav } from "@/components/landing/mobile-nav";
 import { cn } from "@/lib/utils";
 
 // Home page, built from the Google Stitch "Apothecary Editorial" design
@@ -60,13 +63,6 @@ const TESTIMONIALS: { quote: string; name: string; store: string }[] = [];
 
 const serif = Newsreader({ subsets: ["latin"], weight: ["400", "500", "600", "700"], display: "swap" });
 const sans = Plus_Jakarta_Sans({ subsets: ["latin"], weight: ["400", "500", "600", "700"], display: "swap" });
-
-const NAV = [
-  { href: "#features", label: "Features" },
-  { href: "#how-it-works", label: "How it works" },
-  { href: "#pricing", label: "Pricing" },
-  { href: "#faq", label: "FAQ" },
-];
 
 const contactHref = WHATSAPP_NUMBER
   ? `https://wa.me/${WHATSAPP_NUMBER}`
@@ -136,103 +132,38 @@ function Photo({
 }
 
 // ---------------------------------------------------------------------------
-// Content
+// Icons per dictionary entry (text lives in landing-copy.ts, same order)
 // ---------------------------------------------------------------------------
-const PROBLEMS = [
-  {
-    icon: Pill,
-    tone: "warning",
-    before: "Expired medicines found too late on dusty racks.",
-    after: "Expiring-soon and low-stock lists before they cost you money.",
-  },
-  {
-    icon: BookOpen,
-    tone: "neutral",
-    before: "Udhaar written in loose notebooks, dues forgotten.",
-    after: "Every customer's Udhaar, payments and UPI pay links in one clear ledger.",
-  },
-  {
-    icon: Calculator,
-    tone: "neutral",
-    before: "GST invoices and returns worked out by hand.",
-    after: "GST invoices, credit notes and GSTR-ready reports, built in.",
-  },
+const PROBLEM_ICONS = [
+  { icon: Pill, tone: "warning" },
+  { icon: BookOpen, tone: "neutral" },
+  { icon: Calculator, tone: "neutral" },
 ] as const;
-
-const FEATURES = [
-  { icon: Zap, title: "Fast counter billing", text: "Type a few letters or scan the barcode. The earliest-expiring batch is picked for you." },
-  { icon: Receipt, title: "GST invoices & credit notes", text: "A4 and 80mm thermal printing with HSN, CGST, SGST and IGST." },
-  { icon: Smartphone, title: "Bills on WhatsApp", text: "Share the bill as a PDF on WhatsApp, straight from the invoice." },
-  { icon: QrCode, title: "UPI QR on your bills", text: "Add your shop's UPI once. Customers scan the bill and pay the amount due." },
-  { icon: Landmark, title: "Udhaar & payment links", text: "Track each customer's balance, record payments and send a link to pay." },
-  { icon: TimerReset, title: "Expiry & low-stock alerts", text: "See what is expiring soon and what is running low, so you return or reorder in time." },
-  { icon: Truck, title: "Purchases & supplier dues", text: "Enter purchase bills, update stock and track what you owe each supplier." },
-  { icon: BarChart3, title: "Reports & Schedule H", text: "Daily collection, gross profit, GST reports and the Schedule H/H1 register." },
-];
-
-const SAFETY = [
-  { icon: RefreshCw, title: "Edits that keep the numbers right", text: "Edit a bill or a payment and stock, GST and Udhaar are recalculated for you." },
-  { icon: History, title: "Every change has a history", text: "Changes need a reason and are kept in the bill's history and the activity log." },
-  { icon: ShieldCheck, title: "The right people, the right access", text: "Only owners and pharmacists can edit or cancel bills. Counter staff can't." },
-  { icon: Lock, title: "Your store's data stays yours", text: "Each store's data is kept separate from every other store, and only your team's accounts can use your store." },
-];
-
-const ROLES = [
-  { icon: Store, badge: "Owner", title: "Store owner", text: "Full control: billing, stock, purchases, expenses, profit and the team." },
-  { icon: Stethoscope, badge: "Pharmacist", title: "Pharmacist", text: "Billing, stock, purchases and bill corrections. Sees purchase costs and profit." },
-  { icon: Landmark, badge: "Accounts", title: "Accountant", text: "Expenses, supplier payments and reports, including profit." },
-  { icon: UserRound, badge: "Staff", title: "Counter staff", text: "Billing, returns and customer payments. Purchase costs and profit stay hidden." },
-];
-
-const STEPS = [
-  { title: "Sign up in a minute", text: "Enter your store name, your name and your email, then confirm the code we email you. No card needed." },
-  { title: "Add your medicines", text: "Import your Excel or CSV list, or add medicines one by one." },
-  { title: "Start billing", text: "Scan your first medicine and print a GST bill on a thermal or A4 printer." },
-];
-
-const COMPARE = [
-  ["Slow queues during evening doctor hours", "Fast billing with barcode scan and instant search"],
-  ["Expired medicines found when a customer asks", "Expiring-soon and low-stock lists on your dashboard"],
-  ["Udhaar lost in old diaries", "A clear Udhaar ledger with WhatsApp payment links"],
-  ["Stressful month-end GST work", "GST invoices, credit notes and GST reports ready"],
-];
-
-const FAQ = [
-  {
-    q: "Do I need a new computer or barcode scanner?",
-    a: "No. RxSync runs in the browser on any computer, laptop, tablet or phone. A USB barcode scanner works like a keyboard, phones can scan with the camera, and bills print from the browser on A4 or 80mm receipt printers.",
-  },
-  {
-    q: "Does it work in Hindi and Marathi?",
-    a: "Yes. Switch the app to Hindi or Marathi in one tap. The assistant also understands questions in all three languages.",
-  },
-  {
-    q: "Can I import my existing medicine list?",
-    a: "Yes. Upload your Excel or CSV file and RxSync matches the columns for you. You can also add medicines one by one.",
-  },
-  {
-    q: "Does it handle GST and Schedule H medicines?",
-    a: "Yes. HSN codes, the 0/5/18% GST slabs, CGST/SGST/IGST, credit notes and the Schedule H/H1 register are built in.",
-  },
-  {
-    q: "Can I print on a thermal receipt printer?",
-    a: "Yes. Print 80mm thermal receipts or A4 invoices straight from the browser, or share the bill as a PDF on WhatsApp.",
-  },
-  {
-    q: "Is my store's data private?",
-    a: "Yes. Each store's data is kept separate from every other store, and changes to bills are recorded with a reason. RxSync needs an internet connection to work.",
-  },
+const FEATURE_ICONS = [Zap, Receipt, Smartphone, QrCode, Landmark, TimerReset, Truck, BarChart3];
+const SAFETY_ICONS = [RefreshCw, History, ShieldCheck, Lock];
+const ROLE_ICONS = [Store, Stethoscope, Landmark, UserRound];
+const DEMO_ROWS = [
+  { name: "Dolo 650mg Strip", batch: "B204", exp: "11/27", mrp: "₹34.50", qty: "2", disc: "10%", total: "₹62.10" },
+  { name: "Augmentin 625 Duo", batch: "K891", exp: "08/27", mrp: "₹201.00", qty: "1", disc: "5%", total: "₹190.95" },
+  { name: "Betadine 10% Ointment", batch: "M412", exp: "04/28", mrp: "₹115.00", qty: "1", disc: "0%", total: "₹115.00" },
 ];
 
 // ---------------------------------------------------------------------------
 // Page
 // ---------------------------------------------------------------------------
-export function LandingPage() {
+export async function LandingPage() {
+  const c = getLandingCopy(await getLocale());
+  const NAV = [
+    { href: "#features", label: c.nav.features },
+    { href: "#how-it-works", label: c.nav.howItWorks },
+    { href: "#pricing", label: c.nav.pricing },
+    { href: "#faq", label: c.nav.faq },
+  ];
   return (
     <div className={cn(sans.className, "min-h-screen bg-background text-foreground antialiased selection:bg-primary/20")}>
       {/* Header */}
       <header className="fixed inset-x-0 top-0 z-50 border-b border-border bg-card/90 backdrop-blur-md">
-        <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-4 sm:h-20 sm:px-8">
+        <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-3 px-4 sm:h-20 sm:px-8">
           <Link href="/" className="flex items-center gap-2" aria-label="RxSync home">
             <Image src="/icon.svg" alt="" width={32} height={32} className="size-8" />
             <span className={cn(serif.className, "text-[22px] font-semibold tracking-tight text-foreground")}>RxSync</span>
@@ -248,19 +179,28 @@ export function LandingPage() {
               </a>
             ))}
           </nav>
-          <div className="flex items-center gap-2 sm:gap-4">
-            <div className="hidden sm:block">
+          <div className="flex items-center gap-1.5 sm:gap-3">
+            <div className="flex items-center">
               <LanguageSwitcher compact />
             </div>
-            <Link href="/login" className="px-1 text-[13px] font-semibold text-muted-foreground transition-colors hover:text-foreground">
-              Log in
+            <Link
+              href="/login"
+              className="inline-flex min-h-11 items-center rounded-lg px-2.5 text-[13px] font-semibold text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+            >
+              {c.login}
             </Link>
             <Link
               href="/signup"
               className="hidden items-center justify-center rounded-lg bg-primary px-4 py-2.5 text-[13px] font-semibold text-primary-foreground shadow-[0_2px_0_var(--primary-shadow)] transition-all hover:brightness-105 active:translate-y-px sm:inline-flex"
             >
-              Start free trial
+              {c.startTrial}
             </Link>
+            <MobileNav
+              nav={NAV}
+              contactHref={contactHref}
+              whatsappNumber={WHATSAPP_NUMBER}
+              labels={{ ...c.menu, login: c.login, startTrial: c.startTrial }}
+            />
           </div>
         </div>
       </header>
@@ -276,28 +216,28 @@ export function LandingPage() {
             <div className="flex flex-col items-start gap-5 lg:col-span-7">
               <span className="inline-flex items-center gap-2 rounded-full bg-success/10 px-3.5 py-1.5 text-[13px] font-semibold text-success shadow-sm">
                 <BadgeCheck className="size-4" aria-hidden />
-                14-day free trial · No card needed
+                {c.hero.chip}
               </span>
-              <h1 className={cn(serif.className, "max-w-xl text-[38px] font-medium leading-[1.08] tracking-tight text-foreground sm:text-[56px]")}>
-                Run your medical store from one screen.
+              <h1 className={cn(serif.className, "max-w-xl text-[32px] font-medium leading-[1.12] tracking-tight text-foreground sm:text-[44px] lg:text-[56px]")}>
+                {c.hero.title}
               </h1>
               <p className="max-w-lg text-[17px] leading-relaxed text-muted-foreground sm:text-lg">
-                Billing, stock, expiry, Udhaar and GST invoices for Indian pharmacies — fast at the counter, clear for the owner, in English, Hindi and Marathi.
+                {c.hero.sub}
               </p>
               <div className="flex w-full flex-col gap-3 pt-1 sm:w-auto sm:flex-row sm:items-center">
                 <Link href="/signup" className={primaryCta}>
-                  Start your 14-day free trial →
+                  {c.hero.cta}
                 </Link>
                 <a
                   href="#billing-demo"
                   className="inline-flex items-center justify-center gap-2 rounded-xl border border-border bg-card px-6 py-4 text-sm font-semibold text-foreground shadow-sm transition-colors hover:bg-muted"
                 >
                   <PlayCircle className="size-[18px]" aria-hidden />
-                  See how billing works
+                  {c.hero.demo}
                 </a>
               </div>
               <ul className="flex flex-wrap gap-x-5 gap-y-2 pt-1 text-sm text-muted-foreground">
-                {["Works on computer & phone", "Setup in minutes", "Your data stays private"].map((t) => (
+                {c.hero.ticks.map((t) => (
                   <li key={t} className="flex items-center gap-1.5">
                     <Check className="size-4 text-primary" aria-hidden /> {t}
                   </li>
@@ -309,34 +249,34 @@ export function LandingPage() {
               <div className="relative overflow-hidden rounded-2xl bg-card shadow-xl">
                 <Image
                   src="/landing/hero.jpg"
-                  alt="Pharmacist scanning a medicine box at the counter, with a billing screen open on a laptop"
+                  alt={c.hero.photoAlt}
                   width={512}
                   height={382}
                   sizes="(min-width: 1024px) 480px, 100vw"
-                  className="h-[300px] w-full object-cover sm:h-[460px]"
+                  className="h-[280px] w-full object-cover sm:h-[460px]"
                   fetchPriority="high"
                   loading="eager"
                 />
                 <div className="absolute inset-0 bg-gradient-to-t from-foreground/25 via-transparent to-transparent" />
               </div>
-              <div className="absolute -top-4 -left-2 flex max-w-[270px] items-center gap-3 rounded-xl bg-card/95 p-3.5 shadow-xl backdrop-blur-md sm:-left-6">
-                <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-success/10">
-                  <Receipt className="size-[18px] text-success" aria-hidden />
+              <div className="absolute top-3 left-3 sm:-top-4 sm:-left-6 flex max-w-[calc(100%-24px)] sm:max-w-[270px] items-center gap-2.5 sm:gap-3 rounded-xl bg-card/95 p-2.5 sm:p-3.5 shadow-xl backdrop-blur-md">
+                <span className="flex size-7 sm:size-8 shrink-0 items-center justify-center rounded-full bg-success/10">
+                  <Receipt className="size-4 sm:size-[18px] text-success" aria-hidden />
                 </span>
                 <div className="min-w-0">
-                  <p className="truncate text-[13px] font-bold text-foreground">Bill #INV-0142 · ₹1,240</p>
-                  <p className="flex items-center gap-1 text-xs font-semibold text-success">
-                    <Check className="size-3.5" aria-hidden /> Paid via UPI
+                  <p className="truncate text-xs sm:text-[13px] font-bold text-foreground">{c.hero.billLine}</p>
+                  <p className="flex items-center gap-1 text-[11px] sm:text-xs font-semibold text-success">
+                    <Check className="size-3 sm:size-3.5" aria-hidden /> {c.hero.paid}
                   </p>
                 </div>
               </div>
-              <div className="absolute -right-2 -bottom-5 flex items-center gap-3 rounded-xl bg-card p-3.5 shadow-xl sm:-right-4">
-                <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-warning/10">
-                  <AlertTriangle className="size-[18px] text-warning" aria-hidden />
+              <div className="absolute right-3 bottom-3 sm:-right-4 sm:-bottom-5 flex max-w-[calc(100%-24px)] sm:max-w-none items-center gap-2.5 sm:gap-3 rounded-xl bg-card/95 p-2.5 sm:p-3.5 shadow-xl backdrop-blur-md">
+                <span className="flex size-7 sm:size-8 shrink-0 items-center justify-center rounded-full bg-warning/10">
+                  <AlertTriangle className="size-4 sm:size-[18px] text-warning" aria-hidden />
                 </span>
-                <div>
-                  <p className="text-[13px] font-bold text-foreground">3 medicines expiring</p>
-                  <p className="text-xs font-semibold text-warning">Return to distributor this month</p>
+                <div className="min-w-0">
+                  <p className="truncate text-xs sm:text-[13px] font-bold text-foreground">{c.hero.expiring}</p>
+                  <p className="text-[11px] sm:text-xs font-semibold text-warning">{c.hero.expiringSub}</p>
                 </div>
               </div>
             </div>
@@ -347,15 +287,10 @@ export function LandingPage() {
         <section className="bg-muted/60 py-10">
           <div className="mx-auto flex max-w-[1200px] flex-col gap-6 px-4 sm:px-8">
             <p className="text-center text-[11px] font-bold uppercase tracking-[0.14em] text-muted-foreground">
-              Built for Indian medical stores
+              {c.stats.eyebrow}
             </p>
             <div className="grid grid-cols-2 gap-6 text-center md:grid-cols-4">
-              {[
-                ["1", "App for billing, stock & Udhaar"],
-                ["3", "Languages: English, हिंदी, मराठी"],
-                ["0", "Notebooks needed for Udhaar"],
-                ["GST", "Invoicing & credit notes built in"],
-              ].map(([n, label]) => (
+              {c.stats.items.map(([n, label]) => (
                 <div key={label} className="flex flex-col items-center">
                   <span className={cn(serif.className, "text-[40px] font-semibold leading-none text-foreground sm:text-[56px]")}>{n}</span>
                   <span className="mt-2 text-sm text-muted-foreground">{label}</span>
@@ -368,18 +303,18 @@ export function LandingPage() {
         {/* 3. Problem → solution */}
         <section className="py-16 sm:py-20">
           <div className="mx-auto max-w-[1200px] px-4 sm:px-8">
-            <SectionTitle eyebrow="A modern apothecary" title="Why chemists are leaving the notebook behind" />
+            <SectionTitle eyebrow={c.problems.eyebrow} title={c.problems.title} />
             <div className="grid grid-cols-1 gap-6 md:grid-cols-3">
-              {PROBLEMS.map((p) => (
+              {c.problems.items.map((p, i) => (
                 <div key={p.before} className="flex flex-col justify-between rounded-2xl bg-card p-7 shadow-sm sm:p-8">
                   <div>
                     <span
                       className={cn(
                         "mb-6 flex size-12 items-center justify-center rounded-xl",
-                        p.tone === "warning" ? "bg-warning/10 text-warning" : "bg-muted text-foreground",
+                        PROBLEM_ICONS[i].tone === "warning" ? "bg-warning/10 text-warning" : "bg-muted text-foreground",
                       )}
                     >
-                      <p.icon className="size-6" aria-hidden />
+                      {(() => { const Icon = PROBLEM_ICONS[i].icon; return <Icon className="size-6" aria-hidden />; })()}
                     </span>
                     <p className="mb-4 text-muted-foreground line-through decoration-muted-foreground/50">{p.before}</p>
                   </div>
@@ -402,10 +337,10 @@ export function LandingPage() {
                   {[0, 1, 2].map((i) => (
                     <span key={i} className="size-3 rounded-full bg-accent" />
                   ))}
-                  <span className="ml-2 text-[11px] font-semibold text-muted-foreground">Billing · Quick sale</span>
+                  <span className="ml-2 text-[11px] font-semibold text-muted-foreground">{c.demo.window}</span>
                 </div>
                 <div className="hidden items-center gap-2 sm:flex">
-                  {["F2 Search", "Alt+H Hold", "F8 Checkout"].map((k) => (
+                  {c.demo.keys.map((k) => (
                     <span key={k} className="rounded bg-card px-2 py-0.5 text-[11px] font-bold text-foreground">
                       {k}
                     </span>
@@ -415,70 +350,93 @@ export function LandingPage() {
               <div className="mb-4 flex items-center gap-3 rounded-lg bg-muted/50 p-3">
                 <Search className="size-5 text-foreground" aria-hidden />
                 <span className="flex-1 text-sm font-medium text-foreground">Dolo 650</span>
-                <span className="rounded bg-card px-2 py-1 text-[11px] text-muted-foreground">Scan or type</span>
+                <span className="rounded bg-card px-2 py-1 text-[11px] text-muted-foreground">{c.demo.scanOrType}</span>
               </div>
-              <div className="overflow-x-auto">
+              {/* Desktop / tablet table view */}
+              <div className="hidden overflow-x-auto sm:block">
                 <table className="w-full text-left text-[13px]">
                   <thead>
                     <tr className="bg-muted/50 text-muted-foreground">
-                      <th className="px-3 py-2.5 font-semibold">Medicine</th>
-                      <th className="px-2 py-2.5 font-semibold">Batch</th>
-                      <th className="px-2 py-2.5 font-semibold">Exp</th>
-                      <th className="px-2 py-2.5 font-semibold">MRP</th>
-                      <th className="px-2 py-2.5 font-semibold">Qty</th>
-                      <th className="px-2 py-2.5 font-semibold">Disc</th>
-                      <th className="px-3 py-2.5 text-right font-semibold">Total</th>
+                      {c.demo.head.map((h, i) => (
+                        <th key={h} className={cn("py-2.5 font-semibold", i === 0 ? "px-3" : "px-2", i === 6 && "px-3 text-right")}>
+                          {h}
+                        </th>
+                      ))}
                     </tr>
                   </thead>
                   <tbody className="text-foreground">
-                    {[
-                      ["Dolo 650mg Strip", "B204", "11/27", "₹34.50", "2", "10%", "₹62.10"],
-                      ["Augmentin 625 Duo", "K891", "08/27", "₹201.00", "1", "5%", "₹190.95"],
-                      ["Betadine 10% Ointment", "M412", "04/28", "₹115.00", "1", "0%", "₹115.00"],
-                    ].map((row, i) => (
-                      <tr key={row[0]} className={i % 2 ? "bg-muted/30" : undefined}>
-                        <td className="px-3 py-3 font-semibold">{row[0]}</td>
-                        <td className="px-2 py-3 font-mono text-xs">{row[1]}</td>
-                        <td className="px-2 py-3 font-semibold text-success">{row[2]}</td>
-                        <td className="px-2 py-3">{row[3]}</td>
-                        <td className="px-2 py-3 font-bold">{row[4]}</td>
-                        <td className="px-2 py-3 text-warning">{row[5]}</td>
-                        <td className="px-3 py-3 text-right font-bold">{row[6]}</td>
+                    {DEMO_ROWS.map((row, i) => (
+                      <tr key={row.name} className={i % 2 ? "bg-muted/30" : undefined}>
+                        <td className="px-3 py-3 font-semibold">{row.name}</td>
+                        <td className="px-2 py-3 font-mono text-xs">{row.batch}</td>
+                        <td className="px-2 py-3 font-semibold text-success">{row.exp}</td>
+                        <td className="px-2 py-3">{row.mrp}</td>
+                        <td className="px-2 py-3 font-bold">{row.qty}</td>
+                        <td className="px-2 py-3 text-warning">{row.disc}</td>
+                        <td className="px-3 py-3 text-right font-bold">{row.total}</td>
                       </tr>
                     ))}
                   </tbody>
                 </table>
               </div>
-              <div className="mt-4 flex flex-wrap items-center justify-between gap-4 rounded-xl bg-muted/50 p-4">
+
+              {/* Mobile stacked POS items card */}
+              <div className="flex flex-col gap-2 sm:hidden">
+                {DEMO_ROWS.map((item) => (
+                  <div key={item.name} className="flex flex-col gap-1.5 rounded-xl bg-muted/40 p-3">
+                    <div className="flex items-center justify-between">
+                      <span className="text-sm font-semibold text-foreground">{item.name}</span>
+                      <span className="text-sm font-bold text-foreground">{item.total}</span>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
+                      <span className="rounded bg-card px-1.5 py-0.5 font-mono text-[11px] font-medium text-foreground">
+                        {item.batch}
+                      </span>
+                      <span className="text-[11px] font-semibold text-success">{c.demo.exp} {item.exp}</span>
+                      <span>·</span>
+                      <span>{c.demo.mrp} {item.mrp}</span>
+                      <span>·</span>
+                      <span className="font-medium text-foreground">{c.demo.qty} {item.qty}</span>
+                      {item.disc !== "0%" ? (
+                        <>
+                          <span>·</span>
+                          <span className="font-medium text-warning">{item.disc} {c.demo.off}</span>
+                        </>
+                      ) : null}
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              <div className="mt-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4 rounded-xl bg-muted/50 p-4">
                 <div>
-                  <span className="block text-sm text-muted-foreground">Grand total (incl. GST)</span>
-                  <span className={cn(serif.className, "text-[22px] font-bold text-foreground")}>₹368.05</span>
+                  <span className="block text-xs sm:text-sm text-muted-foreground">{c.demo.grandTotal}</span>
+                  <span className={cn(serif.className, "text-xl sm:text-[22px] font-bold text-foreground")}>₹368.05</span>
                 </div>
-                <div className="flex flex-wrap items-center gap-2 text-[13px] font-semibold">
-                  <span className="rounded-lg bg-card px-3.5 py-2 text-foreground">Cash</span>
-                  <span className="rounded-lg bg-primary px-3.5 py-2 text-primary-foreground shadow-sm">UPI QR</span>
-                  <span className="rounded-lg bg-card px-3.5 py-2 text-foreground">Card</span>
-                  <span className="rounded-lg bg-warning/10 px-3.5 py-2 text-warning">Udhaar</span>
+                <div className="grid grid-cols-4 gap-1.5 sm:flex sm:flex-wrap sm:gap-2 text-xs sm:text-[13px] font-semibold">
+                  <span className="rounded-lg bg-card px-2.5 sm:px-3.5 py-2 text-center text-foreground">{c.demo.pay[0]}</span>
+                  <span className="rounded-lg bg-primary px-2.5 sm:px-3.5 py-2 text-center text-primary-foreground shadow-sm">{c.demo.pay[1]}</span>
+                  <span className="rounded-lg bg-card px-2.5 sm:px-3.5 py-2 text-center text-foreground">{c.demo.pay[2]}</span>
+                  <span className="rounded-lg bg-warning/10 px-2.5 sm:px-3.5 py-2 text-center text-warning">{c.demo.pay[3]}</span>
                 </div>
               </div>
             </div>
 
             <div className="flex flex-col items-start gap-4 lg:col-span-5">
-              <Eyebrow>Speed at the counter</Eyebrow>
+              <Eyebrow>{c.demo.eyebrow}</Eyebrow>
               <h2 className={cn(serif.className, "text-[28px] font-medium leading-tight tracking-tight text-foreground sm:text-[40px]")}>
-                Scan or search, pick the batch, done.
+                {c.demo.title}
               </h2>
               <p className="leading-relaxed text-muted-foreground">
-                RxSync picks the earliest-expiring batch first (FEFO), applies discounts and free items, and works out the GST for you.
+                {c.demo.text}
               </p>
               <ul className="flex flex-col gap-3 py-2">
-                <Tick>Barcode scanning with a USB scanner or the phone camera</Tick>
-                <Tick>Keyboard shortcuts so your hands never leave the keys</Tick>
-                <Tick>Hold a bill and serve the next customer in the rush</Tick>
-                <Tick>Take cash, UPI, card or mark it as Udhaar</Tick>
+                {c.demo.ticks.map((t) => (
+                  <Tick key={t}>{t}</Tick>
+                ))}
               </ul>
               <Link href="/signup" className={cn(primaryCta, "px-6 py-3.5")}>
-                Try fast billing free →
+                {c.demo.cta}
               </Link>
             </div>
           </div>
@@ -487,15 +445,15 @@ export function LandingPage() {
         {/* 5. Features grid */}
         <section id="features" className="scroll-mt-24 py-16 sm:py-24">
           <div className="mx-auto max-w-[1200px] px-4 sm:px-8">
-            <SectionTitle eyebrow="Everything in one app" title="Everything your chemist shop needs, in one place" />
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-6 lg:grid-cols-4">
-              {FEATURES.map((f) => (
-                <div key={f.title} className="flex flex-col rounded-xl bg-card p-6 shadow-sm transition-all hover:-translate-y-1 hover:shadow-md">
-                  <span className="mb-4 flex size-10 items-center justify-center rounded-lg bg-muted text-primary">
-                    <f.icon className="size-[22px]" aria-hidden />
+            <SectionTitle eyebrow={c.features.eyebrow} title={c.features.title} />
+            <div className="grid grid-cols-2 gap-3 sm:gap-6 lg:grid-cols-4">
+              {c.features.items.map((f, i) => (
+                <div key={f.title} className="flex flex-col rounded-xl bg-card p-4 sm:p-6 shadow-sm transition-all hover:-translate-y-1 hover:shadow-md">
+                  <span className="mb-3 sm:mb-4 flex size-9 sm:size-10 items-center justify-center rounded-lg bg-muted text-primary">
+                    {(() => { const Icon = FEATURE_ICONS[i]; return <Icon className="size-5 sm:size-[22px]" aria-hidden />; })()}
                   </span>
-                  <h3 className={cn(serif.className, "mb-2 text-lg font-semibold text-foreground")}>{f.title}</h3>
-                  <p className="text-sm text-muted-foreground">{f.text}</p>
+                  <h3 className={cn(serif.className, "mb-1.5 sm:mb-2 text-base sm:text-lg font-semibold text-foreground leading-snug")}>{f.title}</h3>
+                  <p className="text-xs sm:text-sm text-muted-foreground leading-relaxed">{f.text}</p>
                 </div>
               ))}
             </div>
@@ -504,55 +462,55 @@ export function LandingPage() {
 
         {/* 6. Feature spotlights */}
         <section className="bg-muted/60 py-16">
-          <div className="mx-auto flex max-w-[1200px] flex-col gap-16 px-4 sm:px-8 lg:gap-24">
+          <div className="mx-auto flex max-w-[1200px] flex-col gap-12 px-4 sm:px-8 lg:gap-24">
             <div className="grid grid-cols-1 items-center gap-8 lg:grid-cols-2 lg:gap-6">
               <div className="flex flex-col items-start gap-3">
-                <Eyebrow>WhatsApp & payments</Eyebrow>
+                <Eyebrow>{c.spotlights[0].eyebrow}</Eyebrow>
                 <h3 className={cn(serif.className, "text-[28px] font-medium leading-tight tracking-tight text-foreground sm:text-[40px]")}>
-                  Share the bill on WhatsApp in one tap
+                  {c.spotlights[0].title}
                 </h3>
                 <p className="leading-relaxed text-muted-foreground">
-                  No lost thermal slips. Send a clean PDF bill with your shop name, drug licence number and UPI QR (set up once in Settings), so customers can pay from home or at the counter.
+                  {c.spotlights[0].text}
                 </p>
                 <p className="flex items-center gap-2 pt-1 text-[13px] font-semibold text-primary">
-                  <QrCode className="size-[18px]" aria-hidden /> The QR asks for the exact amount due
+                  <QrCode className="size-[18px]" aria-hidden /> {c.spotlights[0].note}
                 </p>
               </div>
-              <Photo src="/landing/whatsapp-share.jpg" alt="Store owner showing a digital bill on his phone to a smiling customer" className="h-[300px] sm:h-[380px]" />
+              <Photo src="/landing/whatsapp-share.jpg" alt={c.spotlights[0].alt} className="h-[220px] sm:h-[320px] lg:h-[380px]" />
             </div>
 
             <div className="grid grid-cols-1 items-center gap-8 lg:grid-cols-2 lg:gap-6">
               <div className="order-2 lg:order-1">
-                <Photo src="/landing/expiry-shelf.jpg" alt="Pharmacist checking medicine stock on a tablet in front of organised shelves" className="h-[300px] sm:h-[380px]" />
+                <Photo src="/landing/expiry-shelf.jpg" alt={c.spotlights[1].alt} className="h-[220px] sm:h-[320px] lg:h-[380px]" />
               </div>
               <div className="order-1 flex flex-col items-start gap-3 lg:order-2">
-                <Eyebrow>Stock control</Eyebrow>
+                <Eyebrow>{c.spotlights[1].eyebrow}</Eyebrow>
                 <h3 className={cn(serif.className, "text-[28px] font-medium leading-tight tracking-tight text-foreground sm:text-[40px]")}>
-                  Never sell an expired strip again
+                  {c.spotlights[1].title}
                 </h3>
                 <p className="leading-relaxed text-muted-foreground">
-                  RxSync suggests the batch closest to expiry first (FEFO) and lists what is expiring soon, so you can return unsold strips to your stockist in time.
+                  {c.spotlights[1].text}
                 </p>
                 <p className="flex items-center gap-2 pt-1 text-[13px] font-semibold text-primary">
-                  <TimerReset className="size-[18px]" aria-hidden /> Spot expiring stock early
+                  <TimerReset className="size-[18px]" aria-hidden /> {c.spotlights[1].note}
                 </p>
               </div>
             </div>
 
             <div className="grid grid-cols-1 items-center gap-8 lg:grid-cols-2 lg:gap-6">
               <div className="flex flex-col items-start gap-3">
-                <Eyebrow>Profit at a glance</Eyebrow>
+                <Eyebrow>{c.spotlights[2].eyebrow}</Eyebrow>
                 <h3 className={cn(serif.className, "text-[28px] font-medium leading-tight tracking-tight text-foreground sm:text-[40px]")}>
-                  Know your profit every evening, over chai
+                  {c.spotlights[2].title}
                 </h3>
                 <p className="leading-relaxed text-muted-foreground">
-                  Close the counter with clarity: cash, UPI and card collection, gross profit and supplier dues, without a calculator.
+                  {c.spotlights[2].text}
                 </p>
                 <p className="flex items-center gap-2 pt-1 text-[13px] font-semibold text-primary">
-                  <Mail className="size-[18px]" aria-hidden /> Turn on a daily summary email with sales and top sellers
+                  <Mail className="size-[18px]" aria-hidden /> {c.spotlights[2].note}
                 </p>
               </div>
-              <Photo src="/landing/profit-chai.jpg" alt="Pharmacy owner smiling at a sales chart on her laptop, with a cup of chai" className="h-[300px] sm:h-[380px]" />
+              <Photo src="/landing/profit-chai.jpg" alt={c.spotlights[2].alt} className="h-[220px] sm:h-[320px] lg:h-[380px]" />
             </div>
           </div>
         </section>
@@ -562,17 +520,17 @@ export function LandingPage() {
           <div className="mx-auto max-w-[1200px] px-4 sm:px-8">
             <div className="rounded-3xl bg-[#2f4937] p-7 text-white shadow-xl sm:p-14">
               <div className="mb-10 max-w-2xl sm:mb-12">
-                <Eyebrow className="mb-2 text-[#beebc6]">Safe for real money</Eyebrow>
+                <Eyebrow className="mb-2 text-[#beebc6]">{c.safety.eyebrow}</Eyebrow>
                 <h2 className={cn(serif.className, "text-[28px] font-medium leading-tight tracking-tight sm:text-[40px]")}>
-                  Mistakes happen. Your records stay right.
+                  {c.safety.title}
                 </h2>
-                <p className="mt-3 text-white/80">Corrections never leave your numbers out of step.</p>
+                <p className="mt-3 text-white/80">{c.safety.sub}</p>
               </div>
               <div className="grid grid-cols-1 gap-8 md:grid-cols-2">
-                {SAFETY.map((s) => (
+                {c.safety.items.map((s, i) => (
                   <div key={s.title} className="flex items-start gap-4">
                     <span className="flex size-12 shrink-0 items-center justify-center rounded-xl bg-white/10">
-                      <s.icon className="size-6 text-[#beebc6]" aria-hidden />
+                      {(() => { const Icon = SAFETY_ICONS[i]; return <Icon className="size-6 text-[#beebc6]" aria-hidden />; })()}
                     </span>
                     <div>
                       <h3 className={cn(serif.className, "mb-1 text-xl font-medium")}>{s.title}</h3>
@@ -588,16 +546,18 @@ export function LandingPage() {
         {/* 8. Team roles */}
         <section className="py-16 sm:py-20">
           <div className="mx-auto max-w-[1200px] px-4 sm:px-8">
-            <SectionTitle eyebrow="Team roles" title="One app for the whole team, with the right access for each role" />
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-6 lg:grid-cols-4">
-              {ROLES.map((r) => (
-                <div key={r.title} className="rounded-xl bg-card p-6 shadow-sm">
-                  <div className="mb-4 flex items-center justify-between">
-                    <r.icon className="size-6 text-foreground" aria-hidden />
-                    <span className="rounded bg-muted px-2.5 py-1 text-[11px] font-bold text-foreground">{r.badge}</span>
+            <SectionTitle eyebrow={c.roles.eyebrow} title={c.roles.title} />
+            <div className="grid grid-cols-2 gap-3 sm:gap-6 lg:grid-cols-4">
+              {c.roles.items.map((r, i) => (
+                <div key={r.title} className="flex flex-col justify-between rounded-xl bg-card p-4 sm:p-6 shadow-sm">
+                  <div>
+                    <div className="mb-3 sm:mb-4 flex items-center justify-between">
+                      {(() => { const Icon = ROLE_ICONS[i]; return <Icon className="size-5 sm:size-6 text-foreground" aria-hidden />; })()}
+                      <span className="rounded bg-muted px-2 py-0.5 text-[10px] sm:text-[11px] font-bold text-foreground">{r.badge}</span>
+                    </div>
+                    <h3 className={cn(serif.className, "mb-1.5 sm:mb-2 text-base sm:text-lg font-semibold text-foreground")}>{r.title}</h3>
                   </div>
-                  <h3 className={cn(serif.className, "mb-2 text-lg font-semibold text-foreground")}>{r.title}</h3>
-                  <p className="text-sm text-muted-foreground">{r.text}</p>
+                  <p className="text-xs sm:text-sm text-muted-foreground leading-relaxed">{r.text}</p>
                 </div>
               ))}
             </div>
@@ -608,17 +568,17 @@ export function LandingPage() {
         <section className="bg-muted/60 py-16 sm:py-20">
           <div className="mx-auto grid max-w-[1200px] grid-cols-1 items-center gap-10 px-4 sm:px-8 lg:grid-cols-2 lg:gap-6">
             <div className="flex flex-col items-start gap-3">
-              <Eyebrow>Built-in assistant</Eyebrow>
+              <Eyebrow>{c.assistant.eyebrow}</Eyebrow>
               <h2 className={cn(serif.className, "text-[28px] font-medium leading-tight tracking-tight text-foreground sm:text-[40px]")}>
-                Ask RxSync, in your language.
+                {c.assistant.title}
               </h2>
               <p className="leading-relaxed text-muted-foreground">
-                Ask about stock, customer dues or today&apos;s sales by typing or speaking — in English, Hindi (हिंदी) or Marathi (मराठी).
+                {c.assistant.text}
               </p>
               <ul className="flex flex-col gap-3 py-2">
-                <Tick>Speak your question in English, Hindi or Marathi</Tick>
-                <Tick>Share a customer&apos;s balance on WhatsApp in one tap</Tick>
-                <Tick>Plain answers, no accounting jargon</Tick>
+                {c.assistant.ticks.map((t) => (
+                  <Tick key={t}>{t}</Tick>
+                ))}
               </ul>
             </div>
             <div className="flex justify-center">
@@ -629,7 +589,7 @@ export function LandingPage() {
                       <MessageCircle className="size-4" aria-hidden />
                     </span>
                     <div>
-                      <p className="text-[13px] font-bold text-foreground">RxSync Assistant</p>
+                      <p className="text-[13px] font-bold text-foreground">{c.assistant.name}</p>
                       <p className="text-[11px] font-semibold text-success">● EN / हिं / मरा</p>
                     </div>
                   </div>
@@ -643,9 +603,9 @@ export function LandingPage() {
                   <div className="max-w-[90%] self-start rounded-2xl rounded-tl-sm bg-muted p-3.5 text-foreground shadow-sm">
                     <p className="mb-1 font-semibold">रमेश पाटील</p>
                     <p className="text-sm font-bold text-warning">₹4,260 बाकी हैं</p>
-                    <p className="mt-1 text-[11px] text-muted-foreground">पिछला भुगतान: 2 Oct (₹1,000 UPI)</p>
+                    <p className="mt-1 text-[11px] text-muted-foreground">पिछला भुगतान: 2 अक्टूबर (₹1,000 UPI)</p>
                     <span className="mt-2.5 inline-flex items-center gap-1 rounded bg-primary px-3 py-1 text-[11px] font-semibold text-primary-foreground shadow-sm">
-                      <Send className="size-3" aria-hidden /> Share balance on WhatsApp
+                      <Send className="size-3" aria-hidden /> {c.assistant.share}
                     </span>
                   </div>
                   <div className="flex max-w-[85%] items-center gap-2 self-end rounded-2xl rounded-tr-sm bg-accent p-3 text-foreground">
@@ -656,7 +616,7 @@ export function LandingPage() {
                     <p className="mb-1 font-semibold">
                       आजची एकूण विक्री: <span className="font-bold text-success">₹38,450</span>
                     </p>
-                    <p className="text-xs text-muted-foreground">Cash ₹14,200 · UPI ₹24,250</p>
+                    <p className="text-xs text-muted-foreground">{c.assistant.cashUpi}</p>
                   </div>
                 </div>
               </div>
@@ -667,9 +627,9 @@ export function LandingPage() {
         {/* 10. How it works */}
         <section id="how-it-works" className="scroll-mt-24 py-16 sm:py-20">
           <div className="mx-auto max-w-[1200px] px-4 sm:px-8">
-            <SectionTitle eyebrow="Easy start" title="Live on your counter in 3 easy steps" />
+            <SectionTitle eyebrow={c.steps.eyebrow} title={c.steps.title} />
             <ol className="grid grid-cols-1 gap-6 md:grid-cols-3 md:gap-8">
-              {STEPS.map((s, i) => (
+              {c.steps.items.map((s, i) => (
                 <li key={s.title} className="flex flex-col items-center rounded-2xl bg-card p-8 text-center shadow-sm">
                   <span className={cn(serif.className, "mb-5 flex size-14 items-center justify-center rounded-full bg-muted text-[22px] font-bold text-foreground")}>
                     {i + 1}
@@ -681,7 +641,7 @@ export function LandingPage() {
             </ol>
             <div className="mt-12 text-center">
               <Link href="/signup" className={cn(primaryCta, "px-8")}>
-                Create my store →
+                {c.steps.cta}
               </Link>
             </div>
           </div>
@@ -710,14 +670,15 @@ export function LandingPage() {
         {/* 12. Before vs after */}
         <section className="py-16 sm:py-20">
           <div className="mx-auto max-w-[1200px] px-4 sm:px-8">
-            <SectionTitle eyebrow="Before & after" title="The upgrade at your counter" />
-            <div className="mx-auto grid max-w-4xl grid-cols-1 gap-6 md:grid-cols-2">
+            <SectionTitle eyebrow={c.compare.eyebrow} title={c.compare.title} />
+            {/* Desktop comparison cards */}
+            <div className="mx-auto hidden max-w-4xl grid-cols-1 gap-6 md:grid md:grid-cols-2">
               <div className="rounded-2xl bg-muted/60 p-7 sm:p-8">
                 <h3 className={cn(serif.className, "mb-6 flex items-center gap-2 text-xl text-foreground")}>
-                  <span className="size-3 rounded-full bg-destructive" /> Notebook & calculator
+                  <span className="size-3 rounded-full bg-destructive" /> {c.compare.oldWay}
                 </h3>
                 <ul className="flex flex-col gap-4 text-sm text-muted-foreground">
-                  {COMPARE.map(([before]) => (
+                  {c.compare.rows.map(([before]) => (
                     <li key={before} className="flex items-start gap-3">
                       <X className="mt-0.5 size-4 shrink-0 text-destructive" aria-hidden /> {before}
                     </li>
@@ -726,15 +687,43 @@ export function LandingPage() {
               </div>
               <div className="rounded-2xl bg-card p-7 shadow-md sm:p-8">
                 <h3 className={cn(serif.className, "mb-6 flex items-center gap-2 text-xl text-primary")}>
-                  <span className="size-3 rounded-full bg-primary" /> With RxSync
+                  <span className="size-3 rounded-full bg-primary" /> {c.compare.withRx}
                 </h3>
                 <ul className="flex flex-col gap-4 text-sm font-medium text-foreground">
-                  {COMPARE.map(([, after]) => (
+                  {c.compare.rows.map(([, after]) => (
                     <li key={after} className="flex items-start gap-3">
                       <Check className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden /> {after}
                     </li>
                   ))}
                 </ul>
+              </div>
+            </div>
+
+            {/* Mobile side-by-side contrast card */}
+            <div className="mx-auto overflow-hidden rounded-2xl border border-border bg-card shadow-sm md:hidden">
+              <div className="grid grid-cols-2 border-b border-border bg-muted/70 p-3 text-xs font-bold">
+                <div className="flex items-center gap-1.5 text-destructive">
+                  <span className="size-2 rounded-full bg-destructive" />
+                  <span>{c.compare.oldShort}</span>
+                </div>
+                <div className="flex items-center gap-1.5 text-primary">
+                  <span className="size-2 rounded-full bg-primary" />
+                  <span>{c.compare.withRx}</span>
+                </div>
+              </div>
+              <div className="divide-y divide-border text-xs">
+                {c.compare.rows.map(([before, after], idx) => (
+                  <div key={before} className={cn("grid grid-cols-2 gap-2.5 p-3", idx % 2 === 1 ? "bg-muted/20" : "")}>
+                    <div className="flex items-start gap-1.5 text-muted-foreground">
+                      <X className="mt-0.5 size-3.5 shrink-0 text-destructive" aria-hidden />
+                      <span className="leading-snug">{before}</span>
+                    </div>
+                    <div className="flex items-start gap-1.5 font-medium text-foreground">
+                      <Check className="mt-0.5 size-3.5 shrink-0 text-primary" aria-hidden />
+                      <span className="leading-snug">{after}</span>
+                    </div>
+                  </div>
+                ))}
               </div>
             </div>
           </div>
@@ -743,18 +732,18 @@ export function LandingPage() {
         {/* 13. Pricing */}
         <section id="pricing" className="scroll-mt-24 bg-muted/60 py-16 sm:py-20">
           <div className="mx-auto max-w-[1200px] px-4 sm:px-8">
-            <SectionTitle eyebrow="Simple plans" title="Start free. Plans that fit your shop." sub="Try every feature free for 14 days. No card needed." />
+            <SectionTitle eyebrow={c.pricing.eyebrow} title={c.pricing.title} sub={c.pricing.sub} />
             <div className="mx-auto grid max-w-4xl grid-cols-1 items-stretch gap-8 md:grid-cols-2">
               <div className="flex flex-col justify-between rounded-2xl bg-card p-8 shadow-sm sm:p-10">
                 <div>
-                  <h3 className={cn(serif.className, "mb-1 text-[22px] font-semibold text-foreground")}>14-day free trial</h3>
-                  <p className="mb-6 text-sm text-muted-foreground">Try everything at your counter before you pay.</p>
+                  <h3 className={cn(serif.className, "mb-1 text-[22px] font-semibold text-foreground")}>{c.pricing.trial.title}</h3>
+                  <p className="mb-6 text-sm text-muted-foreground">{c.pricing.trial.sub}</p>
                   <p className="mb-6">
                     <span className={cn(serif.className, "text-[48px] font-bold text-foreground sm:text-[56px]")}>₹0</span>
-                    <span className="text-sm text-muted-foreground"> / 14 days</span>
+                    <span className="text-sm text-muted-foreground">{c.pricing.trial.per}</span>
                   </p>
                   <ul className="mb-8 flex flex-col gap-3 text-sm text-muted-foreground">
-                    {["Every feature included", "Unlimited billing", "English, हिंदी, मराठी", "Barcode scanning", "WhatsApp PDF bills & UPI QR"].map((t) => (
+                    {c.pricing.trial.items.map((t) => (
                       <li key={t} className="flex items-center gap-2">
                         <Check className="size-4 text-primary" aria-hidden /> {t}
                       </li>
@@ -762,23 +751,23 @@ export function LandingPage() {
                   </ul>
                 </div>
                 <Link href="/signup" className="w-full rounded-xl bg-muted py-3.5 text-center text-sm font-semibold text-foreground transition-colors hover:bg-accent">
-                  Start 14-day free trial
+                  {c.pricing.trial.cta}
                 </Link>
               </div>
               <div className="relative flex flex-col justify-between rounded-2xl bg-card p-8 shadow-xl ring-1 ring-primary/20 sm:p-10">
                 {PRO_PRICE_MONTHLY ? (
                   <div>
-                    <h3 className={cn(serif.className, "mb-1 text-[22px] font-semibold text-foreground")}>RxSync Pro</h3>
-                    <p className="mb-6 text-sm text-muted-foreground">For the busy pharmacy that runs on RxSync every day.</p>
+                    <h3 className={cn(serif.className, "mb-1 text-[22px] font-semibold text-foreground")}>{c.pricing.pro.title}</h3>
+                    <p className="mb-6 text-sm text-muted-foreground">{c.pricing.pro.sub}</p>
                     <p className="mb-6">
                       <span className={cn(serif.className, "text-[48px] font-bold text-foreground sm:text-[56px]")}>{PRO_PRICE_MONTHLY}</span>
-                      <span className="text-sm text-muted-foreground"> / month</span>
+                      <span className="text-sm text-muted-foreground">{c.pricing.pro.perMonth}</span>
                       {PRO_PRICE_YEARLY ? (
-                        <span className="mt-1 block text-xs font-semibold text-primary">or {PRO_PRICE_YEARLY} / year</span>
+                        <span className="mt-1 block text-xs font-semibold text-primary">{c.pricing.pro.orYear.replace("{price}", PRO_PRICE_YEARLY)}</span>
                       ) : null}
                     </p>
                     <ul className="mb-8 flex flex-col gap-3 text-sm text-foreground">
-                      {["Everything in the trial", "Staff logins with roles", "GST, profit & collection reports", "Daily summary email", "Email support"].map((t) => (
+                      {c.pricing.pro.items.map((t) => (
                         <li key={t} className="flex items-center gap-2">
                           <Check className="size-4 text-primary" aria-hidden /> {t}
                         </li>
@@ -790,17 +779,13 @@ export function LandingPage() {
                   // app already does (no card at signup, trial-ending reminder
                   // emails, records kept when the trial ends).
                   <div>
-                    <h3 className={cn(serif.className, "mb-1 text-[22px] font-semibold text-foreground")}>Plans after your trial</h3>
-                    <p className="mb-6 text-sm text-muted-foreground">Our paid plans are being finalised.</p>
+                    <h3 className={cn(serif.className, "mb-1 text-[22px] font-semibold text-foreground")}>{c.pricing.soon.title}</h3>
+                    <p className="mb-6 text-sm text-muted-foreground">{c.pricing.soon.sub}</p>
                     <p className="mb-6 mt-9">
-                      <span className={cn(serif.className, "text-[40px] font-bold leading-none text-foreground sm:text-[48px]")}>Coming soon</span>
+                      <span className={cn(serif.className, "text-[40px] font-bold leading-none text-foreground sm:text-[48px]")}>{c.pricing.soon.headline}</span>
                     </p>
                     <ul className="mb-8 flex flex-col gap-3 text-sm text-foreground">
-                      {[
-                        "Nothing to pay during your trial",
-                        "We email you before your trial ends",
-                        "Your bills, stock and Udhaar records stay saved",
-                      ].map((t) => (
+                      {c.pricing.soon.items.map((t) => (
                         <li key={t} className="flex items-center gap-2">
                           <Check className="size-4 text-primary" aria-hidden /> {t}
                         </li>
@@ -812,12 +797,12 @@ export function LandingPage() {
                   href={`mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent(PRO_PRICE_MONTHLY ? "RxSync Pro" : "RxSync pricing")}`}
                   className={cn(primaryCta, "w-full py-3.5")}
                 >
-                  {PRO_PRICE_MONTHLY ? "Get RxSync Pro" : "Ask about pricing"}
+                  {PRO_PRICE_MONTHLY ? c.pricing.pro.cta : c.pricing.soon.cta}
                 </a>
               </div>
             </div>
             <p className="mt-8 text-center text-sm text-muted-foreground">
-              Questions about plans? Email{" "}
+              {c.pricing.questions}{" "}
               <a href={`mailto:${SUPPORT_EMAIL}`} className="font-semibold text-primary underline">{SUPPORT_EMAIL}</a>
             </p>
           </div>
@@ -826,9 +811,9 @@ export function LandingPage() {
         {/* 14. FAQ */}
         <section id="faq" className="scroll-mt-24 py-16 sm:py-20">
           <div className="mx-auto max-w-[1200px] px-4 sm:px-8">
-            <SectionTitle eyebrow="Common questions" title="Frequently asked questions" />
+            <SectionTitle eyebrow={c.faq.eyebrow} title={c.faq.title} />
             <div className="mx-auto grid max-w-5xl grid-cols-1 items-start gap-4 md:grid-cols-2 md:gap-6">
-              {FAQ.map((item) => (
+              {c.faq.items.map((item) => (
                 <details key={item.q} name="landing-faq" className="group rounded-xl bg-card p-5 shadow-sm sm:p-6">
                   <summary className="flex cursor-pointer list-none items-start justify-between gap-4 [&::-webkit-details-marker]:hidden">
                     <h3 className={cn(serif.className, "text-lg font-semibold text-foreground")}>{item.q}</h3>
@@ -839,7 +824,7 @@ export function LandingPage() {
               ))}
             </div>
             <p className="mt-8 text-center text-sm text-muted-foreground">
-              More answers on the <Link href="/faq" className="font-semibold text-primary underline">FAQ page</Link>.
+              {c.faq.morePre} <Link href="/faq" className="font-semibold text-primary underline">{c.faq.moreLink}</Link>.
             </p>
           </div>
         </section>
@@ -851,24 +836,24 @@ export function LandingPage() {
               <div className="grid grid-cols-1 items-center gap-8 lg:grid-cols-12 lg:gap-6">
                 <div className="flex flex-col items-start gap-3 lg:col-span-7">
                   <span className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1 text-[11px] font-bold text-[#beebc6]">
-                    <span className="size-2 rounded-full bg-[#beebc6]" /> 14-day free trial · No card needed
+                    <span className="size-2 rounded-full bg-[#beebc6]" /> {c.final.chip}
                   </span>
                   <h2 className={cn(serif.className, "text-[28px] font-medium leading-tight tracking-tight sm:text-[40px]")}>
-                    Give your counter 14 days. You won&apos;t go back to the notebook.
+                    {c.final.title}
                   </h2>
                   <p className="max-w-lg text-white/80">
-                    Set up your store in minutes and run billing, stock and Udhaar from one screen.
+                    {c.final.text}
                   </p>
                   <div className="flex w-full flex-col gap-3 pt-3 sm:w-auto sm:flex-row sm:items-center">
                     <Link
                       href="/signup"
                       className="inline-flex items-center justify-center rounded-xl bg-card px-7 py-4 text-sm font-semibold text-foreground shadow-lg transition-colors hover:bg-muted"
                     >
-                      Start your free trial →
+                      {c.final.cta}
                     </Link>
                     <a href={contactHref} className="inline-flex items-center justify-center gap-2 rounded-xl px-6 py-4 text-sm font-semibold text-white transition-colors hover:bg-white/10">
                       {WHATSAPP_NUMBER ? <MessageCircle className="size-[18px]" aria-hidden /> : <Mail className="size-[18px]" aria-hidden />}
-                      {WHATSAPP_NUMBER ? "Talk on WhatsApp" : "Email us"}
+                      {WHATSAPP_NUMBER ? c.final.whatsapp : c.final.email}
                     </a>
                   </div>
                 </div>
@@ -876,7 +861,7 @@ export function LandingPage() {
                   <Photo
                     src="/landing/pharmacist-couple.jpg"
                     height={286}
-                    alt="Pharmacist couple standing proudly behind their organised pharmacy counter"
+                    alt={c.final.photoAlt}
                     className="h-[240px] sm:h-[320px]"
                   />
                 </div>
@@ -887,7 +872,7 @@ export function LandingPage() {
       </main>
 
       {/* Footer */}
-      <footer className="border-t border-border bg-background pb-24 lg:pb-0">
+      <footer className="border-t border-border bg-background pb-32 lg:pb-8">
         <div className="mx-auto max-w-7xl px-4 pt-10 pb-6 sm:px-8">
           <div className="grid grid-cols-1 gap-8 md:grid-cols-2 lg:grid-cols-12 lg:gap-6">
             <div className="flex flex-col gap-3 lg:col-span-5">
@@ -896,11 +881,11 @@ export function LandingPage() {
                 <span className={cn(serif.className, "text-[22px] font-semibold text-foreground")}>RxSync</span>
               </div>
               <p className="max-w-sm text-sm text-muted-foreground">
-                Run your medical store from one screen. Billing, stock, expiry, Udhaar and GST for Indian pharmacies.
+                {c.footer.tagline}
               </p>
             </div>
             <div className="flex flex-col gap-2.5 lg:col-span-2">
-              <h4 className="mb-1 text-[13px] font-bold uppercase tracking-wider text-foreground">Product</h4>
+              <h4 className="mb-1 text-[13px] font-bold uppercase tracking-wider text-foreground">{c.footer.product}</h4>
               {NAV.map((item) => (
                 <a key={item.href} href={item.href} className="text-sm text-muted-foreground transition-colors hover:text-foreground">
                   {item.label}
@@ -908,27 +893,27 @@ export function LandingPage() {
               ))}
             </div>
             <div className="flex flex-col gap-2.5 lg:col-span-2">
-              <h4 className="mb-1 text-[13px] font-bold uppercase tracking-wider text-foreground">Help & legal</h4>
-              <Link href="/terms" className="text-sm text-muted-foreground transition-colors hover:text-foreground">Terms of Service</Link>
-              <Link href="/privacy" className="text-sm text-muted-foreground transition-colors hover:text-foreground">Privacy Policy</Link>
-              <Link href="/faq" className="text-sm text-muted-foreground transition-colors hover:text-foreground">Help & FAQ</Link>
+              <h4 className="mb-1 text-[13px] font-bold uppercase tracking-wider text-foreground">{c.footer.helpLegal}</h4>
+              <Link href="/terms" className="text-sm text-muted-foreground transition-colors hover:text-foreground">{c.footer.terms}</Link>
+              <Link href="/privacy" className="text-sm text-muted-foreground transition-colors hover:text-foreground">{c.footer.privacy}</Link>
+              <Link href="/faq" className="text-sm text-muted-foreground transition-colors hover:text-foreground">{c.footer.helpFaq}</Link>
             </div>
             <div className="flex flex-col gap-2.5 lg:col-span-3">
-              <h4 className="mb-1 text-[13px] font-bold uppercase tracking-wider text-foreground">Contact</h4>
+              <h4 className="mb-1 text-[13px] font-bold uppercase tracking-wider text-foreground">{c.footer.contact}</h4>
               <a href={`mailto:${SUPPORT_EMAIL}`} className="text-sm text-foreground hover:underline">{SUPPORT_EMAIL}</a>
               {WHATSAPP_NUMBER ? (
-                <a href={`https://wa.me/${WHATSAPP_NUMBER}`} className="text-sm text-foreground hover:underline">WhatsApp us</a>
+                <a href={`https://wa.me/${WHATSAPP_NUMBER}`} className="text-sm text-foreground hover:underline">{c.footer.whatsappUs}</a>
               ) : null}
-              <Link href="/login" className="text-sm text-muted-foreground transition-colors hover:text-foreground">Log in</Link>
+              <Link href="/login" className="text-sm text-muted-foreground transition-colors hover:text-foreground">{c.login}</Link>
             </div>
           </div>
           <div className="mt-10 flex flex-col items-center justify-between gap-3 border-t border-border pt-5 text-center sm:flex-row sm:text-left">
-            <p className="text-sm text-muted-foreground">© {new Date().getFullYear()} RxSync. Made with care for Indian medical stores.</p>
+            <p className="text-sm text-muted-foreground">© {new Date().getFullYear()} {c.footer.copyright}</p>
             <p className="flex items-center gap-1.5 text-sm text-muted-foreground">
               <span className="h-1.5 w-2.5 rounded-sm bg-[#ff9933]" />
               <span className="h-1.5 w-2.5 rounded-sm border border-border bg-white" />
               <span className="h-1.5 w-2.5 rounded-sm bg-[#138808]" />
-              <span className="ml-1">Made for Bharat&apos;s pharmacists</span>
+              <span className="ml-1">{c.footer.made}</span>
             </p>
           </div>
         </div>
@@ -939,7 +924,7 @@ export function LandingPage() {
         <div className="mx-auto flex max-w-md items-center gap-2 px-4 py-2.5">
           <a
             href={contactHref}
-            aria-label={WHATSAPP_NUMBER ? "Chat on WhatsApp" : "Email RxSync"}
+            aria-label={WHATSAPP_NUMBER ? c.menu.whatsapp : c.menu.support}
             className="flex size-12 shrink-0 items-center justify-center rounded-full bg-muted text-foreground"
           >
             {WHATSAPP_NUMBER ? <MessageCircle className="size-6" aria-hidden /> : <Mail className="size-6" aria-hidden />}
@@ -949,7 +934,7 @@ export function LandingPage() {
             className="flex h-12 flex-1 items-center justify-center gap-1.5 rounded-full bg-primary text-sm font-semibold text-primary-foreground shadow-[0_2px_0_var(--primary-shadow)] active:translate-y-px"
           >
             <BadgeCheck className="size-5" aria-hidden />
-            Start 14-day free trial
+            {c.pricing.trial.cta}
           </Link>
         </div>
       </div>

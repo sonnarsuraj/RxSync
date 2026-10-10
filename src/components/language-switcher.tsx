@@ -38,7 +38,7 @@ export function LanguageSwitcher({ compact = false }: { compact?: boolean }) {
         aria-label="Language"
       >
         {compact ? (
-          <Languages className="h-4 w-4" />
+          <span className="flex items-center justify-center"><Languages className="h-4 w-4" aria-hidden /></span>
         ) : (
           <SelectValue>
             {(value: string | null) => (value ? localeLabels[value as Locale] : "")}

@@ -1,0 +1,820 @@
+// All visible text of the home page, in the app's three languages. Every
+// statement here must stay true to what RxSync actually does (see the note at
+// the top of landing-page.tsx). Brand and product terms (RxSync, Udhaar, GST,
+// UPI, WhatsApp, FEFO, HSN, Schedule H) are kept as they are in every language.
+// The assistant chat bubbles are fixed Hindi/Marathi samples on purpose.
+
+import type { Locale } from "@/i18n/config";
+
+type Pair = { before: string; after: string };
+type Item = { title: string; text: string };
+
+export type LandingCopy = {
+  nav: { features: string; howItWorks: string; pricing: string; faq: string };
+  login: string;
+  startTrial: string;
+  menu: { open: string; tagline: string; support: string; whatsapp: string };
+  hero: {
+    chip: string;
+    title: string;
+    sub: string;
+    cta: string;
+    demo: string;
+    ticks: [string, string, string];
+    photoAlt: string;
+    billLine: string;
+    paid: string;
+    expiring: string;
+    expiringSub: string;
+  };
+  stats: { eyebrow: string; items: [string, string][] };
+  problems: { eyebrow: string; title: string; items: Pair[] };
+  demo: {
+    window: string;
+    keys: [string, string, string];
+    scanOrType: string;
+    head: [string, string, string, string, string, string, string];
+    exp: string;
+    off: string;
+    mrp: string;
+    qty: string;
+    grandTotal: string;
+    pay: [string, string, string, string];
+    eyebrow: string;
+    title: string;
+    text: string;
+    ticks: [string, string, string, string];
+    cta: string;
+  };
+  features: { eyebrow: string; title: string; items: Item[] };
+  spotlights: { eyebrow: string; title: string; text: string; note: string; alt: string }[];
+  safety: { eyebrow: string; title: string; sub: string; items: Item[] };
+  roles: { eyebrow: string; title: string; items: { badge: string; title: string; text: string }[] };
+  assistant: {
+    eyebrow: string;
+    title: string;
+    text: string;
+    ticks: [string, string, string];
+    name: string;
+    share: string;
+    cashUpi: string;
+  };
+  steps: { eyebrow: string; title: string; items: Item[]; cta: string };
+  compare: {
+    eyebrow: string;
+    title: string;
+    oldWay: string;
+    oldShort: string;
+    withRx: string;
+    rows: [string, string][];
+  };
+  pricing: {
+    eyebrow: string;
+    title: string;
+    sub: string;
+    trial: { title: string; sub: string; per: string; items: string[]; cta: string };
+    soon: { title: string; sub: string; headline: string; items: string[]; cta: string };
+    pro: { title: string; sub: string; perMonth: string; orYear: string; items: string[]; cta: string };
+    questions: string;
+  };
+  faq: { eyebrow: string; title: string; items: { q: string; a: string }[]; morePre: string; moreLink: string };
+  final: { chip: string; title: string; text: string; cta: string; email: string; whatsapp: string; photoAlt: string };
+  footer: {
+    tagline: string;
+    product: string;
+    helpLegal: string;
+    terms: string;
+    privacy: string;
+    helpFaq: string;
+    contact: string;
+    whatsappUs: string;
+    copyright: string;
+    made: string;
+  };
+};
+
+const en: LandingCopy = {
+  nav: { features: "Features", howItWorks: "How it works", pricing: "Pricing", faq: "FAQ" },
+  login: "Log in",
+  startTrial: "Start free trial",
+  menu: {
+    open: "Open navigation menu",
+    tagline: "Billing, stock, expiry, Udhaar & GST for Indian medical stores",
+    support: "Support",
+    whatsapp: "WhatsApp",
+  },
+  hero: {
+    chip: "14-day free trial · No card needed",
+    title: "Run your medical store from one screen.",
+    sub: "Billing, stock, expiry, Udhaar and GST invoices for Indian pharmacies — fast at the counter, clear for the owner, in English, Hindi and Marathi.",
+    cta: "Start your 14-day free trial →",
+    demo: "See how billing works",
+    ticks: ["Works on computer & phone", "Setup in minutes", "Your data stays private"],
+    photoAlt: "Pharmacist scanning a medicine box at the counter, with a billing screen open on a laptop",
+    billLine: "Bill #INV-0142 · ₹1,240",
+    paid: "Paid via UPI",
+    expiring: "3 medicines expiring",
+    expiringSub: "Return to distributor this month",
+  },
+  stats: {
+    eyebrow: "Built for Indian medical stores",
+    items: [
+      ["1", "App for billing, stock & Udhaar"],
+      ["3", "Languages: English, हिंदी, मराठी"],
+      ["0", "Notebooks needed for Udhaar"],
+      ["GST", "Invoicing & credit notes built in"],
+    ],
+  },
+  problems: {
+    eyebrow: "A modern apothecary",
+    title: "Why chemists are leaving the notebook behind",
+    items: [
+      { before: "Expired medicines found too late on dusty racks.", after: "Expiring-soon and low-stock lists before they cost you money." },
+      { before: "Udhaar written in loose notebooks, dues forgotten.", after: "Every customer's Udhaar, payments and UPI pay links in one clear ledger." },
+      { before: "GST invoices and returns worked out by hand.", after: "GST invoices, credit notes and GSTR-ready reports, built in." },
+    ],
+  },
+  demo: {
+    window: "Billing · Quick sale",
+    keys: ["F2 Search", "Alt+H Hold", "F8 Checkout"],
+    scanOrType: "Scan or type",
+    head: ["Medicine", "Batch", "Exp", "MRP", "Qty", "Disc", "Total"],
+    exp: "Exp",
+    off: "off",
+    mrp: "MRP",
+    qty: "Qty",
+    grandTotal: "Grand total (incl. GST)",
+    pay: ["Cash", "UPI QR", "Card", "Udhaar"],
+    eyebrow: "Speed at the counter",
+    title: "Scan or search, pick the batch, done.",
+    text: "RxSync picks the earliest-expiring batch first (FEFO), applies discounts and free items, and works out the GST for you.",
+    ticks: [
+      "Barcode scanning with a USB scanner or the phone camera",
+      "Keyboard shortcuts so your hands never leave the keys",
+      "Hold a bill and serve the next customer in the rush",
+      "Take cash, UPI, card or mark it as Udhaar",
+    ],
+    cta: "Try fast billing free →",
+  },
+  features: {
+    eyebrow: "Everything in one app",
+    title: "Everything your chemist shop needs, in one place",
+    items: [
+      { title: "Fast counter billing", text: "Type a few letters or scan the barcode. The earliest-expiring batch is picked for you." },
+      { title: "GST invoices & credit notes", text: "A4 and 80mm thermal printing with HSN, CGST, SGST and IGST." },
+      { title: "Bills on WhatsApp", text: "Share the bill as a PDF on WhatsApp, straight from the invoice." },
+      { title: "UPI QR on your bills", text: "Add your shop's UPI once. Customers scan the bill and pay the amount due." },
+      { title: "Udhaar & payment links", text: "Track each customer's balance, record payments and send a link to pay." },
+      { title: "Expiry & low-stock alerts", text: "See what is expiring soon and what is running low, so you return or reorder in time." },
+      { title: "Purchases & supplier dues", text: "Enter purchase bills, update stock and track what you owe each supplier." },
+      { title: "Reports & Schedule H", text: "Daily collection, gross profit, GST reports and the Schedule H/H1 register." },
+    ],
+  },
+  spotlights: [
+    {
+      eyebrow: "WhatsApp & payments",
+      title: "Share the bill on WhatsApp in one tap",
+      text: "No lost thermal slips. Send a clean PDF bill with your shop name, drug licence number and UPI QR (set up once in Settings), so customers can pay from home or at the counter.",
+      note: "The QR asks for the exact amount due",
+      alt: "Store owner showing a digital bill on his phone to a smiling customer",
+    },
+    {
+      eyebrow: "Stock control",
+      title: "Never sell an expired strip again",
+      text: "RxSync suggests the batch closest to expiry first (FEFO) and lists what is expiring soon, so you can return unsold strips to your stockist in time.",
+      note: "Spot expiring stock early",
+      alt: "Pharmacist checking medicine stock on a tablet in front of organised shelves",
+    },
+    {
+      eyebrow: "Profit at a glance",
+      title: "Know your profit every evening, over chai",
+      text: "Close the counter with clarity: cash, UPI and card collection, gross profit and supplier dues, without a calculator.",
+      note: "Turn on a daily summary email with sales and top sellers",
+      alt: "Pharmacy owner smiling at a sales chart on her laptop, with a cup of chai",
+    },
+  ],
+  safety: {
+    eyebrow: "Safe for real money",
+    title: "Mistakes happen. Your records stay right.",
+    sub: "Corrections never leave your numbers out of step.",
+    items: [
+      { title: "Edits that keep the numbers right", text: "Edit a bill or a payment and stock, GST and Udhaar are recalculated for you." },
+      { title: "Every change has a history", text: "Changes need a reason and are kept in the bill's history and the activity log." },
+      { title: "The right people, the right access", text: "Only owners and pharmacists can edit or cancel bills. Counter staff can't." },
+      { title: "Your store's data stays yours", text: "Each store's data is kept separate from every other store, and only your team's accounts can use your store." },
+    ],
+  },
+  roles: {
+    eyebrow: "Team roles",
+    title: "One app for the whole team, with the right access for each role",
+    items: [
+      { badge: "Owner", title: "Store owner", text: "Full control: billing, stock, purchases, expenses, profit and the team." },
+      { badge: "Pharmacist", title: "Pharmacist", text: "Billing, stock, purchases and bill corrections. Sees purchase costs and profit." },
+      { badge: "Accounts", title: "Accountant", text: "Expenses, supplier payments and reports, including profit." },
+      { badge: "Staff", title: "Counter staff", text: "Billing, returns and customer payments. Purchase costs and profit stay hidden." },
+    ],
+  },
+  assistant: {
+    eyebrow: "Built-in assistant",
+    title: "Ask RxSync, in your language.",
+    text: "Ask about stock, customer dues or today's sales by typing or speaking — in English, Hindi (हिंदी) or Marathi (मराठी).",
+    ticks: [
+      "Speak your question in English, Hindi or Marathi",
+      "Share a customer's balance on WhatsApp in one tap",
+      "Plain answers, no accounting jargon",
+    ],
+    name: "RxSync Assistant",
+    share: "Share balance on WhatsApp",
+    cashUpi: "Cash ₹14,200 · UPI ₹24,250",
+  },
+  steps: {
+    eyebrow: "Easy start",
+    title: "Live on your counter in 3 easy steps",
+    items: [
+      { title: "Sign up in a minute", text: "Enter your store name, your name and your email, then confirm the code we email you. No card needed." },
+      { title: "Add your medicines", text: "Import your Excel or CSV list, or add medicines one by one." },
+      { title: "Start billing", text: "Scan your first medicine and print a GST bill on a thermal or A4 printer." },
+    ],
+    cta: "Create my store →",
+  },
+  compare: {
+    eyebrow: "Before & after",
+    title: "The upgrade at your counter",
+    oldWay: "Notebook & calculator",
+    oldShort: "Old way",
+    withRx: "With RxSync",
+    rows: [
+      ["Slow queues during evening doctor hours", "Fast billing with barcode scan and instant search"],
+      ["Expired medicines found when a customer asks", "Expiring-soon and low-stock lists on your dashboard"],
+      ["Udhaar lost in old diaries", "A clear Udhaar ledger with WhatsApp payment links"],
+      ["Stressful month-end GST work", "GST invoices, credit notes and GST reports ready"],
+    ],
+  },
+  pricing: {
+    eyebrow: "Simple plans",
+    title: "Start free. Plans that fit your shop.",
+    sub: "Try every feature free for 14 days. No card needed.",
+    trial: {
+      title: "14-day free trial",
+      sub: "Try everything at your counter before you pay.",
+      per: " / 14 days",
+      items: ["Every feature included", "Unlimited billing", "English, हिंदी, मराठी", "Barcode scanning", "WhatsApp PDF bills & UPI QR"],
+      cta: "Start 14-day free trial",
+    },
+    soon: {
+      title: "Plans after your trial",
+      sub: "Our paid plans are being finalised.",
+      headline: "Coming soon",
+      items: ["Nothing to pay during your trial", "We email you before your trial ends", "Your bills, stock and Udhaar records stay saved"],
+      cta: "Ask about pricing",
+    },
+    pro: {
+      title: "RxSync Pro",
+      sub: "For the busy pharmacy that runs on RxSync every day.",
+      perMonth: " / month",
+      orYear: "or {price} / year",
+      items: ["Everything in the trial", "Staff logins with roles", "GST, profit & collection reports", "Daily summary email", "Email support"],
+      cta: "Get RxSync Pro",
+    },
+    questions: "Questions about plans? Email",
+  },
+  faq: {
+    eyebrow: "Common questions",
+    title: "Frequently asked questions",
+    items: [
+      {
+        q: "Do I need a new computer or barcode scanner?",
+        a: "No. RxSync runs in the browser on any computer, laptop, tablet or phone. A USB barcode scanner works like a keyboard, phones can scan with the camera, and bills print from the browser on A4 or 80mm receipt printers.",
+      },
+      {
+        q: "Does it work in Hindi and Marathi?",
+        a: "Yes. Switch the app to Hindi or Marathi in one tap. The assistant also understands questions in all three languages.",
+      },
+      {
+        q: "Can I import my existing medicine list?",
+        a: "Yes. Upload your Excel or CSV file and RxSync matches the columns for you. You can also add medicines one by one.",
+      },
+      {
+        q: "Does it handle GST and Schedule H medicines?",
+        a: "Yes. HSN codes, the 0/5/18% GST slabs, CGST/SGST/IGST, credit notes and the Schedule H/H1 register are built in.",
+      },
+      {
+        q: "Can I print on a thermal receipt printer?",
+        a: "Yes. Print 80mm thermal receipts or A4 invoices straight from the browser, or share the bill as a PDF on WhatsApp.",
+      },
+      {
+        q: "Is my store's data private?",
+        a: "Yes. Each store's data is kept separate from every other store, and changes to bills are recorded with a reason. RxSync needs an internet connection to work.",
+      },
+    ],
+    morePre: "More answers on the",
+    moreLink: "FAQ page",
+  },
+  final: {
+    chip: "14-day free trial · No card needed",
+    title: "Give your counter 14 days. You won't go back to the notebook.",
+    text: "Set up your store in minutes and run billing, stock and Udhaar from one screen.",
+    cta: "Start your free trial →",
+    email: "Email us",
+    whatsapp: "Talk on WhatsApp",
+    photoAlt: "Pharmacist couple standing proudly behind their organised pharmacy counter",
+  },
+  footer: {
+    tagline: "Run your medical store from one screen. Billing, stock, expiry, Udhaar and GST for Indian pharmacies.",
+    product: "Product",
+    helpLegal: "Help & legal",
+    terms: "Terms of Service",
+    privacy: "Privacy Policy",
+    helpFaq: "Help & FAQ",
+    contact: "Contact",
+    whatsappUs: "WhatsApp us",
+    copyright: "RxSync. Made with care for Indian medical stores.",
+    made: "Made for Bharat's pharmacists",
+  },
+};
+
+const hi: LandingCopy = {
+  nav: { features: "सुविधाएँ", howItWorks: "कैसे काम करता है", pricing: "कीमत", faq: "सवाल-जवाब" },
+  login: "लॉग इन",
+  startTrial: "मुफ़्त ट्रायल शुरू करें",
+  menu: {
+    open: "मेन्यू खोलें",
+    tagline: "भारतीय मेडिकल स्टोर के लिए बिलिंग, स्टॉक, एक्सपायरी, उधार और GST",
+    support: "सपोर्ट",
+    whatsapp: "WhatsApp",
+  },
+  hero: {
+    chip: "14 दिन मुफ़्त ट्रायल · कार्ड की ज़रूरत नहीं",
+    title: "अपना मेडिकल स्टोर एक ही स्क्रीन से चलाएँ।",
+    sub: "भारतीय फ़ार्मेसी के लिए बिलिंग, स्टॉक, एक्सपायरी, उधार और GST इनवॉइस — काउंटर पर तेज़, मालिक के लिए साफ़, अंग्रेज़ी, हिंदी और मराठी में।",
+    cta: "14 दिन का मुफ़्त ट्रायल शुरू करें →",
+    demo: "देखें बिलिंग कैसे काम करती है",
+    ticks: ["कंप्यूटर और फ़ोन पर चलता है", "मिनटों में सेटअप", "आपका डेटा निजी रहता है"],
+    photoAlt: "काउंटर पर दवा का डिब्बा स्कैन करती फ़ार्मासिस्ट, लैपटॉप पर बिलिंग स्क्रीन खुली हुई",
+    billLine: "बिल #INV-0142 · ₹1,240",
+    paid: "UPI से भुगतान हुआ",
+    expiring: "3 दवाइयाँ एक्सपायर होने वाली हैं",
+    expiringSub: "इसी महीने डिस्ट्रीब्यूटर को लौटाएँ",
+  },
+  stats: {
+    eyebrow: "भारतीय मेडिकल स्टोर के लिए बना",
+    items: [
+      ["1", "बिलिंग, स्टॉक और उधार के लिए एक ऐप"],
+      ["3", "भाषाएँ: English, हिंदी, मराठी"],
+      ["0", "उधार के लिए नोटबुक की ज़रूरत"],
+      ["GST", "इनवॉइस और क्रेडिट नोट पहले से मौजूद"],
+    ],
+  },
+  problems: {
+    eyebrow: "आधुनिक केमिस्ट",
+    title: "केमिस्ट नोटबुक क्यों छोड़ रहे हैं",
+    items: [
+      { before: "धूल भरी रैक पर एक्सपायर दवाइयाँ बहुत देर से मिलती हैं।", after: "नुकसान से पहले जल्द एक्सपायर होने वाली और कम स्टॉक की सूची।" },
+      { before: "उधार खुले पन्नों में लिखा, बकाया भूल गए।", after: "हर ग्राहक का उधार, भुगतान और UPI पेमेंट लिंक एक साफ़ खाते में।" },
+      { before: "GST इनवॉइस और रिटर्न हाथ से निकालना।", after: "GST इनवॉइस, क्रेडिट नोट और GSTR के लिए तैयार रिपोर्ट, पहले से मौजूद।" },
+    ],
+  },
+  demo: {
+    window: "बिलिंग · क्विक सेल",
+    keys: ["F2 खोजें", "Alt+H होल्ड", "F8 चेकआउट"],
+    scanOrType: "स्कैन करें या टाइप करें",
+    head: ["दवा", "बैच", "एक्सप.", "MRP", "मात्रा", "छूट", "कुल"],
+    exp: "एक्सप.",
+    off: "छूट",
+    mrp: "MRP",
+    qty: "मात्रा",
+    grandTotal: "कुल योग (GST सहित)",
+    pay: ["नकद", "UPI QR", "कार्ड", "उधार"],
+    eyebrow: "काउंटर पर रफ़्तार",
+    title: "स्कैन करें या खोजें, बैच चुनें, बस।",
+    text: "RxSync सबसे पहले एक्सपायर होने वाला बैच (FEFO) चुनता है, छूट और फ़्री आइटम लगाता है, और GST निकाल देता है।",
+    ticks: [
+      "USB स्कैनर या फ़ोन कैमरे से बारकोड स्कैन",
+      "कीबोर्ड शॉर्टकट, ताकि हाथ कीबोर्ड से न हटें",
+      "भीड़ में बिल होल्ड करें और अगला ग्राहक निपटाएँ",
+      "नकद, UPI, कार्ड लें या उधार में डालें",
+    ],
+    cta: "तेज़ बिलिंग मुफ़्त आज़माएँ →",
+  },
+  features: {
+    eyebrow: "सब कुछ एक ऐप में",
+    title: "आपकी केमिस्ट दुकान को जो चाहिए, सब एक जगह",
+    items: [
+      { title: "तेज़ काउंटर बिलिंग", text: "कुछ अक्षर टाइप करें या बारकोड स्कैन करें। सबसे पहले एक्सपायर होने वाला बैच अपने-आप चुना जाता है।" },
+      { title: "GST इनवॉइस और क्रेडिट नोट", text: "A4 और 80mm थर्मल प्रिंटिंग, HSN, CGST, SGST और IGST के साथ।" },
+      { title: "WhatsApp पर बिल", text: "इनवॉइस से सीधे बिल को PDF के रूप में WhatsApp पर भेजें।" },
+      { title: "बिल पर UPI QR", text: "दुकान का UPI एक बार जोड़ें। ग्राहक बिल स्कैन करके बकाया रकम चुका सकते हैं।" },
+      { title: "उधार और पेमेंट लिंक", text: "हर ग्राहक का बैलेंस देखें, भुगतान दर्ज करें और पेमेंट लिंक भेजें।" },
+      { title: "एक्सपायरी और कम स्टॉक अलर्ट", text: "देखें क्या जल्द एक्सपायर हो रहा है और क्या कम है, ताकि समय पर लौटाएँ या मँगवाएँ।" },
+      { title: "खरीद और सप्लायर का बकाया", text: "खरीद बिल दर्ज करें, स्टॉक अपडेट करें और देखें हर सप्लायर को कितना देना है।" },
+      { title: "रिपोर्ट और Schedule H", text: "दैनिक वसूली, सकल मुनाफ़ा, GST रिपोर्ट और Schedule H/H1 रजिस्टर।" },
+    ],
+  },
+  spotlights: [
+    {
+      eyebrow: "WhatsApp और पेमेंट",
+      title: "बिल WhatsApp पर एक टैप में भेजें",
+      text: "थर्मल पर्ची खोने की झंझट नहीं। दुकान का नाम, ड्रग लाइसेंस नंबर और UPI QR (सेटिंग्स में एक बार जोड़ें) वाला साफ़ PDF बिल भेजें, ताकि ग्राहक घर से या काउंटर पर भुगतान कर सकें।",
+      note: "QR में बकाया रकम पहले से भरी होती है",
+      alt: "दुकान मालिक मुस्कुराते ग्राहक को फ़ोन पर डिजिटल बिल दिखाते हुए",
+    },
+    {
+      eyebrow: "स्टॉक नियंत्रण",
+      title: "अब कभी एक्सपायर पत्ता न बेचें",
+      text: "RxSync सबसे पहले एक्सपायर होने वाला बैच (FEFO) सुझाता है और जल्द एक्सपायर होने वाले स्टॉक की सूची दिखाता है, ताकि बिना बिके पत्ते समय पर स्टॉकिस्ट को लौटाएँ।",
+      note: "एक्सपायर होने वाला स्टॉक जल्दी पहचानें",
+      alt: "फ़ार्मासिस्ट सजी हुई अलमारियों के सामने टैबलेट पर दवा का स्टॉक देखते हुए",
+    },
+    {
+      eyebrow: "मुनाफ़ा एक नज़र में",
+      title: "हर शाम चाय पर जानें अपना मुनाफ़ा",
+      text: "काउंटर बंद करते समय साफ़ तस्वीर: नकद, UPI और कार्ड की वसूली, सकल मुनाफ़ा और सप्लायर का बकाया, बिना कैलकुलेटर के।",
+      note: "बिक्री और टॉप सेलर के साथ रोज़ाना सारांश ईमेल चालू करें",
+      alt: "फ़ार्मेसी मालकिन लैपटॉप पर बिक्री का चार्ट देखकर मुस्कुराती हुई, पास में चाय का कप",
+    },
+  ],
+  safety: {
+    eyebrow: "पैसों के हिसाब के लिए सुरक्षित",
+    title: "गलतियाँ होती हैं। आपका रिकॉर्ड सही रहता है।",
+    sub: "सुधार के बाद भी आपके आँकड़े गड़बड़ नहीं होते।",
+    items: [
+      { title: "ऐसे बदलाव जो हिसाब सही रखें", text: "बिल या भुगतान बदलें, तो स्टॉक, GST और उधार अपने-आप दोबारा निकल जाते हैं।" },
+      { title: "हर बदलाव का इतिहास", text: "बदलाव के लिए कारण देना पड़ता है, और वह बिल के इतिहास व एक्टिविटी लॉग में रहता है।" },
+      { title: "सही लोग, सही अधिकार", text: "बिल सिर्फ़ मालिक और फ़ार्मासिस्ट बदल या रद्द कर सकते हैं। काउंटर स्टाफ़ नहीं कर सकता।" },
+      { title: "आपकी दुकान का डेटा आपका", text: "हर दुकान का डेटा दूसरी दुकानों से अलग रहता है, और सिर्फ़ आपकी टीम के खाते आपकी दुकान चला सकते हैं।" },
+    ],
+  },
+  roles: {
+    eyebrow: "टीम की भूमिकाएँ",
+    title: "पूरी टीम के लिए एक ऐप, हर भूमिका के लिए सही अधिकार",
+    items: [
+      { badge: "मालिक", title: "दुकान मालिक", text: "पूरा नियंत्रण: बिलिंग, स्टॉक, खरीद, खर्च, मुनाफ़ा और टीम।" },
+      { badge: "फ़ार्मासिस्ट", title: "फ़ार्मासिस्ट", text: "बिलिंग, स्टॉक, खरीद और बिल सुधार। खरीद की कीमत और मुनाफ़ा देख सकते हैं।" },
+      { badge: "अकाउंट्स", title: "अकाउंटेंट", text: "खर्च, सप्लायर भुगतान और रिपोर्ट, मुनाफ़े सहित।" },
+      { badge: "स्टाफ़", title: "काउंटर स्टाफ़", text: "बिलिंग, रिटर्न और ग्राहक भुगतान। खरीद की कीमत और मुनाफ़ा छिपे रहते हैं।" },
+    ],
+  },
+  assistant: {
+    eyebrow: "बिल्ट-इन असिस्टेंट",
+    title: "RxSync से अपनी भाषा में पूछें।",
+    text: "स्टॉक, ग्राहकों के बकाया या आज की बिक्री के बारे में लिखकर या बोलकर पूछें — अंग्रेज़ी, हिंदी या मराठी में।",
+    ticks: [
+      "अंग्रेज़ी, हिंदी या मराठी में बोलकर सवाल पूछें",
+      "ग्राहक का बैलेंस एक टैप में WhatsApp पर भेजें",
+      "सीधे जवाब, हिसाब-किताब की भारी भाषा नहीं",
+    ],
+    name: "RxSync असिस्टेंट",
+    share: "बैलेंस WhatsApp पर भेजें",
+    cashUpi: "नकद ₹14,200 · UPI ₹24,250",
+  },
+  steps: {
+    eyebrow: "आसान शुरुआत",
+    title: "3 आसान कदमों में आपके काउंटर पर चालू",
+    items: [
+      { title: "एक मिनट में साइन अप करें", text: "दुकान का नाम, अपना नाम और ईमेल डालें, फिर ईमेल से आया कोड पक्का करें। कार्ड की ज़रूरत नहीं।" },
+      { title: "अपनी दवाइयाँ जोड़ें", text: "अपनी Excel या CSV सूची इम्पोर्ट करें, या दवाइयाँ एक-एक करके जोड़ें।" },
+      { title: "बिलिंग शुरू करें", text: "पहली दवा स्कैन करें और थर्मल या A4 प्रिंटर पर GST बिल निकालें।" },
+    ],
+    cta: "मेरी दुकान बनाएँ →",
+  },
+  compare: {
+    eyebrow: "पहले और अब",
+    title: "आपके काउंटर पर बेहतर बदलाव",
+    oldWay: "नोटबुक और कैलकुलेटर",
+    oldShort: "पुराना तरीका",
+    withRx: "RxSync के साथ",
+    rows: [
+      ["शाम को डॉक्टर के समय लंबी कतारें", "बारकोड स्कैन और तुरंत सर्च से तेज़ बिलिंग"],
+      ["ग्राहक के पूछने पर पता चलता है कि दवा एक्सपायर है", "डैशबोर्ड पर जल्द एक्सपायर और कम स्टॉक की सूची"],
+      ["पुरानी डायरियों में खोया उधार", "WhatsApp पेमेंट लिंक के साथ साफ़ उधार खाता"],
+      ["महीने के अंत में GST का तनाव", "GST इनवॉइस, क्रेडिट नोट और GST रिपोर्ट तैयार"],
+    ],
+  },
+  pricing: {
+    eyebrow: "सरल प्लान",
+    title: "मुफ़्त शुरू करें। आपकी दुकान के हिसाब के प्लान।",
+    sub: "14 दिन हर सुविधा मुफ़्त आज़माएँ। कार्ड की ज़रूरत नहीं।",
+    trial: {
+      title: "14 दिन का मुफ़्त ट्रायल",
+      sub: "भुगतान से पहले अपने काउंटर पर सब कुछ आज़माएँ।",
+      per: " / 14 दिन",
+      items: ["हर सुविधा शामिल", "असीमित बिलिंग", "English, हिंदी, मराठी", "बारकोड स्कैनिंग", "WhatsApp PDF बिल और UPI QR"],
+      cta: "14 दिन का मुफ़्त ट्रायल शुरू करें",
+    },
+    soon: {
+      title: "ट्रायल के बाद के प्लान",
+      sub: "हमारे पेड प्लान अभी तय किए जा रहे हैं।",
+      headline: "जल्द आ रहे हैं",
+      items: ["ट्रायल में कुछ नहीं देना", "ट्रायल खत्म होने से पहले हम ईमेल करेंगे", "आपके बिल, स्टॉक और उधार का रिकॉर्ड सुरक्षित रहेगा"],
+      cta: "कीमत के बारे में पूछें",
+    },
+    pro: {
+      title: "RxSync Pro",
+      sub: "उस व्यस्त फ़ार्मेसी के लिए जो रोज़ RxSync पर चलती है।",
+      perMonth: " / माह",
+      orYear: "या {price} / वर्ष",
+      items: ["ट्रायल की सब सुविधाएँ", "भूमिकाओं के साथ स्टाफ़ लॉगिन", "GST, मुनाफ़ा और वसूली रिपोर्ट", "रोज़ाना सारांश ईमेल", "ईमेल सपोर्ट"],
+      cta: "RxSync Pro लें",
+    },
+    questions: "प्लान के बारे में सवाल? ईमेल करें",
+  },
+  faq: {
+    eyebrow: "आम सवाल",
+    title: "अक्सर पूछे जाने वाले सवाल",
+    items: [
+      {
+        q: "क्या मुझे नया कंप्यूटर या बारकोड स्कैनर चाहिए?",
+        a: "नहीं। RxSync किसी भी कंप्यूटर, लैपटॉप, टैबलेट या फ़ोन के ब्राउज़र में चलता है। USB बारकोड स्कैनर कीबोर्ड की तरह काम करता है, फ़ोन कैमरे से स्कैन कर सकते हैं, और बिल ब्राउज़र से A4 या 80mm रसीद प्रिंटर पर निकलते हैं।",
+      },
+      {
+        q: "क्या यह हिंदी और मराठी में चलता है?",
+        a: "हाँ। ऐप को एक टैप में हिंदी या मराठी में बदलें। असिस्टेंट भी तीनों भाषाओं के सवाल समझता है।",
+      },
+      {
+        q: "क्या मैं अपनी मौजूदा दवाइयों की सूची इम्पोर्ट कर सकता/सकती हूँ?",
+        a: "हाँ। अपनी Excel या CSV फ़ाइल अपलोड करें और RxSync कॉलम मिला देता है। दवाइयाँ एक-एक करके भी जोड़ सकते हैं।",
+      },
+      {
+        q: "क्या यह GST और Schedule H दवाओं को संभालता है?",
+        a: "हाँ। HSN कोड, 0/5/18% GST स्लैब, CGST/SGST/IGST, क्रेडिट नोट और Schedule H/H1 रजिस्टर पहले से मौजूद हैं।",
+      },
+      {
+        q: "क्या मैं थर्मल रसीद प्रिंटर पर प्रिंट कर सकता/सकती हूँ?",
+        a: "हाँ। 80mm थर्मल रसीद या A4 इनवॉइस सीधे ब्राउज़र से प्रिंट करें, या बिल को PDF के रूप में WhatsApp पर भेजें।",
+      },
+      {
+        q: "क्या मेरी दुकान का डेटा निजी है?",
+        a: "हाँ। हर दुकान का डेटा दूसरी दुकानों से अलग रहता है, और बिल में बदलाव कारण के साथ दर्ज होते हैं। RxSync को चलने के लिए इंटरनेट चाहिए।",
+      },
+    ],
+    morePre: "और जवाब",
+    moreLink: "सवाल-जवाब पेज",
+  },
+  final: {
+    chip: "14 दिन मुफ़्त ट्रायल · कार्ड की ज़रूरत नहीं",
+    title: "अपने काउंटर को 14 दिन दें। फिर आप नोटबुक पर नहीं लौटेंगे।",
+    text: "मिनटों में अपनी दुकान सेट करें और बिलिंग, स्टॉक व उधार एक ही स्क्रीन से चलाएँ।",
+    cta: "मुफ़्त ट्रायल शुरू करें →",
+    email: "हमें ईमेल करें",
+    whatsapp: "WhatsApp पर बात करें",
+    photoAlt: "फ़ार्मासिस्ट दंपति अपने सजे हुए फ़ार्मेसी काउंटर के पीछे गर्व से खड़े हैं",
+  },
+  footer: {
+    tagline: "अपना मेडिकल स्टोर एक ही स्क्रीन से चलाएँ। भारतीय फ़ार्मेसी के लिए बिलिंग, स्टॉक, एक्सपायरी, उधार और GST।",
+    product: "प्रोडक्ट",
+    helpLegal: "मदद और क़ानूनी",
+    terms: "सेवा की शर्तें",
+    privacy: "गोपनीयता नीति",
+    helpFaq: "मदद और सवाल-जवाब",
+    contact: "संपर्क",
+    whatsappUs: "WhatsApp करें",
+    copyright: "RxSync। भारतीय मेडिकल स्टोर के लिए प्यार से बना।",
+    made: "भारत के फ़ार्मासिस्टों के लिए",
+  },
+};
+
+const mr: LandingCopy = {
+  nav: { features: "वैशिष्ट्ये", howItWorks: "कसे काम करते", pricing: "किंमत", faq: "प्रश्नोत्तरे" },
+  login: "लॉग इन",
+  startTrial: "मोफत ट्रायल सुरू करा",
+  menu: {
+    open: "मेनू उघडा",
+    tagline: "भारतीय मेडिकल स्टोअरसाठी बिलिंग, स्टॉक, एक्स्पायरी, उधारी आणि GST",
+    support: "सपोर्ट",
+    whatsapp: "WhatsApp",
+  },
+  hero: {
+    chip: "14 दिवस मोफत ट्रायल · कार्ड नको",
+    title: "तुमचे मेडिकल स्टोअर एकाच स्क्रीनवरून चालवा.",
+    sub: "भारतीय फार्मसीसाठी बिलिंग, स्टॉक, एक्स्पायरी, उधारी आणि GST इन्व्हॉइस — काउंटरवर वेगवान, मालकासाठी स्पष्ट, इंग्रजी, हिंदी आणि मराठीत.",
+    cta: "14 दिवसांचा मोफत ट्रायल सुरू करा →",
+    demo: "बिलिंग कसे चालते ते पहा",
+    ticks: ["कॉम्प्युटर आणि फोनवर चालते", "काही मिनिटांत सेटअप", "तुमचा डेटा खाजगी राहतो"],
+    photoAlt: "काउंटरवर औषधाचा बॉक्स स्कॅन करणारी फार्मासिस्ट, लॅपटॉपवर बिलिंग स्क्रीन उघडलेली",
+    billLine: "बिल #INV-0142 · ₹1,240",
+    paid: "UPI ने भरले",
+    expiring: "3 औषधे एक्स्पायर होणार",
+    expiringSub: "याच महिन्यात डिस्ट्रिब्युटरला परत करा",
+  },
+  stats: {
+    eyebrow: "भारतीय मेडिकल स्टोअरसाठी बनवलेले",
+    items: [
+      ["1", "बिलिंग, स्टॉक आणि उधारीसाठी एक ॲप"],
+      ["3", "भाषा: English, हिंदी, मराठी"],
+      ["0", "उधारीसाठी वह्यांची गरज"],
+      ["GST", "इन्व्हॉइस आणि क्रेडिट नोट आधीच आहेत"],
+    ],
+  },
+  problems: {
+    eyebrow: "आधुनिक केमिस्ट",
+    title: "केमिस्ट वही का सोडत आहेत",
+    items: [
+      { before: "धूळ खाणाऱ्या रॅकवर एक्स्पायर औषधे खूप उशिरा सापडतात.", after: "नुकसान होण्याआधी लवकर एक्स्पायर होणाऱ्या आणि कमी स्टॉकच्या याद्या." },
+      { before: "उधारी सुट्या वह्यांत लिहिली, थकबाकी विसरली.", after: "प्रत्येक ग्राहकाची उधारी, भरणा आणि UPI पेमेंट लिंक एका स्पष्ट खात्यात." },
+      { before: "GST इन्व्हॉइस आणि रिटर्न हाताने काढणे.", after: "GST इन्व्हॉइस, क्रेडिट नोट आणि GSTR साठी तयार रिपोर्ट, आधीच आहेत." },
+    ],
+  },
+  demo: {
+    window: "बिलिंग · क्विक सेल",
+    keys: ["F2 शोधा", "Alt+H होल्ड", "F8 चेकआउट"],
+    scanOrType: "स्कॅन करा किंवा टाइप करा",
+    head: ["औषध", "बॅच", "एक्स्प.", "MRP", "प्रमाण", "सूट", "एकूण"],
+    exp: "एक्स्प.",
+    off: "सूट",
+    mrp: "MRP",
+    qty: "प्रमाण",
+    grandTotal: "एकूण रक्कम (GST सह)",
+    pay: ["रोख", "UPI QR", "कार्ड", "उधारी"],
+    eyebrow: "काउंटरवर वेग",
+    title: "स्कॅन करा किंवा शोधा, बॅच निवडा, झाले.",
+    text: "RxSync सर्वात आधी एक्स्पायर होणारी बॅच (FEFO) निवडते, सूट आणि फ्री आयटम लावते, आणि GST काढून देते.",
+    ticks: [
+      "USB स्कॅनर किंवा फोन कॅमेऱ्याने बारकोड स्कॅन",
+      "कीबोर्ड शॉर्टकट, म्हणजे हात कीबोर्डपासून हलत नाहीत",
+      "गर्दीत बिल होल्ड करा आणि पुढचा ग्राहक सांभाळा",
+      "रोख, UPI, कार्ड घ्या किंवा उधारीत टाका",
+    ],
+    cta: "वेगवान बिलिंग मोफत वापरून पहा →",
+  },
+  features: {
+    eyebrow: "सर्व काही एका ॲपमध्ये",
+    title: "तुमच्या केमिस्ट दुकानाला जे हवे ते सर्व एका ठिकाणी",
+    items: [
+      { title: "वेगवान काउंटर बिलिंग", text: "काही अक्षरे टाइप करा किंवा बारकोड स्कॅन करा. सर्वात आधी एक्स्पायर होणारी बॅच आपोआप निवडली जाते." },
+      { title: "GST इन्व्हॉइस आणि क्रेडिट नोट", text: "A4 आणि 80mm थर्मल प्रिंटिंग, HSN, CGST, SGST आणि IGST सह." },
+      { title: "WhatsApp वर बिल", text: "इन्व्हॉइसमधूनच बिल PDF म्हणून WhatsApp वर पाठवा." },
+      { title: "बिलावर UPI QR", text: "दुकानाचा UPI एकदा जोडा. ग्राहक बिल स्कॅन करून देय रक्कम भरू शकतात." },
+      { title: "उधारी आणि पेमेंट लिंक", text: "प्रत्येक ग्राहकाची शिल्लक पहा, भरणा नोंदवा आणि पेमेंट लिंक पाठवा." },
+      { title: "एक्स्पायरी आणि कमी स्टॉक अलर्ट", text: "काय लवकर एक्स्पायर होत आहे आणि काय कमी आहे ते पहा, म्हणजे वेळेत परत करता येईल किंवा मागवता येईल." },
+      { title: "खरेदी आणि पुरवठादारांची देणी", text: "खरेदी बिले नोंदवा, स्टॉक अपडेट करा आणि प्रत्येक पुरवठादाराला किती देणे आहे ते पहा." },
+      { title: "रिपोर्ट आणि Schedule H", text: "दैनिक वसुली, एकूण नफा, GST रिपोर्ट आणि Schedule H/H1 रजिस्टर." },
+    ],
+  },
+  spotlights: [
+    {
+      eyebrow: "WhatsApp आणि पेमेंट",
+      title: "बिल WhatsApp वर एका टॅपमध्ये पाठवा",
+      text: "थर्मल पावत्या हरवण्याची कटकट नाही. दुकानाचे नाव, ड्रग लायसन्स नंबर आणि UPI QR (सेटिंग्जमध्ये एकदा जोडा) असलेले स्वच्छ PDF बिल पाठवा, म्हणजे ग्राहक घरून किंवा काउंटरवर पैसे भरू शकतात.",
+      note: "QR मध्ये देय रक्कम आधीच भरलेली असते",
+      alt: "दुकान मालक हसऱ्या ग्राहकाला फोनवर डिजिटल बिल दाखवत आहेत",
+    },
+    {
+      eyebrow: "स्टॉक नियंत्रण",
+      title: "एक्स्पायर झालेली पट्टी पुन्हा कधीच विकू नका",
+      text: "RxSync सर्वात आधी एक्स्पायर होणारी बॅच (FEFO) सुचवते आणि लवकर एक्स्पायर होणाऱ्या स्टॉकची यादी दाखवते, म्हणजे न विकलेल्या पट्ट्या वेळेत स्टॉकिस्टला परत करता येतात.",
+      note: "एक्स्पायर होणारा स्टॉक लवकर ओळखा",
+      alt: "फार्मासिस्ट मांडलेल्या कपाटांसमोर टॅबलेटवर औषधांचा स्टॉक तपासत आहे",
+    },
+    {
+      eyebrow: "नफा एका नजरेत",
+      title: "दररोज संध्याकाळी चहा घेताना जाणून घ्या तुमचा नफा",
+      text: "काउंटर बंद करताना स्पष्ट चित्र: रोख, UPI आणि कार्डची वसुली, एकूण नफा आणि पुरवठादारांची देणी, कॅल्क्युलेटरशिवाय.",
+      note: "विक्री आणि टॉप सेलरसह दैनिक सारांश ईमेल सुरू करा",
+      alt: "फार्मसी मालकीण लॅपटॉपवर विक्रीचा चार्ट पाहून हसत आहे, शेजारी चहाचा कप",
+    },
+  ],
+  safety: {
+    eyebrow: "पैशांच्या हिशेबासाठी सुरक्षित",
+    title: "चुका होतात. तुमची नोंद बरोबर राहते.",
+    sub: "दुरुस्तीनंतरही तुमचे आकडे गडबडत नाहीत.",
+    items: [
+      { title: "हिशेब बरोबर ठेवणारे बदल", text: "बिल किंवा भरणा बदला, की स्टॉक, GST आणि उधारी आपोआप पुन्हा काढली जाते." },
+      { title: "प्रत्येक बदलाचा इतिहास", text: "बदलासाठी कारण द्यावे लागते आणि ते बिलाच्या इतिहासात व ॲक्टिव्हिटी लॉगमध्ये राहते." },
+      { title: "योग्य माणसे, योग्य अधिकार", text: "बिले फक्त मालक आणि फार्मासिस्ट बदलू किंवा रद्द करू शकतात. काउंटर स्टाफ करू शकत नाही." },
+      { title: "तुमच्या दुकानाचा डेटा तुमचाच", text: "प्रत्येक दुकानाचा डेटा इतर दुकानांपासून वेगळा ठेवला जातो, आणि फक्त तुमच्या टीमची खाती तुमचे दुकान वापरू शकतात." },
+    ],
+  },
+  roles: {
+    eyebrow: "टीमच्या भूमिका",
+    title: "संपूर्ण टीमसाठी एक ॲप, प्रत्येक भूमिकेला योग्य अधिकार",
+    items: [
+      { badge: "मालक", title: "दुकान मालक", text: "पूर्ण नियंत्रण: बिलिंग, स्टॉक, खरेदी, खर्च, नफा आणि टीम." },
+      { badge: "फार्मासिस्ट", title: "फार्मासिस्ट", text: "बिलिंग, स्टॉक, खरेदी आणि बिल दुरुस्ती. खरेदी किंमत आणि नफा दिसतो." },
+      { badge: "अकाउंट्स", title: "अकाउंटंट", text: "खर्च, पुरवठादार भरणा आणि रिपोर्ट, नफ्यासह." },
+      { badge: "स्टाफ", title: "काउंटर स्टाफ", text: "बिलिंग, रिटर्न आणि ग्राहक भरणा. खरेदी किंमत आणि नफा लपलेले राहतात." },
+    ],
+  },
+  assistant: {
+    eyebrow: "बिल्ट-इन असिस्टंट",
+    title: "RxSync ला तुमच्या भाषेत विचारा.",
+    text: "स्टॉक, ग्राहकांची थकबाकी किंवा आजची विक्री याबद्दल लिहून किंवा बोलून विचारा — इंग्रजी, हिंदी किंवा मराठीत.",
+    ticks: [
+      "इंग्रजी, हिंदी किंवा मराठीत बोलून प्रश्न विचारा",
+      "ग्राहकाची शिल्लक एका टॅपमध्ये WhatsApp वर पाठवा",
+      "सरळ उत्तरे, हिशेबाची अवघड भाषा नाही",
+    ],
+    name: "RxSync असिस्टंट",
+    share: "शिल्लक WhatsApp वर पाठवा",
+    cashUpi: "रोख ₹14,200 · UPI ₹24,250",
+  },
+  steps: {
+    eyebrow: "सोपी सुरुवात",
+    title: "3 सोप्या पायऱ्यांत तुमच्या काउंटरवर सुरू",
+    items: [
+      { title: "एका मिनिटात साइन अप करा", text: "दुकानाचे नाव, तुमचे नाव आणि ईमेल टाका, मग ईमेलवर आलेला कोड पक्का करा. कार्ड नको." },
+      { title: "तुमची औषधे जोडा", text: "तुमची Excel किंवा CSV यादी इम्पोर्ट करा, किंवा औषधे एक-एक करून जोडा." },
+      { title: "बिलिंग सुरू करा", text: "पहिले औषध स्कॅन करा आणि थर्मल किंवा A4 प्रिंटरवर GST बिल काढा." },
+    ],
+    cta: "माझे दुकान तयार करा →",
+  },
+  compare: {
+    eyebrow: "आधी आणि आता",
+    title: "तुमच्या काउंटरवर चांगला बदल",
+    oldWay: "वही आणि कॅल्क्युलेटर",
+    oldShort: "जुनी पद्धत",
+    withRx: "RxSync सह",
+    rows: [
+      ["संध्याकाळी डॉक्टरांच्या वेळेत लांब रांगा", "बारकोड स्कॅन आणि झटपट शोधाने वेगवान बिलिंग"],
+      ["ग्राहकाने विचारल्यावर औषध एक्स्पायर असल्याचे कळते", "डॅशबोर्डवर लवकर एक्स्पायर होणाऱ्या आणि कमी स्टॉकच्या याद्या"],
+      ["जुन्या वह्यांत हरवलेली उधारी", "WhatsApp पेमेंट लिंकसह स्पष्ट उधारी खाते"],
+      ["महिन्याच्या शेवटी GST चा ताण", "GST इन्व्हॉइस, क्रेडिट नोट आणि GST रिपोर्ट तयार"],
+    ],
+  },
+  pricing: {
+    eyebrow: "साधे प्लॅन",
+    title: "मोफत सुरू करा. तुमच्या दुकानाला साजेसे प्लॅन.",
+    sub: "14 दिवस प्रत्येक सुविधा मोफत वापरून पहा. कार्ड नको.",
+    trial: {
+      title: "14 दिवसांचा मोफत ट्रायल",
+      sub: "पैसे भरण्याआधी तुमच्या काउंटरवर सर्व काही वापरून पहा.",
+      per: " / 14 दिवस",
+      items: ["प्रत्येक सुविधा समाविष्ट", "अमर्याद बिलिंग", "English, हिंदी, मराठी", "बारकोड स्कॅनिंग", "WhatsApp PDF बिल आणि UPI QR"],
+      cta: "14 दिवसांचा मोफत ट्रायल सुरू करा",
+    },
+    soon: {
+      title: "ट्रायलनंतरचे प्लॅन",
+      sub: "आमचे सशुल्क प्लॅन अजून ठरवले जात आहेत.",
+      headline: "लवकरच येत आहे",
+      items: ["ट्रायलमध्ये काहीही भरायचे नाही", "ट्रायल संपण्याआधी आम्ही ईमेल करू", "तुमची बिले, स्टॉक आणि उधारीची नोंद सुरक्षित राहील"],
+      cta: "किमतीबद्दल विचारा",
+    },
+    pro: {
+      title: "RxSync Pro",
+      sub: "रोज RxSync वर चालणाऱ्या व्यस्त फार्मसीसाठी.",
+      perMonth: " / महिना",
+      orYear: "किंवा {price} / वर्ष",
+      items: ["ट्रायलमधील सर्व काही", "भूमिकांसह स्टाफ लॉगिन", "GST, नफा आणि वसुली रिपोर्ट", "दैनिक सारांश ईमेल", "ईमेल सपोर्ट"],
+      cta: "RxSync Pro घ्या",
+    },
+    questions: "प्लॅनबद्दल प्रश्न? ईमेल करा",
+  },
+  faq: {
+    eyebrow: "नेहमीचे प्रश्न",
+    title: "वारंवार विचारले जाणारे प्रश्न",
+    items: [
+      {
+        q: "मला नवीन कॉम्प्युटर किंवा बारकोड स्कॅनर लागेल का?",
+        a: "नाही. RxSync कोणत्याही कॉम्प्युटर, लॅपटॉप, टॅबलेट किंवा फोनच्या ब्राउझरमध्ये चालते. USB बारकोड स्कॅनर कीबोर्डसारखा चालतो, फोन कॅमेऱ्याने स्कॅन करता येते, आणि बिले ब्राउझरमधून A4 किंवा 80mm पावती प्रिंटरवर निघतात.",
+      },
+      {
+        q: "हे हिंदी आणि मराठीत चालते का?",
+        a: "हो. ॲप एका टॅपमध्ये हिंदी किंवा मराठीत बदला. असिस्टंटही तिन्ही भाषांतील प्रश्न समजतो.",
+      },
+      {
+        q: "माझी सध्याची औषधांची यादी इम्पोर्ट करता येते का?",
+        a: "हो. तुमची Excel किंवा CSV फाइल अपलोड करा आणि RxSync कॉलम जुळवून देते. औषधे एक-एक करूनही जोडता येतात.",
+      },
+      {
+        q: "हे GST आणि Schedule H औषधे सांभाळते का?",
+        a: "हो. HSN कोड, 0/5/18% GST स्लॅब, CGST/SGST/IGST, क्रेडिट नोट आणि Schedule H/H1 रजिस्टर आधीच आहेत.",
+      },
+      {
+        q: "थर्मल पावती प्रिंटरवर प्रिंट करता येते का?",
+        a: "हो. 80mm थर्मल पावत्या किंवा A4 इन्व्हॉइस थेट ब्राउझरमधून प्रिंट करा, किंवा बिल PDF म्हणून WhatsApp वर पाठवा.",
+      },
+      {
+        q: "माझ्या दुकानाचा डेटा खाजगी आहे का?",
+        a: "हो. प्रत्येक दुकानाचा डेटा इतर दुकानांपासून वेगळा ठेवला जातो, आणि बिलातील बदल कारणासह नोंदवले जातात. RxSync चालण्यासाठी इंटरनेट लागते.",
+      },
+    ],
+    morePre: "आणखी उत्तरे",
+    moreLink: "प्रश्नोत्तरे पान",
+  },
+  final: {
+    chip: "14 दिवस मोफत ट्रायल · कार्ड नको",
+    title: "तुमच्या काउंटरला 14 दिवस द्या. तुम्ही परत वहीकडे जाणार नाही.",
+    text: "काही मिनिटांत तुमचे दुकान सेट करा आणि बिलिंग, स्टॉक व उधारी एकाच स्क्रीनवरून चालवा.",
+    cta: "मोफत ट्रायल सुरू करा →",
+    email: "आम्हाला ईमेल करा",
+    whatsapp: "WhatsApp वर बोला",
+    photoAlt: "फार्मासिस्ट जोडपे त्यांच्या मांडलेल्या फार्मसी काउंटरमागे अभिमानाने उभे आहे",
+  },
+  footer: {
+    tagline: "तुमचे मेडिकल स्टोअर एकाच स्क्रीनवरून चालवा. भारतीय फार्मसीसाठी बिलिंग, स्टॉक, एक्स्पायरी, उधारी आणि GST.",
+    product: "प्रॉडक्ट",
+    helpLegal: "मदत आणि कायदेशीर",
+    terms: "सेवेच्या अटी",
+    privacy: "गोपनीयता धोरण",
+    helpFaq: "मदत आणि प्रश्नोत्तरे",
+    contact: "संपर्क",
+    whatsappUs: "WhatsApp करा",
+    copyright: "RxSync. भारतीय मेडिकल स्टोअरसाठी प्रेमाने बनवलेले.",
+    made: "भारतातील फार्मासिस्टसाठी",
+  },
+};
+
+const copy: Record<Locale, LandingCopy> = { en, hi, mr };
+
+export function getLandingCopy(locale: string): LandingCopy {
+  return copy[locale as Locale] ?? en;
+}
