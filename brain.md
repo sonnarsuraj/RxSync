@@ -272,6 +272,18 @@ onboards store owners as tenants; shared Postgres schema, `store_id` + RLS isola
   in production until caught by an unrelated report query.
 
 ## Current status (as of 2026-10-01)
+**New home page, 2026-10-10** (Google Stitch "Apothecary Editorial" design, exports in
+`stitch_rxsync_pharmacy_saas_landing/`): `src/components/landing/landing-page.tsx` is one server component
+(Newsreader + Plus Jakarta Sans via next/font, scoped to the page; app colour tokens; lucide icons; native
+`<details name>` FAQ; sticky mobile CTA). Photos were downloaded to `public/landing/` because Stitch's
+lh3.googleusercontent URLs expire. The old landing files (hero-banner-slider, landing-journey, full-bill-demo-widget,
+etc., 11 in all) were deleted. The Stitch draft invented facts, and **none of them ship**: 4,200+ stores, 28+
+districts, ₹25–40k savings, ISO 9001, a 1.5-lakh medicine DB, offline mode, SMS, a random WhatsApp number, fake
+testimonials. Same rule as the earlier "100% GST Compliant" removal: capability statements only. Business
+settings at the top of the file: `PRO_PRICE_*` (null for now; the pricing card then shows "Plans after your trial / Coming soon" + "Ask about pricing"; set a price to show it),
+`WHATSAPP_NUMBER` (null hides WhatsApp buttons) and `TESTIMONIALS` (empty hides the section; real quotes only).
+The footer links FAQ instead of the refund policy, which is still a draft with placeholders; Terms and legal-page-nav still link it. The landing copy is English only, as before.
+
 **Edit Bill, 2026-10-09: code DONE; migrations `20261009161004_edit_sale_with_history` + `20261009164152_edit_sale_hardening`
 APPLIED LIVE 2026-10-09 (verified by direct probe).** Hardening came from a 133-case negative suite, all refused in the end:
 - CHECK constraints `sales_money_finite` / `customer_credit_transactions_amount_finite`: 'NaN'::numeric sorts above every
@@ -5142,7 +5154,7 @@ Root
     ├── proxy.ts              Next 16's middleware.ts equivalent (renamed per framework convention)
     │
     ├── app/
-    │   ├── page.tsx, layout.tsx, globals.css, favicon.ico
+    │   ├── page.tsx (auth redirect + <LandingPage/>), layout.tsx, globals.css, favicon.ico
     │   ├── api/chat/          route.ts (POST, streamText+OpenRouter, auth-gated)
     │   ├── api/cron/daily-summary/ route.ts (GET+POST, Bearer CRON_SECRET; pg_cron + Vercel Cron)
     │   ├── api/cron/daily-ops/   route.ts (renewal reminders + admin brief, pg_cron 10:00/13:00 IST)
