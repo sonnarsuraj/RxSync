@@ -125,7 +125,7 @@ export function ReturnsDisplayToggle({ saleId, current }: { saleId: number; curr
             disabled={isPending || current === mode}
             onClick={() => save(mode)}
             className={cn(
-              "px-3 py-1.5 font-medium transition-colors",
+              "px-2.5 py-1 font-medium transition-colors",
               current === mode ? "bg-primary text-primary-foreground" : "bg-card hover:bg-muted",
             )}
           >

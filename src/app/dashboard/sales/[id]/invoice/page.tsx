@@ -411,13 +411,9 @@ export default async function InvoicePage(props: { params: Promise<{ id: string 
   const customerGstin = normalizeGstin(customer?.gst_number);
   const supplyPlace = customerGstin ? placeOfSupply(customerGstin) : null;
 
-  const noticesElement = (
-    <>
-    {hasReturns && canChooseReturnsDisplay ? (
-      <div className="mb-3 print:hidden">
-        <ReturnsDisplayToggle saleId={sale.id} current={returnsDisplay} />
-      </div>
-    ) : null}
+  const showReturnsToggle = hasReturns && canChooseReturnsDisplay;
+  const returnsToggle = showReturnsToggle ? <ReturnsDisplayToggle saleId={sale.id} current={returnsDisplay} /> : null;
+  const invoiceNotices = (
     <InvoiceNotices
       revisions={revisions}
       editCount={editCount}
@@ -436,6 +432,11 @@ export default async function InvoicePage(props: { params: Promise<{ id: string 
       netAfterReturns={netAfterReturns}
       itemNames={Object.fromEntries(itemNameById)}
     />
+  );
+  const noticesElement = (
+    <>
+      {returnsToggle ? <div className="mb-3 print:hidden">{returnsToggle}</div> : null}
+      {invoiceNotices}
     </>
   );
 
@@ -713,21 +714,12 @@ export default async function InvoicePage(props: { params: Promise<{ id: string 
         {/* Top Control Bar (Desktop) */}
         <div
           style={{ width: "794px", minWidth: "794px" }}
-          className="mx-auto mb-4 rounded-xl border border-border bg-card p-4 text-card-foreground shadow-xs print:hidden print:w-full print:min-w-0"
+          className="mx-auto mb-3 rounded-xl border border-border bg-card px-4 py-3 text-card-foreground shadow-xs print:hidden print:w-full print:min-w-0"
         >
-          {/* Main Row: Header + Status Badges on Left, Primary Document CTAs on Right */}
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex flex-wrap items-center gap-3">
-              <div>
-                <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground block">
-                  {invoiceTitle}
-                </span>
-                <h1 className="font-heading text-lg font-bold text-foreground">
-                  #{sale.sale_number}
-                </h1>
-              </div>
-
-              <div className="flex flex-wrap items-center gap-1.5 pl-3 border-l border-border/80">
+          <div className="flex items-center justify-between gap-3">
+            <div className="min-w-0">
+              <h1 className="font-heading text-lg font-bold leading-tight text-foreground">#{sale.sale_number}</h1>
+              <div className="mt-1 flex flex-wrap items-center gap-1.5">
                 {isCancelled ? (
                   <Badge variant="destructive">Cancelled</Badge>
                 ) : amountDue > 0 ? (
@@ -735,22 +727,14 @@ export default async function InvoicePage(props: { params: Promise<{ id: string 
                 ) : (
                   <Badge variant="success">Paid · {modeLabel(sale.payment_mode)}</Badge>
                 )}
-
                 {editCount > 0 ? (
-                  <Badge
-                    variant="outline"
-                    className="gap-1 border-border bg-muted/60 text-foreground font-medium"
-                  >
+                  <Badge variant="outline" className="gap-1 border-border bg-muted/60 font-medium text-foreground">
                     <History className="size-3 text-primary" />
                     <span>{tEdit("history.edited")} ({editCount})</span>
                   </Badge>
                 ) : null}
-
                 {hasReturns ? (
-                  <Badge
-                    variant="outline"
-                    className="gap-1 border-warning/40 bg-warning/15 text-warning font-medium"
-                  >
+                  <Badge variant="outline" className="gap-1 border-warning/40 bg-warning/15 font-medium text-warning">
                     <RotateCcw className="size-3 text-warning" />
                     <span>
                       {saleReturns?.length} {saleReturns?.length === 1 ? "Return" : "Returns"}
@@ -760,7 +744,7 @@ export default async function InvoicePage(props: { params: Promise<{ id: string 
               </div>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2 ml-auto">
+            <div className="flex shrink-0 items-center gap-2">
               <Button
                 variant="outline"
                 size="sm"
@@ -770,7 +754,6 @@ export default async function InvoicePage(props: { params: Promise<{ id: string 
                 <Receipt className="h-4 w-4 shrink-0" />
                 <span>Thermal Receipt</span>
               </Button>
-
               <InvoiceShareDialog
                 saleId={sale.id}
                 billNo={sale.sale_number}
@@ -781,17 +764,12 @@ export default async function InvoicePage(props: { params: Promise<{ id: string 
                 label="WhatsApp"
                 size="sm"
               />
-
               <PrintButton size="sm" />
             </div>
           </div>
 
-          {/* Secondary Management Row (if management actions available) */}
-          {(canEdit || isCompleted || canEditPayment || canCancel) ? (
-            <div className="mt-3.5 flex flex-wrap items-center justify-between gap-2 border-t border-border/60 pt-3">
-              <span className="text-xs font-medium text-muted-foreground">
-                Bill Actions:
-              </span>
+          {canEdit || isCompleted || canEditPayment || canCancel || showReturnsToggle ? (
+            <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 border-t border-border/60 pt-2.5">
               <div className="flex flex-wrap items-center gap-2">
                 {editBillLink}
                 {isCompleted ? (
@@ -807,22 +785,20 @@ export default async function InvoicePage(props: { params: Promise<{ id: string 
                 ) : null}
                 {canEditPayment ? <EditPaymentButton saleId={sale.id} size="sm" /> : null}
                 {canCancel ? (
-                  <CancelBillButton
-                    saleId={sale.id}
-                    saleNumber={sale.sale_number}
-                    total={sale.total}
-                    size="sm"
-                  />
+                  <CancelBillButton saleId={sale.id} saleNumber={sale.sale_number} total={sale.total} size="sm" />
                 ) : null}
               </div>
+              {returnsToggle}
             </div>
           ) : null}
         </div>
 
-        {/* Notice Cards (Edit History & Returns) */}
-        <div style={{ width: "794px", minWidth: "794px" }} className="mx-auto mb-4 print:hidden">
-          {noticesElement}
-        </div>
+        {/* Returns + edit history, one compact card (never printed) */}
+        {hasReturns || editCount > 0 ? (
+          <div style={{ width: "794px", minWidth: "794px" }} className="mx-auto mb-3 print:hidden">
+            {invoiceNotices}
+          </div>
+        ) : null}
 
         {/* A4 Container — fixed 794px A4 width. id is the capture target for
             client-side PDF generation (invoice-share-dialog.tsx snapshots

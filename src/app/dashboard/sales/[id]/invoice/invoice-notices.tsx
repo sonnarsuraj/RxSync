@@ -121,54 +121,33 @@ export function InvoiceNotices({
     id == null ? tEdit("history.walkIn") : customerNames[id] ?? "—";
 
   return (
-    <div className={cn("space-y-3 print:hidden", className)}>
+    <div className={cn("overflow-hidden rounded-xl border border-border bg-card text-foreground shadow-xs divide-y divide-border/60 print:hidden", className)}>
       {/* --- RETURNS NOTICE --- */}
       {hasReturns && (
-        <div
-          id="invoice-returns-notice"
-          className="overflow-hidden rounded-xl border border-warning/30 bg-card text-foreground shadow-xs transition-all"
-        >
+        <div id="invoice-returns-notice">
           {/* Header ribbon (interactive accordion trigger) */}
           <button
             type="button"
             onClick={() => setReturnsOpen((prev) => !prev)}
-            className="flex w-full items-center justify-between gap-3 p-3 text-left transition-colors hover:bg-warning/5 sm:p-3.5"
+            className="flex w-full items-center justify-between gap-3 px-3 py-2 text-left transition-colors hover:bg-warning/5"
             aria-expanded={returnsOpen}
           >
-            <div className="flex items-center gap-3 min-w-0">
-              <div className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-warning/15 text-warning">
-                <RotateCcw className="size-4" />
-              </div>
-              <div className="min-w-0">
-                <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-                  <span className="font-heading font-semibold text-sm text-foreground">
-                    Returns against this bill
-                  </span>
-                  <span className="rounded-full bg-warning/15 px-2 py-0.5 text-[11px] font-medium text-warning">
-                    {saleReturns.length} {saleReturns.length === 1 ? "credit note" : "credit notes"}
-                  </span>
-                </div>
-                <p className="text-xs text-muted-foreground mt-0.5">
-                  Total refund:{" "}
-                  <span className="font-semibold text-destructive">
-                    -{formatCurrency(totalRefunded)}
-                  </span>
-                </p>
-              </div>
+            <div className="flex min-w-0 items-start gap-2">
+              <RotateCcw className="mt-0.5 size-4 shrink-0 text-warning" />
+              <p className="min-w-0 text-xs text-muted-foreground">
+                <span className="mr-1.5 font-heading text-sm font-semibold text-foreground">Returns against this bill</span>
+                {saleReturns.length} {saleReturns.length === 1 ? "credit note" : "credit notes"} · refund{" "}
+                <span className="whitespace-nowrap font-semibold text-destructive">-{formatCurrency(totalRefunded)}</span>
+              </p>
             </div>
 
-            <div className="flex items-center gap-3 shrink-0">
-              <div className="text-right">
-                <span className="block text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
-                  Net Amount
-                </span>
-                <span className="font-heading font-bold text-sm sm:text-base text-foreground">
-                  {formatCurrency(netAfterReturns)}
-                </span>
-              </div>
+            <div className="flex items-center gap-2 shrink-0">
+              <span className="text-xs text-muted-foreground">
+                Net <span className="font-heading text-sm font-bold text-foreground">{formatCurrency(netAfterReturns)}</span>
+              </span>
               <div
                 className={cn(
-                  "flex size-7 items-center justify-center rounded-md border border-border bg-muted/40 text-muted-foreground transition-transform duration-200",
+                  "flex size-6 items-center justify-center rounded-md text-muted-foreground transition-transform duration-200",
                   returnsOpen && "rotate-180"
                 )}
               >
@@ -228,43 +207,34 @@ export function InvoiceNotices({
 
       {/* --- EDIT HISTORY NOTICE --- */}
       {hasEdits && (
-        <div
-          id="invoice-edits-notice"
-          className="overflow-hidden rounded-xl border border-border bg-card text-foreground shadow-xs transition-all"
-        >
+        <div id="invoice-edits-notice">
           {/* Header ribbon (interactive accordion trigger) */}
           <button
             type="button"
             onClick={() => setEditsOpen((prev) => !prev)}
-            className="flex w-full items-center justify-between gap-3 p-3 text-left transition-colors hover:bg-muted/30 sm:p-3.5"
+            className="flex w-full items-center justify-between gap-3 px-3 py-2 text-left transition-colors hover:bg-muted/30"
             aria-expanded={editsOpen}
           >
-            <div className="flex items-center gap-3 min-w-0">
-              <div className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
-                <History className="size-4" />
-              </div>
-              <div className="min-w-0">
-                <span className="font-heading font-semibold text-sm text-foreground">
-                  {tEdit("history.title")}
-                </span>
-                <p className="text-xs text-muted-foreground mt-0.5">
-                  {tEdit("history.editedTimes", {
-                    count: editCount,
-                    date: lastEditedAt ? formatIstDateTime(lastEditedAt) : "—",
-                  })}
-                </p>
-              </div>
+            <div className="flex min-w-0 items-start gap-2">
+              <History className="mt-0.5 size-4 shrink-0 text-primary" />
+              <p className="min-w-0 text-xs text-muted-foreground">
+                <span className="mr-1.5 font-heading text-sm font-semibold text-foreground">{tEdit("history.title")}</span>
+                {tEdit("history.editedTimes", {
+                  count: editCount,
+                  date: lastEditedAt ? formatIstDateTime(lastEditedAt) : "—",
+                })}
+              </p>
             </div>
 
-            <div className="flex items-center gap-3 shrink-0">
+            <div className="flex shrink-0 items-center gap-2">
               {revisions[0]?.reason && (
-                <span className="hidden md:inline-block max-w-[260px] truncate text-xs italic text-muted-foreground">
+                <span className="hidden md:inline-block max-w-[220px] truncate text-xs italic text-muted-foreground">
                   “{revisions[0].reason}”
                 </span>
               )}
               <div
                 className={cn(
-                  "flex size-7 items-center justify-center rounded-md border border-border bg-muted/40 text-muted-foreground transition-transform duration-200",
+                  "flex size-6 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-transform duration-200",
                   editsOpen && "rotate-180"
                 )}
               >
