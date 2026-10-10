@@ -135,14 +135,17 @@ export function InvoiceNotices({
             <div className="flex min-w-0 items-start gap-2">
               <RotateCcw className="mt-0.5 size-4 shrink-0 text-warning" />
               <p className="min-w-0 text-xs text-muted-foreground">
-                <span className="mr-1.5 font-heading text-sm font-semibold text-foreground">Returns against this bill</span>
+                <span className="mr-1.5 block font-heading text-sm font-semibold text-foreground sm:inline">Returns against this bill</span>
                 {saleReturns.length} {saleReturns.length === 1 ? "credit note" : "credit notes"} · refund{" "}
                 <span className="whitespace-nowrap font-semibold text-destructive">-{formatCurrency(totalRefunded)}</span>
+                <span className="sm:hidden">
+                  {" "}· net <span className="whitespace-nowrap font-semibold text-foreground">{formatCurrency(netAfterReturns)}</span>
+                </span>
               </p>
             </div>
 
             <div className="flex items-center gap-2 shrink-0">
-              <span className="text-xs text-muted-foreground">
+              <span className="hidden text-xs text-muted-foreground sm:inline">
                 Net <span className="font-heading text-sm font-bold text-foreground">{formatCurrency(netAfterReturns)}</span>
               </span>
               <div
@@ -218,7 +221,7 @@ export function InvoiceNotices({
             <div className="flex min-w-0 items-start gap-2">
               <History className="mt-0.5 size-4 shrink-0 text-primary" />
               <p className="min-w-0 text-xs text-muted-foreground">
-                <span className="mr-1.5 font-heading text-sm font-semibold text-foreground">{tEdit("history.title")}</span>
+                <span className="mr-1.5 block font-heading text-sm font-semibold text-foreground sm:inline">{tEdit("history.title")}</span>
                 {tEdit("history.editedTimes", {
                   count: editCount,
                   date: lastEditedAt ? formatIstDateTime(lastEditedAt) : "—",
