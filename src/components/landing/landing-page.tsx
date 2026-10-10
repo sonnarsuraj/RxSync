@@ -72,11 +72,11 @@ const contactHref = WHATSAPP_NUMBER
 // Small building blocks
 // ---------------------------------------------------------------------------
 const primaryCta =
-  "inline-flex items-center justify-center gap-2 rounded-xl bg-primary px-7 py-4 text-sm font-semibold text-primary-foreground shadow-[0_2px_0_var(--primary-shadow)] transition-all hover:brightness-105 active:translate-y-px active:shadow-[0_1px_0_var(--primary-shadow)]";
+  "inline-flex items-center justify-center gap-2 rounded-xl bg-primary px-6 py-3 text-sm font-medium text-primary-foreground shadow-[0_2px_0_var(--primary-shadow)] sm:px-7 sm:py-4 sm:font-semibold transition-all hover:brightness-105 active:translate-y-px active:shadow-[0_1px_0_var(--primary-shadow)]";
 
 function Eyebrow({ children, className }: { children: React.ReactNode; className?: string }) {
   return (
-    <span className={cn("block text-[11px] font-bold uppercase tracking-[0.12em] text-primary", className)}>
+    <span className={cn("block text-[11px] font-semibold uppercase tracking-[0.12em] text-primary", className)}>
       {children}
     </span>
   );
@@ -84,9 +84,9 @@ function Eyebrow({ children, className }: { children: React.ReactNode; className
 
 function SectionTitle({ eyebrow, title, sub }: { eyebrow: string; title: string; sub?: string }) {
   return (
-    <div className="mx-auto mb-12 max-w-2xl text-center sm:mb-14">
+    <div className="mx-auto mb-8 max-w-2xl text-center sm:mb-14">
       <Eyebrow className="mb-2">{eyebrow}</Eyebrow>
-      <h2 className={cn(serif.className, "text-[28px] font-medium leading-tight tracking-tight text-foreground sm:text-[40px]")}>
+      <h2 className={cn(serif.className, "text-[24px] font-medium leading-tight tracking-tight sm:text-[28px] text-foreground sm:text-[40px]")}>
         {title}
       </h2>
       {sub ? <p className="mt-3 text-muted-foreground">{sub}</p> : null}
@@ -98,7 +98,7 @@ function Tick({ children }: { children: React.ReactNode }) {
   return (
     <li className="flex items-start gap-3">
       <CheckCircle2 className="mt-0.5 size-5 shrink-0 text-primary" aria-hidden />
-      <span className="text-sm font-medium text-foreground">{children}</span>
+      <span className="text-sm text-foreground sm:font-medium">{children}</span>
     </li>
   );
 }
@@ -166,7 +166,7 @@ export async function LandingPage() {
         <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-3 px-4 sm:h-20 sm:px-8">
           <Link href="/" className="flex items-center gap-2" aria-label="RxSync home">
             <Image src="/icon.svg" alt="" width={32} height={32} className="size-8" />
-            <span className={cn(serif.className, "text-[22px] font-semibold tracking-tight text-foreground")}>RxSync</span>
+            <span className={cn(serif.className, "text-[22px] font-medium sm:font-semibold tracking-tight text-foreground")}>RxSync</span>
           </Link>
           <nav className="hidden items-center gap-1 lg:flex" aria-label="Page sections">
             {NAV.map((item) => (
@@ -207,7 +207,7 @@ export async function LandingPage() {
 
       <main className="pt-16 pb-24 sm:pt-20 lg:pb-0">
         {/* 1. Hero */}
-        <section className="relative overflow-hidden py-12 sm:py-16 lg:py-24">
+        <section className="relative overflow-hidden py-8 sm:py-16 lg:py-24">
           <div
             aria-hidden
             className="pointer-events-none absolute inset-0 opacity-40 [background-image:radial-gradient(var(--border)_1px,transparent_1px)] [background-size:24px_24px]"
@@ -218,10 +218,10 @@ export async function LandingPage() {
                 <BadgeCheck className="size-4" aria-hidden />
                 {c.hero.chip}
               </span>
-              <h1 className={cn(serif.className, "max-w-xl text-[32px] font-medium leading-[1.12] tracking-tight text-foreground sm:text-[44px] lg:text-[56px]")}>
+              <h1 className={cn(serif.className, "max-w-xl text-[28px] font-medium leading-[1.15] tracking-tight text-foreground sm:text-[44px] lg:text-[56px]")}>
                 {c.hero.title}
               </h1>
-              <p className="max-w-lg text-[17px] leading-relaxed text-muted-foreground sm:text-lg">
+              <p className="max-w-lg text-[15px] leading-relaxed text-muted-foreground sm:text-lg">
                 {c.hero.sub}
               </p>
               <div className="flex w-full flex-col gap-3 pt-1 sm:w-auto sm:flex-row sm:items-center">
@@ -230,7 +230,7 @@ export async function LandingPage() {
                 </Link>
                 <a
                   href="#billing-demo"
-                  className="inline-flex items-center justify-center gap-2 rounded-xl border border-border bg-card px-6 py-4 text-sm font-semibold text-foreground shadow-sm transition-colors hover:bg-muted"
+                  className="inline-flex items-center justify-center gap-2 rounded-xl border border-border bg-card px-6 py-3 text-sm font-medium text-foreground shadow-sm transition-colors hover:bg-muted sm:py-4 sm:font-semibold"
                 >
                   <PlayCircle className="size-[18px]" aria-hidden />
                   {c.hero.demo}
@@ -264,7 +264,7 @@ export async function LandingPage() {
                   <Receipt className="size-4 sm:size-[18px] text-success" aria-hidden />
                 </span>
                 <div className="min-w-0">
-                  <p className="truncate text-xs sm:text-[13px] font-bold text-foreground">{c.hero.billLine}</p>
+                  <p className="truncate text-xs sm:text-[13px] font-semibold text-foreground">{c.hero.billLine}</p>
                   <p className="flex items-center gap-1 text-[11px] sm:text-xs font-semibold text-success">
                     <Check className="size-3 sm:size-3.5" aria-hidden /> {c.hero.paid}
                   </p>
@@ -275,7 +275,7 @@ export async function LandingPage() {
                   <AlertTriangle className="size-4 sm:size-[18px] text-warning" aria-hidden />
                 </span>
                 <div className="min-w-0">
-                  <p className="truncate text-xs sm:text-[13px] font-bold text-foreground">{c.hero.expiring}</p>
+                  <p className="truncate text-xs sm:text-[13px] font-semibold text-foreground">{c.hero.expiring}</p>
                   <p className="text-[11px] sm:text-xs font-semibold text-warning">{c.hero.expiringSub}</p>
                 </div>
               </div>
@@ -286,13 +286,13 @@ export async function LandingPage() {
         {/* 2. Stats strip */}
         <section className="bg-muted/60 py-10">
           <div className="mx-auto flex max-w-[1200px] flex-col gap-6 px-4 sm:px-8">
-            <p className="text-center text-[11px] font-bold uppercase tracking-[0.14em] text-muted-foreground">
+            <p className="text-center text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
               {c.stats.eyebrow}
             </p>
             <div className="grid grid-cols-2 gap-6 text-center md:grid-cols-4">
               {c.stats.items.map(([n, label]) => (
                 <div key={label} className="flex flex-col items-center">
-                  <span className={cn(serif.className, "text-[40px] font-semibold leading-none text-foreground sm:text-[56px]")}>{n}</span>
+                  <span className={cn(serif.className, "text-[32px] font-medium leading-none text-foreground sm:text-[56px] sm:font-medium sm:font-semibold")}>{n}</span>
                   <span className="mt-2 text-sm text-muted-foreground">{label}</span>
                 </div>
               ))}
@@ -301,7 +301,7 @@ export async function LandingPage() {
         </section>
 
         {/* 3. Problem → solution */}
-        <section className="py-16 sm:py-20">
+        <section className="py-10 sm:py-20">
           <div className="mx-auto max-w-[1200px] px-4 sm:px-8">
             <SectionTitle eyebrow={c.problems.eyebrow} title={c.problems.title} />
             <div className="grid grid-cols-1 gap-6 md:grid-cols-3">
@@ -318,7 +318,7 @@ export async function LandingPage() {
                     </span>
                     <p className="mb-4 text-muted-foreground line-through decoration-muted-foreground/50">{p.before}</p>
                   </div>
-                  <p className="flex items-start gap-2.5 pt-2 font-semibold text-primary">
+                  <p className="flex items-start gap-2.5 pt-2 font-medium text-primary sm:font-semibold">
                     <ArrowDown className="mt-0.5 size-5 shrink-0" aria-hidden />
                     {p.after}
                   </p>
@@ -329,7 +329,7 @@ export async function LandingPage() {
         </section>
 
         {/* 4. Product showcase */}
-        <section id="billing-demo" className="scroll-mt-24 bg-muted/60 py-16 sm:py-20">
+        <section id="billing-demo" className="scroll-mt-24 bg-muted/60 py-10 sm:py-20">
           <div className="mx-auto grid max-w-[1200px] grid-cols-1 items-center gap-10 px-4 sm:px-8 lg:grid-cols-12 lg:gap-6">
             <div className="overflow-hidden rounded-2xl bg-card p-4 shadow-xl sm:p-6 lg:col-span-7">
               <div className="mb-4 flex items-center justify-between rounded-lg bg-muted/70 p-3">
@@ -411,7 +411,7 @@ export async function LandingPage() {
               <div className="mt-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4 rounded-xl bg-muted/50 p-4">
                 <div>
                   <span className="block text-xs sm:text-sm text-muted-foreground">{c.demo.grandTotal}</span>
-                  <span className={cn(serif.className, "text-xl sm:text-[22px] font-bold text-foreground")}>₹368.05</span>
+                  <span className={cn(serif.className, "text-xl sm:text-[22px] font-semibold sm:font-bold text-foreground")}>₹368.05</span>
                 </div>
                 <div className="grid grid-cols-4 gap-1.5 sm:flex sm:flex-wrap sm:gap-2 text-xs sm:text-[13px] font-semibold">
                   <span className="rounded-lg bg-card px-2.5 sm:px-3.5 py-2 text-center text-foreground">{c.demo.pay[0]}</span>
@@ -424,10 +424,10 @@ export async function LandingPage() {
 
             <div className="flex flex-col items-start gap-4 lg:col-span-5">
               <Eyebrow>{c.demo.eyebrow}</Eyebrow>
-              <h2 className={cn(serif.className, "text-[28px] font-medium leading-tight tracking-tight text-foreground sm:text-[40px]")}>
+              <h2 className={cn(serif.className, "text-[24px] font-medium leading-tight tracking-tight sm:text-[28px] text-foreground sm:text-[40px]")}>
                 {c.demo.title}
               </h2>
-              <p className="leading-relaxed text-muted-foreground">
+              <p className="text-[15px] leading-relaxed text-muted-foreground sm:text-base">
                 {c.demo.text}
               </p>
               <ul className="flex flex-col gap-3 py-2">
@@ -443,7 +443,7 @@ export async function LandingPage() {
         </section>
 
         {/* 5. Features grid */}
-        <section id="features" className="scroll-mt-24 py-16 sm:py-24">
+        <section id="features" className="scroll-mt-24 py-10 sm:py-24">
           <div className="mx-auto max-w-[1200px] px-4 sm:px-8">
             <SectionTitle eyebrow={c.features.eyebrow} title={c.features.title} />
             <div className="grid grid-cols-2 gap-3 sm:gap-6 lg:grid-cols-4">
@@ -452,7 +452,7 @@ export async function LandingPage() {
                   <span className="mb-3 sm:mb-4 flex size-9 sm:size-10 items-center justify-center rounded-lg bg-muted text-primary">
                     {(() => { const Icon = FEATURE_ICONS[i]; return <Icon className="size-5 sm:size-[22px]" aria-hidden />; })()}
                   </span>
-                  <h3 className={cn(serif.className, "mb-1.5 sm:mb-2 text-base sm:text-lg font-semibold text-foreground leading-snug")}>{f.title}</h3>
+                  <h3 className={cn(serif.className, "mb-1.5 sm:mb-2 text-base sm:text-lg font-medium sm:font-semibold text-foreground leading-snug")}>{f.title}</h3>
                   <p className="text-xs sm:text-sm text-muted-foreground leading-relaxed">{f.text}</p>
                 </div>
               ))}
@@ -461,15 +461,15 @@ export async function LandingPage() {
         </section>
 
         {/* 6. Feature spotlights */}
-        <section className="bg-muted/60 py-16">
-          <div className="mx-auto flex max-w-[1200px] flex-col gap-12 px-4 sm:px-8 lg:gap-24">
+        <section className="bg-muted/60 py-10 sm:py-16">
+          <div className="mx-auto flex max-w-[1200px] flex-col gap-10 px-4 sm:px-8 lg:gap-24">
             <div className="grid grid-cols-1 items-center gap-8 lg:grid-cols-2 lg:gap-6">
               <div className="flex flex-col items-start gap-3">
                 <Eyebrow>{c.spotlights[0].eyebrow}</Eyebrow>
-                <h3 className={cn(serif.className, "text-[28px] font-medium leading-tight tracking-tight text-foreground sm:text-[40px]")}>
+                <h3 className={cn(serif.className, "text-[24px] font-medium leading-tight tracking-tight sm:text-[28px] text-foreground sm:text-[40px]")}>
                   {c.spotlights[0].title}
                 </h3>
-                <p className="leading-relaxed text-muted-foreground">
+                <p className="text-[15px] leading-relaxed text-muted-foreground sm:text-base">
                   {c.spotlights[0].text}
                 </p>
                 <p className="flex items-center gap-2 pt-1 text-[13px] font-semibold text-primary">
@@ -485,10 +485,10 @@ export async function LandingPage() {
               </div>
               <div className="order-1 flex flex-col items-start gap-3 lg:order-2">
                 <Eyebrow>{c.spotlights[1].eyebrow}</Eyebrow>
-                <h3 className={cn(serif.className, "text-[28px] font-medium leading-tight tracking-tight text-foreground sm:text-[40px]")}>
+                <h3 className={cn(serif.className, "text-[24px] font-medium leading-tight tracking-tight sm:text-[28px] text-foreground sm:text-[40px]")}>
                   {c.spotlights[1].title}
                 </h3>
-                <p className="leading-relaxed text-muted-foreground">
+                <p className="text-[15px] leading-relaxed text-muted-foreground sm:text-base">
                   {c.spotlights[1].text}
                 </p>
                 <p className="flex items-center gap-2 pt-1 text-[13px] font-semibold text-primary">
@@ -500,10 +500,10 @@ export async function LandingPage() {
             <div className="grid grid-cols-1 items-center gap-8 lg:grid-cols-2 lg:gap-6">
               <div className="flex flex-col items-start gap-3">
                 <Eyebrow>{c.spotlights[2].eyebrow}</Eyebrow>
-                <h3 className={cn(serif.className, "text-[28px] font-medium leading-tight tracking-tight text-foreground sm:text-[40px]")}>
+                <h3 className={cn(serif.className, "text-[24px] font-medium leading-tight tracking-tight sm:text-[28px] text-foreground sm:text-[40px]")}>
                   {c.spotlights[2].title}
                 </h3>
-                <p className="leading-relaxed text-muted-foreground">
+                <p className="text-[15px] leading-relaxed text-muted-foreground sm:text-base">
                   {c.spotlights[2].text}
                 </p>
                 <p className="flex items-center gap-2 pt-1 text-[13px] font-semibold text-primary">
@@ -516,12 +516,12 @@ export async function LandingPage() {
         </section>
 
         {/* 7. Safe for real money */}
-        <section className="py-16">
+        <section className="py-8 sm:py-16">
           <div className="mx-auto max-w-[1200px] px-4 sm:px-8">
             <div className="rounded-3xl bg-[#2f4937] p-7 text-white shadow-xl sm:p-14">
               <div className="mb-10 max-w-2xl sm:mb-12">
                 <Eyebrow className="mb-2 text-[#beebc6]">{c.safety.eyebrow}</Eyebrow>
-                <h2 className={cn(serif.className, "text-[28px] font-medium leading-tight tracking-tight sm:text-[40px]")}>
+                <h2 className={cn(serif.className, "text-[24px] font-medium leading-tight tracking-tight sm:text-[28px] sm:text-[40px]")}>
                   {c.safety.title}
                 </h2>
                 <p className="mt-3 text-white/80">{c.safety.sub}</p>
@@ -544,7 +544,7 @@ export async function LandingPage() {
         </section>
 
         {/* 8. Team roles */}
-        <section className="py-16 sm:py-20">
+        <section className="py-10 sm:py-20">
           <div className="mx-auto max-w-[1200px] px-4 sm:px-8">
             <SectionTitle eyebrow={c.roles.eyebrow} title={c.roles.title} />
             <div className="grid grid-cols-2 gap-3 sm:gap-6 lg:grid-cols-4">
@@ -555,7 +555,7 @@ export async function LandingPage() {
                       {(() => { const Icon = ROLE_ICONS[i]; return <Icon className="size-5 sm:size-6 text-foreground" aria-hidden />; })()}
                       <span className="rounded bg-muted px-2 py-0.5 text-[10px] sm:text-[11px] font-bold text-foreground">{r.badge}</span>
                     </div>
-                    <h3 className={cn(serif.className, "mb-1.5 sm:mb-2 text-base sm:text-lg font-semibold text-foreground")}>{r.title}</h3>
+                    <h3 className={cn(serif.className, "mb-1.5 sm:mb-2 text-base sm:text-lg font-medium sm:font-semibold text-foreground")}>{r.title}</h3>
                   </div>
                   <p className="text-xs sm:text-sm text-muted-foreground leading-relaxed">{r.text}</p>
                 </div>
@@ -565,14 +565,14 @@ export async function LandingPage() {
         </section>
 
         {/* 9. Assistant */}
-        <section className="bg-muted/60 py-16 sm:py-20">
+        <section className="bg-muted/60 py-10 sm:py-20">
           <div className="mx-auto grid max-w-[1200px] grid-cols-1 items-center gap-10 px-4 sm:px-8 lg:grid-cols-2 lg:gap-6">
             <div className="flex flex-col items-start gap-3">
               <Eyebrow>{c.assistant.eyebrow}</Eyebrow>
-              <h2 className={cn(serif.className, "text-[28px] font-medium leading-tight tracking-tight text-foreground sm:text-[40px]")}>
+              <h2 className={cn(serif.className, "text-[24px] font-medium leading-tight tracking-tight sm:text-[28px] text-foreground sm:text-[40px]")}>
                 {c.assistant.title}
               </h2>
-              <p className="leading-relaxed text-muted-foreground">
+              <p className="text-[15px] leading-relaxed text-muted-foreground sm:text-base">
                 {c.assistant.text}
               </p>
               <ul className="flex flex-col gap-3 py-2">
@@ -625,16 +625,16 @@ export async function LandingPage() {
         </section>
 
         {/* 10. How it works */}
-        <section id="how-it-works" className="scroll-mt-24 py-16 sm:py-20">
+        <section id="how-it-works" className="scroll-mt-24 py-10 sm:py-20">
           <div className="mx-auto max-w-[1200px] px-4 sm:px-8">
             <SectionTitle eyebrow={c.steps.eyebrow} title={c.steps.title} />
             <ol className="grid grid-cols-1 gap-6 md:grid-cols-3 md:gap-8">
               {c.steps.items.map((s, i) => (
                 <li key={s.title} className="flex flex-col items-center rounded-2xl bg-card p-8 text-center shadow-sm">
-                  <span className={cn(serif.className, "mb-5 flex size-14 items-center justify-center rounded-full bg-muted text-[22px] font-bold text-foreground")}>
+                  <span className={cn(serif.className, "mb-5 flex size-14 items-center justify-center rounded-full bg-muted text-[22px] font-semibold sm:font-bold text-foreground")}>
                     {i + 1}
                   </span>
-                  <h3 className={cn(serif.className, "mb-2 text-xl font-semibold text-foreground")}>{s.title}</h3>
+                  <h3 className={cn(serif.className, "mb-2 text-xl font-medium sm:font-semibold text-foreground")}>{s.title}</h3>
                   <p className="text-sm leading-relaxed text-muted-foreground">{s.text}</p>
                 </li>
               ))}
@@ -649,7 +649,7 @@ export async function LandingPage() {
 
         {/* 11. Testimonials — only real quotes (TESTIMONIALS above) */}
         {TESTIMONIALS.length > 0 ? (
-          <section className="bg-muted/60 py-16 sm:py-20">
+          <section className="bg-muted/60 py-10 sm:py-20">
             <div className="mx-auto max-w-[1200px] px-4 sm:px-8">
               <SectionTitle eyebrow="From our stores" title="What chemists say" />
               <div className="-mx-4 flex snap-x snap-mandatory gap-4 overflow-x-auto px-4 pb-2 md:mx-0 md:grid md:grid-cols-3 md:gap-6 md:overflow-visible md:px-0">
@@ -668,7 +668,7 @@ export async function LandingPage() {
         ) : null}
 
         {/* 12. Before vs after */}
-        <section className="py-16 sm:py-20">
+        <section className="py-10 sm:py-20">
           <div className="mx-auto max-w-[1200px] px-4 sm:px-8">
             <SectionTitle eyebrow={c.compare.eyebrow} title={c.compare.title} />
             {/* Desktop comparison cards */}
@@ -730,16 +730,16 @@ export async function LandingPage() {
         </section>
 
         {/* 13. Pricing */}
-        <section id="pricing" className="scroll-mt-24 bg-muted/60 py-16 sm:py-20">
+        <section id="pricing" className="scroll-mt-24 bg-muted/60 py-10 sm:py-20">
           <div className="mx-auto max-w-[1200px] px-4 sm:px-8">
             <SectionTitle eyebrow={c.pricing.eyebrow} title={c.pricing.title} sub={c.pricing.sub} />
             <div className="mx-auto grid max-w-4xl grid-cols-1 items-stretch gap-8 md:grid-cols-2">
               <div className="flex flex-col justify-between rounded-2xl bg-card p-8 shadow-sm sm:p-10">
                 <div>
-                  <h3 className={cn(serif.className, "mb-1 text-[22px] font-semibold text-foreground")}>{c.pricing.trial.title}</h3>
+                  <h3 className={cn(serif.className, "mb-1 text-[22px] font-medium sm:font-semibold text-foreground")}>{c.pricing.trial.title}</h3>
                   <p className="mb-6 text-sm text-muted-foreground">{c.pricing.trial.sub}</p>
                   <p className="mb-6">
-                    <span className={cn(serif.className, "text-[48px] font-bold text-foreground sm:text-[56px]")}>₹0</span>
+                    <span className={cn(serif.className, "text-[36px] font-medium sm:font-semibold text-foreground sm:text-[56px] sm:font-semibold sm:font-bold")}>₹0</span>
                     <span className="text-sm text-muted-foreground">{c.pricing.trial.per}</span>
                   </p>
                   <ul className="mb-8 flex flex-col gap-3 text-sm text-muted-foreground">
@@ -757,10 +757,10 @@ export async function LandingPage() {
               <div className="relative flex flex-col justify-between rounded-2xl bg-card p-8 shadow-xl ring-1 ring-primary/20 sm:p-10">
                 {PRO_PRICE_MONTHLY ? (
                   <div>
-                    <h3 className={cn(serif.className, "mb-1 text-[22px] font-semibold text-foreground")}>{c.pricing.pro.title}</h3>
+                    <h3 className={cn(serif.className, "mb-1 text-[22px] font-medium sm:font-semibold text-foreground")}>{c.pricing.pro.title}</h3>
                     <p className="mb-6 text-sm text-muted-foreground">{c.pricing.pro.sub}</p>
                     <p className="mb-6">
-                      <span className={cn(serif.className, "text-[48px] font-bold text-foreground sm:text-[56px]")}>{PRO_PRICE_MONTHLY}</span>
+                      <span className={cn(serif.className, "text-[36px] font-medium sm:font-semibold text-foreground sm:text-[56px] sm:font-semibold sm:font-bold")}>{PRO_PRICE_MONTHLY}</span>
                       <span className="text-sm text-muted-foreground">{c.pricing.pro.perMonth}</span>
                       {PRO_PRICE_YEARLY ? (
                         <span className="mt-1 block text-xs font-semibold text-primary">{c.pricing.pro.orYear.replace("{price}", PRO_PRICE_YEARLY)}</span>
@@ -779,10 +779,10 @@ export async function LandingPage() {
                   // app already does (no card at signup, trial-ending reminder
                   // emails, records kept when the trial ends).
                   <div>
-                    <h3 className={cn(serif.className, "mb-1 text-[22px] font-semibold text-foreground")}>{c.pricing.soon.title}</h3>
+                    <h3 className={cn(serif.className, "mb-1 text-[22px] font-medium sm:font-semibold text-foreground")}>{c.pricing.soon.title}</h3>
                     <p className="mb-6 text-sm text-muted-foreground">{c.pricing.soon.sub}</p>
                     <p className="mb-6 mt-9">
-                      <span className={cn(serif.className, "text-[40px] font-bold leading-none text-foreground sm:text-[48px]")}>{c.pricing.soon.headline}</span>
+                      <span className={cn(serif.className, "text-[30px] font-medium sm:font-semibold leading-none text-foreground sm:text-[48px] sm:font-semibold sm:font-bold")}>{c.pricing.soon.headline}</span>
                     </p>
                     <ul className="mb-8 flex flex-col gap-3 text-sm text-foreground">
                       {c.pricing.soon.items.map((t) => (
@@ -809,14 +809,14 @@ export async function LandingPage() {
         </section>
 
         {/* 14. FAQ */}
-        <section id="faq" className="scroll-mt-24 py-16 sm:py-20">
+        <section id="faq" className="scroll-mt-24 py-10 sm:py-20">
           <div className="mx-auto max-w-[1200px] px-4 sm:px-8">
             <SectionTitle eyebrow={c.faq.eyebrow} title={c.faq.title} />
             <div className="mx-auto grid max-w-5xl grid-cols-1 items-start gap-4 md:grid-cols-2 md:gap-6">
               {c.faq.items.map((item) => (
                 <details key={item.q} name="landing-faq" className="group rounded-xl bg-card p-5 shadow-sm sm:p-6">
                   <summary className="flex cursor-pointer list-none items-start justify-between gap-4 [&::-webkit-details-marker]:hidden">
-                    <h3 className={cn(serif.className, "text-lg font-semibold text-foreground")}>{item.q}</h3>
+                    <h3 className={cn(serif.className, "text-lg font-medium sm:font-semibold text-foreground")}>{item.q}</h3>
                     <ChevronDown className="mt-1 size-5 shrink-0 text-muted-foreground transition-transform group-open:rotate-180" aria-hidden />
                   </summary>
                   <p className="mt-3 text-sm leading-relaxed text-muted-foreground">{item.a}</p>
@@ -830,7 +830,7 @@ export async function LandingPage() {
         </section>
 
         {/* 15. Final CTA */}
-        <section className="py-16">
+        <section className="py-8 sm:py-16">
           <div className="mx-auto max-w-[1200px] px-4 sm:px-8">
             <div className="overflow-hidden rounded-3xl bg-gradient-to-br from-[#3a5a42] to-[#2f4937] p-7 text-white shadow-2xl sm:p-12">
               <div className="grid grid-cols-1 items-center gap-8 lg:grid-cols-12 lg:gap-6">
@@ -838,7 +838,7 @@ export async function LandingPage() {
                   <span className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1 text-[11px] font-bold text-[#beebc6]">
                     <span className="size-2 rounded-full bg-[#beebc6]" /> {c.final.chip}
                   </span>
-                  <h2 className={cn(serif.className, "text-[28px] font-medium leading-tight tracking-tight sm:text-[40px]")}>
+                  <h2 className={cn(serif.className, "text-[24px] font-medium leading-tight tracking-tight sm:text-[28px] sm:text-[40px]")}>
                     {c.final.title}
                   </h2>
                   <p className="max-w-lg text-white/80">
@@ -847,11 +847,11 @@ export async function LandingPage() {
                   <div className="flex w-full flex-col gap-3 pt-3 sm:w-auto sm:flex-row sm:items-center">
                     <Link
                       href="/signup"
-                      className="inline-flex items-center justify-center rounded-xl bg-card px-7 py-4 text-sm font-semibold text-foreground shadow-lg transition-colors hover:bg-muted"
+                      className="inline-flex items-center justify-center rounded-xl bg-card px-6 py-3 text-sm font-medium text-foreground shadow-lg sm:px-7 sm:py-4 sm:font-semibold transition-colors hover:bg-muted"
                     >
                       {c.final.cta}
                     </Link>
-                    <a href={contactHref} className="inline-flex items-center justify-center gap-2 rounded-xl px-6 py-4 text-sm font-semibold text-white transition-colors hover:bg-white/10">
+                    <a href={contactHref} className="inline-flex items-center justify-center gap-2 rounded-xl px-6 py-3 text-sm font-medium text-white sm:py-4 sm:font-semibold transition-colors hover:bg-white/10">
                       {WHATSAPP_NUMBER ? <MessageCircle className="size-[18px]" aria-hidden /> : <Mail className="size-[18px]" aria-hidden />}
                       {WHATSAPP_NUMBER ? c.final.whatsapp : c.final.email}
                     </a>
@@ -878,14 +878,14 @@ export async function LandingPage() {
             <div className="flex flex-col gap-3 lg:col-span-5">
               <div className="flex items-center gap-2">
                 <Image src="/icon.svg" alt="" width={32} height={32} className="size-8" />
-                <span className={cn(serif.className, "text-[22px] font-semibold text-foreground")}>RxSync</span>
+                <span className={cn(serif.className, "text-[22px] font-medium sm:font-semibold text-foreground")}>RxSync</span>
               </div>
               <p className="max-w-sm text-sm text-muted-foreground">
                 {c.footer.tagline}
               </p>
             </div>
             <div className="flex flex-col gap-2.5 lg:col-span-2">
-              <h4 className="mb-1 text-[13px] font-bold uppercase tracking-wider text-foreground">{c.footer.product}</h4>
+              <h4 className="mb-1 text-[13px] font-semibold uppercase tracking-wider text-foreground">{c.footer.product}</h4>
               {NAV.map((item) => (
                 <a key={item.href} href={item.href} className="text-sm text-muted-foreground transition-colors hover:text-foreground">
                   {item.label}
@@ -893,13 +893,13 @@ export async function LandingPage() {
               ))}
             </div>
             <div className="flex flex-col gap-2.5 lg:col-span-2">
-              <h4 className="mb-1 text-[13px] font-bold uppercase tracking-wider text-foreground">{c.footer.helpLegal}</h4>
+              <h4 className="mb-1 text-[13px] font-semibold uppercase tracking-wider text-foreground">{c.footer.helpLegal}</h4>
               <Link href="/terms" className="text-sm text-muted-foreground transition-colors hover:text-foreground">{c.footer.terms}</Link>
               <Link href="/privacy" className="text-sm text-muted-foreground transition-colors hover:text-foreground">{c.footer.privacy}</Link>
               <Link href="/faq" className="text-sm text-muted-foreground transition-colors hover:text-foreground">{c.footer.helpFaq}</Link>
             </div>
             <div className="flex flex-col gap-2.5 lg:col-span-3">
-              <h4 className="mb-1 text-[13px] font-bold uppercase tracking-wider text-foreground">{c.footer.contact}</h4>
+              <h4 className="mb-1 text-[13px] font-semibold uppercase tracking-wider text-foreground">{c.footer.contact}</h4>
               <a href={`mailto:${SUPPORT_EMAIL}`} className="text-sm text-foreground hover:underline">{SUPPORT_EMAIL}</a>
               {WHATSAPP_NUMBER ? (
                 <a href={`https://wa.me/${WHATSAPP_NUMBER}`} className="text-sm text-foreground hover:underline">{c.footer.whatsappUs}</a>
@@ -931,7 +931,7 @@ export async function LandingPage() {
           </a>
           <Link
             href="/signup"
-            className="flex h-12 flex-1 items-center justify-center gap-1.5 rounded-full bg-primary text-sm font-semibold text-primary-foreground shadow-[0_2px_0_var(--primary-shadow)] active:translate-y-px"
+            className="flex h-11 flex-1 items-center justify-center gap-1.5 rounded-full bg-primary text-sm font-medium sm:h-12 sm:font-semibold text-primary-foreground shadow-[0_2px_0_var(--primary-shadow)] active:translate-y-px"
           >
             <BadgeCheck className="size-5" aria-hidden />
             {c.pricing.trial.cta}
