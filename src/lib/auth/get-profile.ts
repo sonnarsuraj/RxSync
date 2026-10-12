@@ -8,6 +8,8 @@ export type StoreSummary = {
   is_active: boolean;
   subscription_status: string;
   plan: string;
+  /** '6m' | '12m' once a package has been recorded; null = no explicit package (full access). */
+  plan_term: string | null;
   trial_ends_at: string | null;
   paid_until: string | null;
   created_at: string;
@@ -24,7 +26,7 @@ export type Profile = {
   store?: StoreSummary | null;
 };
 
-const STORE_FIELDS = "name, is_active, subscription_status, plan, trial_ends_at, paid_until, created_at";
+const STORE_FIELDS = "name, is_active, subscription_status, plan, plan_term, trial_ends_at, paid_until, created_at";
 
 // Performance: this runs on every server request (layout, header and page
 // all call it, deduped per request by cache()), so it has to be cheap.

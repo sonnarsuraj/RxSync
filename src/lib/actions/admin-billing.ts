@@ -31,6 +31,7 @@ const paymentSchema = z
     paidOn: dateStr,
     periodStart: dateStr,
     periodEnd: dateStr,
+    planTerm: z.enum(["6m", "12m"]).optional(),
     reference: z.string().trim().max(120).optional(),
     note: z.string().trim().max(300).optional(),
   })
@@ -54,6 +55,7 @@ export async function recordSubscriptionPayment(input: z.infer<typeof paymentSch
     p_period_end: d.periodEnd,
     p_reference: d.reference || null,
     p_note: d.note || null,
+    p_plan_term: d.planTerm ?? null,
   });
   if (error) return { error: "Could not record the payment. Please try again." };
 

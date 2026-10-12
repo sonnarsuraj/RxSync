@@ -1,4 +1,5 @@
 import { paidPeriodState, PAYMENT_GRACE_DAYS } from "@/lib/auth/account-access";
+import { isPlanTerm, type PlanTerm } from "@/lib/plans";
 
 /**
  * Shared display logic for a store's subscription/trial state — used by both
@@ -9,6 +10,8 @@ export type SubscriptionDisplay = {
   status: string;
   statusLabel: string;
   planLabel: string;
+  /** The paid package ('6m' | '12m') — only for an active Pro store that has one recorded. */
+  planTerm: PlanTerm | null;
   isTrial: boolean;
   /** Only meaningful when isTrial — days until trial_ends_at, floored at 0. */
   daysRemaining: number | null;
@@ -30,6 +33,7 @@ export type SubscriptionDisplay = {
 export function getSubscriptionDisplay(store: {
   subscription_status: string;
   plan: string;
+  plan_term?: string | null;
   trial_ends_at: string | null;
   created_at: string;
   paid_until?: string | null;
@@ -63,6 +67,10 @@ export function getSubscriptionDisplay(store: {
     status: store.subscription_status,
     statusLabel,
     planLabel: store.plan === "pro" ? "Pro" : "Free",
+    planTerm:
+      store.subscription_status === "active" && store.plan === "pro" && isPlanTerm(store.plan_term)
+        ? store.plan_term
+        : null,
     isTrial,
     daysRemaining,
     daysElapsed,

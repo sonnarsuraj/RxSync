@@ -49,12 +49,6 @@ import { cn } from "@/lib/utils";
 // ---------------------------------------------------------------------------
 // Business settings — edit here.
 // ---------------------------------------------------------------------------
-/**
- * Paid-plan price. Null until the price is decided — the pricing card then
- * says "Coming soon" instead. Set both (e.g. "₹799", "₹7,999") to show them.
- */
-const PRO_PRICE_MONTHLY: string | null = null;
-const PRO_PRICE_YEARLY: string | null = null;
 const SUPPORT_EMAIL = "support.rxsync@gmail.com";
 /** Set to a real number, e.g. "919800000000", to show WhatsApp buttons. */
 const WHATSAPP_NUMBER: string | null = null;
@@ -649,19 +643,19 @@ export async function LandingPage() {
         <section id="pricing" className="scroll-mt-24 bg-muted/60 py-10 sm:py-20">
           <div className="mx-auto max-w-[1200px] px-4 sm:px-8">
             <SectionTitle eyebrow={c.pricing.eyebrow} title={c.pricing.title} sub={c.pricing.sub} />
-            <div className="mx-auto grid max-w-4xl grid-cols-1 items-stretch gap-8 md:grid-cols-2">
-              <div className="flex flex-col justify-between rounded-2xl bg-card p-8 shadow-sm sm:p-10">
+            <div className="mx-auto grid max-w-6xl grid-cols-1 items-stretch gap-6 md:grid-cols-3">
+              <div className="flex flex-col justify-between rounded-2xl bg-card p-8 shadow-sm">
                 <div>
                   <h3 className={cn(serif.className, "mb-1 text-[22px] font-medium sm:font-semibold text-foreground")}>{c.pricing.trial.title}</h3>
                   <p className="mb-6 text-sm text-muted-foreground">{c.pricing.trial.sub}</p>
                   <p className="mb-6">
-                    <span className={cn(serif.className, "text-[36px] font-medium sm:font-semibold text-foreground sm:text-[56px] sm:font-semibold sm:font-bold")}>₹0</span>
+                    <span className={cn(serif.className, "text-[36px] font-medium sm:font-semibold text-foreground sm:text-[48px] sm:font-bold")}>₹0</span>
                     <span className="text-sm text-muted-foreground">{c.pricing.trial.per}</span>
                   </p>
                   <ul className="mb-8 flex flex-col gap-3 text-sm text-muted-foreground">
                     {c.pricing.trial.items.map((t) => (
-                      <li key={t} className="flex items-center gap-2">
-                        <Check className="size-4 text-primary" aria-hidden /> {t}
+                      <li key={t} className="flex items-start gap-2">
+                        <Check className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden /> {t}
                       </li>
                     ))}
                   </ul>
@@ -670,52 +664,52 @@ export async function LandingPage() {
                   {c.pricing.trial.cta}
                 </Link>
               </div>
-              <div className="relative flex flex-col justify-between rounded-2xl bg-card p-8 shadow-xl ring-1 ring-primary/20 sm:p-10">
-                {PRO_PRICE_MONTHLY ? (
+
+              {([
+                { plan: c.pricing.plans.sixMonth, subject: "RxSync 6-month plan", best: false },
+                { plan: c.pricing.plans.yearly, subject: "RxSync 12-month plan", best: true },
+              ] as const).map(({ plan, subject, best }) => (
+                <div
+                  key={subject}
+                  className={cn(
+                    "relative flex flex-col justify-between rounded-2xl bg-card p-8",
+                    best ? "shadow-xl ring-2 ring-primary/40 md:-mt-3 md:pb-11" : "shadow-sm",
+                  )}
+                >
+                  {best ? (
+                    <span className="absolute -top-3 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full bg-primary px-3.5 py-1 text-xs font-bold text-primary-foreground shadow-sm">
+                      {c.pricing.plans.best}
+                    </span>
+                  ) : null}
                   <div>
-                    <h3 className={cn(serif.className, "mb-1 text-[22px] font-medium sm:font-semibold text-foreground")}>{c.pricing.pro.title}</h3>
-                    <p className="mb-6 text-sm text-muted-foreground">{c.pricing.pro.sub}</p>
+                    <h3 className={cn(serif.className, "mb-1 text-[22px] font-medium sm:font-semibold text-foreground")}>{plan.title}</h3>
+                    <p className="mb-6 text-sm text-muted-foreground">{plan.sub}</p>
                     <p className="mb-6">
-                      <span className={cn(serif.className, "text-[36px] font-medium sm:font-semibold text-foreground sm:text-[56px] sm:font-semibold sm:font-bold")}>{PRO_PRICE_MONTHLY}</span>
-                      <span className="text-sm text-muted-foreground">{c.pricing.pro.perMonth}</span>
-                      {PRO_PRICE_YEARLY ? (
-                        <span className="mt-1 block text-xs font-semibold text-primary">{c.pricing.pro.orYear.replace("{price}", PRO_PRICE_YEARLY)}</span>
+                      <span className={cn(serif.className, "text-[36px] font-medium sm:font-semibold text-foreground sm:text-[48px] sm:font-bold")}>{plan.price}</span>
+                      <span className="text-sm text-muted-foreground">{plan.per}</span>
+                      <span className="mt-1 block text-xs font-semibold text-primary">{plan.monthly}</span>
+                      {best ? (
+                        <span className="mt-2 inline-block rounded-full bg-success/15 px-2.5 py-0.5 text-xs font-bold text-success">
+                          {c.pricing.plans.save}
+                        </span>
                       ) : null}
                     </p>
                     <ul className="mb-8 flex flex-col gap-3 text-sm text-foreground">
-                      {c.pricing.pro.items.map((t) => (
-                        <li key={t} className="flex items-center gap-2">
-                          <Check className="size-4 text-primary" aria-hidden /> {t}
+                      {plan.items.map((t) => (
+                        <li key={t} className="flex items-start gap-2">
+                          <Check className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden /> {t}
                         </li>
                       ))}
                     </ul>
                   </div>
-                ) : (
-                  // No price decided yet: say so plainly, and only promise what the
-                  // app already does (no card at signup, trial-ending reminder
-                  // emails, records kept when the trial ends).
-                  <div>
-                    <h3 className={cn(serif.className, "mb-1 text-[22px] font-medium sm:font-semibold text-foreground")}>{c.pricing.soon.title}</h3>
-                    <p className="mb-6 text-sm text-muted-foreground">{c.pricing.soon.sub}</p>
-                    <p className="mb-6 mt-9">
-                      <span className={cn(serif.className, "text-[30px] font-medium sm:font-semibold leading-none text-foreground sm:text-[48px] sm:font-semibold sm:font-bold")}>{c.pricing.soon.headline}</span>
-                    </p>
-                    <ul className="mb-8 flex flex-col gap-3 text-sm text-foreground">
-                      {c.pricing.soon.items.map((t) => (
-                        <li key={t} className="flex items-center gap-2">
-                          <Check className="size-4 text-primary" aria-hidden /> {t}
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                )}
-                <a
-                  href={`mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent(PRO_PRICE_MONTHLY ? "RxSync Pro" : "RxSync pricing")}`}
-                  className={cn(primaryCta, "w-full py-3.5")}
-                >
-                  {PRO_PRICE_MONTHLY ? c.pricing.pro.cta : c.pricing.soon.cta}
-                </a>
-              </div>
+                  <a
+                    href={`mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent(subject)}`}
+                    className={cn(best ? primaryCta : "rounded-xl bg-muted text-center text-sm font-semibold text-foreground transition-colors hover:bg-accent", "w-full py-3.5")}
+                  >
+                    {plan.cta}
+                  </a>
+                </div>
+              ))}
             </div>
             <p className="mt-8 text-center text-sm text-muted-foreground">
               {c.pricing.questions}{" "}

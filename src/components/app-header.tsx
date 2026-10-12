@@ -1,7 +1,5 @@
 import { UserNav } from "@/components/user-nav";
-import { HeaderTitle } from "@/components/header-title";
-import { TextSizeStepper } from "@/components/text-size-stepper";
-import { HeaderTrialBadge } from "@/components/header-trial-badge";
+import { HeaderTitle } from "@/components/header-title";import { HeaderTrialBadge } from "@/components/header-trial-badge";
 import { getCurrentProfile, getCurrentStore } from "@/lib/auth/get-profile";
 import { getSubscriptionDisplay, type SubscriptionDisplay } from "@/lib/subscription-status";
 import { getUnseenFeedbackReplyCount } from "@/lib/actions/feedback";
@@ -33,9 +31,7 @@ export async function AppHeader({ subtitle }: { subtitle?: string } = {}) {
         {subtitle ?? <HeaderTitle />}
       </h1>
       <div className="ml-auto flex items-center gap-2.5 sm:gap-3 shrink-0">
-        <span className="hidden text-xs text-muted-foreground sm:inline">{today}</span>
-        <TextSizeStepper />
-        {subscription && (
+        <span className="hidden text-xs text-muted-foreground sm:inline">{today}</span>        {subscription && (
           <HeaderTrialBadge
             subscription={subscription}
             storeName={storeName}

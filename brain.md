@@ -284,7 +284,7 @@ settings at the top of the file: `PRO_PRICE_*` (null for now; the pricing card t
 `WHATSAPP_NUMBER` (null hides WhatsApp buttons) and `TESTIMONIALS` (empty hides the section; real quotes only).
 The footer links FAQ instead of the refund policy, which is still a draft with placeholders; Terms and legal-page-nav still link it. **The landing page is now fully translated (en/hi/mr):** all visible text lives in `components/landing/landing-copy.ts` (typed `LandingCopy`, one object per locale, `getLandingCopy(locale)`), `LandingPage` is an async server component reading `getLocale()`, and `MobileNav` gets its labels as props. Icons stay in `landing-page.tsx` (`*_ICONS` arrays in dictionary order), so a copy edit must keep array lengths/order identical across the three languages (the type enforces tuple lengths for ticks, stats, etc.). Brand/product terms (RxSync, Udhaar, GST, UPI, WhatsApp, FEFO, HSN, Schedule H) stay untranslated on purpose; the assistant chat bubbles are fixed Hindi/Marathi samples.
 Mobile view optimizations (2026-10-10): added `MobileNav` drawer (`components/landing/mobile-nav.tsx`, section links + trial/login/support; the language switcher lives in the header, 44px targets), mobile-first stacked POS card in `#billing-demo` (replaces horizontal scroll table on mobile), 2-column compact feature & role grids, row-by-row before/after contrast card, inset hero floating badges for small screens (360–390px), and footer safe-area padding for the sticky bottom trial CTA. **Bug fixed in `LanguageSwitcher` (compact):** its own `[&>svg]:hidden` hid the Languages icon along with the chevron, so the switcher was an invisible button on every page that uses it (landing, login, signup, onboarding); the icon is now wrapped in a span.
-**Dashboard text size (2026-10-12):** `lib/text-size.ts` (levels, `DEFAULT_TEXT_SIZE`, cookie `rxsync_text_size`) · `components/text-size-provider.tsx` wraps `dashboard/layout.tsx` and renders the `data-text-size-root` marker · `components/text-size-stepper.tsx` = header A−/A+ (desktop; renders nothing in /admin) · picker + preview in `settings/preferences-form.tsx` · CSS block "Text size" in `globals.css` (scoped with `html:has([data-text-size-root])`; phones cap xlarge→large, <380px →comfortable; hi/mr ×1.0625; print resets to 100%; printable routes opt out with `components/fixed-text-size.tsx` via `layout.tsx` in `sales/[id]/invoice` (covers /receipt), `credit-notes`, `customers/[id]/receipt` — **new printable/PDF-captured page ⇒ add the same marker**, since the invoice PDF share captures the page in an iframe). **Convention: use rem (`text-[0.75rem]`) not `text-[12px]` for UI text in dashboard code, or it won't scale.** Landing, login, admin, invoice/receipt/credit-note pages are intentionally fixed-px and excluded. Still px and unscaled: arbitrary `h-/w-[Npx]` sizes — check them if text clips at Large.
+**Dashboard text size (2026-10-12):** `lib/text-size.ts` (levels, `DEFAULT_TEXT_SIZE`, cookie `rxsync_text_size`) · `components/text-size-provider.tsx` wraps `dashboard/layout.tsx` and renders the `data-text-size-root` marker · picker (Settings → Preferences only; the header A−/A+ stepper was tried and removed 2026-10-12) + preview in `settings/preferences-form.tsx` · CSS block "Text size" in `globals.css` (scoped with `html:has([data-text-size-root])`; phones cap xlarge→large, <380px →comfortable; hi/mr ×1.0625; print resets to 100%; printable routes opt out with `components/fixed-text-size.tsx` via `layout.tsx` in `sales/[id]/invoice` (covers /receipt), `credit-notes`, `customers/[id]/receipt` — **new printable/PDF-captured page ⇒ add the same marker**, since the invoice PDF share captures the page in an iframe). **Convention: use rem (`text-[0.75rem]`) not `text-[12px]` for UI text in dashboard code, or it won't scale.** Landing, login, admin, invoice/receipt/credit-note pages are intentionally fixed-px and excluded. Still px and unscaled: arbitrary `h-/w-[Npx]` sizes — check them if text clips at Large.
 **Landing showcase (2026-10-12):** `#billing-demo` is now `components/landing/interactive-showcase.tsx` (client; 4 tabs: POS / GST invoice+QR / Udhaar ledger / Expiry). Its sample invoice is all-5% GST (taxable ₹350.52, CGST 2.5% ₹8.76, SGST 2.5% ₹8.77 = ₹368.05) — never show 6%+6%/12%, only 0/5/18 slabs exist. Every visible string must come from `landing-copy.ts` (`demo.*` and the `extra` block, all 3 locales) — no hardcoded English; keep claims to real capabilities (no "audit-proof", "zero loss", "100% compliant").
 **Interactive 4-tab showcase upgrade (2026-10-12):** Added `components/landing/interactive-showcase.tsx` (`"use client"`) to `#billing-demo` with 4 interactive workflows: (1) ⚡ Counter POS with FEFO auto-selection and hotkeys; (2) 🧾 Authentic GST Tax Invoice with Drug License No, GSTIN, HSN codes, and dynamic UPI QR code; (3) 📲 Udhaar Ledger with customer Khata history, WhatsApp sharing, and जमा पावती voucher; (4) ⏳ Expiry & Stockist Returns with shelf radar and debit note preparation. Fully translated across en/hi/mr in `components/landing/landing-copy.ts`. Hero upgraded with live counter status indicator and verified type-safe (`npx tsc --noEmit`).
 
@@ -2630,6 +2630,32 @@ keeping in mind if that earlier finding is ever cited again.
   camera button on mobile. No stock-count screen exists yet, so none got scan support.
 - Not verified on real hardware (no scanner/phone camera in the dev env): the burst
   detection thresholds, torch/refocus support, and iOS behaviour need a real-device pass.
+
+**6-month / 12-month packages + device limits, 2026-10-12** — migration
+`20261012120000_plan_terms_and_device_sessions.sql` (**must be applied before deploy; app code
+fails OPEN if the new RPC/table is missing, so nothing breaks, limits just aren't enforced**).
+- Packages (`src/lib/plans.ts` is the single source: `PLAN_PRICE` ₹2,999 / ₹4,999, `getPlanLimits`):
+  `stores.plan_term` ('6m'|'12m'|NULL, admin-only via the store trigger). **Only an `active` +
+  `pro` + `6m` store is restricted**; trial, Free, manual grants and every pre-package store
+  (NULL) keep full access. Both packages have every feature — they differ ONLY in (a) owner
+  devices at once: 6m = 1 desktop + 1 mobile, else 2 desktop + 1 mobile; and (b) staff logins:
+  none on 6m. Every non-owner login = 1 session on any device. platform_admin is never limited.
+- Enforcement: `public.claim_session` RPC (SECURITY DEFINER, advisory-locked per user) keyed by the
+  JWT `session_id`; `public.user_sessions` rows, a session unseen for 5 min counts as gone.
+  Dashboard layout runs `ensureSession()` (one PK read, parallel with the profile query) and
+  redirects to `/session-conflict` (end-the-other-session-and-continue / cancel), `?reason=revoked`
+  or `?reason=plan` (staff login on a 6m store). `SessionHeartbeat` (client, 60s + on tab focus)
+  calls `heartbeatSession`. Taking over deletes the other devices' `auth.sessions` rows.
+  `signOut` frees the slot immediately. Device class = user agent (same regex as
+  `useIsMobileDevice`; iPadOS desktop-mode iPads count as computers; UA can be spoofed — fair-use
+  guard, not security).
+- Staff gating: `addTeamMember`/`toggleTeamMemberStatus` refuse on 6m; Team tab shows an upgrade
+  note; existing staff of a store that moves to 6m are refused at sign-in (`staff_not_allowed`),
+  not deleted. Settings → Security has an "Active devices" card (sign out any other device).
+- Admin: record-payment dialog now offers just the two packages (sets `p_plan_term`), Edit Store
+  has a Package select, store detail shows it. MRR estimates use `MRR_PER_PRO` (₹417).
+- Landing: pricing = trial + 6-month + 12-month ("Best value", saves ₹999) cards; two new FAQ
+  items; standalone `/faq` updated; `Common.proFeatureAudit` now says staff logins are 12-month.
 
 **Admin: Audit Logs viewer + Master Catalog + dashboard metrics, 2026-08-31**
 (`/admin/audit-logs`, `/admin/catalog`, both nav items in `admin-sidebar.tsx`; plus

@@ -74,6 +74,7 @@ export type AdminStore = {
   id: string;
   name: string;
   plan: string;
+  plan_term?: string | null;
   subscription_status: string;
   is_active: boolean;
   created_at: string;

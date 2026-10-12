@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { MRR_PER_PRO } from "@/lib/plans";
 import { getTranslations } from "next-intl/server";
 import { 
   Building2, 
@@ -39,7 +40,7 @@ export default async function AdminDashboardPage() {
   // 1. Fetch stores
   const { data: storesData } = await supabase
     .from("stores")
-    .select("id, name, plan, subscription_status, is_active, created_at, gstin, phone, address, trial_ends_at, paid_until, closed_at")
+    .select("id, name, plan, plan_term, subscription_status, is_active, created_at, gstin, phone, address, trial_ends_at, paid_until, closed_at")
     .order("created_at", { ascending: false });
 
   const rawStores = storesData || [];
@@ -79,7 +80,6 @@ export default async function AdminDashboardPage() {
   const resolvedStores = totalStores - trialStores;
   const conversionRate = resolvedStores > 0 ? Math.round((proStores / resolvedStores) * 100) : 0;
   
-  const MRR_PER_PRO = 1999;
 
   // Real revenue from recorded subscription payments. MRR = each non-void
   // payment whose period covers today, spread evenly over its months. Until

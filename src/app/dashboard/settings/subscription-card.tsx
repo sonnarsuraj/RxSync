@@ -18,6 +18,7 @@ export async function SubscriptionCard({
   storeId?: number | null;
 }) {
   const t = await getTranslations("Settings");
+  const tSession = await getTranslations("Session");
   const tCommon = await getTranslations("Common");
   const { status, statusLabel, isTrial, planLabel, daysRemaining, daysElapsed, trialEndsAt } = subscription;
   const blocked = status === "past_due" || status === "suspended" || status === "canceled";
@@ -85,6 +86,17 @@ export async function SubscriptionCard({
             {statusLabel}
           </Badge>
         </div>
+
+        {subscription.planTerm ? (
+          <div className="flex flex-col gap-0.5 rounded-lg border border-border bg-muted/40 p-3">
+            <p className="text-sm font-semibold">
+              {tSession("packageLabel")}: {tSession(subscription.planTerm === "6m" ? "package6m" : "package12m")}
+            </p>
+            <p className="text-xs text-muted-foreground">
+              {tSession(subscription.planTerm === "6m" ? "package6mPerks" : "package12mPerks")}
+            </p>
+          </div>
+        ) : null}
 
         {isTrial ? (
           <div className="flex flex-col gap-1.5 rounded-lg border border-warning/30 bg-warning/10 p-3">

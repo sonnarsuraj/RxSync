@@ -3,6 +3,7 @@ import { Store, Building2, Crown, Clock, AlertTriangle, UserCheck } from "lucide
 import { AddStoreForm } from "../add-store-form";
 import { StoreListClient, type AdminStore } from "../store-list-client";
 import { PageIntro } from "@/components/page-intro";
+import { MRR_PER_PRO } from "@/lib/plans";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { MetricCard } from "@/components/metric-card";
 import { createClient } from "@/lib/supabase/server";
@@ -14,7 +15,7 @@ export default async function AdminStoresPage() {
   const supabase = await createClient();
   const { data: storesData } = await supabase
     .from("stores")
-    .select("id, name, plan, subscription_status, is_active, created_at, gstin, phone, address, trial_ends_at, paid_until, closed_at")
+    .select("id, name, plan, plan_term, subscription_status, is_active, created_at, gstin, phone, address, trial_ends_at, paid_until, closed_at")
     .order("created_at", { ascending: false });
 
   const rawStores = storesData || [];
@@ -80,7 +81,7 @@ export default async function AdminStoresPage() {
         <MetricCard
           label="Pro Subscriptions"
           value={proStores}
-          hint={`₹${(proStores * 1999).toLocaleString("en-IN")}/mo recurring revenue`}
+          hint={`₹${(proStores * MRR_PER_PRO).toLocaleString("en-IN")}/mo recurring revenue`}
           tone="success"
         />
         <MetricCard

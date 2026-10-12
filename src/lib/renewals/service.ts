@@ -2,13 +2,14 @@ import "server-only";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { sendEmail } from "@/lib/email";
 import { getAppBaseUrl } from "@/lib/app-url";
+import { PLAN_PRICE } from "@/lib/plans";
 import { buildWhatsAppShareUrl, SUPPORT_WHATSAPP_NUMBER } from "@/lib/whatsapp";
 import { getGmailBudget, getStoreRecipients } from "@/lib/daily-summary/service";
 import { istDate, renewalStageFor, type RenewalStoreInput } from "./stages";
 import { renderRenewalEmail, renewalWhatsAppMessage, type ReminderLocale, type RenewalPayload } from "./template";
 
 export const RENEWAL_KIND = "renewal_reminder";
-const LIST_PRICE = 1999; // same default the admin payment dialog uses
+const LIST_PRICE = PLAN_PRICE["12m"]; // same default the admin payment dialog uses
 
 type StoreRow = RenewalStoreInput & { id: number; name: string };
 

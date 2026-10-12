@@ -35,6 +35,7 @@ export type StoreData = {
   phone: string | null;
   address: string | null;
   plan: string;
+  plan_term?: string | null;
   subscription_status: string;
   is_active: boolean;
   trial_ends_at?: string | null;
@@ -166,6 +167,19 @@ export function EditStoreDialog({
               >
                 <option value="free">{t("planFree")}</option>
                 <option value="pro">{t("planPro")}</option>
+              </select>
+            </div>
+            <div className="flex flex-col gap-2">
+              <Label htmlFor="planTerm">Package</Label>
+              <select
+                id="planTerm"
+                name="planTerm"
+                defaultValue={store.plan_term ?? ""}
+                className="flex h-9 w-full items-center justify-between rounded-md border border-input bg-transparent px-3 py-2 text-sm shadow-sm ring-offset-background focus:outline-none focus:ring-1 focus:ring-ring"
+              >
+                <option value="">None (full access)</option>
+                <option value="6m">6 months (1 PC + 1 phone, no staff)</option>
+                <option value="12m">12 months (2 PCs + 1 phone, staff)</option>
               </select>
             </div>
             <div className="flex flex-col gap-2">

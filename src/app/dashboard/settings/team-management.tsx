@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useActionState } from "react";
-import { Users, UserPlus, Crown, Syringe, Calculator, UserRound, Check, X, ShieldAlert, KeyRound } from "lucide-react";
+import { Users, UserPlus, Crown, Syringe, Calculator, UserRound, Check, X, ShieldAlert, KeyRound, Lock } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -35,9 +35,12 @@ const ROLE_BADGES = {
 export function TeamManagement({
   members,
   currentRole,
+  staffLoginsAllowed,
 }: {
   members: TeamMember[];
   currentRole: string;
+  /** False on the 6-month package: adding staff is locked until the owner moves to 12 months. */
+  staffLoginsAllowed: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const [state, formAction, isPending] = useActionState(
@@ -66,7 +69,7 @@ export function TeamManagement({
           </p>
         </div>
 
-        {isOwnerOrAdmin && (
+        {isOwnerOrAdmin && staffLoginsAllowed && (
           <Dialog open={open} onOpenChange={setOpen}>
             <DialogTrigger
               render={
@@ -144,6 +147,26 @@ export function TeamManagement({
           </Dialog>
         )}
       </div>
+
+      {isOwnerOrAdmin && !staffLoginsAllowed && (
+        <div className="flex items-start gap-3 rounded-2xl border border-warning/30 bg-warning/10 p-4">
+          <Lock className="mt-0.5 h-4 w-4 shrink-0 text-warning" />
+          <div className="flex flex-col gap-1">
+            <p className="text-sm font-bold text-foreground">Staff logins come with the 12-month plan</p>
+            <p className="text-xs text-muted-foreground">
+              Your 6-month plan is for the owner login only. Switch to the 12-month plan to give your pharmacist,
+              accountant and counter staff their own logins (each works on one device at a time). Existing staff
+              accounts stay saved and come back as soon as you upgrade.
+            </p>
+            <a
+              href="mailto:support.rxsync@gmail.com?subject=RxSync%20-%20Switch%20to%2012-month%20plan"
+              className="mt-1 w-fit text-xs font-bold text-primary underline underline-offset-2"
+            >
+              Ask to switch to the 12-month plan
+            </a>
+          </div>
+        </div>
+      )}
 
       {/* Staff List Table / Grid */}
       <div className="flex flex-col divide-y divide-border overflow-hidden rounded-2xl border border-border bg-card shadow-xs">

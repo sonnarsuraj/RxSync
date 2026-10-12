@@ -14,10 +14,11 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { recordSubscriptionPayment } from "@/lib/actions/admin-billing";
+import { PLAN_MONTHS, PLAN_PRICE, YEARLY_SAVING, inr, type PlanTerm } from "@/lib/plans";
 
-// Default monthly Pro price — matches MRR_PER_PRO used for the estimate
-// fallback on the admin dashboard; editable per payment (discounts, annual).
-const DEFAULT_MONTHLY_PRICE = 1999;
+// Packages are sold as 6 or 12 months at a fixed price (src/lib/plans.ts); the amount stays
+// editable per payment (a founding-store discount, say) but the package decides the
+// device limits and whether staff logins are allowed.
 
 const METHODS = [
   { value: "upi", label: "UPI" },
@@ -64,21 +65,21 @@ export function RecordSubscriptionPaymentDialog({
   const defaultStart =
     paidUntil && paidUntil >= today ? toISODate(new Date(parseISODate(paidUntil).getTime() + 86_400_000)) : today;
 
-  const [months, setMonths] = useState(1);
-  const [amount, setAmount] = useState(String(DEFAULT_MONTHLY_PRICE));
+  const [planTerm, setPlanTerm] = useState<PlanTerm>("12m");
+  const [amount, setAmount] = useState(String(PLAN_PRICE["12m"]));
   const [method, setMethod] = useState<(typeof METHODS)[number]["value"]>("upi");
   const [paidOn, setPaidOn] = useState(today);
   const [periodStart, setPeriodStart] = useState(defaultStart);
-  const [periodEnd, setPeriodEnd] = useState(periodEndFor(defaultStart, 1));
+  const [periodEnd, setPeriodEnd] = useState(periodEndFor(defaultStart, PLAN_MONTHS["12m"]));
   const [reference, setReference] = useState("");
   const [note, setNote] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
 
-  function choosePeriod(n: number) {
-    setMonths(n);
-    setPeriodEnd(periodEndFor(periodStart, n));
-    setAmount(String(DEFAULT_MONTHLY_PRICE * n));
+  function choosePackage(term: PlanTerm) {
+    setPlanTerm(term);
+    setPeriodEnd(periodEndFor(periodStart, PLAN_MONTHS[term]));
+    setAmount(String(PLAN_PRICE[term]));
   }
 
   function handleSave() {
@@ -100,6 +101,7 @@ export function RecordSubscriptionPaymentDialog({
         paidOn,
         periodStart,
         periodEnd,
+        planTerm,
         reference: reference || undefined,
         note: note || undefined,
       });
@@ -130,19 +132,28 @@ export function RecordSubscriptionPaymentDialog({
         </div>
 
         <div className="flex flex-1 flex-col gap-4 overflow-y-auto p-5">
-          <div className="flex flex-wrap gap-1.5">
-            {[1, 3, 6, 12].map((n) => (
-              <button
-                key={n}
-                type="button"
-                onClick={() => choosePeriod(n)}
-                className={`rounded-full border px-3 py-1 text-xs font-medium ${
-                  months === n ? "border-primary bg-primary/10 text-primary" : "border-border hover:bg-muted"
-                }`}
-              >
-                {n === 12 ? "1 year" : `${n} month${n > 1 ? "s" : ""}`}
-              </button>
-            ))}
+          <div className="flex flex-col gap-1.5">
+            <div className="grid grid-cols-2 gap-2">
+              {(["6m", "12m"] as const).map((term) => (
+                <button
+                  key={term}
+                  type="button"
+                  onClick={() => choosePackage(term)}
+                  className={`flex flex-col items-start rounded-xl border px-3 py-2 text-left ${
+                    planTerm === term ? "border-primary bg-primary/10" : "border-border hover:bg-muted"
+                  }`}
+                >
+                  <span className="text-sm font-semibold">{term === "6m" ? "6 months" : "12 months"}</span>
+                  <span className="text-xs text-muted-foreground">
+                    {inr(PLAN_PRICE[term])} ·{" "}
+                    {term === "6m" ? "1 computer + 1 phone, no staff logins" : "2 computers + 1 phone, staff logins"}
+                  </span>
+                </button>
+              ))}
+            </div>
+            <p className="text-[11px] text-muted-foreground">
+              12 months saves the customer {inr(YEARLY_SAVING)} over two 6-month packs.
+            </p>
           </div>
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -179,7 +190,7 @@ export function RecordSubscriptionPaymentDialog({
                 value={periodStart}
                 onChange={(e) => {
                   setPeriodStart(e.target.value);
-                  if (e.target.value) setPeriodEnd(periodEndFor(e.target.value, months));
+                  if (e.target.value) setPeriodEnd(periodEndFor(e.target.value, PLAN_MONTHS[planTerm]));
                 }}
               />
             </div>

@@ -5,9 +5,20 @@
 // The assistant chat bubbles are fixed Hindi/Marathi samples on purpose.
 
 import type { Locale } from "@/i18n/config";
+import { PLAN_PRICE, YEARLY_SAVING, inr } from "@/lib/plans";
 
 type Pair = { before: string; after: string };
 type Item = { title: string; text: string };
+
+type PlanCard = {
+  title: string;
+  sub: string;
+  price: string;
+  per: string;
+  monthly: string;
+  items: string[];
+  cta: string;
+};
 
 export type LandingCopy = {
   extra: {
@@ -143,8 +154,13 @@ export type LandingCopy = {
     title: string;
     sub: string;
     trial: { title: string; sub: string; per: string; items: string[]; cta: string };
-    soon: { title: string; sub: string; headline: string; items: string[]; cta: string };
-    pro: { title: string; sub: string; perMonth: string; orYear: string; items: string[]; cta: string };
+    /** Paid packages: 6 months and 12 months (the "best value" one). */
+    plans: {
+      best: string;
+      save: string;
+      sixMonth: PlanCard;
+      yearly: PlanCard;
+    };
     questions: string;
   };
   faq: { eyebrow: string; title: string; items: { q: string; a: string }[]; morePre: string; moreLink: string };
@@ -450,7 +466,7 @@ const en: LandingCopy = {
   },
   pricing: {
     eyebrow: "Simple plans",
-    title: "Start free. Plans that fit your shop.",
+    title: "Start free. Pick a plan that fits your shop.",
     sub: "Try every feature free for 14 days. No card needed.",
     trial: {
       title: "14-day free trial",
@@ -459,20 +475,38 @@ const en: LandingCopy = {
       items: ["Every feature included", "Unlimited billing", "English, हिंदी, मराठी", "Barcode scanning", "WhatsApp PDF bills & UPI QR"],
       cta: "Start 14-day free trial",
     },
-    soon: {
-      title: "Plans after your trial",
-      sub: "Our paid plans are being finalised.",
-      headline: "Coming soon",
-      items: ["Nothing to pay during your trial", "We email you before your trial ends", "Your bills, stock and Udhaar records stay saved"],
-      cta: "Ask about pricing",
-    },
-    pro: {
-      title: "RxSync Pro",
-      sub: "For the busy pharmacy that runs on RxSync every day.",
-      perMonth: " / month",
-      orYear: "or {price} / year",
-      items: ["Everything in the trial", "Staff logins with roles", "GST, profit & collection reports", "Daily summary email", "Email support"],
-      cta: "Get RxSync Pro",
+    plans: {
+      best: "Best value",
+      save: `Save ${inr(YEARLY_SAVING)} · 2 months free`,
+      sixMonth: {
+        title: "6 months",
+        sub: "A good way to start at your counter.",
+        price: inr(PLAN_PRICE["6m"]),
+        per: " / 6 months",
+        monthly: `${inr(Math.round(PLAN_PRICE["6m"] / 6))} a month`,
+        items: [
+          "Every feature included",
+          "Unlimited billing, stock, GST & Udhaar",
+          "WhatsApp PDF bills & daily summary email",
+          "Log in on 1 computer + 1 phone or tablet",
+          "Owner login only (no staff logins)",
+        ],
+        cta: "Choose 6 months",
+      },
+      yearly: {
+        title: "12 months",
+        sub: "For the pharmacy that runs on RxSync every day.",
+        price: inr(PLAN_PRICE["12m"]),
+        per: " / year",
+        monthly: `Just ${inr(Math.round(PLAN_PRICE["12m"] / 12))} a month`,
+        items: [
+          "Everything in the 6-month plan",
+          "Log in on 2 computers + 1 phone or tablet at once",
+          "Staff, pharmacist & accountant logins with roles",
+          "Each staff login works on one device at a time",
+        ],
+        cta: "Choose 12 months",
+      },
     },
     questions: "Questions about plans? Email",
   },
@@ -503,6 +537,14 @@ const en: LandingCopy = {
       {
         q: "Is my store's data private?",
         a: "Yes. Each store's data is kept separate from every other store, and changes to bills are recorded with a reason. RxSync needs an internet connection to work.",
+      },
+      {
+        q: "Can I use RxSync on more than one device?",
+        a: "Yes. On the 6-month plan your login works on 1 computer and 1 phone or tablet at the same time. The 12-month plan allows 2 computers and 1 phone or tablet. If you sign in somewhere that is already in use, RxSync asks whether to end the other session first.",
+      },
+      {
+        q: "Can my staff have their own logins?",
+        a: "Yes, on the 12-month plan. Add your pharmacist, accountant and counter staff with the right access for each; every staff login works on one device at a time. The 6-month plan is for the owner's login only.",
       },
     ],
     morePre: "More answers on the",
@@ -818,7 +860,7 @@ const hi: LandingCopy = {
   },
   pricing: {
     eyebrow: "सरल प्लान",
-    title: "मुफ़्त शुरू करें। आपकी दुकान के हिसाब के प्लान।",
+    title: "मुफ़्त शुरू करें। अपनी दुकान के हिसाब से प्लान चुनें।",
     sub: "14 दिन हर सुविधा मुफ़्त आज़माएँ। कार्ड की ज़रूरत नहीं।",
     trial: {
       title: "14 दिन का मुफ़्त ट्रायल",
@@ -827,20 +869,38 @@ const hi: LandingCopy = {
       items: ["हर सुविधा शामिल", "असीमित बिलिंग", "English, हिंदी, मराठी", "बारकोड स्कैनिंग", "WhatsApp PDF बिल और UPI QR"],
       cta: "14 दिन का मुफ़्त ट्रायल शुरू करें",
     },
-    soon: {
-      title: "ट्रायल के बाद के प्लान",
-      sub: "हमारे पेड प्लान अभी तय किए जा रहे हैं।",
-      headline: "जल्द आ रहे हैं",
-      items: ["ट्रायल में कुछ नहीं देना", "ट्रायल खत्म होने से पहले हम ईमेल करेंगे", "आपके बिल, स्टॉक और उधार का रिकॉर्ड सुरक्षित रहेगा"],
-      cta: "कीमत के बारे में पूछें",
-    },
-    pro: {
-      title: "RxSync Pro",
-      sub: "उस व्यस्त फ़ार्मेसी के लिए जो रोज़ RxSync पर चलती है।",
-      perMonth: " / माह",
-      orYear: "या {price} / वर्ष",
-      items: ["ट्रायल की सब सुविधाएँ", "भूमिकाओं के साथ स्टाफ़ लॉगिन", "GST, मुनाफ़ा और वसूली रिपोर्ट", "रोज़ाना सारांश ईमेल", "ईमेल सपोर्ट"],
-      cta: "RxSync Pro लें",
+    plans: {
+      best: "सबसे बढ़िया वैल्यू",
+      save: `${inr(YEARLY_SAVING)} की बचत · 2 महीने मुफ़्त`,
+      sixMonth: {
+        title: "6 महीने",
+        sub: "अपने काउंटर पर शुरुआत का अच्छा तरीका।",
+        price: inr(PLAN_PRICE["6m"]),
+        per: " / 6 महीने",
+        monthly: `${inr(Math.round(PLAN_PRICE["6m"] / 6))} प्रति माह`,
+        items: [
+          "हर सुविधा शामिल",
+          "असीमित बिलिंग, स्टॉक, GST और उधार",
+          "WhatsApp PDF बिल और रोज़ाना सारांश ईमेल",
+          "1 कंप्यूटर + 1 फ़ोन या टैबलेट पर लॉगिन",
+          "केवल मालिक का लॉगिन (स्टाफ़ लॉगिन नहीं)",
+        ],
+        cta: "6 महीने चुनें",
+      },
+      yearly: {
+        title: "12 महीने",
+        sub: "उस फ़ार्मेसी के लिए जो रोज़ RxSync पर चलती है।",
+        price: inr(PLAN_PRICE["12m"]),
+        per: " / वर्ष",
+        monthly: `सिर्फ़ ${inr(Math.round(PLAN_PRICE["12m"] / 12))} प्रति माह`,
+        items: [
+          "6 महीने के प्लान की सब सुविधाएँ",
+          "एक साथ 2 कंप्यूटर + 1 फ़ोन या टैबलेट पर लॉगिन",
+          "भूमिकाओं के साथ स्टाफ़, फ़ार्मासिस्ट और अकाउंटेंट लॉगिन",
+          "हर स्टाफ़ लॉगिन एक समय में एक डिवाइस पर चलता है",
+        ],
+        cta: "12 महीने चुनें",
+      },
     },
     questions: "प्लान के बारे में सवाल? ईमेल करें",
   },
@@ -871,6 +931,14 @@ const hi: LandingCopy = {
       {
         q: "क्या मेरी दुकान का डेटा निजी है?",
         a: "हाँ। हर दुकान का डेटा दूसरी दुकानों से अलग रहता है, और बिल में बदलाव कारण के साथ दर्ज होते हैं। RxSync को चलने के लिए इंटरनेट चाहिए।",
+      },
+      {
+        q: "क्या मैं RxSync एक से ज़्यादा डिवाइस पर चला सकता/सकती हूँ?",
+        a: "हाँ। 6 महीने के प्लान में आपका लॉगिन एक साथ 1 कंप्यूटर और 1 फ़ोन या टैबलेट पर चलता है। 12 महीने के प्लान में 2 कंप्यूटर और 1 फ़ोन या टैबलेट। अगर आप ऐसी जगह साइन इन करते हैं जहाँ सीमा भरी है, तो RxSync पूछता है कि दूसरा सेशन खत्म करना है या नहीं।",
+      },
+      {
+        q: "क्या मेरे स्टाफ़ के अपने लॉगिन हो सकते हैं?",
+        a: "हाँ, 12 महीने के प्लान में। अपने फ़ार्मासिस्ट, अकाउंटेंट और काउंटर स्टाफ़ को सही एक्सेस के साथ जोड़ें; हर स्टाफ़ लॉगिन एक समय में एक डिवाइस पर चलता है। 6 महीने का प्लान केवल मालिक के लॉगिन के लिए है।",
       },
     ],
     morePre: "और जवाब",
@@ -1186,7 +1254,7 @@ const mr: LandingCopy = {
   },
   pricing: {
     eyebrow: "साधे प्लॅन",
-    title: "मोफत सुरू करा. तुमच्या दुकानाला साजेसे प्लॅन.",
+    title: "मोफत सुरू करा. तुमच्या दुकानाला साजेसा प्लॅन निवडा.",
     sub: "14 दिवस प्रत्येक सुविधा मोफत वापरून पहा. कार्ड नको.",
     trial: {
       title: "14 दिवसांचा मोफत ट्रायल",
@@ -1195,20 +1263,38 @@ const mr: LandingCopy = {
       items: ["प्रत्येक सुविधा समाविष्ट", "अमर्याद बिलिंग", "English, हिंदी, मराठी", "बारकोड स्कॅनिंग", "WhatsApp PDF बिल आणि UPI QR"],
       cta: "14 दिवसांचा मोफत ट्रायल सुरू करा",
     },
-    soon: {
-      title: "ट्रायलनंतरचे प्लॅन",
-      sub: "आमचे सशुल्क प्लॅन अजून ठरवले जात आहेत.",
-      headline: "लवकरच येत आहे",
-      items: ["ट्रायलमध्ये काहीही भरायचे नाही", "ट्रायल संपण्याआधी आम्ही ईमेल करू", "तुमची बिले, स्टॉक आणि उधारीची नोंद सुरक्षित राहील"],
-      cta: "किमतीबद्दल विचारा",
-    },
-    pro: {
-      title: "RxSync Pro",
-      sub: "रोज RxSync वर चालणाऱ्या व्यस्त फार्मसीसाठी.",
-      perMonth: " / महिना",
-      orYear: "किंवा {price} / वर्ष",
-      items: ["ट्रायलमधील सर्व काही", "भूमिकांसह स्टाफ लॉगिन", "GST, नफा आणि वसुली रिपोर्ट", "दैनिक सारांश ईमेल", "ईमेल सपोर्ट"],
-      cta: "RxSync Pro घ्या",
+    plans: {
+      best: "सर्वोत्तम व्हॅल्यू",
+      save: `${inr(YEARLY_SAVING)} बचत · 2 महिने मोफत`,
+      sixMonth: {
+        title: "6 महिने",
+        sub: "तुमच्या काउंटरवर सुरुवात करण्याचा चांगला मार्ग.",
+        price: inr(PLAN_PRICE["6m"]),
+        per: " / 6 महिने",
+        monthly: `${inr(Math.round(PLAN_PRICE["6m"] / 6))} प्रति महिना`,
+        items: [
+          "प्रत्येक सुविधा समाविष्ट",
+          "अमर्याद बिलिंग, स्टॉक, GST आणि उधारी",
+          "WhatsApp PDF बिल आणि दैनिक सारांश ईमेल",
+          "1 कॉम्प्युटर + 1 फोन किंवा टॅबलेटवर लॉगिन",
+          "फक्त मालकाचा लॉगिन (स्टाफ लॉगिन नाहीत)",
+        ],
+        cta: "6 महिने निवडा",
+      },
+      yearly: {
+        title: "12 महिने",
+        sub: "रोज RxSync वर चालणाऱ्या फार्मसीसाठी.",
+        price: inr(PLAN_PRICE["12m"]),
+        per: " / वर्ष",
+        monthly: `फक्त ${inr(Math.round(PLAN_PRICE["12m"] / 12))} प्रति महिना`,
+        items: [
+          "6 महिन्यांच्या प्लॅनमधील सर्व काही",
+          "एकाच वेळी 2 कॉम्प्युटर + 1 फोन किंवा टॅबलेटवर लॉगिन",
+          "भूमिकांसह स्टाफ, फार्मासिस्ट आणि अकाउंटंट लॉगिन",
+          "प्रत्येक स्टाफ लॉगिन एका वेळी एका डिव्हाइसवर चालतो",
+        ],
+        cta: "12 महिने निवडा",
+      },
     },
     questions: "प्लॅनबद्दल प्रश्न? ईमेल करा",
   },
@@ -1239,6 +1325,14 @@ const mr: LandingCopy = {
       {
         q: "माझ्या दुकानाचा डेटा खाजगी आहे का?",
         a: "हो. प्रत्येक दुकानाचा डेटा इतर दुकानांपासून वेगळा ठेवला जातो, आणि बिलातील बदल कारणासह नोंदवले जातात. RxSync चालण्यासाठी इंटरनेट लागते.",
+      },
+      {
+        q: "मी RxSync एकापेक्षा जास्त डिव्हाइसवर वापरू शकतो/शकते का?",
+        a: "हो. 6 महिन्यांच्या प्लॅनमध्ये तुमचा लॉगिन एकाच वेळी 1 कॉम्प्युटर आणि 1 फोन किंवा टॅबलेटवर चालतो. 12 महिन्यांच्या प्लॅनमध्ये 2 कॉम्प्युटर आणि 1 फोन किंवा टॅबलेट. मर्यादा भरलेली असताना तुम्ही साइन इन केल्यास, RxSync दुसरे सेशन संपवायचे का ते विचारते.",
+      },
+      {
+        q: "माझ्या स्टाफला स्वतःचे लॉगिन मिळू शकतात का?",
+        a: "हो, 12 महिन्यांच्या प्लॅनमध्ये. तुमचे फार्मासिस्ट, अकाउंटंट आणि काउंटर स्टाफ योग्य अ‍ॅक्सेससह जोडा; प्रत्येक स्टाफ लॉगिन एका वेळी एका डिव्हाइसवर चालतो. 6 महिन्यांचा प्लॅन फक्त मालकाच्या लॉगिनसाठी आहे.",
       },
     ],
     morePre: "आणखी उत्तरे",

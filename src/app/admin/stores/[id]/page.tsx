@@ -45,6 +45,7 @@ type Store = {
   phone: string | null;
   address: string | null;
   plan: string;
+  plan_term: string | null;
   subscription_status: string;
   is_active: boolean;
   trial_ends_at: string | null;
@@ -80,7 +81,7 @@ export default async function AdminStoreDetailPage(props: { params: Promise<{ id
   const admin = createAdminClient();
   const { data: store } = await admin
     .from("stores")
-    .select("id, name, gstin, phone, address, plan, subscription_status, is_active, trial_ends_at, paid_until, closed_at, close_reason, created_at")
+    .select("id, name, gstin, phone, address, plan, plan_term, subscription_status, is_active, trial_ends_at, paid_until, closed_at, close_reason, created_at")
     .eq("id", storeId)
     .maybeSingle<Store>();
   if (!store) notFound();
@@ -415,6 +416,7 @@ export default async function AdminStoreDetailPage(props: { params: Promise<{ id
                 </p>
               ) : isPaidPro && period ? (
                 <p>
+                  {store.plan_term === "6m" ? "6-month package · " : store.plan_term === "12m" ? "12-month package · " : null}
                   Paid until <strong>{formatDate(store.paid_until as string)}</strong>{" "}
                   <span className={cn("text-xs", period.lockedOut ? "text-destructive" : period.inGrace ? "text-warning" : "text-muted-foreground")}>
                     {period.lockedOut

@@ -12,6 +12,10 @@ Full original functional/nonfunctional requirements and AI-assisted build plan: 
 
 Newest first. Each entry: date, decision, why.
 
+### 2026-10-12 — Two prepaid packages; device and staff-login limits are the only difference
+
+Sold as 6 months (₹2,999) or 12 months (₹4,999, saves ₹999) — no monthly plan. Every feature is in both so nothing the landing page promises is gated; the 12-month package adds a second computer and staff/accountant logins. Limits are enforced per account by device class (computer vs phone) with an "end the other session?" prompt rather than a hard block, so a crashed counter PC never locks the owner out. Stores without an explicit package (trial, manual grants, existing customers) keep full access.
+
 ### 2026-10-12 — Dashboard text size is a per-device root-font-size scale, not a flat +2px
 Users found the UI small, and it reads differently per machine (Windows display scaling, system-ui = Segoe UI vs Roboto, Devanagari looks smaller). Four levels (Standard 100% / Comfortable 112.5% / Large 125% / Extra large 137.5%) set the root font size, so all rem-based Tailwind sizes, spacing and icons scale proportionally; a flat +2px would distort the hierarchy. The 119 `text-[Npx]` literals in dashboard code were converted to rem first (identical at 100%), otherwise the smallest text would not have scaled. Stored in a cookie (like the locale) so the server renders the right size with no flash; applied only where the dashboard's `data-text-size-root` marker exists (`html:has(...)` in globals.css), so landing/login/admin and printed bills are untouched. Phones cap Extra large at Large; Hindi/Marathi get +6.25% because Devanagari renders smaller.
 

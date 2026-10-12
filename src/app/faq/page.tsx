@@ -20,7 +20,11 @@ const SECTIONS: FaqSection[] = [
       },
       {
         q: "What happens when my trial ends?",
-        a: "Access pauses until you subscribe — nothing is charged automatically, since we don't collect payment details during the trial. You can contact us any time before or after the trial ends to move to a paid plan.",
+        a: "Access pauses until you subscribe — nothing is charged automatically, since we don't collect payment details during the trial. You can contact us any time before or after the trial ends to choose a 6-month or 12-month plan.",
+      },
+      {
+        q: "What do the 6-month and 12-month plans cost, and how do they differ?",
+        a: "Both plans include every feature. The 6-month plan is ₹2,999 and the 12-month plan is ₹4,999 (about ₹417 a month, and ₹999 less than two 6-month plans). The only differences are devices and staff logins: the 6-month plan lets the owner log in on 1 computer + 1 phone or tablet at a time and has no staff logins; the 12-month plan allows 2 computers + 1 phone or tablet at a time and includes staff, pharmacist and accountant logins.",
       },
       {
         q: "Can I use RxSync in Hindi or Marathi?",
@@ -33,7 +37,11 @@ const SECTIONS: FaqSection[] = [
     items: [
       {
         q: "Can multiple staff members use one store account?",
-        a: "Yes. The owner can add staff logins with roles — Owner, Pharmacist, Accountant, or Staff — each shaped around what that role actually needs to do at the counter.",
+        a: "Yes, on the 12-month plan (and during the free trial). The owner can add staff logins with roles — Pharmacist, Accountant, or Staff — each shaped around what that role actually needs to do at the counter. Every staff login works on one device at a time. The 6-month plan is for the owner's login only.",
+      },
+      {
+        q: "Can I use RxSync on more than one device at the same time?",
+        a: "Yes, within your plan: the owner login works on 1 computer + 1 phone or tablet (6-month plan) or 2 computers + 1 phone or tablet (12-month plan). If you sign in somewhere that is already in use, RxSync shows which device has the slot and lets you end that session and continue on the new one. You can also sign a device out any time from Settings → Security & Password.",
       },
       {
         q: "Does RxSync calculate GST for me?",

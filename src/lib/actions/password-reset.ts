@@ -7,6 +7,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { logAuditEvent } from "@/lib/audit";
 import { getClientIp, isBlocked, recordAttempt, recordSuccess } from "@/lib/auth/attempt-limiter";
 import { issueEmailCode } from "@/lib/auth/email-codes";
+import { getAuthSessionId } from "@/lib/auth/device-session";
 import {
   clearPendingEmail,
   getPendingEmail,
@@ -110,6 +111,13 @@ export async function resetPassword(
   // The code proved mailbox ownership; end any other session that may have been
   // signed in with the old password.
   await supabase.auth.signOut({ scope: "others" });
+  // Free those devices' login slots too, so this device isn't told they're still in use.
+  try {
+    const keep = await getAuthSessionId();
+    if (keep) await supabase.rpc("revoke_my_other_sessions", { p_keep_session_id: keep });
+  } catch {
+    // Best effort: stale slots time out by themselves within minutes.
+  }
   await clearPendingEmail("reset");
   await logAuditEvent({
     actorId: data.user.id,

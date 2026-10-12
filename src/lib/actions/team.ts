@@ -4,9 +4,10 @@ import { z } from "zod";
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { getCurrentProfile } from "@/lib/auth/get-profile";
+import { getCurrentProfile, getCurrentStore } from "@/lib/auth/get-profile";
 import { logAuditEvent } from "@/lib/audit";
 import { phoneSchema, strongPasswordSchema, firstZodErrorCode } from "@/lib/validators";
+import { getPlanLimits } from "@/lib/plans";
 
 const addTeamMemberSchema = z.object({
   fullName: z.string().trim().min(1, "Name is required"),
@@ -29,6 +30,16 @@ export async function addTeamMember(
   const caller = await getCurrentProfile();
   if (!caller || !caller.store_id || (caller.role !== "owner" && caller.role !== "platform_admin")) {
     return { error: "Only store owners can manage team staff members." };
+  }
+
+  // The 6-month package has no staff logins. Checked here, not just by hiding the button,
+  // so a direct call to this action can't create one either. An impersonating platform
+  // admin is exempt (support access), like everywhere else.
+  if (caller.role === "owner") {
+    const store = caller.store ?? (await getCurrentStore());
+    if (!getPlanLimits(store).staffLogins) {
+      return { error: "Staff logins are part of the 12-month plan. Switch plans to add team members." };
+    }
   }
 
   const rawFields = Object.fromEntries(formData.entries());
@@ -82,6 +93,15 @@ export async function toggleTeamMemberStatus(memberId: string, currentStatus: bo
   const caller = await getCurrentProfile();
   if (!caller || !caller.store_id || (caller.role !== "owner" && caller.role !== "platform_admin")) {
     return { error: "Only store owners can manage team status." };
+  }
+
+  // Re-activating a staff login on the 6-month package would bring back a login the plan
+  // doesn't include (those sessions are refused anyway). Deactivating is always allowed.
+  if (!currentStatus && caller.role === "owner") {
+    const store = caller.store ?? (await getCurrentStore());
+    if (!getPlanLimits(store).staffLogins) {
+      return { error: "Staff logins are part of the 12-month plan." };
+    }
   }
 
   const admin = createAdminClient();

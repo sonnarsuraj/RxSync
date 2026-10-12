@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Store, User, ShieldCheck, CreditCard, Sliders, Users, Mail } from "lucide-react";
 import { useTranslations } from "next-intl";
@@ -40,7 +40,19 @@ type StoreData = {
 const TAB_TRIGGER_CLASS =
   // flex-none: the base trigger stretches (flex-1), which made a wrapped
   // tab span the whole second row.
-  "flex flex-none shrink-0 items-center gap-2 whitespace-nowrap px-4 py-2 rounded-xl text-xs font-semibold cursor-pointer transition-all data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-xs";
+  // xl: tabs become a vertical list, so they fill the column and left-align.
+  "flex flex-none shrink-0 items-center gap-2 whitespace-nowrap px-4 py-2 rounded-xl text-xs font-semibold cursor-pointer transition-all data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-xs xl:w-full xl:justify-start xl:px-3.5 xl:py-2.5 xl:text-[0.8125rem]";
+
+// Matches the `xl:` breakpoint used for the vertical layout below, so keyboard
+// navigation (Up/Down vs Left/Right) follows what is actually on screen.
+const DESKTOP_QUERY = "(min-width: 1280px)";
+function subscribeDesktop(onChange: () => void) {
+  const mql = window.matchMedia(DESKTOP_QUERY);
+  mql.addEventListener("change", onChange);
+  return () => mql.removeEventListener("change", onChange);
+}
+const getDesktopSnapshot = () => window.matchMedia(DESKTOP_QUERY).matches;
+const getDesktopServerSnapshot = () => false;
 
 export function SettingsTabs({
   profile,
@@ -49,6 +61,8 @@ export function SettingsTabs({
   teamMembers,
   subscriptionNode,
   emailReports,
+  staffLoginsAllowed,
+  devicesNode,
 }: {
   profile: { full_name: string; phone: string | null; role: string };
   userEmail: string;
@@ -56,6 +70,9 @@ export function SettingsTabs({
   teamMembers: any[];
   subscriptionNode: React.ReactNode;
   emailReports: EmailReportSettings | null;
+  /** False on the 6-month package: no staff / pharmacist / accountant logins. */
+  staffLoginsAllowed: boolean;
+  devicesNode: React.ReactNode;
 }) {
   const tEmail = useTranslations("EmailReports");
   const router = useRouter();
@@ -63,6 +80,7 @@ export function SettingsTabs({
   const defaultTab = searchParams.get("tab") || (store ? "store" : "profile");
   const [currentTab, setCurrentTab] = useState(defaultTab);
   const tabStripRef = useRef<HTMLDivElement>(null);
+  const isDesktop = useSyncExternalStore(subscribeDesktop, getDesktopSnapshot, getDesktopServerSnapshot);
 
   // Phones scroll the tab row sideways — bring the selected tab into view
   // (e.g. ?tab=subscription from the trial badge) instead of leaving it off-screen.
@@ -82,17 +100,24 @@ export function SettingsTabs({
   };
 
   return (
-    <Tabs value={currentTab} onValueChange={handleTabChange} className="w-full flex flex-col gap-6">
-      {/* Sleek Tab Navigation Header Bar */}
-      {/* Desktop/tablet: tabs wrap onto a second line so all of them stay fully
-          visible. Seven tabs overflowed the 4xl column as one scrolling strip,
-          clipping the first/last tab behind a visible scrollbar. Phones: one
-          swipeable row, scrollbar hidden, active tab kept in view. */}
+    <Tabs
+      value={currentTab}
+      onValueChange={handleTabChange}
+      orientation={isDesktop ? "vertical" : "horizontal"}
+      className="w-full flex flex-col gap-6 xl:flex-row! xl:items-start xl:gap-8"
+    >
+      {/* Tab navigation.
+          xl (1280px+): a sticky vertical list on the left, content on the right.
+          Below that the dashboard sidebar already takes ~224px, so a side list
+          would squeeze the forms: tablets/small laptops get the tabs wrapped
+          onto extra lines so all stay visible (seven tabs overflowed as one
+          scrolling strip), and phones get one swipeable row with the scrollbar
+          hidden and the active tab kept in view. */}
       <div
         ref={tabStripRef}
-        className="-mx-1 overflow-x-auto px-1 pb-1 [scrollbar-width:none] sm:mx-0 sm:overflow-visible sm:px-0 [&::-webkit-scrollbar]:hidden"
+        className="-mx-1 overflow-x-auto px-1 pb-1 [scrollbar-width:none] sm:mx-0 sm:overflow-visible sm:px-0 xl:sticky xl:top-2 xl:w-[13.5rem] xl:shrink-0 xl:overflow-visible xl:p-0 [&::-webkit-scrollbar]:hidden"
       >
-        <TabsList className="flex w-max items-center gap-1.5 rounded-2xl border border-border/50 bg-muted/60 p-1.5 sm:w-full sm:flex-wrap sm:justify-start">
+        <TabsList className="flex w-max items-center gap-1.5 rounded-2xl border border-border/50 bg-muted/60 p-1.5 sm:w-full sm:flex-wrap sm:justify-start xl:flex-col xl:flex-nowrap xl:items-stretch xl:gap-1 xl:p-2">
           {store && (
             <TabsTrigger
               value="store"
@@ -160,7 +185,7 @@ export function SettingsTabs({
       </div>
 
       {/* Tab Content Panes */}
-      <div className="w-full">
+      <div className="w-full min-w-0 xl:flex-1">
         {store && (
           <TabsContent value="store" className="mt-0 focus-visible:outline-none">
             <div className="flex flex-col gap-6">
@@ -189,7 +214,7 @@ export function SettingsTabs({
 
         {store && (
           <TabsContent value="team" className="mt-0 focus-visible:outline-none">
-            <TeamManagement members={teamMembers} currentRole={profile.role} />
+            <TeamManagement members={teamMembers} currentRole={profile.role} staffLoginsAllowed={staffLoginsAllowed} />
           </TabsContent>
         )}
 
@@ -205,6 +230,7 @@ export function SettingsTabs({
 
         <TabsContent value="security" className="mt-0 focus-visible:outline-none flex flex-col gap-6">
           <PasswordForm />
+          {devicesNode}
         </TabsContent>
 
         {subscriptionNode && (

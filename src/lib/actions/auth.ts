@@ -10,6 +10,7 @@ import { isSafeRedirectPath } from "@/lib/utils";
 import { issueEmailCode } from "@/lib/auth/email-codes";
 import { markCodeSent, secondsUntilResend, setPendingEmail } from "@/lib/auth/pending-email";
 import { isBlocked, recordAttempt } from "@/lib/auth/attempt-limiter";
+import { getAuthSessionId } from "@/lib/auth/device-session";
 
 const signInSchema = z.object({
   email: z.string().trim().email(),
@@ -170,6 +171,16 @@ export async function signOut() {
       action: "auth.logout",
       details: { email: user.email },
     });
+  }
+  // Free this device's slot immediately — otherwise signing out of one computer and into
+  // another would hit the "already signed in" prompt until the old session timed out.
+  try {
+    const sessionId = await getAuthSessionId();
+    if (sessionId) {
+      await supabase.rpc("revoke_my_session", { p_session_id: sessionId, p_remove_auth: false });
+    }
+  } catch {
+    // Best effort: the session times out by itself within minutes anyway.
   }
   await supabase.auth.signOut();
   redirect("/");

@@ -1,8 +1,7 @@
 import { PageIntro } from "@/components/page-intro";
 import { createClient } from "@/lib/supabase/server";
 import { AnalyticsClient } from "./analytics-client";
-
-const MRR_PER_PRO = 1999;
+import { MRR_PER_PRO } from "@/lib/plans";
 
 type ActivityTier = "active" | "slow" | "inactive";
 

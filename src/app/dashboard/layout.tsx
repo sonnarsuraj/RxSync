@@ -3,6 +3,8 @@ import { redirect } from "next/navigation";
 import { cookies } from "next/headers";
 import { getCurrentProfile, canEditInventory, getCurrentStore } from "@/lib/auth/get-profile";
 import { getAccountAccessBlock, accessBlockRedirectPath } from "@/lib/auth/account-access";
+import { ensureSession } from "@/lib/auth/device-session";
+import { SessionHeartbeat } from "@/components/session-heartbeat";
 import { createClient } from "@/lib/supabase/server";
 import { formatCurrency } from "@/lib/utils";
 import { getSubscriptionDisplay } from "@/lib/subscription-status";
@@ -96,7 +98,9 @@ export default async function DashboardLayout({
 }: {
   children: React.ReactNode;
 }) {
-  const profile = await getCurrentProfile();
+  // Session check runs in parallel with the profile lookup so it adds no latency to
+  // navigation: one primary-key read in the normal case (see ensureSession).
+  const [profile, sessionCheck] = await Promise.all([getCurrentProfile(), ensureSession()]);
 
   if (!profile) {
     // No profile row can mean either "never signed in" or "signed in via
@@ -141,6 +145,15 @@ export default async function DashboardLayout({
     }
   }
 
+  // Device limits: this browser's session must hold a slot (1 computer + 1 phone on the
+  // 6-month package, 2 + 1 otherwise; one device for every staff login). A signed-in
+  // device that doesn't gets the "end the other session?" screen instead of the app.
+  if (!isAdmin) {
+    if (sessionCheck.status === "conflict") redirect("/session-conflict");
+    if (sessionCheck.status === "revoked") redirect("/session-conflict?reason=revoked");
+    if (sessionCheck.status === "staff_not_allowed") redirect("/session-conflict?reason=plan");
+  }
+
   const subscription = store ? getSubscriptionDisplay(store) : null;
   const cookieStore = await cookies();
   const impersonationExpiresAt = isImpersonating
@@ -150,6 +163,7 @@ export default async function DashboardLayout({
 
   return (
     <TextSizeProvider initial={textSize}>
+    {!isAdmin ? <SessionHeartbeat /> : null}
     <div className="flex min-h-screen bg-background pb-16 sm:pb-0">
       <div className="print:hidden z-50">
         <DashboardNav

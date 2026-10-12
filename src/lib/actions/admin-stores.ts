@@ -15,6 +15,8 @@ const updateStoreSchema = z.object({
   phone: phoneSchema,
   address: z.string().trim().optional(),
   plan: z.string().min(1),
+  // "" = no explicit package (full access: trial, manual grants, pre-package stores).
+  planTerm: z.enum(["", "6m", "12m"]).default(""),
   subscription_status: z.string().min(1),
   is_active: z.boolean(),
 });
@@ -46,6 +48,7 @@ export async function updateStore(
     phone: formData.get("phone") || undefined,
     address: formData.get("address") || undefined,
     plan: formData.get("plan"),
+    planTerm: formData.get("planTerm") || "",
     subscription_status: formData.get("subscription_status"),
     is_active: formData.get("is_active") === "true",
   });
@@ -63,6 +66,7 @@ export async function updateStore(
       phone: parsed.data.phone || null,
       address: parsed.data.address || null,
       plan: parsed.data.plan,
+      plan_term: parsed.data.planTerm || null,
       subscription_status: parsed.data.subscription_status,
       is_active: parsed.data.is_active,
     })
@@ -79,6 +83,7 @@ export async function updateStore(
     targetId: String(parsed.data.storeId),
     details: {
       plan: parsed.data.plan,
+      plan_term: parsed.data.planTerm || null,
       subscription_status: parsed.data.subscription_status,
       is_active: parsed.data.is_active,
     },

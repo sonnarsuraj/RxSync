@@ -8,6 +8,8 @@ import { getSubscriptionDisplay } from "@/lib/subscription-status";
 import { getStoreTeamMembers } from "@/lib/actions/team";
 import { SettingsTabs } from "./settings-tabs";
 import { SubscriptionCard } from "./subscription-card";
+import { ActiveDevicesCard } from "./active-devices-card";
+import { getPlanLimits } from "@/lib/plans";
 import type { EmailReportSettings } from "./email-reports-form";
 
 export default async function SettingsPage() {
@@ -59,6 +61,7 @@ export default async function SettingsPage() {
   if (currentStore) subscription = getSubscriptionDisplay(currentStore);
 
   const teamMembers = profile.store_id ? await getStoreTeamMembers() : [];
+  const staffLoginsAllowed = getPlanLimits(currentStore).staffLogins;
 
   // Daily sales email settings (owner only). No row yet = defaults. The last
   // send comes from the admin-only log, read server-side for this store only.
@@ -92,7 +95,7 @@ export default async function SettingsPage() {
   }
 
   return (
-    <div className="mx-auto flex w-full max-w-5xl flex-col gap-6">
+    <div className="mx-auto flex w-full max-w-5xl flex-col gap-6 xl:max-w-6xl">
       <div>
         <h1 className="text-xl font-bold tracking-tight">{t("title")}</h1>
         <p className="text-xs text-muted-foreground mt-0.5">{t("subtitle")}</p>
@@ -117,6 +120,8 @@ export default async function SettingsPage() {
         store={store}
         teamMembers={teamMembers}
         emailReports={emailReports}
+        staffLoginsAllowed={staffLoginsAllowed}
+        devicesNode={<ActiveDevicesCard role={profile.role} store={currentStore} />}
         subscriptionNode={subscription ? <SubscriptionCard subscription={subscription} storeName={store?.name} storeId={profile.store_id} /> : null}
       />
     </div>
