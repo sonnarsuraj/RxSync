@@ -284,6 +284,8 @@ settings at the top of the file: `PRO_PRICE_*` (null for now; the pricing card t
 `WHATSAPP_NUMBER` (null hides WhatsApp buttons) and `TESTIMONIALS` (empty hides the section; real quotes only).
 The footer links FAQ instead of the refund policy, which is still a draft with placeholders; Terms and legal-page-nav still link it. **The landing page is now fully translated (en/hi/mr):** all visible text lives in `components/landing/landing-copy.ts` (typed `LandingCopy`, one object per locale, `getLandingCopy(locale)`), `LandingPage` is an async server component reading `getLocale()`, and `MobileNav` gets its labels as props. Icons stay in `landing-page.tsx` (`*_ICONS` arrays in dictionary order), so a copy edit must keep array lengths/order identical across the three languages (the type enforces tuple lengths for ticks, stats, etc.). Brand/product terms (RxSync, Udhaar, GST, UPI, WhatsApp, FEFO, HSN, Schedule H) stay untranslated on purpose; the assistant chat bubbles are fixed Hindi/Marathi samples.
 Mobile view optimizations (2026-10-10): added `MobileNav` drawer (`components/landing/mobile-nav.tsx`, section links + trial/login/support; the language switcher lives in the header, 44px targets), mobile-first stacked POS card in `#billing-demo` (replaces horizontal scroll table on mobile), 2-column compact feature & role grids, row-by-row before/after contrast card, inset hero floating badges for small screens (360–390px), and footer safe-area padding for the sticky bottom trial CTA. **Bug fixed in `LanguageSwitcher` (compact):** its own `[&>svg]:hidden` hid the Languages icon along with the chevron, so the switcher was an invisible button on every page that uses it (landing, login, signup, onboarding); the icon is now wrapped in a span.
+**Landing showcase (2026-10-12):** `#billing-demo` is now `components/landing/interactive-showcase.tsx` (client; 4 tabs: POS / GST invoice+QR / Udhaar ledger / Expiry). Its sample invoice is all-5% GST (taxable ₹350.52, CGST 2.5% ₹8.76, SGST 2.5% ₹8.77 = ₹368.05) — never show 6%+6%/12%, only 0/5/18 slabs exist. Every visible string must come from `landing-copy.ts` (`demo.*` and the `extra` block, all 3 locales) — no hardcoded English; keep claims to real capabilities (no "audit-proof", "zero loss", "100% compliant").
+**Interactive 4-tab showcase upgrade (2026-10-12):** Added `components/landing/interactive-showcase.tsx` (`"use client"`) to `#billing-demo` with 4 interactive workflows: (1) ⚡ Counter POS with FEFO auto-selection and hotkeys; (2) 🧾 Authentic GST Tax Invoice with Drug License No, GSTIN, HSN codes, and dynamic UPI QR code; (3) 📲 Udhaar Ledger with customer Khata history, WhatsApp sharing, and जमा पावती voucher; (4) ⏳ Expiry & Stockist Returns with shelf radar and debit note preparation. Fully translated across en/hi/mr in `components/landing/landing-copy.ts`. Hero upgraded with live counter status indicator and verified type-safe (`npx tsc --noEmit`).
 
 **Edit Bill, 2026-10-09: code DONE; migrations `20261009161004_edit_sale_with_history` + `20261009164152_edit_sale_hardening`
 APPLIED LIVE 2026-10-09 (verified by direct probe).** Hardening came from a 133-case negative suite, all refused in the end:
@@ -2596,6 +2598,37 @@ both domains to `connect-src`. **This means the barcode-auto-fill feature's orig
 certainly not run against this CSP as browser-enforced**, since a CSP block produces a
 `TypeError: Failed to fetch` console error, not a 404 or a mismatched product — worth
 keeping in mind if that earlier finding is ever cited again.
+
+**Barcode scanning overhaul, 2026-10-12** — fixes + upgrades across the whole scan path:
+- *Bug fixed*: a keyboard-wedge gun types the code + Enter in a few ms, before the 250ms
+  search debounce returns, so Enter either did nothing or added a stale highlighted row.
+  Billing's search box now resolves barcode-shaped input directly (`submitBarcodeQuery` →
+  `handleBarcodeScanned(code, "keyboard")`); Enter mid-search is remembered (`pendingEnterRef`)
+  and applied when results land; guns with no Enter suffix auto-submit after a keystroke
+  burst (<40ms/char, 150ms quiet); search results have a request-id guard; `.or()` search
+  term is stripped of `, ( ) % * \` (a GS1 string used to break the PostgREST filter).
+- `src/lib/barcode-match.ts` (`parseScan`/`looksLikeBarcode`/`canonicalBarcode`/
+  `scanMatchesBarcode`): GS1 DataMatrix → GTIN match (+ batch/expiry), EAN-8/UPC-A/EAN-13/
+  GTIN-14 zero-padding variants via `.in("barcode", candidates)`. GS1 expiry day `00` now
+  means end of month (was an invalid date). Medicine form stores the GTIN, not the raw string.
+- `addMedicineToCart` returns `Promise<boolean>`, honours `preferredBatchNo` (GS1 pack's own
+  batch if in stock, else FEFO + info toast), and FEFO now skips a batch already fully in
+  the cart instead of failing "out of stock" while later batches have stock.
+- Camera dialog: `continuous` mode ("Keep scanning", pref in `rxsync_scan_continuous`, 2s
+  same-code cooldown, recent-scans list with ×n and "Link" for unknown codes), torch, camera
+  picker, tap-to-refocus (best effort), zxing limited to pharmacy formats + faster attempt
+  delay, "scan from photo" fallback (also shown when camera is denied/insecure). Beep/vibrate
+  via `src/lib/scan-feedback.ts`. New `Scanner` i18n namespace (en/hi/mr).
+- Unknown barcode → `billing/link-barcode-dialog.tsx` (search medicines WITHOUT a barcode,
+  tap to link via `linkBarcodeToMedicine` server action — owner/pharmacist only, never
+  overwrites an existing barcode — then the scan re-runs and bills) or "Add as new medicine"
+  (`MedicineFormDialog` got `initialBarcode`, auto-runs the lookup).
+- Purchases: `purchases/purchase-scan-bar.tsx` "Scan to add a line" (gun or camera) matches
+  `medicines.barcode` locally, fills medicine + GST + GS1 batch/expiry; unknown → add-medicine
+  dialog prefilled. Inventory search now matches barcode too (name-only before) and has a
+  camera button on mobile. No stock-count screen exists yet, so none got scan support.
+- Not verified on real hardware (no scanner/phone camera in the dev env): the burst
+  detection thresholds, torch/refocus support, and iOS behaviour need a real-device pass.
 
 **Admin: Audit Logs viewer + Master Catalog + dashboard metrics, 2026-08-31**
 (`/admin/audit-logs`, `/admin/catalog`, both nav items in `admin-sidebar.tsx`; plus
@@ -5239,7 +5272,7 @@ Root
     │   │   invoice-share-dialog.tsx (customer bill rows: Print vs. Share-actual-PDF-on-
     │   │   WhatsApp popup — DONE 2026-08-17, see status note; generates+uploads a PDF then
     │   │   reuses whatsapp.ts's send mechanics, distinct from the text-only whatsapp-share-button),
-    │   │   barcode-scanner-dialog.tsx (camera scan modal, @zxing/browser dynamic import,
+    │   │   barcode-scanner-dialog.tsx (camera scan modal, @zxing/browser dynamic import; continuous/torch/photo — see 2026-10-12 note,
     │   │   mobile-only — see 2026-09-04 status note; used by billing-client.tsx +
     │   │   medicine-form-dialog.tsx),
     │   │   reason-confirm-dialog.tsx (mandatory-reason confirm for corrections),

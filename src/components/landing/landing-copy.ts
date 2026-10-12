@@ -10,6 +10,37 @@ type Pair = { before: string; after: string };
 type Item = { title: string; text: string };
 
 export type LandingCopy = {
+  extra: {
+    liveCounter: string;
+    voice: string;
+    oldTag: string;
+    newTag: string;
+    fefoBanner: string;
+    taxInvoice: string;
+    invItem: string;
+    invBatch: string;
+    invQty: string;
+    invAmount: string;
+    freeQty: string;
+    upiQr: string;
+    totalBill: string;
+    formats: string;
+    gstLine: string;
+    ledgerHistory: string;
+    creditLine: string;
+    ledgerBadge: string;
+    radarSub: string;
+    nearExpiry: string;
+    expiryLine: string;
+    expiryBadge: string;
+    freeTag: string;
+    waMessage: string;
+    waSent: string;
+    voucherTitle: string;
+    voucherReceived: string;
+    voucherBalance: string;
+    sampleNote: string;
+  };
   nav: { features: string; howItWorks: string; pricing: string; faq: string };
   login: string;
   startTrial: string;
@@ -132,6 +163,37 @@ export type LandingCopy = {
 };
 
 const en: LandingCopy = {
+  extra: {
+    liveCounter: "Live POS Counter",
+    voice: "Voice input · EN / हिं / मरा",
+    oldTag: "The old way",
+    newTag: "With RxSync",
+    fefoBanner: "FEFO: earliest batch K891 (Exp 08/27) auto-selected for Augmentin",
+    taxInvoice: "TAX INVOICE",
+    invItem: "Item (HSN)",
+    invBatch: "Batch",
+    invQty: "Qty",
+    invAmount: "Amount",
+    freeQty: "1+1 free",
+    upiQr: "UPI QR",
+    totalBill: "Total bill",
+    formats: "A4 sheet & 80mm thermal receipt",
+    gstLine: "GST worked out per line",
+    ledgerHistory: "Recent ledger",
+    creditLine: "Credit limit per customer",
+    ledgerBadge: "Running balance",
+    radarSub: "Earliest expiry first",
+    nearExpiry: "2 near expiry",
+    expiryLine: "Earliest-expiring batch is picked at the counter",
+    expiryBadge: "Shelf-life alerts",
+    freeTag: "+1 free",
+    waMessage: "Namaste Ramesh ji, your balance at Mahalaxmi Medical is ₹4,260. Last payment: ₹1,000 on 02 Oct. Thank you!",
+    waSent: "Opens WhatsApp with this message ready to send",
+    voucherTitle: "PAYMENT RECEIPT (जमा पावती)",
+    voucherReceived: "Received from Ramesh Patil: ₹1,000 (Cash / UPI)",
+    voucherBalance: "Balance after payment: ₹4,260",
+    sampleNote: "Sample preview",
+  },
   nav: { features: "Features", howItWorks: "How it works", pricing: "Pricing", faq: "FAQ" },
   login: "Log in",
   startTrial: "Start free trial",
@@ -174,10 +236,10 @@ const en: LandingCopy = {
   },
   demo: {
     tabs: {
-      pos: "⚡ Counter POS",
-      invoice: "🧾 GST Invoice & QR",
-      udhaar: "📲 Udhaar Ledger",
-      expiry: "⏳ Expiry & Returns",
+      pos: "Counter POS",
+      invoice: "GST Invoice & QR",
+      udhaar: "Udhaar Ledger",
+      expiry: "Expiry & Returns",
     },
     window: "Billing · Quick sale",
     keys: ["F2 Search", "Alt+H Hold", "F8 Checkout"],
@@ -218,7 +280,7 @@ const en: LandingCopy = {
           "Calculates 0%, 5%, and 18% pharma GST automatically",
           "Prints on standard A4 or 3-inch thermal POS printers",
           "Dynamic UPI QR prefilled with bill balance",
-          "Compliant with Indian drug licensing requirements",
+          "Shows your drug license number and GSTIN on every bill",
         ],
         cta: "Preview GST Invoicing →",
       },
@@ -254,7 +316,7 @@ const en: LandingCopy = {
       date: "12-Oct-2026",
       invNo: "INV-202610-0142",
       scanQr: "Scan with any UPI app to pay ₹368.05",
-      taxSummary: "Taxable: ₹328.62 | CGST 6%: ₹19.71 | SGST 6%: ₹19.72",
+      taxSummary: "Taxable: ₹350.52 | CGST 2.5%: ₹8.76 | SGST 2.5%: ₹8.77",
     },
     udhaarPreview: {
       customer: "Ramesh Patil",
@@ -458,6 +520,37 @@ const en: LandingCopy = {
 };
 
 const hi: LandingCopy = {
+  extra: {
+    liveCounter: "लाइव काउंटर",
+    voice: "वॉइस इनपुट · EN / हिं / मरा",
+    oldTag: "पुराना तरीका",
+    newTag: "RxSync के साथ",
+    fefoBanner: "FEFO: Augmentin के लिए सबसे पहले एक्सपायर होने वाला बैच K891 (08/27) अपने-आप चुना गया",
+    taxInvoice: "टैक्स इनवॉइस",
+    invItem: "आइटम (HSN)",
+    invBatch: "बैच",
+    invQty: "मात्रा",
+    invAmount: "रकम",
+    freeQty: "1+1 फ़्री",
+    upiQr: "UPI QR",
+    totalBill: "कुल बिल",
+    formats: "A4 शीट और 80mm थर्मल रसीद",
+    gstLine: "हर लाइन पर GST का हिसाब",
+    ledgerHistory: "हाल का खाता",
+    creditLine: "हर ग्राहक की उधार सीमा",
+    ledgerBadge: "रनिंग बैलेंस",
+    radarSub: "पहले एक्सपायर, पहले बिक्री",
+    nearExpiry: "2 जल्द एक्सपायर",
+    expiryLine: "काउंटर पर सबसे पहले एक्सपायर होने वाला बैच चुना जाता है",
+    expiryBadge: "एक्सपायरी अलर्ट",
+    freeTag: "+1 फ़्री",
+    waMessage: "नमस्ते रमेश जी, महालक्ष्मी मेडिकल में आपका बकाया ₹4,260 है। पिछला भुगतान: 02 अक्तूबर को ₹1,000। धन्यवाद!",
+    waSent: "यही संदेश तैयार करके WhatsApp खुलता है",
+    voucherTitle: "जमा पावती (भुगतान रसीद)",
+    voucherReceived: "रमेश पाटिल से प्राप्त: ₹1,000 (नकद / UPI)",
+    voucherBalance: "भुगतान के बाद बकाया: ₹4,260",
+    sampleNote: "नमूना प्रीव्यू",
+  },
   nav: { features: "सुविधाएँ", howItWorks: "कैसे काम करता है", pricing: "कीमत", faq: "सवाल-जवाब" },
   login: "लॉग इन",
   startTrial: "मुफ़्त ट्रायल शुरू करें",
@@ -500,10 +593,10 @@ const hi: LandingCopy = {
   },
   demo: {
     tabs: {
-      pos: "⚡ काउंटर बिलिंग",
-      invoice: "🧾 GST इनवॉइस और QR",
-      udhaar: "📲 उधार खाता",
-      expiry: "⏳ एक्सपायरी और वापसी",
+      pos: "काउंटर बिलिंग",
+      invoice: "GST इनवॉइस और QR",
+      udhaar: "उधार खाता",
+      expiry: "एक्सपायरी और वापसी",
     },
     window: "बिलिंग · क्विक सेल",
     keys: ["F2 खोजें", "Alt+H होल्ड", "F8 चेकआउट"],
@@ -544,7 +637,7 @@ const hi: LandingCopy = {
           "दवाइयों के 0%, 5% और 18% GST स्लैब अपने-आप निकालता है",
           "साधारण A4 या 3-इंच थर्मल प्रिंटर पर आसानी से प्रिंट",
           "बिल की सही बकाया रकम के साथ डायनामिक UPI QR",
-          "भारतीय ड्रग लाइसेंसिंग नियमों के पूरी तरह अनुकूल",
+          "हर बिल पर आपका ड्रग लाइसेंस नंबर और GSTIN",
         ],
         cta: "GST इनवॉइसिंग देखें →",
       },
@@ -580,7 +673,7 @@ const hi: LandingCopy = {
       date: "12-अक्तू-2026",
       invNo: "INV-202610-0142",
       scanQr: "किसी भी UPI ऐप से ₹368.05 चुकाने के लिए स्कैन करें",
-      taxSummary: "कर योग्य: ₹328.62 | CGST 6%: ₹19.71 | SGST 6%: ₹19.72",
+      taxSummary: "कर योग्य: ₹350.52 | CGST 2.5%: ₹8.76 | SGST 2.5%: ₹8.77",
     },
     udhaarPreview: {
       customer: "रमेश पाटिल",
@@ -784,6 +877,37 @@ const hi: LandingCopy = {
 };
 
 const mr: LandingCopy = {
+  extra: {
+    liveCounter: "लाइव्ह काउंटर",
+    voice: "व्हॉइस इनपुट · EN / हिं / मरा",
+    oldTag: "जुनी पद्धत",
+    newTag: "RxSync सह",
+    fefoBanner: "FEFO: Augmentin साठी सर्वात आधी एक्स्पायर होणारी बॅच K891 (08/27) आपोआप निवडली",
+    taxInvoice: "टॅक्स इन्व्हॉइस",
+    invItem: "आयटम (HSN)",
+    invBatch: "बॅच",
+    invQty: "प्रमाण",
+    invAmount: "रक्कम",
+    freeQty: "1+1 फ्री",
+    upiQr: "UPI QR",
+    totalBill: "एकूण बिल",
+    formats: "A4 शीट आणि 80mm थर्मल पावती",
+    gstLine: "प्रत्येक ओळीवर GST चा हिशोब",
+    ledgerHistory: "अलीकडील खाते",
+    creditLine: "प्रत्येक ग्राहकाची उधारी मर्यादा",
+    ledgerBadge: "रनिंग बॅलन्स",
+    radarSub: "आधी एक्स्पायर, आधी विक्री",
+    nearExpiry: "2 लवकरच एक्स्पायर",
+    expiryLine: "काउंटरवर सर्वात आधी एक्स्पायर होणारी बॅच निवडली जाते",
+    expiryBadge: "एक्स्पायरी सूचना",
+    freeTag: "+1 फ्री",
+    waMessage: "नमस्कार रमेश जी, महालक्ष्मी मेडिकलमध्ये तुमची उधारी ₹4,260 बाकी आहे. मागील पेमेंट: 02 ऑक्टोबरला ₹1,000. धन्यवाद!",
+    waSent: "हाच मेसेज तयार करून WhatsApp उघडते",
+    voucherTitle: "जमा पावती (पेमेंट पावती)",
+    voucherReceived: "रमेश पाटील यांच्याकडून मिळाले: ₹1,000 (रोख / UPI)",
+    voucherBalance: "पेमेंटनंतर बाकी: ₹4,260",
+    sampleNote: "नमुना प्रीव्ह्यू",
+  },
   nav: { features: "वैशिष्ट्ये", howItWorks: "कसे काम करते", pricing: "किंमत", faq: "प्रश्नोत्तरे" },
   login: "लॉग इन",
   startTrial: "मोफत ट्रायल सुरू करा",
@@ -826,10 +950,10 @@ const mr: LandingCopy = {
   },
   demo: {
     tabs: {
-      pos: "⚡ काउंटर बिलिंग",
-      invoice: "🧾 GST इन्व्हॉइस आणि QR",
-      udhaar: "📲 उधारी खाते",
-      expiry: "⏳ एक्स्पायरी आणि परतावा",
+      pos: "काउंटर बिलिंग",
+      invoice: "GST इन्व्हॉइस आणि QR",
+      udhaar: "उधारी खाते",
+      expiry: "एक्स्पायरी आणि परतावा",
     },
     window: "बिलिंग · क्विक सेल",
     keys: ["F2 शोधा", "Alt+H होल्ड", "F8 चेकआउट"],
@@ -870,7 +994,7 @@ const mr: LandingCopy = {
           "औषधांचे 0%, 5% आणि 18% GST स्लॅब आपोआप मोजते",
           "साध्या A4 किंवा 3-इंच थर्मल प्रिंटरवर सहज प्रिंटिंग",
           "बिलाच्या अचूक रकमेसह डायनॅमिक UPI QR",
-          "भारतीय औषध परवाना नियमांचे तंतोतंत पालन",
+          "प्रत्येक बिलावर तुमचा औषध परवाना क्रमांक आणि GSTIN",
         ],
         cta: "GST इन्व्हॉइसिंग पहा →",
       },
@@ -906,7 +1030,7 @@ const mr: LandingCopy = {
       date: "12-ऑक्टो-2026",
       invNo: "INV-202610-0142",
       scanQr: "कोणत्याही UPI ॲपवरून ₹368.05 भरण्यासाठी स्कॅन करा",
-      taxSummary: "करपात्र: ₹328.62 | CGST 6%: ₹19.71 | SGST 6%: ₹19.72",
+      taxSummary: "करपात्र: ₹350.52 | CGST 2.5%: ₹8.76 | SGST 2.5%: ₹8.77",
     },
     udhaarPreview: {
       customer: "रमेश पाटील",

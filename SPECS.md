@@ -12,6 +12,10 @@ Full original functional/nonfunctional requirements and AI-assisted build plan: 
 
 Newest first. Each entry: date, decision, why.
 
+### 2026-10-12 — Barcode input is resolved directly, not through the search-results list
+
+A handheld gun sends code + Enter faster than the search debounce, so routing scans through the dropdown lost or mis-added items. Barcode-shaped input (plain EAN/UPC or GS1 DataMatrix) now goes straight to an exact `barcode IN (variants)` lookup; unknown codes can be linked to an existing no-barcode medicine (never overwriting one) instead of dead-ending in a toast.
+
 ### 2026-10-09 — Returns show on the customer's copy; money/stock writes only through checked functions
 
 Store owners edit or return items precisely so the customer gets an updated bill, so the printed/shared invoice and the

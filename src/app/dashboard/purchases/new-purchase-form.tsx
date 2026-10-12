@@ -6,6 +6,9 @@ import { useTranslations } from "next-intl";
 import { Plus, Trash2, Package } from "lucide-react";
 import { toast } from "sonner";
 import { MedicineFormDialog } from "@/app/dashboard/inventory/medicine-form-dialog";
+import { PurchaseScanBar } from "./purchase-scan-bar";
+import type { ScanOutcome } from "@/components/barcode-scanner-dialog";
+import { parseScan, scanMatchesBarcode } from "@/lib/barcode-match";
 import { SupplierFormDialog } from "@/app/dashboard/suppliers/supplier-form-dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -46,6 +49,8 @@ type Medicine = {
   name: string;
   unit_label: string;
   gst_percent: number;
+  // Lets "Scan to add" resolve a scanned pack to this medicine without a server round-trip.
+  barcode?: string | null;
   // This store's own purchase history for the medicine — undefined/null for
   // a brand-new medicine or one never purchased before. Used to flag a line
   // whose unit cost looks like a data-entry typo (see costOutlier below);
@@ -296,18 +301,86 @@ export function NewPurchaseForm({
   const [error, setError] = useState<string | null>(null);
   const [medicineList, setMedicineList] = useState(medicines);
   const [addMedicineForKey, setAddMedicineForKey] = useState<string | null>(null);
+  // Set while the "add new medicine" dialog was opened from an unrecognised scan: the
+  // scanned barcode prefills it, and the pack's batch/expiry (GS1) land on the new line.
+  const [scanContext, setScanContext] = useState<{ barcode: string; batchNo?: string; expiryDate?: string } | null>(null);
   const [supplierList, setSupplierList] = useState(suppliers);
   const [addSupplierOpen, setAddSupplierOpen] = useState(false);
 
   function handleMedicineCreated(medicine: Medicine) {
-    setMedicineList((prev) => [...prev, medicine].sort((a, b) => a.name.localeCompare(b.name)));
+    setMedicineList((prev) =>
+      [...prev, scanContext ? { ...medicine, barcode: scanContext.barcode } : medicine].sort((a, b) =>
+        a.name.localeCompare(b.name),
+      ),
+    );
     if (addMedicineForKey) {
       updateItem(addMedicineForKey, {
         medicineId: String(medicine.id),
         gstPercent: String(medicine.gst_percent),
+        ...(scanContext?.batchNo ? { batchNo: scanContext.batchNo } : {}),
+        ...(scanContext?.expiryDate ? { expiryDate: scanContext.expiryDate } : {}),
       });
     }
     setAddMedicineForKey(null);
+    setScanContext(null);
+  }
+
+  // Opens "Add medicine" for a pack whose barcode isn't in the catalog yet, targeting
+  // the first empty line (or a fresh one) so the new medicine drops straight into it.
+  function openAddMedicineForScan(barcode: string, batchNo?: string, expiryDate?: string) {
+    const blank = items.find((item) => !item.medicineId);
+    let key = blank?.key;
+    if (!key) {
+      const fresh = emptyItem();
+      key = fresh.key;
+      setItems((prev) => [...prev, fresh]);
+    }
+    setScanContext({ barcode, batchNo, expiryDate });
+    setAddMedicineForKey(key);
+  }
+
+  // One scan = one new stock-in line: the matched medicine, plus batch/expiry when the
+  // pack is a GS1 DataMatrix. The same medicine+batch scanned twice is a repeat read,
+  // not a second line.
+  function handleScan(code: string, source: "camera" | "keyboard"): ScanOutcome {
+    const info = parseScan(code);
+    if (!info.raw) return { ok: false, label: "" };
+
+    const medicine = medicineList.find((m) => scanMatchesBarcode(info, m.barcode));
+    if (!medicine) {
+      if (source === "keyboard") {
+        openAddMedicineForScan(info.canonical, info.batchNo, info.expiryDate);
+      } else {
+        toast.error(t("scanUnknownBarcode"));
+      }
+      return { ok: false, label: info.canonical, unknownCode: info.canonical };
+    }
+
+    const wantedBatch = (info.batchNo ?? "").toUpperCase();
+    const duplicate = items.some(
+      (item) =>
+        item.medicineId === String(medicine.id) && item.batchNo.trim().toUpperCase() === wantedBatch,
+    );
+    if (duplicate) {
+      toast.info(t("scanAlreadyAdded", { name: medicine.name }));
+      return { ok: true, label: medicine.name };
+    }
+
+    const patch: Partial<LineItem> = {
+      medicineId: String(medicine.id),
+      gstPercent: String(medicine.gst_percent),
+      ...(info.batchNo ? { batchNo: info.batchNo } : {}),
+      ...(info.expiryDate ? { expiryDate: info.expiryDate } : {}),
+    };
+    setItems((prev) => {
+      const blankIndex = prev.findIndex((item) => !item.medicineId);
+      if (blankIndex >= 0) {
+        return prev.map((item, index) => (index === blankIndex ? { ...item, ...patch } : item));
+      }
+      return [...prev, { ...emptyItem(), ...patch }];
+    });
+    if (source === "keyboard") toast.success(t("scanAdded", { name: medicine.name }));
+    return { ok: true, label: medicine.name };
   }
 
   function handleSupplierCreated(supplier: { id: number; name: string }) {
@@ -528,6 +601,10 @@ export function NewPurchaseForm({
 
         <div className="flex flex-col gap-3">
           <Label>{t("items")}</Label>
+          <PurchaseScanBar
+            onScan={handleScan}
+            onUnknown={(barcode) => openAddMedicineForScan(barcode)}
+          />
 
           {/* Desktop/tablet: dense invoice-style table, one row per line —
               matches the layout distributors' own paper invoices already use
@@ -1099,8 +1176,12 @@ export function NewPurchaseForm({
       <MedicineFormDialog
         open={addMedicineForKey !== null}
         onOpenChange={(open) => {
-          if (!open) setAddMedicineForKey(null);
+          if (!open) {
+            setAddMedicineForKey(null);
+            setScanContext(null);
+          }
         }}
+        initialBarcode={scanContext?.barcode}
         onCreated={handleMedicineCreated}
       />
       <SupplierFormDialog

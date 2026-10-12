@@ -34,6 +34,7 @@ import {
   type MasterCatalogSuggestion,
 } from "@/lib/actions/medicines";
 import { lookupBarcode } from "@/lib/barcode-lookup";
+import { canonicalBarcode } from "@/lib/barcode-match";
 
 export const GST_SLABS = ["0", "5", "18"] as const;
 
@@ -70,8 +71,11 @@ export function MedicineFormDialog({
   open: controlledOpen,
   onOpenChange: setControlledOpen,
   onCreated,
+  initialBarcode,
 }: {
   medicine?: Medicine;
+  /** Prefills (and auto-looks-up) the barcode when adding a new medicine, e.g. from an unrecognised scan. */
+  initialBarcode?: string;
   trigger?: React.ReactElement;
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
@@ -133,7 +137,7 @@ export function MedicineFormDialog({
     // effect body — same react-hooks/set-state-in-effect fix already
     // established elsewhere in this codebase for this exact pattern.
     queueMicrotask(() => {
-      setBarcodeVal(medicine?.barcode ?? "");
+      setBarcodeVal(medicine?.barcode ?? initialBarcode ?? "");
       setNameVal(medicine?.name ?? "");
       setGenericNameVal(medicine?.generic_name ?? "");
       setCompanyVal(medicine?.company ?? "");
@@ -143,6 +147,7 @@ export function MedicineFormDialog({
       setPackSizeVal(String(medicine?.pack_size ?? 1));
       setUnitLabelVal(medicine?.unit_label ?? "unit");
       setShowSuggestions(false);
+      if (!medicine && initialBarcode) void handleBarcodeAutoFill(initialBarcode);
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, medicine?.id]);
@@ -192,6 +197,10 @@ export function MedicineFormDialog({
       toast.error(t("barcodeAutoFillEnterFirst"));
       return;
     }
+    // A GS1 DataMatrix scan arrives as a long element string; the medicine should be
+    // stored under its GTIN so a plain box barcode scan later matches it.
+    const canonical = canonicalBarcode(code);
+    if (canonical !== code) setBarcodeVal(canonical);
     setIsLookingUp(true);
     const res = await lookupBarcode(code);
     setIsLookingUp(false);

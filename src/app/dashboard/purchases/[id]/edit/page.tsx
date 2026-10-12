@@ -25,7 +25,7 @@ export default async function EditPurchasePage({
       supabase.from("suppliers").select("id, name").order("name"),
       supabase
         .from("medicines")
-        .select("id, name, unit_label, gst_percent, secondary_pack_size, secondary_unit_label")
+        .select("id, name, unit_label, gst_percent, secondary_pack_size, secondary_unit_label, barcode")
         .eq("is_active", true)
         .order("name"),
       supabase

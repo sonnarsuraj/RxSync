@@ -9,7 +9,11 @@ import { CustomerFormDialog } from "@/app/dashboard/customers/customer-form-dial
 import { SubstituteFinderDialog, type SubstituteMedicine } from "./substitute-finder-dialog";
 import { BillingShortcutsDialog } from "./billing-shortcuts-dialog";
 import { HeldBillsMenu } from "./held-bills-menu";
-import { BarcodeScannerDialog } from "@/components/barcode-scanner-dialog";
+import { BarcodeScannerDialog, type ScanOutcome } from "@/components/barcode-scanner-dialog";
+import { MedicineFormDialog } from "@/app/dashboard/inventory/medicine-form-dialog";
+import { LinkBarcodeDialog } from "./link-barcode-dialog";
+import { looksLikeBarcode, parseScan } from "@/lib/barcode-match";
+import { scanFeedback } from "@/lib/scan-feedback";
 import { useIsMobileDevice } from "@/hooks/use-is-mobile-device";
 import { buildWhatsAppShareUrl } from "@/lib/whatsapp";
 import { Button } from "@/components/ui/button";
@@ -186,6 +190,9 @@ export function BillingClient({
 
   const [query, setQuery] = useState("");
   const [scannerOpen, setScannerOpen] = useState(false);
+  // A scanned barcode with no matching medicine: opens the "link it to a medicine" dialog.
+  const [unknownBarcode, setUnknownBarcode] = useState<string | null>(null);
+  const [addMedicineBarcode, setAddMedicineBarcode] = useState<string | null>(null);
   const [results, setResults] = useState<SearchResult[]>([]);
   const [searching, setSearching] = useState(false);
   const [hasSearched, setHasSearched] = useState(false);
@@ -278,6 +285,18 @@ export function BillingClient({
 
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const totalRef = useRef(0);
+  // Search plumbing for scanners: a monotonically increasing id so a slow, superseded
+  // response can't overwrite newer results; "Enter pressed mid-search" is remembered
+  // and applied when the results land; and the keystroke-burst timer auto-submits
+  // scanners that don't send an Enter.
+  const searchSeqRef = useRef(0);
+  const pendingEnterRef = useRef(false);
+  const burstStartRef = useRef<number | null>(null);
+  const autoScanTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const cartRef = useRef<CartItem[]>([]);
+  useEffect(() => {
+    cartRef.current = cart;
+  }, [cart]);
 
   function handleCustomerCreated(customer: { id: number; name: string; phone: string | null }) {
     setCustomerList((prev) => [...prev, customer].sort((a, b) => a.name.localeCompare(b.name)));
@@ -287,14 +306,50 @@ export function BillingClient({
 
   function handleQueryChange(nextQuery: string) {
     setQuery(nextQuery);
+    // Typing (or a scanner "typing") means the field is in use: re-open the results
+    // dropdown even if a previous add had closed it while the input kept focus.
+    setIsFocused(true);
     setSearching(true);
     setHasSearched(false);
+    pendingEnterRef.current = false;
+
+    if (autoScanTimerRef.current) clearTimeout(autoScanTimerRef.current);
+    if (!nextQuery) {
+      burstStartRef.current = null;
+      return;
+    }
+    burstStartRef.current ??= Date.now();
+
+    // A whole barcode landing faster than anyone can type (or pasted) is a scan even
+    // if the scanner is configured without an Enter suffix — submit it once the
+    // burst goes quiet. Human typing is >100ms/char, scanners are a few ms/char.
+    if (looksLikeBarcode(nextQuery)) {
+      const msPerChar = (Date.now() - burstStartRef.current) / nextQuery.length;
+      if (msPerChar < 40) {
+        autoScanTimerRef.current = setTimeout(() => void submitBarcodeQuery(nextQuery), 150);
+      }
+    }
+  }
+
+  async function submitBarcodeQuery(code: string) {
+    if (autoScanTimerRef.current) clearTimeout(autoScanTimerRef.current);
+    if (debounceRef.current) clearTimeout(debounceRef.current);
+    searchSeqRef.current++;
+    burstStartRef.current = null;
+    pendingEnterRef.current = false;
+    setQuery("");
+    setResults([]);
+    setSearching(false);
+    setHasSearched(false);
+    setIsFocused(false);
+    await handleBarcodeScanned(code, "keyboard");
   }
 
   useEffect(() => {
     if (debounceRef.current) clearTimeout(debounceRef.current);
     
     if (!query.trim() && !isFocused) {
+      searchSeqRef.current++;
       queueMicrotask(() => {
         setResults([]);
         setSearching(false);
@@ -304,8 +359,11 @@ export function BillingClient({
     }
 
     debounceRef.current = setTimeout(async () => {
+      const seq = ++searchSeqRef.current;
       setSearching(true);
-      const searchTerm = query.trim();
+      // Commas/parens/wildcards would be parsed as PostgREST filter syntax inside .or(...)
+      // — a scanned GS1 string like "(01)890…" would otherwise error the whole search.
+      const searchTerm = query.trim().replace(/[,()%*\\]/g, " ").trim();
       
       let queryBuilder = supabase
         .from("medicines")
@@ -323,12 +381,19 @@ export function BillingClient({
       }
 
       const { data, error } = await queryBuilder;
+      if (seq !== searchSeqRef.current) return;
 
       if (error) {
         toast.error(t("searchFailed"));
         setResults([]);
+        pendingEnterRef.current = false;
       } else {
         setResults(data ?? []);
+        // Enter was pressed while this search was still running: add what it found.
+        if (pendingEnterRef.current) {
+          pendingEnterRef.current = false;
+          if (data?.[0]) void addMedicineToCart(data[0]);
+        }
       }
 
       setHighlightedIndex(0);
@@ -424,32 +489,56 @@ export function BillingClient({
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [amountPaidTouched]);
 
-  async function addMedicineToCart(medicine: SearchResult | SubstituteMedicine) {
+  /**
+   * Adds one unit of a medicine to the bill. Returns whether a unit was actually added
+   * (scan feedback depends on it). Batch choice is FEFO — earliest-expiring batch that
+   * still has units not already on the bill — unless `preferredBatchNo` (read from a
+   * GS1 DataMatrix scan) names a batch that is in stock, in which case the pack the
+   * cashier is actually holding wins.
+   */
+  async function addMedicineToCart(
+    medicine: SearchResult | SubstituteMedicine,
+    opts?: { preferredBatchNo?: string },
+  ): Promise<boolean> {
     const todayStr = new Date().toISOString().slice(0, 10);
-    const { data: batch, error } = await supabase
+    const { data: batches, error } = await supabase
       .from("medicine_batches")
-      .select("id, expiry_date, quantity_on_hand, mrp")
+      .select("id, batch_no, expiry_date, quantity_on_hand, mrp")
       .eq("medicine_id", medicine.id)
       .gt("quantity_on_hand", 0)
       .gte("expiry_date", todayStr)
       .order("expiry_date", { ascending: true })
-      .limit(1)
-      .single();
+      .limit(50);
 
-    if (error || !batch) {
+    if (error || !batches || batches.length === 0) {
       toast.error(t("outOfStock", { name: medicine.name }));
-      return;
+      return false;
     }
 
+    const unitsInCart = (batchId: number) =>
+      cartRef.current.find((item) => item.batchId === batchId)?.quantity ?? 0;
+    const wanted = opts?.preferredBatchNo?.trim().toUpperCase();
+    let batch = wanted
+      ? batches.find((b) => (b.batch_no ?? "").toUpperCase() === wanted)
+      : undefined;
+    if (wanted && !batch) toast.info(t("scanBatchNotInStock", { batch: wanted }));
+    batch ??= batches.find((b) => unitsInCart(b.id) < b.quantity_on_hand);
+
+    if (!batch || unitsInCart(batch.id) >= batch.quantity_on_hand) {
+      toast.error(t("outOfStock", { name: medicine.name }));
+      return false;
+    }
+    const chosen = batch;
+
     setCart((prev) => {
-      const existing = prev.find((item) => item.batchId === batch.id);
+      const existing = prev.find((item) => item.batchId === chosen.id);
       if (existing) {
-        if (existing.quantity >= batch.quantity_on_hand) {
+        if (existing.quantity >= chosen.quantity_on_hand) {
           toast.error(t("outOfStock", { name: medicine.name }));
           return prev;
         }
         return prev.map((item) =>
-          item.batchId === batch.id
+          item.batchId === chosen.id
             ? { ...item, quantity: item.quantity + 1 }
             : item,
         );
@@ -463,12 +552,12 @@ export function BillingClient({
           unitLabel: medicine.unit_label,
           secondaryPackSize: medicine.secondary_pack_size,
           secondaryUnitLabel: medicine.secondary_unit_label,
-          batchId: batch.id,
-          availableQty: batch.quantity_on_hand,
-          expiryDate: batch.expiry_date,
+          batchId: chosen.id,
+          availableQty: chosen.quantity_on_hand,
+          expiryDate: chosen.expiry_date,
           quantity: 1,
           freeQuantity: 0,
-          mrp: Number(batch.mrp ?? medicine.selling_price),
+          mrp: Number(chosen.mrp ?? medicine.selling_price),
           discountPercent: 0,
           unitPrice: Number(medicine.selling_price),
           gstPercent: Number(medicine.gst_percent),
@@ -480,6 +569,7 @@ export function BillingClient({
     setQuery("");
     setResults([]);
     setIsFocused(false);
+    return true;
   }
 
   async function loadBatchOptionsForMedicine(medicineId: number) {
@@ -532,33 +622,54 @@ export function BillingClient({
     });
   }
 
-  async function handleBarcodeScanned(code: string) {
-    const scanned = code.trim();
-    if (!scanned) return;
+  /**
+   * Resolves a scanned code (camera or keyboard-wedge gun) to a medicine and bills one
+   * unit. Understands plain EAN/UPC (incl. zero-padding variants) and GS1 DataMatrix
+   * (matched by GTIN, billed from the exact batch printed on the pack when in stock).
+   * An unrecognised code from the keyboard path opens the "link to a medicine" dialog;
+   * the camera path reports it back to the scanner list instead of covering it.
+   */
+  async function handleBarcodeScanned(
+    code: string,
+    source: "camera" | "keyboard" = "camera",
+  ): Promise<ScanOutcome> {
+    const info = parseScan(code);
+    if (!info.raw) return { ok: false, label: "" };
 
     let queryBuilder = supabase
       .from("medicines")
       .select("id, name, generic_name, company, unit_label, selling_price, gst_percent, prescription_required, barcode, secondary_pack_size, secondary_unit_label, medicine_batches(id, batch_no, quantity_on_hand, expiry_date, mrp)")
       .eq("is_active", true)
-      .eq("barcode", scanned);
+      .in("barcode", info.candidates);
 
     if (storeId) {
       queryBuilder = queryBuilder.eq("store_id", storeId);
     }
 
-    const { data, error } = await queryBuilder.limit(1).maybeSingle();
+    const { data, error } = await queryBuilder.limit(5);
 
     if (error) {
+      scanFeedback("error");
       toast.error(t("searchFailed"));
-      return;
+      return { ok: false, label: t("searchFailed") };
     }
 
-    if (!data) {
-      toast.error(t("barcodeNotFound"));
-      return;
+    // Prefer the literal match over a zero-padded sibling if both somehow exist.
+    const match = data?.find((m) => m.barcode === info.raw) ?? data?.[0];
+
+    if (!match) {
+      scanFeedback("error");
+      if (source === "keyboard") {
+        setUnknownBarcode(info.canonical);
+      } else {
+        toast.error(t("barcodeNotFound"));
+      }
+      return { ok: false, label: info.canonical, unknownCode: info.canonical };
     }
 
-    addMedicineToCart(data);
+    const added = await addMedicineToCart(match, { preferredBatchNo: info.batchNo });
+    scanFeedback(added ? "success" : "error");
+    return { ok: added, label: match.name };
   }
 
   function updateItem(
@@ -986,6 +1097,23 @@ Thank you!`;
               onFocus={() => setIsFocused(true)}
               onBlur={() => setTimeout(() => setIsFocused(false), 200)}
               onKeyDown={(event) => {
+                if (event.key === "Enter" && !event.ctrlKey && !event.metaKey) {
+                  event.preventDefault();
+                  // A scanner sends the whole code + Enter within a few ms — long before
+                  // the 250ms search debounce could have produced results — so a
+                  // barcode-shaped entry is resolved directly, never via the result list.
+                  if (looksLikeBarcode(query)) {
+                    void submitBarcodeQuery(query);
+                  } else if (searching) {
+                    // Results for what was typed haven't arrived: add the top hit when
+                    // they do, instead of acting on a stale list.
+                    pendingEnterRef.current = true;
+                  } else {
+                    const targetMedicine = results[highlightedIndex];
+                    if (targetMedicine) void addMedicineToCart(targetMedicine);
+                  }
+                  return;
+                }
                 if (results.length === 0) return;
                 if (event.key === "ArrowDown") {
                   event.preventDefault();
@@ -993,12 +1121,6 @@ Thank you!`;
                 } else if (event.key === "ArrowUp") {
                   event.preventDefault();
                   setHighlightedIndex((i) => Math.max(i - 1, 0));
-                } else if (event.key === "Enter" && !event.ctrlKey && !event.metaKey) {
-                  event.preventDefault();
-                  const targetMedicine = results[highlightedIndex];
-                  if (targetMedicine) {
-                    addMedicineToCart(targetMedicine);
-                  }
                 }
               }}
             />
@@ -1131,7 +1253,12 @@ Thank you!`;
         <BarcodeScannerDialog
           open={scannerOpen}
           onOpenChange={setScannerOpen}
-          onScan={handleBarcodeScanned}
+          onScan={(value) => handleBarcodeScanned(value, "camera")}
+          continuous
+          onUnknown={(value) => {
+            setScannerOpen(false);
+            setUnknownBarcode(value);
+          }}
           title={t("scanBarcode")}
           hint={t("scanBarcodeDescription")}
           permissionDeniedMessage={t("cameraPermissionDenied")}
@@ -1662,6 +1789,35 @@ Thank you!`;
       <BillingShortcutsDialog
         open={shortcutsOpen}
         onOpenChange={setShortcutsOpen}
+      />
+      <LinkBarcodeDialog
+        barcode={unknownBarcode}
+        storeId={storeId}
+        onClose={() => {
+          setUnknownBarcode(null);
+          setTimeout(() => document.getElementById("search-input")?.focus(), 0);
+        }}
+        onLinked={(linked) => {
+          setUnknownBarcode(null);
+          // Re-run the scan: it now resolves, so the pack is billed right away.
+          void handleBarcodeScanned(linked, "keyboard");
+          setTimeout(() => document.getElementById("search-input")?.focus(), 0);
+        }}
+        onAddNew={(unlinked) => {
+          setUnknownBarcode(null);
+          setAddMedicineBarcode(unlinked);
+        }}
+      />
+      <MedicineFormDialog
+        open={addMedicineBarcode !== null}
+        onOpenChange={(next) => {
+          if (!next) setAddMedicineBarcode(null);
+        }}
+        initialBarcode={addMedicineBarcode ?? undefined}
+        onCreated={(created) => {
+          setAddMedicineBarcode(null);
+          toast.success(t("newMedicineAddStock", { name: created.name }));
+        }}
       />
     </div>
   );

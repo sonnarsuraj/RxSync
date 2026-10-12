@@ -39,7 +39,11 @@ function applyGS1AI(res: Partial<BarcodeLookupResult>, ai: string, value: string
     res.batchNo = value.toUpperCase();
   } else if (ai === "17" && /^\d{6}$/.test(value)) {
     const year = 2000 + parseInt(value.slice(0, 2), 10);
-    res.expiryDate = `${year}-${value.slice(2, 4)}-${value.slice(4, 6)}`;
+    const month = parseInt(value.slice(2, 4), 10);
+    let day = parseInt(value.slice(4, 6), 10);
+    // GS1 spec: day "00" means "last day of that month" (very common on medicine packs).
+    if (day === 0 && month >= 1 && month <= 12) day = new Date(year, month, 0).getDate();
+    res.expiryDate = `${year}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
   }
 }
 

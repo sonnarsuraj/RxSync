@@ -22,7 +22,6 @@ import {
   QrCode,
   Receipt,
   RefreshCw,
-  Search,
   Send,
   ShieldCheck,
   Smartphone,
@@ -143,11 +142,6 @@ const PROBLEM_ICONS = [
 const FEATURE_ICONS = [Zap, Receipt, Smartphone, QrCode, Landmark, TimerReset, Truck, BarChart3];
 const SAFETY_ICONS = [RefreshCw, History, ShieldCheck, Lock];
 const ROLE_ICONS = [Store, Stethoscope, Landmark, UserRound];
-const DEMO_ROWS = [
-  { name: "Dolo 650mg Strip", batch: "B204", exp: "11/27", mrp: "₹34.50", qty: "2", disc: "10%", total: "₹62.10" },
-  { name: "Augmentin 625 Duo", batch: "K891", exp: "08/27", mrp: "₹201.00", qty: "1", disc: "5%", total: "₹190.95" },
-  { name: "Betadine 10% Ointment", batch: "M412", exp: "04/28", mrp: "₹115.00", qty: "1", disc: "0%", total: "₹115.00" },
-];
 
 // ---------------------------------------------------------------------------
 // Page
@@ -263,7 +257,7 @@ export async function LandingPage() {
                 {/* Live counter status badge */}
                 <div className="absolute top-3 right-3 flex items-center gap-1.5 rounded-full bg-card/90 px-3 py-1 text-[11px] font-semibold text-foreground shadow-sm backdrop-blur-md">
                   <span className="size-2 rounded-full bg-success animate-pulse" />
-                  <span>Live POS Counter</span>
+                  <span>{c.extra.liveCounter}</span>
                 </div>
               </div>
               <div className="absolute top-3 left-3 sm:-top-4 sm:-left-6 flex max-w-[calc(100%-24px)] sm:max-w-[270px] items-center gap-2.5 sm:gap-3 rounded-xl bg-card/95 p-2.5 sm:p-3.5 shadow-xl backdrop-blur-md border border-border/70">
@@ -325,14 +319,14 @@ export async function LandingPage() {
                         {(() => { const Icon = PROBLEM_ICONS[i].icon; return <Icon className="size-5" aria-hidden />; })()}
                       </span>
                       <span className="rounded-full bg-destructive/10 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-destructive">
-                        The Old Way
+                        {c.extra.oldTag}
                       </span>
                     </div>
                     <p className="mb-4 text-sm leading-relaxed text-muted-foreground line-through decoration-destructive/40">{p.before}</p>
                   </div>
                   <div className="border-t border-border/50 pt-4">
                     <span className="mb-1 block text-[10px] font-bold uppercase tracking-wider text-primary">
-                      With RxSync
+                      {c.extra.newTag}
                     </span>
                     <p className="flex items-start gap-2 text-sm font-semibold text-foreground">
                       <ArrowDown className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden />
@@ -349,6 +343,7 @@ export async function LandingPage() {
         <section id="billing-demo" className="scroll-mt-24 border-y border-border/50 bg-muted/60 py-10 sm:py-20">
           <InteractiveShowcase
             copy={c.demo}
+            extra={c.extra}
             primaryCtaClass={primaryCta}
             serifClass={serif.className}
           />
@@ -432,12 +427,7 @@ export async function LandingPage() {
           <div className="mx-auto max-w-[1200px] px-4 sm:px-8">
             <div className="rounded-3xl bg-[#2f4937] p-7 text-white shadow-xl sm:p-14 relative overflow-hidden">
               <div className="mb-10 max-w-2xl sm:mb-12">
-                <div className="flex flex-wrap items-center gap-2 mb-3">
-                  <Eyebrow className="text-[#beebc6]">{c.safety.eyebrow}</Eyebrow>
-                  <span className="rounded-full bg-white/10 px-2.5 py-0.5 text-[10px] font-bold text-[#beebc6]">
-                    Postgres RLS Security
-                  </span>
-                </div>
+                <Eyebrow className="mb-3 text-[#beebc6]">{c.safety.eyebrow}</Eyebrow>
                 <h2 className={cn(serif.className, "text-[24px] font-medium leading-tight tracking-tight sm:text-[28px] sm:text-[40px]")}>
                   {c.safety.title}
                 </h2>
@@ -509,7 +499,7 @@ export async function LandingPage() {
                       <p className="text-[13px] font-bold text-foreground">{c.assistant.name}</p>
                       <p className="text-[11px] font-semibold text-success flex items-center gap-1.5">
                         <span className="size-1.5 rounded-full bg-success animate-pulse" />
-                        <span>Voice Enabled · EN / हिं / मरा</span>
+                        <span>{c.extra.voice}</span>
                       </p>
                     </div>
                   </div>

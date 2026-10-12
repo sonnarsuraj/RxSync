@@ -179,6 +179,40 @@ export async function updateMedicine(
   return { success: true };
 }
 
+/**
+ * Attaches a scanned barcode to an existing medicine — the counter flow when a
+ * pack's barcode isn't in the catalog yet (the medicine was added by name). Only
+ * fills an EMPTY barcode: a medicine that already has one is left untouched, so a
+ * mistaken pick can never silently overwrite a working barcode.
+ */
+export async function linkBarcodeToMedicine(
+  medicineId: number,
+  barcode: string,
+): Promise<{ error?: "notAllowed" | "invalidInput" | "duplicateBarcode" | "alreadyLinked" | "saveFailed" }> {
+  const profile = await requireInventoryEditor();
+  if (!profile) return { error: "notAllowed" };
+
+  const code = barcode.trim();
+  if (!Number.isInteger(medicineId) || !code || code.length > 64) return { error: "invalidInput" };
+
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("medicines")
+    .update({ barcode: code })
+    .eq("id", medicineId)
+    .eq("store_id", profile.store_id)
+    .is("barcode", null)
+    .select("id");
+
+  if (error) {
+    return { error: uniqueViolationField(error) === "barcode" ? "duplicateBarcode" : "saveFailed" };
+  }
+  if (!data || data.length === 0) return { error: "alreadyLinked" };
+
+  revalidatePath("/dashboard/inventory");
+  return {};
+}
+
 export async function deactivateMedicine(medicineId: number) {
   const profile = await requireInventoryEditor();
   if (!profile) return { error: "deleteFailed" };

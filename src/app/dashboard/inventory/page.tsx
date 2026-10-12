@@ -54,7 +54,11 @@ export default async function InventoryPage({
   }
 
   if (q) {
-    query = query.ilike("name", `%${q}%`);
+    // Name OR barcode, so a scanner (or the camera button) typing a barcode into the
+    // search box finds the medicine. Commas/parens/wildcards would be parsed as
+    // PostgREST filter syntax inside .or(...), hence stripped.
+    const term = q.replace(/[,()%*\\]/g, " ").trim();
+    if (term) query = query.or(`name.ilike.%${term}%,barcode.ilike.%${term}%`);
   }
 
   const { data: medicines } = await query;

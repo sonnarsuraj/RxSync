@@ -3,7 +3,6 @@
 import { useState } from "react";
 import Link from "next/link";
 import {
-  Check,
   CheckCircle2,
   Clock,
   FileText,
@@ -22,18 +21,20 @@ import { cn } from "@/lib/utils";
 
 interface InteractiveShowcaseProps {
   copy: LandingCopy["demo"];
+  extra: LandingCopy["extra"];
   primaryCtaClass: string;
   serifClass: string;
 }
 
 const DEMO_ITEMS = [
   { name: "Dolo 650mg Strip", batch: "B204", exp: "11/27", mrp: "₹34.50", qty: "2", disc: "10%", total: "₹62.10" },
-  { name: "Augmentin 625 Duo", batch: "K891", exp: "08/27", mrp: "₹201.00", qty: "1", disc: "5%", total: "₹190.95", free: "+1 Free" },
+  { name: "Augmentin 625 Duo", batch: "K891", exp: "08/27", mrp: "₹201.00", qty: "1", disc: "5%", total: "₹190.95", free: true },
   { name: "Betadine 10% Ointment", batch: "M412", exp: "04/28", mrp: "₹115.00", qty: "1", disc: "0%", total: "₹115.00" },
 ];
 
-export function InteractiveShowcase({ copy, primaryCtaClass, serifClass }: InteractiveShowcaseProps) {
+export function InteractiveShowcase({ copy, extra, primaryCtaClass, serifClass }: InteractiveShowcaseProps) {
   const [activeTab, setActiveTab] = useState<"pos" | "invoice" | "udhaar" | "expiry">("pos");
+  const [udhaarView, setUdhaarView] = useState<"none" | "whatsapp" | "voucher">("none");
   const [selectedPayMode, setSelectedPayMode] = useState<number>(1); // UPI QR default
 
   const info = copy.tabInfo[activeTab];
@@ -132,7 +133,7 @@ export function InteractiveShowcase({ copy, primaryCtaClass, serifClass }: Inter
               {/* FEFO Tag notification */}
               <div className="mb-3 flex items-center gap-2 rounded-lg bg-primary/10 px-3 py-2 text-xs text-primary font-medium">
                 <Sparkles className="size-3.5 shrink-0" aria-hidden />
-                <span className="truncate">FEFO Active: Earliest batch K891 (Exp: 08/27) auto-selected for Augmentin</span>
+                <span className="truncate">{extra.fefoBanner}</span>
               </div>
 
               {/* Desktop table view */}
@@ -161,8 +162,8 @@ export function InteractiveShowcase({ copy, primaryCtaClass, serifClass }: Inter
                           <div className="flex items-center gap-1.5">
                             <span>{row.name}</span>
                             {row.free && (
-                              <span className="rounded bg-success/15 px-1.5 py-0.2 text-[10px] font-bold text-success">
-                                {row.free}
+                              <span className="rounded bg-success/15 px-1.5 py-0.5 text-[10px] font-bold text-success">
+                                {extra.freeTag}
                               </span>
                             )}
                           </div>
@@ -204,7 +205,7 @@ export function InteractiveShowcase({ copy, primaryCtaClass, serifClass }: Inter
                       </span>
                       {item.free && (
                         <span className="rounded bg-success/15 px-1.5 py-0.5 text-[10px] font-bold text-success">
-                          {item.free}
+                          {extra.freeTag}
                         </span>
                       )}
                     </div>
@@ -245,7 +246,7 @@ export function InteractiveShowcase({ copy, primaryCtaClass, serifClass }: Inter
               <div className="rounded-xl border border-border/80 bg-card p-4 sm:p-5 shadow-2xs">
                 {/* Invoice Top Header */}
                 <div className="border-b border-border/70 pb-3 text-center">
-                  <span className="text-[10px] font-bold uppercase tracking-widest text-primary">TAX INVOICE / कर बीजक</span>
+                  <span className="text-[10px] font-bold uppercase tracking-widest text-primary">{extra.taxInvoice}</span>
                   <h4 className={cn(serifClass, "mt-0.5 text-base sm:text-lg font-semibold tracking-tight text-foreground")}>
                     {copy.invoicePreview.storeName}
                   </h4>
@@ -271,10 +272,10 @@ export function InteractiveShowcase({ copy, primaryCtaClass, serifClass }: Inter
                 {/* Items Sample Table */}
                 <div className="my-2 text-[12px]">
                   <div className="grid grid-cols-12 border-b border-border/60 pb-1.5 font-bold text-muted-foreground text-[11px]">
-                    <div className="col-span-5">Item (HSN)</div>
-                    <div className="col-span-2 text-center">Batch</div>
-                    <div className="col-span-2 text-center">Qty</div>
-                    <div className="col-span-3 text-right">Amount</div>
+                    <div className="col-span-5">{extra.invItem}</div>
+                    <div className="col-span-2 text-center">{extra.invBatch}</div>
+                    <div className="col-span-2 text-center">{extra.invQty}</div>
+                    <div className="col-span-3 text-right">{extra.invAmount}</div>
                   </div>
                   <div className="divide-y divide-border/30">
                     <div className="grid grid-cols-12 py-1.5">
@@ -286,7 +287,7 @@ export function InteractiveShowcase({ copy, primaryCtaClass, serifClass }: Inter
                     <div className="grid grid-cols-12 py-1.5">
                       <div className="col-span-5 font-medium truncate">Augmentin 625 (300410)</div>
                       <div className="col-span-2 text-center font-mono text-[11px]">K891</div>
-                      <div className="col-span-2 text-center">1+1 free</div>
+                      <div className="col-span-2 text-center">{extra.freeQty}</div>
                       <div className="col-span-3 text-right font-semibold">₹190.95</div>
                     </div>
                     <div className="grid grid-cols-12 py-1.5">
@@ -310,7 +311,7 @@ export function InteractiveShowcase({ copy, primaryCtaClass, serifClass }: Inter
                       <QrCode className="size-12 sm:size-14 text-foreground" aria-hidden />
                     </div>
                     <div>
-                      <span className="block text-[11px] font-bold text-foreground">UPI QR CODE</span>
+                      <span className="block text-[11px] font-bold text-foreground">{extra.upiQr}</span>
                       <span className="text-[11px] text-muted-foreground">{copy.invoicePreview.scanQr}</span>
                       <div className="mt-1 flex items-center gap-1.5 text-[10px] font-semibold text-primary">
                         <span>PhonePe</span> · <span>GPay</span> · <span>Paytm</span>
@@ -318,7 +319,7 @@ export function InteractiveShowcase({ copy, primaryCtaClass, serifClass }: Inter
                     </div>
                   </div>
                   <div className="text-right">
-                    <span className="block text-[11px] text-muted-foreground uppercase font-bold">Total Bill</span>
+                    <span className="block text-[11px] text-muted-foreground uppercase font-bold">{extra.totalBill}</span>
                     <span className={cn(serifClass, "text-xl sm:text-2xl font-bold text-foreground")}>₹368.05</span>
                   </div>
                 </div>
@@ -328,9 +329,9 @@ export function InteractiveShowcase({ copy, primaryCtaClass, serifClass }: Inter
               <div className="mt-3 flex items-center justify-between text-xs text-muted-foreground">
                 <span className="flex items-center gap-1.5">
                   <Printer className="size-3.5 text-primary" aria-hidden />
-                  <span>A4 Laser Sheet & 3-Inch Thermal Receipt Ready</span>
+                  <span>{extra.formats}</span>
                 </span>
-                <span className="font-semibold text-success">✓ 100% Reverse GST Match</span>
+                <span className="font-semibold text-success">✓ {extra.gstLine}</span>
               </div>
             </div>
           )}
@@ -363,7 +364,7 @@ export function InteractiveShowcase({ copy, primaryCtaClass, serifClass }: Inter
                 {/* Ledger Entries */}
                 <div className="my-3 space-y-2">
                   <span className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
-                    Recent Ledger History (खतावणी)
+                    {extra.ledgerHistory}
                   </span>
                   <div className="divide-y divide-border/40 text-xs">
                     {copy.udhaarPreview.history.map(([date, desc, amt]) => (
@@ -391,25 +392,57 @@ export function InteractiveShowcase({ copy, primaryCtaClass, serifClass }: Inter
                 <div className="mt-4 flex flex-col gap-2 sm:flex-row sm:items-center">
                   <button
                     type="button"
-                    className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-success px-3.5 py-2.5 text-xs font-semibold text-white shadow-sm transition-all hover:brightness-105"
+                    aria-pressed={udhaarView === "whatsapp"}
+                    onClick={() => setUdhaarView(udhaarView === "whatsapp" ? "none" : "whatsapp")}
+                    className={cn(
+                      "flex flex-1 items-center justify-center gap-2 rounded-xl bg-success px-3.5 py-2.5 text-xs font-semibold text-white shadow-sm transition-all hover:brightness-105",
+                      udhaarView === "whatsapp" && "ring-2 ring-success/40 ring-offset-2 ring-offset-card",
+                    )}
                   >
                     <Send className="size-3.5" aria-hidden />
                     <span>{copy.udhaarPreview.sendWhatsApp}</span>
                   </button>
                   <button
                     type="button"
-                    className="flex items-center justify-center gap-1.5 rounded-xl border border-border bg-muted/60 px-3.5 py-2.5 text-xs font-semibold text-foreground transition-all hover:bg-muted"
+                    aria-pressed={udhaarView === "voucher"}
+                    onClick={() => setUdhaarView(udhaarView === "voucher" ? "none" : "voucher")}
+                    className={cn(
+                      "flex items-center justify-center gap-1.5 rounded-xl border border-border bg-muted/60 px-3.5 py-2.5 text-xs font-semibold text-foreground transition-all hover:bg-muted",
+                      udhaarView === "voucher" && "ring-2 ring-primary/30 ring-offset-2 ring-offset-card",
+                    )}
                   >
                     <FileText className="size-3.5 text-primary" aria-hidden />
                     <span>{copy.udhaarPreview.printReceipt}</span>
                   </button>
                 </div>
+
+                {udhaarView === "whatsapp" && (
+                  <div className="mt-3 animate-in fade-in duration-200">
+                    <div className="max-w-[92%] rounded-2xl rounded-tl-sm bg-success/10 p-3 text-xs leading-relaxed text-foreground ring-1 ring-success/20">
+                      {extra.waMessage}
+                    </div>
+                    <p className="mt-1.5 text-[11px] text-muted-foreground">
+                      {extra.waSent} · {extra.sampleNote}
+                    </p>
+                  </div>
+                )}
+                {udhaarView === "voucher" && (
+                  <div className="mt-3 animate-in fade-in duration-200">
+                    <div className="rounded-lg border border-dashed border-border bg-muted/30 p-3 text-center text-xs">
+                      <p className="text-[10px] font-bold uppercase tracking-widest text-primary">{extra.voucherTitle}</p>
+                      <p className="mt-1 font-semibold text-foreground">{copy.invoicePreview.storeName}</p>
+                      <p className="mt-2 text-foreground">{extra.voucherReceived}</p>
+                      <p className="mt-0.5 font-semibold text-warning">{extra.voucherBalance}</p>
+                    </div>
+                    <p className="mt-1.5 text-[11px] text-muted-foreground">{extra.sampleNote}</p>
+                  </div>
+                )}
               </div>
 
               {/* Advance and Guard statement */}
               <div className="mt-3 flex items-center justify-between text-xs text-muted-foreground">
-                <span>Credit limit: ₹5,000 · Protected against bad debts</span>
-                <span className="font-semibold text-primary">Audit-proof Ledger</span>
+                <span>{extra.creditLine}</span>
+                <span className="font-semibold text-primary">{extra.ledgerBadge}</span>
               </div>
             </div>
           )}
@@ -426,11 +459,11 @@ export function InteractiveShowcase({ copy, primaryCtaClass, serifClass }: Inter
                     </span>
                     <div>
                       <h4 className="font-semibold text-foreground text-sm">{copy.expiryPreview.badge}</h4>
-                      <p className="text-[11px] text-muted-foreground">FEFO batch recommendation engine</p>
+                      <p className="text-[11px] text-muted-foreground">{extra.radarSub}</p>
                     </div>
                   </div>
                   <span className="rounded-full bg-destructive/10 px-2.5 py-1 text-[11px] font-bold text-destructive">
-                    2 Near Expiry
+                    {extra.nearExpiry}
                   </span>
                 </div>
 
@@ -475,8 +508,8 @@ export function InteractiveShowcase({ copy, primaryCtaClass, serifClass }: Inter
 
               {/* Bottom advice */}
               <div className="mt-3 flex items-center justify-between text-xs text-muted-foreground">
-                <span>Earliest expiry batch prioritized at counter</span>
-                <span className="font-semibold text-success">Zero Dead Stock Loss</span>
+                <span>{extra.expiryLine}</span>
+                <span className="font-semibold text-success">{extra.expiryBadge}</span>
               </div>
             </div>
           )}
