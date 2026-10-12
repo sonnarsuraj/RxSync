@@ -130,7 +130,7 @@ export type LandingCopy = {
   features: { eyebrow: string; title: string; items: Item[] };
   spotlights: { eyebrow: string; title: string; text: string; note: string; alt: string }[];
   safety: { eyebrow: string; title: string; sub: string; items: Item[] };
-  roles: { eyebrow: string; title: string; items: { badge: string; title: string; text: string }[] };
+  roles: { eyebrow: string; title: string; note: string; items: { badge: string; title: string; text: string }[] };
   assistant: {
     eyebrow: string;
     title: string;
@@ -154,12 +154,19 @@ export type LandingCopy = {
     title: string;
     sub: string;
     trial: { title: string; sub: string; per: string; items: string[]; cta: string };
-    /** Paid packages: 6 months and 12 months (the "best value" one). */
+    /** Paid packages: 6 months and 12 months. */
     plans: {
       best: string;
       save: string;
       sixMonth: PlanCard;
       yearly: PlanCard;
+      sameTitle: string;
+      sameItems: string[];
+      diffTitle: string;
+      diffHead: [string, string, string];
+      diffRows: [string, string, string][];
+      trust: { title: string; text: string }[];
+      howTo: string;
     };
     questions: string;
   };
@@ -421,6 +428,7 @@ const en: LandingCopy = {
   roles: {
     eyebrow: "Team roles",
     title: "One app for the whole team, with the right access for each role",
+    note: "Staff, pharmacist and accountant logins come with the 12-month plan. Each works on one device at a time.",
     items: [
       { badge: "Owner", title: "Store owner", text: "Full control: billing, stock, purchases, expenses, profit and the team." },
       { badge: "Pharmacist", title: "Pharmacist", text: "Billing, stock, purchases and bill corrections. Sees purchase costs and profit." },
@@ -465,48 +473,60 @@ const en: LandingCopy = {
     ],
   },
   pricing: {
-    eyebrow: "Simple plans",
-    title: "Start free. Pick a plan that fits your shop.",
-    sub: "Try every feature free for 14 days. No card needed.",
+    eyebrow: "Pricing",
+    title: "Simple pricing, no surprises",
+    sub: "Try every feature free for 14 days, no card needed. Then choose 6 or 12 months. The software is the same either way.",
     trial: {
       title: "14-day free trial",
-      sub: "Try everything at your counter before you pay.",
+      sub: "Use everything at your counter before you decide.",
       per: " / 14 days",
-      items: ["Every feature included", "Unlimited billing", "English, हिंदी, मराठी", "Barcode scanning", "WhatsApp PDF bills & UPI QR"],
-      cta: "Start 14-day free trial",
+      items: ["Every feature included", "No card or payment details", "Staff logins included while you try", "Your records stay if you decide to wait"],
+      cta: "Start the free trial",
     },
     plans: {
-      best: "Best value",
-      save: `Save ${inr(YEARLY_SAVING)} · 2 months free`,
+      best: "Better value",
+      save: `${inr(YEARLY_SAVING)} less than two 6-month plans`,
       sixMonth: {
         title: "6 months",
-        sub: "A good way to start at your counter.",
+        sub: "A good way to start.",
         price: inr(PLAN_PRICE["6m"]),
-        per: " / 6 months",
-        monthly: `${inr(Math.round(PLAN_PRICE["6m"] / 6))} a month`,
-        items: [
-          "Every feature included",
-          "Unlimited billing, stock, GST & Udhaar",
-          "WhatsApp PDF bills & daily summary email",
-          "Log in on 1 computer + 1 phone or tablet",
-          "Owner login only (no staff logins)",
-        ],
+        per: " for 6 months",
+        monthly: `Works out to ${inr(Math.round(PLAN_PRICE["6m"] / 6))} a month`,
+        items: ["Every feature included", "1 computer + 1 phone or tablet at a time", "Owner login only"],
         cta: "Choose 6 months",
       },
       yearly: {
         title: "12 months",
-        sub: "For the pharmacy that runs on RxSync every day.",
+        sub: "For a counter that runs on RxSync every day.",
         price: inr(PLAN_PRICE["12m"]),
-        per: " / year",
-        monthly: `Just ${inr(Math.round(PLAN_PRICE["12m"] / 12))} a month`,
-        items: [
-          "Everything in the 6-month plan",
-          "Log in on 2 computers + 1 phone or tablet at once",
-          "Staff, pharmacist & accountant logins with roles",
-          "Each staff login works on one device at a time",
-        ],
+        per: " for 12 months",
+        monthly: `Works out to ${inr(Math.round(PLAN_PRICE["12m"] / 12))} a month`,
+        items: ["Every feature included", "2 computers + 1 phone or tablet at a time", "Staff, pharmacist & accountant logins"],
         cta: "Choose 12 months",
       },
+      sameTitle: "Included in every plan",
+      sameItems: [
+        "Billing with barcode scanning",
+        "Stock with batches and expiry alerts (FEFO)",
+        "GST invoices, returns and credit notes",
+        "Udhaar ledger and supplier payments",
+        "WhatsApp PDF bills and UPI QR",
+        "Daily summary email",
+        "English, हिंदी and मराठी",
+      ],
+      diffTitle: "Where the plans differ",
+      diffHead: ["", "6 months", "12 months"],
+      diffRows: [
+        ["Owner login signed in at once", "1 computer + 1 phone or tablet", "2 computers + 1 phone or tablet"],
+        ["Staff, pharmacist & accountant logins", "Not included", "Included, one device each"],
+      ],
+      trust: [
+        { title: "No card to start", text: "The 14-day trial asks for no payment details." },
+        { title: "A heads-up before your plan ends", text: "We email you before it ends, and billing keeps working for 7 days after." },
+        { title: "A receipt for every payment", text: "Open it any time from Settings → Plan & Billing." },
+        { title: "Your records stay yours", text: "If a plan ends, your bills, stock and Udhaar stay saved." },
+      ],
+      howTo: "To start a plan, email or message us. We confirm your payment by UPI or bank transfer, switch your plan on and send a receipt.",
     },
     questions: "Questions about plans? Email",
   },
@@ -815,6 +835,7 @@ const hi: LandingCopy = {
   roles: {
     eyebrow: "टीम की भूमिकाएँ",
     title: "पूरी टीम के लिए एक ऐप, हर भूमिका के लिए सही अधिकार",
+    note: "स्टाफ़, फ़ार्मासिस्ट और अकाउंटेंट लॉगिन 12 महीने के प्लान में मिलते हैं। हर लॉगिन एक समय में एक डिवाइस पर चलता है।",
     items: [
       { badge: "मालिक", title: "दुकान मालिक", text: "पूरा नियंत्रण: बिलिंग, स्टॉक, खरीद, खर्च, मुनाफ़ा और टीम।" },
       { badge: "फ़ार्मासिस्ट", title: "फ़ार्मासिस्ट", text: "बिलिंग, स्टॉक, खरीद और बिल सुधार। खरीद की कीमत और मुनाफ़ा देख सकते हैं।" },
@@ -859,48 +880,60 @@ const hi: LandingCopy = {
     ],
   },
   pricing: {
-    eyebrow: "सरल प्लान",
-    title: "मुफ़्त शुरू करें। अपनी दुकान के हिसाब से प्लान चुनें।",
-    sub: "14 दिन हर सुविधा मुफ़्त आज़माएँ। कार्ड की ज़रूरत नहीं।",
+    eyebrow: "कीमत",
+    title: "सीधी कीमत, कोई चौंकाने वाली बात नहीं",
+    sub: "14 दिन हर सुविधा मुफ़्त आज़माएँ, कार्ड की ज़रूरत नहीं। फिर 6 या 12 महीने चुनें। सॉफ़्टवेयर दोनों में एक ही है।",
     trial: {
       title: "14 दिन का मुफ़्त ट्रायल",
-      sub: "भुगतान से पहले अपने काउंटर पर सब कुछ आज़माएँ।",
+      sub: "फ़ैसला करने से पहले अपने काउंटर पर सब कुछ इस्तेमाल करें।",
       per: " / 14 दिन",
-      items: ["हर सुविधा शामिल", "असीमित बिलिंग", "English, हिंदी, मराठी", "बारकोड स्कैनिंग", "WhatsApp PDF बिल और UPI QR"],
-      cta: "14 दिन का मुफ़्त ट्रायल शुरू करें",
+      items: ["हर सुविधा शामिल", "कार्ड या भुगतान की जानकारी नहीं", "ट्रायल में स्टाफ़ लॉगिन शामिल", "इंतज़ार करना चाहें तो रिकॉर्ड सुरक्षित रहता है"],
+      cta: "मुफ़्त ट्रायल शुरू करें",
     },
     plans: {
-      best: "सबसे बढ़िया वैल्यू",
-      save: `${inr(YEARLY_SAVING)} की बचत · 2 महीने मुफ़्त`,
+      best: "बेहतर वैल्यू",
+      save: `6 महीने के दो प्लान से ${inr(YEARLY_SAVING)} कम`,
       sixMonth: {
         title: "6 महीने",
-        sub: "अपने काउंटर पर शुरुआत का अच्छा तरीका।",
+        sub: "शुरुआत का अच्छा तरीका।",
         price: inr(PLAN_PRICE["6m"]),
         per: " / 6 महीने",
-        monthly: `${inr(Math.round(PLAN_PRICE["6m"] / 6))} प्रति माह`,
-        items: [
-          "हर सुविधा शामिल",
-          "असीमित बिलिंग, स्टॉक, GST और उधार",
-          "WhatsApp PDF बिल और रोज़ाना सारांश ईमेल",
-          "1 कंप्यूटर + 1 फ़ोन या टैबलेट पर लॉगिन",
-          "केवल मालिक का लॉगिन (स्टाफ़ लॉगिन नहीं)",
-        ],
+        monthly: `औसतन ${inr(Math.round(PLAN_PRICE["6m"] / 6))} प्रति माह`,
+        items: ["हर सुविधा शामिल", "एक समय में 1 कंप्यूटर + 1 फ़ोन या टैबलेट", "केवल मालिक का लॉगिन"],
         cta: "6 महीने चुनें",
       },
       yearly: {
         title: "12 महीने",
-        sub: "उस फ़ार्मेसी के लिए जो रोज़ RxSync पर चलती है।",
+        sub: "उस काउंटर के लिए जो रोज़ RxSync पर चलता है।",
         price: inr(PLAN_PRICE["12m"]),
-        per: " / वर्ष",
-        monthly: `सिर्फ़ ${inr(Math.round(PLAN_PRICE["12m"] / 12))} प्रति माह`,
-        items: [
-          "6 महीने के प्लान की सब सुविधाएँ",
-          "एक साथ 2 कंप्यूटर + 1 फ़ोन या टैबलेट पर लॉगिन",
-          "भूमिकाओं के साथ स्टाफ़, फ़ार्मासिस्ट और अकाउंटेंट लॉगिन",
-          "हर स्टाफ़ लॉगिन एक समय में एक डिवाइस पर चलता है",
-        ],
+        per: " / 12 महीने",
+        monthly: `औसतन ${inr(Math.round(PLAN_PRICE["12m"] / 12))} प्रति माह`,
+        items: ["हर सुविधा शामिल", "एक समय में 2 कंप्यूटर + 1 फ़ोन या टैबलेट", "स्टाफ़, फ़ार्मासिस्ट और अकाउंटेंट लॉगिन"],
         cta: "12 महीने चुनें",
       },
+      sameTitle: "हर प्लान में शामिल",
+      sameItems: [
+        "बारकोड स्कैनिंग के साथ बिलिंग",
+        "बैच और एक्सपायरी अलर्ट (FEFO) के साथ स्टॉक",
+        "GST इनवॉइस, रिटर्न और क्रेडिट नोट",
+        "उधार खाता और सप्लायर भुगतान",
+        "WhatsApp PDF बिल और UPI QR",
+        "रोज़ाना सारांश ईमेल",
+        "English, हिंदी और मराठी",
+      ],
+      diffTitle: "प्लान में अंतर कहाँ है",
+      diffHead: ["", "6 महीने", "12 महीने"],
+      diffRows: [
+        ["एक साथ साइन इन मालिक का लॉगिन", "1 कंप्यूटर + 1 फ़ोन या टैबलेट", "2 कंप्यूटर + 1 फ़ोन या टैबलेट"],
+        ["स्टाफ़, फ़ार्मासिस्ट और अकाउंटेंट लॉगिन", "शामिल नहीं", "शामिल, हर एक एक डिवाइस पर"],
+      ],
+      trust: [
+        { title: "शुरू करने के लिए कार्ड नहीं", text: "14 दिन के ट्रायल में कोई भुगतान जानकारी नहीं माँगी जाती।" },
+        { title: "प्लान खत्म होने से पहले सूचना", text: "खत्म होने से पहले हम ईमेल करते हैं, और उसके बाद भी 7 दिन बिलिंग चलती रहती है।" },
+        { title: "हर भुगतान की रसीद", text: "सेटिंग्स → Plan & Billing से कभी भी खोलें।" },
+        { title: "आपका रिकॉर्ड आपका रहता है", text: "प्लान खत्म होने पर भी आपके बिल, स्टॉक और उधार सुरक्षित रहते हैं।" },
+      ],
+      howTo: "प्लान शुरू करने के लिए हमें ईमेल या मैसेज करें। हम UPI या बैंक ट्रांसफ़र से आपका भुगतान पुष्ट करते हैं, प्लान चालू करते हैं और रसीद भेजते हैं।",
     },
     questions: "प्लान के बारे में सवाल? ईमेल करें",
   },
@@ -1209,6 +1242,7 @@ const mr: LandingCopy = {
   roles: {
     eyebrow: "टीमच्या भूमिका",
     title: "संपूर्ण टीमसाठी एक ॲप, प्रत्येक भूमिकेला योग्य अधिकार",
+    note: "स्टाफ, फार्मासिस्ट आणि अकाउंटंट लॉगिन 12 महिन्यांच्या प्लॅनमध्ये मिळतात. प्रत्येक लॉगिन एका वेळी एका डिव्हाइसवर चालतो.",
     items: [
       { badge: "मालक", title: "दुकान मालक", text: "पूर्ण नियंत्रण: बिलिंग, स्टॉक, खरेदी, खर्च, नफा आणि टीम." },
       { badge: "फार्मासिस्ट", title: "फार्मासिस्ट", text: "बिलिंग, स्टॉक, खरेदी आणि बिल दुरुस्ती. खरेदी किंमत आणि नफा दिसतो." },
@@ -1253,48 +1287,60 @@ const mr: LandingCopy = {
     ],
   },
   pricing: {
-    eyebrow: "साधे प्लॅन",
-    title: "मोफत सुरू करा. तुमच्या दुकानाला साजेसा प्लॅन निवडा.",
-    sub: "14 दिवस प्रत्येक सुविधा मोफत वापरून पहा. कार्ड नको.",
+    eyebrow: "किंमत",
+    title: "सरळ किंमत, कोणतेही आश्चर्य नाही",
+    sub: "14 दिवस प्रत्येक सुविधा मोफत वापरून पहा, कार्ड नको. मग 6 किंवा 12 महिने निवडा. सॉफ्टवेअर दोन्हीत सारखेच आहे.",
     trial: {
       title: "14 दिवसांचा मोफत ट्रायल",
-      sub: "पैसे भरण्याआधी तुमच्या काउंटरवर सर्व काही वापरून पहा.",
+      sub: "निर्णय घेण्याआधी तुमच्या काउंटरवर सर्व काही वापरा.",
       per: " / 14 दिवस",
-      items: ["प्रत्येक सुविधा समाविष्ट", "अमर्याद बिलिंग", "English, हिंदी, मराठी", "बारकोड स्कॅनिंग", "WhatsApp PDF बिल आणि UPI QR"],
-      cta: "14 दिवसांचा मोफत ट्रायल सुरू करा",
+      items: ["प्रत्येक सुविधा समाविष्ट", "कार्ड किंवा पेमेंट तपशील नाही", "ट्रायलमध्ये स्टाफ लॉगिन समाविष्ट", "थांबायचे ठरवले तरी नोंद सुरक्षित राहते"],
+      cta: "मोफत ट्रायल सुरू करा",
     },
     plans: {
-      best: "सर्वोत्तम व्हॅल्यू",
-      save: `${inr(YEARLY_SAVING)} बचत · 2 महिने मोफत`,
+      best: "चांगली व्हॅल्यू",
+      save: `6 महिन्यांच्या दोन प्लॅनपेक्षा ${inr(YEARLY_SAVING)} कमी`,
       sixMonth: {
         title: "6 महिने",
-        sub: "तुमच्या काउंटरवर सुरुवात करण्याचा चांगला मार्ग.",
+        sub: "सुरुवात करण्याचा चांगला मार्ग.",
         price: inr(PLAN_PRICE["6m"]),
         per: " / 6 महिने",
-        monthly: `${inr(Math.round(PLAN_PRICE["6m"] / 6))} प्रति महिना`,
-        items: [
-          "प्रत्येक सुविधा समाविष्ट",
-          "अमर्याद बिलिंग, स्टॉक, GST आणि उधारी",
-          "WhatsApp PDF बिल आणि दैनिक सारांश ईमेल",
-          "1 कॉम्प्युटर + 1 फोन किंवा टॅबलेटवर लॉगिन",
-          "फक्त मालकाचा लॉगिन (स्टाफ लॉगिन नाहीत)",
-        ],
+        monthly: `सरासरी ${inr(Math.round(PLAN_PRICE["6m"] / 6))} प्रति महिना`,
+        items: ["प्रत्येक सुविधा समाविष्ट", "एका वेळी 1 कॉम्प्युटर + 1 फोन किंवा टॅबलेट", "फक्त मालकाचा लॉगिन"],
         cta: "6 महिने निवडा",
       },
       yearly: {
         title: "12 महिने",
-        sub: "रोज RxSync वर चालणाऱ्या फार्मसीसाठी.",
+        sub: "रोज RxSync वर चालणाऱ्या काउंटरसाठी.",
         price: inr(PLAN_PRICE["12m"]),
-        per: " / वर्ष",
-        monthly: `फक्त ${inr(Math.round(PLAN_PRICE["12m"] / 12))} प्रति महिना`,
-        items: [
-          "6 महिन्यांच्या प्लॅनमधील सर्व काही",
-          "एकाच वेळी 2 कॉम्प्युटर + 1 फोन किंवा टॅबलेटवर लॉगिन",
-          "भूमिकांसह स्टाफ, फार्मासिस्ट आणि अकाउंटंट लॉगिन",
-          "प्रत्येक स्टाफ लॉगिन एका वेळी एका डिव्हाइसवर चालतो",
-        ],
+        per: " / 12 महिने",
+        monthly: `सरासरी ${inr(Math.round(PLAN_PRICE["12m"] / 12))} प्रति महिना`,
+        items: ["प्रत्येक सुविधा समाविष्ट", "एका वेळी 2 कॉम्प्युटर + 1 फोन किंवा टॅबलेट", "स्टाफ, फार्मासिस्ट आणि अकाउंटंट लॉगिन"],
         cta: "12 महिने निवडा",
       },
+      sameTitle: "प्रत्येक प्लॅनमध्ये समाविष्ट",
+      sameItems: [
+        "बारकोड स्कॅनिंगसह बिलिंग",
+        "बॅच आणि एक्स्पायरी अलर्टसह स्टॉक (FEFO)",
+        "GST इन्व्हॉइस, रिटर्न आणि क्रेडिट नोट",
+        "उधारी खाते आणि सप्लायर पेमेंट",
+        "WhatsApp PDF बिल आणि UPI QR",
+        "दैनिक सारांश ईमेल",
+        "English, हिंदी आणि मराठी",
+      ],
+      diffTitle: "प्लॅनमध्ये फरक कुठे आहे",
+      diffHead: ["", "6 महिने", "12 महिने"],
+      diffRows: [
+        ["एकाच वेळी साइन इन मालकाचा लॉगिन", "1 कॉम्प्युटर + 1 फोन किंवा टॅबलेट", "2 कॉम्प्युटर + 1 फोन किंवा टॅबलेट"],
+        ["स्टाफ, फार्मासिस्ट आणि अकाउंटंट लॉगिन", "समाविष्ट नाही", "समाविष्ट, प्रत्येकी एका डिव्हाइसवर"],
+      ],
+      trust: [
+        { title: "सुरुवात करण्यासाठी कार्ड नको", text: "14 दिवसांच्या ट्रायलमध्ये कोणतेही पेमेंट तपशील मागितले जात नाहीत." },
+        { title: "प्लॅन संपण्याआधी सूचना", text: "संपण्याआधी आम्ही ईमेल करतो, आणि त्यानंतरही 7 दिवस बिलिंग चालू राहते." },
+        { title: "प्रत्येक पेमेंटची पावती", text: "सेटिंग्ज → Plan & Billing मधून कधीही उघडा." },
+        { title: "तुमची नोंद तुमचीच राहते", text: "प्लॅन संपला तरी तुमची बिले, स्टॉक आणि उधारी सुरक्षित राहतात." },
+      ],
+      howTo: "प्लॅन सुरू करण्यासाठी आम्हाला ईमेल किंवा मेसेज करा. आम्ही UPI किंवा बँक ट्रान्सफरने तुमचे पेमेंट खात्री करतो, प्लॅन चालू करतो आणि पावती पाठवतो.",
     },
     questions: "प्लॅनबद्दल प्रश्न? ईमेल करा",
   },

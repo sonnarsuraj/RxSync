@@ -94,28 +94,6 @@ export function StoreForm({ store }: { store: Store }) {
             <Label htmlFor="address">{t("address")}</Label>
             <Input id="address" name="address" defaultValue={store.address ?? ""} />
           </div>
-          <div className="flex flex-col gap-2 pt-4 border-t border-border mt-2">
-            <h3 className="font-semibold text-lg">{t("invoiceBrandingTitle")}</h3>
-            <p className="text-sm text-muted-foreground mb-2">{t("invoiceBrandingDescription")}</p>
-
-            <div className="flex flex-col gap-2">
-              <Label htmlFor="invoiceTitle">{t("invoiceTitleLabel")}</Label>
-              <Input id="invoiceTitle" name="invoiceTitle" placeholder={t("invoiceTitlePlaceholder")} defaultValue={store.invoice_title ?? "TAX INVOICE"} />
-            </div>
-            <div className="flex flex-col gap-2">
-              <Label htmlFor="invoiceFooterText">{t("invoiceFooterTextLabel")}</Label>
-              <Input id="invoiceFooterText" name="invoiceFooterText" placeholder={t("invoiceFooterTextPlaceholder")} defaultValue={store.invoice_footer_text ?? "Thank you for your business!"} />
-            </div>
-            <div className="flex flex-col gap-2">
-              <Label htmlFor="invoiceNotes">{t("invoiceNotesLabel")}</Label>
-              <Input id="invoiceNotes" name="invoiceNotes" placeholder={t("invoiceNotesPlaceholder")} defaultValue={store.invoice_notes ?? "This is a computer generated invoice and does not require a signature."} />
-            </div>
-            <div className="flex flex-col gap-2">
-              <Label htmlFor="bankDetails">{t("bankDetailsLabel")}</Label>
-              <Input id="bankDetails" name="bankDetails" placeholder={t("bankDetailsPlaceholder")} defaultValue={store.bank_details ?? ""} />
-            </div>
-          </div>
-          
           {state.error ? (
             <p className="text-sm text-destructive" role="alert">
               {t(errorKeys[state.error] ?? "errorStoreSaveFailed")}

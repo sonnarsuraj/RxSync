@@ -144,7 +144,7 @@ async function alertOwners(storeId: number, storeName: string, oldVpa: string | 
       heading: storeName,
       subheading: "Payment QR changed",
       body: `<tr><td class="rx-pad" style="padding:22px 28px 8px">${lines.map((l) => `<p class="rx-ink" style="margin:0 0 12px;font:15px/1.6 'Segoe UI',Roboto,Arial,sans-serif;color:#33291c">${esc(l)}</p>`).join("")}
-        <p style="margin:8px 0 0"><a href="${esc(`${getAppBaseUrl()}/dashboard/settings?tab=store`)}" style="color:#4b7355;font-weight:700">Open store settings →</a></p></td></tr>`,
+        <p style="margin:8px 0 0"><a href="${esc(`${getAppBaseUrl()}/dashboard/settings?tab=payments`)}" style="color:#4b7355;font-weight:700">Open store settings →</a></p></td></tr>`,
       footer: "You receive this because you own this store on RxSync.",
     });
     await sendEmail({ to: emails, subject, html, text: lines.join("\n\n"), log: { kind: "security_alert", storeId, trigger: "payment_qr_changed" } });

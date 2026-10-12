@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import { createClient } from "@/lib/supabase/server";
@@ -14,7 +13,6 @@ import type { EmailReportSettings } from "./email-reports-form";
 
 export default async function SettingsPage() {
   const t = await getTranslations("Settings");
-  const tc = await getTranslations("Corrections");
   const profile = await getCurrentProfile();
   if (!profile) redirect("/login");
 
@@ -101,20 +99,14 @@ export default async function SettingsPage() {
         <p className="text-xs text-muted-foreground mt-0.5">{t("subtitle")}</p>
       </div>
 
-      {profile.role === "owner" || profile.role === "platform_admin" ? (
-        <Link
-          href="/dashboard/activity"
-          className="flex items-center justify-between rounded-lg border border-border bg-card px-4 py-3 text-sm transition-colors hover:bg-muted/50"
-        >
-          <span>
-            <span className="font-semibold">{tc("activityLogTitle")}</span>
-            <span className="block text-xs text-muted-foreground">{tc("activityLogSubtitle")}</span>
-          </span>
-          <span aria-hidden className="text-muted-foreground">→</span>
-        </Link>
-      ) : null}
-
       <SettingsTabs
+        showActivityLog={profile.role === "owner" || profile.role === "platform_admin"}
+        // Gentle "needs attention" dots in the nav: only for things that print on
+        // bills or that customers pay through. Nothing here blocks the app.
+        incomplete={{
+          store: store ? !store.gstin || !store.drug_license_no || !store.address : false,
+          payments: store ? !store.upi_vpa && !store.upi_qr_payload : false,
+        }}
         profile={profile}
         userEmail={user?.email ?? ""}
         store={store}

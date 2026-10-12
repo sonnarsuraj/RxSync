@@ -102,11 +102,16 @@ const storeDetailsSchema = z.object({
   gstin: gstinSchema,
   phone: phoneSchema,
   address: z.string().trim().optional(),
+  drugLicenseNo: z.string().trim().max(120).optional(),
+});
+
+// Invoice wording lives on its own Settings page and saves separately, so
+// saving store details can never blank it (and vice versa).
+const invoiceTextSchema = z.object({
   invoiceTitle: z.string().trim().optional(),
   invoiceFooterText: z.string().trim().optional(),
   invoiceNotes: z.string().trim().optional(),
   bankDetails: z.string().trim().optional(),
-  drugLicenseNo: z.string().trim().max(120).optional(),
 });
 
 export type StoreDetailsFormState = { error?: string; success?: boolean; fields?: any; };
@@ -122,10 +127,6 @@ export async function updateStoreDetails(
     gstin: formData.get("gstin") || undefined,
     phone: formData.get("phone") || undefined,
     address: formData.get("address") || undefined,
-    invoiceTitle: formData.get("invoiceTitle") || undefined,
-    invoiceFooterText: formData.get("invoiceFooterText") || undefined,
-    invoiceNotes: formData.get("invoiceNotes") || undefined,
-    bankDetails: formData.get("bankDetails") || undefined,
     drugLicenseNo: formData.get("drugLicenseNo") || undefined,
   });
   if (!parsed.success) return { error: firstZodErrorCode(parsed.error), fields };
@@ -158,10 +159,6 @@ export async function updateStoreDetails(
       gstin: parsed.data.gstin || null,
       phone: parsed.data.phone || null,
       address: parsed.data.address || null,
-      invoice_title: parsed.data.invoiceTitle || null,
-      invoice_footer_text: parsed.data.invoiceFooterText || null,
-      invoice_notes: parsed.data.invoiceNotes || null,
-      bank_details: parsed.data.bankDetails || null,
       drug_license_no: parsed.data.drugLicenseNo || null,
     })
     .eq("id", callerProfile.store_id);
@@ -170,5 +167,53 @@ export async function updateStoreDetails(
 
   revalidatePath("/dashboard/settings");
   revalidatePath("/dashboard");
+  return { success: true };
+}
+
+export async function updateInvoiceText(
+  _prevState: StoreDetailsFormState,
+  formData: FormData,
+): Promise<StoreDetailsFormState> {
+  const rawFields = Object.fromEntries(formData.entries());
+  const fields = Object.fromEntries(Object.entries(rawFields).filter(([k]) => !k.startsWith("$")));
+  const parsed = invoiceTextSchema.safeParse({
+    invoiceTitle: formData.get("invoiceTitle") || undefined,
+    invoiceFooterText: formData.get("invoiceFooterText") || undefined,
+    invoiceNotes: formData.get("invoiceNotes") || undefined,
+    bankDetails: formData.get("bankDetails") || undefined,
+  });
+  if (!parsed.success) return { error: firstZodErrorCode(parsed.error), fields };
+
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return { error: "notAuthenticated", fields };
+
+  const { data: callerProfile } = await supabase
+    .from("profiles")
+    .select("role, store_id")
+    .eq("id", user.id)
+    .single();
+
+  if (callerProfile?.role !== "owner" || !callerProfile.store_id) {
+    return { error: "notAuthorized", fields };
+  }
+
+  // Same service-role + explicit owner check as updateStoreDetails above.
+  const admin = createAdminClient();
+  const { error } = await admin
+    .from("stores")
+    .update({
+      invoice_title: parsed.data.invoiceTitle || null,
+      invoice_footer_text: parsed.data.invoiceFooterText || null,
+      invoice_notes: parsed.data.invoiceNotes || null,
+      bank_details: parsed.data.bankDetails || null,
+    })
+    .eq("id", callerProfile.store_id);
+
+  if (error) return { error: "saveFailed", fields };
+
+  revalidatePath("/dashboard/settings");
   return { success: true };
 }
