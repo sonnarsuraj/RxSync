@@ -38,6 +38,7 @@ import { getLocale } from "next-intl/server";
 import { LanguageSwitcher } from "@/components/language-switcher";
 import { getLandingCopy } from "@/components/landing/landing-copy";
 import { MobileNav } from "@/components/landing/mobile-nav";
+import { InteractiveShowcase } from "@/components/landing/interactive-showcase";
 import { cn } from "@/lib/utils";
 
 // Home page, built from the Google Stitch "Apothecary Editorial" design
@@ -246,7 +247,7 @@ export async function LandingPage() {
             </div>
 
             <div className="relative lg:col-span-5">
-              <div className="relative overflow-hidden rounded-2xl bg-card shadow-xl">
+              <div className="relative overflow-hidden rounded-2xl bg-card shadow-xl ring-1 ring-border/80">
                 <Image
                   src="/landing/hero.jpg"
                   alt={c.hero.photoAlt}
@@ -257,9 +258,15 @@ export async function LandingPage() {
                   fetchPriority="high"
                   loading="eager"
                 />
-                <div className="absolute inset-0 bg-gradient-to-t from-foreground/25 via-transparent to-transparent" />
+                <div className="absolute inset-0 bg-gradient-to-t from-foreground/35 via-transparent to-transparent" />
+                
+                {/* Live counter status badge */}
+                <div className="absolute top-3 right-3 flex items-center gap-1.5 rounded-full bg-card/90 px-3 py-1 text-[11px] font-semibold text-foreground shadow-sm backdrop-blur-md">
+                  <span className="size-2 rounded-full bg-success animate-pulse" />
+                  <span>Live POS Counter</span>
+                </div>
               </div>
-              <div className="absolute top-3 left-3 sm:-top-4 sm:-left-6 flex max-w-[calc(100%-24px)] sm:max-w-[270px] items-center gap-2.5 sm:gap-3 rounded-xl bg-card/95 p-2.5 sm:p-3.5 shadow-xl backdrop-blur-md">
+              <div className="absolute top-3 left-3 sm:-top-4 sm:-left-6 flex max-w-[calc(100%-24px)] sm:max-w-[270px] items-center gap-2.5 sm:gap-3 rounded-xl bg-card/95 p-2.5 sm:p-3.5 shadow-xl backdrop-blur-md border border-border/70">
                 <span className="flex size-7 sm:size-8 shrink-0 items-center justify-center rounded-full bg-success/10">
                   <Receipt className="size-4 sm:size-[18px] text-success" aria-hidden />
                 </span>
@@ -270,7 +277,7 @@ export async function LandingPage() {
                   </p>
                 </div>
               </div>
-              <div className="absolute right-3 bottom-3 sm:-right-4 sm:-bottom-5 flex max-w-[calc(100%-24px)] sm:max-w-none items-center gap-2.5 sm:gap-3 rounded-xl bg-card/95 p-2.5 sm:p-3.5 shadow-xl backdrop-blur-md">
+              <div className="absolute right-3 bottom-3 sm:-right-4 sm:-bottom-5 flex max-w-[calc(100%-24px)] sm:max-w-none items-center gap-2.5 sm:gap-3 rounded-xl bg-card/95 p-2.5 sm:p-3.5 shadow-xl backdrop-blur-md border border-border/70">
                 <span className="flex size-7 sm:size-8 shrink-0 items-center justify-center rounded-full bg-warning/10">
                   <AlertTriangle className="size-4 sm:size-[18px] text-warning" aria-hidden />
                 </span>
@@ -306,140 +313,45 @@ export async function LandingPage() {
             <SectionTitle eyebrow={c.problems.eyebrow} title={c.problems.title} />
             <div className="grid grid-cols-1 gap-6 md:grid-cols-3">
               {c.problems.items.map((p, i) => (
-                <div key={p.before} className="flex flex-col justify-between rounded-2xl bg-card p-7 shadow-sm sm:p-8">
+                <div key={p.before} className="flex flex-col justify-between rounded-2xl border border-border/70 bg-card p-7 shadow-sm transition-all hover:border-border hover:shadow-md sm:p-8">
                   <div>
-                    <span
-                      className={cn(
-                        "mb-6 flex size-12 items-center justify-center rounded-xl",
-                        PROBLEM_ICONS[i].tone === "warning" ? "bg-warning/10 text-warning" : "bg-muted text-foreground",
-                      )}
-                    >
-                      {(() => { const Icon = PROBLEM_ICONS[i].icon; return <Icon className="size-6" aria-hidden />; })()}
-                    </span>
-                    <p className="mb-4 text-muted-foreground line-through decoration-muted-foreground/50">{p.before}</p>
+                    <div className="mb-5 flex items-center justify-between">
+                      <span
+                        className={cn(
+                          "flex size-11 items-center justify-center rounded-xl",
+                          PROBLEM_ICONS[i].tone === "warning" ? "bg-warning/10 text-warning" : "bg-muted text-foreground",
+                        )}
+                      >
+                        {(() => { const Icon = PROBLEM_ICONS[i].icon; return <Icon className="size-5" aria-hidden />; })()}
+                      </span>
+                      <span className="rounded-full bg-destructive/10 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-destructive">
+                        The Old Way
+                      </span>
+                    </div>
+                    <p className="mb-4 text-sm leading-relaxed text-muted-foreground line-through decoration-destructive/40">{p.before}</p>
                   </div>
-                  <p className="flex items-start gap-2.5 pt-2 font-medium text-primary sm:font-semibold">
-                    <ArrowDown className="mt-0.5 size-5 shrink-0" aria-hidden />
-                    {p.after}
-                  </p>
+                  <div className="border-t border-border/50 pt-4">
+                    <span className="mb-1 block text-[10px] font-bold uppercase tracking-wider text-primary">
+                      With RxSync
+                    </span>
+                    <p className="flex items-start gap-2 text-sm font-semibold text-foreground">
+                      <ArrowDown className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden />
+                      {p.after}
+                    </p>
+                  </div>
                 </div>
               ))}
             </div>
           </div>
         </section>
 
-        {/* 4. Product showcase */}
-        <section id="billing-demo" className="scroll-mt-24 bg-muted/60 py-10 sm:py-20">
-          <div className="mx-auto grid max-w-[1200px] grid-cols-1 items-center gap-10 px-4 sm:px-8 lg:grid-cols-12 lg:gap-6">
-            <div className="overflow-hidden rounded-2xl bg-card p-4 shadow-xl sm:p-6 lg:col-span-7">
-              <div className="mb-4 flex items-center justify-between rounded-lg bg-muted/70 p-3">
-                <div className="flex items-center gap-2">
-                  {[0, 1, 2].map((i) => (
-                    <span key={i} className="size-3 rounded-full bg-accent" />
-                  ))}
-                  <span className="ml-2 text-[11px] font-semibold text-muted-foreground">{c.demo.window}</span>
-                </div>
-                <div className="hidden items-center gap-2 sm:flex">
-                  {c.demo.keys.map((k) => (
-                    <span key={k} className="rounded bg-card px-2 py-0.5 text-[11px] font-bold text-foreground">
-                      {k}
-                    </span>
-                  ))}
-                </div>
-              </div>
-              <div className="mb-4 flex items-center gap-3 rounded-lg bg-muted/50 p-3">
-                <Search className="size-5 text-foreground" aria-hidden />
-                <span className="flex-1 text-sm font-medium text-foreground">Dolo 650</span>
-                <span className="rounded bg-card px-2 py-1 text-[11px] text-muted-foreground">{c.demo.scanOrType}</span>
-              </div>
-              {/* Desktop / tablet table view */}
-              <div className="hidden overflow-x-auto sm:block">
-                <table className="w-full text-left text-[13px]">
-                  <thead>
-                    <tr className="bg-muted/50 text-muted-foreground">
-                      {c.demo.head.map((h, i) => (
-                        <th key={h} className={cn("py-2.5 font-semibold", i === 0 ? "px-3" : "px-2", i === 6 && "px-3 text-right")}>
-                          {h}
-                        </th>
-                      ))}
-                    </tr>
-                  </thead>
-                  <tbody className="text-foreground">
-                    {DEMO_ROWS.map((row, i) => (
-                      <tr key={row.name} className={i % 2 ? "bg-muted/30" : undefined}>
-                        <td className="px-3 py-3 font-semibold">{row.name}</td>
-                        <td className="px-2 py-3 font-mono text-xs">{row.batch}</td>
-                        <td className="px-2 py-3 font-semibold text-success">{row.exp}</td>
-                        <td className="px-2 py-3">{row.mrp}</td>
-                        <td className="px-2 py-3 font-bold">{row.qty}</td>
-                        <td className="px-2 py-3 text-warning">{row.disc}</td>
-                        <td className="px-3 py-3 text-right font-bold">{row.total}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-
-              {/* Mobile stacked POS items card */}
-              <div className="flex flex-col gap-2 sm:hidden">
-                {DEMO_ROWS.map((item) => (
-                  <div key={item.name} className="flex flex-col gap-1.5 rounded-xl bg-muted/40 p-3">
-                    <div className="flex items-center justify-between">
-                      <span className="text-sm font-semibold text-foreground">{item.name}</span>
-                      <span className="text-sm font-bold text-foreground">{item.total}</span>
-                    </div>
-                    <div className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
-                      <span className="rounded bg-card px-1.5 py-0.5 font-mono text-[11px] font-medium text-foreground">
-                        {item.batch}
-                      </span>
-                      <span className="text-[11px] font-semibold text-success">{c.demo.exp} {item.exp}</span>
-                      <span>·</span>
-                      <span>{c.demo.mrp} {item.mrp}</span>
-                      <span>·</span>
-                      <span className="font-medium text-foreground">{c.demo.qty} {item.qty}</span>
-                      {item.disc !== "0%" ? (
-                        <>
-                          <span>·</span>
-                          <span className="font-medium text-warning">{item.disc} {c.demo.off}</span>
-                        </>
-                      ) : null}
-                    </div>
-                  </div>
-                ))}
-              </div>
-
-              <div className="mt-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4 rounded-xl bg-muted/50 p-4">
-                <div>
-                  <span className="block text-xs sm:text-sm text-muted-foreground">{c.demo.grandTotal}</span>
-                  <span className={cn(serif.className, "text-xl sm:text-[22px] font-semibold sm:font-bold text-foreground")}>₹368.05</span>
-                </div>
-                <div className="grid grid-cols-4 gap-1.5 sm:flex sm:flex-wrap sm:gap-2 text-xs sm:text-[13px] font-semibold">
-                  <span className="rounded-lg bg-card px-2.5 sm:px-3.5 py-2 text-center text-foreground">{c.demo.pay[0]}</span>
-                  <span className="rounded-lg bg-primary px-2.5 sm:px-3.5 py-2 text-center text-primary-foreground shadow-sm">{c.demo.pay[1]}</span>
-                  <span className="rounded-lg bg-card px-2.5 sm:px-3.5 py-2 text-center text-foreground">{c.demo.pay[2]}</span>
-                  <span className="rounded-lg bg-warning/10 px-2.5 sm:px-3.5 py-2 text-center text-warning">{c.demo.pay[3]}</span>
-                </div>
-              </div>
-            </div>
-
-            <div className="flex flex-col items-start gap-4 lg:col-span-5">
-              <Eyebrow>{c.demo.eyebrow}</Eyebrow>
-              <h2 className={cn(serif.className, "text-[24px] font-medium leading-tight tracking-tight sm:text-[28px] text-foreground sm:text-[40px]")}>
-                {c.demo.title}
-              </h2>
-              <p className="text-[15px] leading-relaxed text-muted-foreground sm:text-base">
-                {c.demo.text}
-              </p>
-              <ul className="flex flex-col gap-3 py-2">
-                {c.demo.ticks.map((t) => (
-                  <Tick key={t}>{t}</Tick>
-                ))}
-              </ul>
-              <Link href="/signup" className={cn(primaryCta, "px-6 py-3.5")}>
-                {c.demo.cta}
-              </Link>
-            </div>
-          </div>
+        {/* 4. Product showcase (Interactive Multi-tab) */}
+        <section id="billing-demo" className="scroll-mt-24 border-y border-border/50 bg-muted/60 py-10 sm:py-20">
+          <InteractiveShowcase
+            copy={c.demo}
+            primaryCtaClass={primaryCta}
+            serifClass={serif.className}
+          />
         </section>
 
         {/* 5. Features grid */}
@@ -518,9 +430,14 @@ export async function LandingPage() {
         {/* 7. Safe for real money */}
         <section className="py-8 sm:py-16">
           <div className="mx-auto max-w-[1200px] px-4 sm:px-8">
-            <div className="rounded-3xl bg-[#2f4937] p-7 text-white shadow-xl sm:p-14">
+            <div className="rounded-3xl bg-[#2f4937] p-7 text-white shadow-xl sm:p-14 relative overflow-hidden">
               <div className="mb-10 max-w-2xl sm:mb-12">
-                <Eyebrow className="mb-2 text-[#beebc6]">{c.safety.eyebrow}</Eyebrow>
+                <div className="flex flex-wrap items-center gap-2 mb-3">
+                  <Eyebrow className="text-[#beebc6]">{c.safety.eyebrow}</Eyebrow>
+                  <span className="rounded-full bg-white/10 px-2.5 py-0.5 text-[10px] font-bold text-[#beebc6]">
+                    Postgres RLS Security
+                  </span>
+                </div>
                 <h2 className={cn(serif.className, "text-[24px] font-medium leading-tight tracking-tight sm:text-[28px] sm:text-[40px]")}>
                   {c.safety.title}
                 </h2>
@@ -590,10 +507,19 @@ export async function LandingPage() {
                     </span>
                     <div>
                       <p className="text-[13px] font-bold text-foreground">{c.assistant.name}</p>
-                      <p className="text-[11px] font-semibold text-success">● EN / हिं / मरा</p>
+                      <p className="text-[11px] font-semibold text-success flex items-center gap-1.5">
+                        <span className="size-1.5 rounded-full bg-success animate-pulse" />
+                        <span>Voice Enabled · EN / हिं / मरा</span>
+                      </p>
                     </div>
                   </div>
-                  <Mic className="size-5 text-foreground" aria-hidden />
+                  {/* Subtle 4-bar equalizer wave */}
+                  <div className="flex items-end gap-0.5 h-4 px-2" aria-hidden>
+                    <span className="w-1 h-2 bg-primary/70 rounded-full animate-pulse" />
+                    <span className="w-1 h-3.5 bg-primary rounded-full animate-pulse [animation-delay:150ms]" />
+                    <span className="w-1 h-4 bg-primary/90 rounded-full animate-pulse [animation-delay:300ms]" />
+                    <span className="w-1 h-2.5 bg-primary/60 rounded-full animate-pulse [animation-delay:200ms]" />
+                  </div>
                 </div>
                 <div className="flex flex-col gap-3.5 text-[13px]">
                   <div className="flex max-w-[85%] items-center gap-2 self-end rounded-2xl rounded-tr-sm bg-accent p-3 text-foreground">

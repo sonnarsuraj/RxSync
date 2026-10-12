@@ -30,6 +30,12 @@ export type LandingCopy = {
   stats: { eyebrow: string; items: [string, string][] };
   problems: { eyebrow: string; title: string; items: Pair[] };
   demo: {
+    tabs: {
+      pos: string;
+      invoice: string;
+      udhaar: string;
+      expiry: string;
+    };
     window: string;
     keys: [string, string, string];
     scanOrType: string;
@@ -45,6 +51,38 @@ export type LandingCopy = {
     text: string;
     ticks: [string, string, string, string];
     cta: string;
+    tabInfo: {
+      pos: { title: string; text: string; ticks: [string, string, string, string]; cta: string };
+      invoice: { title: string; text: string; ticks: [string, string, string, string]; cta: string };
+      udhaar: { title: string; text: string; ticks: [string, string, string, string]; cta: string };
+      expiry: { title: string; text: string; ticks: [string, string, string, string]; cta: string };
+    };
+    invoicePreview: {
+      storeName: string;
+      dlNo: string;
+      gstin: string;
+      billTo: string;
+      doctor: string;
+      date: string;
+      invNo: string;
+      scanQr: string;
+      taxSummary: string;
+    };
+    udhaarPreview: {
+      customer: string;
+      phone: string;
+      balance: string;
+      dueLabel: string;
+      sendWhatsApp: string;
+      printReceipt: string;
+      history: [string, string, string][];
+    };
+    expiryPreview: {
+      badge: string;
+      fefoNote: string;
+      returnCta: string;
+      items: [string, string, string, string][];
+    };
   };
   features: { eyebrow: string; title: string; items: Item[] };
   spotlights: { eyebrow: string; title: string; text: string; note: string; alt: string }[];
@@ -135,6 +173,12 @@ const en: LandingCopy = {
     ],
   },
   demo: {
+    tabs: {
+      pos: "⚡ Counter POS",
+      invoice: "🧾 GST Invoice & QR",
+      udhaar: "📲 Udhaar Ledger",
+      expiry: "⏳ Expiry & Returns",
+    },
     window: "Billing · Quick sale",
     keys: ["F2 Search", "Alt+H Hold", "F8 Checkout"],
     scanOrType: "Scan or type",
@@ -155,6 +199,86 @@ const en: LandingCopy = {
       "Take cash, UPI, card or mark it as Udhaar",
     ],
     cta: "Try fast billing free →",
+    tabInfo: {
+      pos: {
+        title: "Scan or search, pick the batch, done.",
+        text: "RxSync picks the earliest-expiring batch first (FEFO), applies discounts and free items, and works out the GST for you.",
+        ticks: [
+          "Barcode scanning with a USB scanner or the phone camera",
+          "Keyboard shortcuts so your hands never leave the keys",
+          "Hold a bill and serve the next customer in the rush",
+          "Take cash, UPI, card or mark it as Udhaar",
+        ],
+        cta: "Try fast billing free →",
+      },
+      invoice: {
+        title: "GST Tax Invoices with Instant UPI QR",
+        text: "Generate compliant A4 and 80mm thermal receipts with drug license number, HSN codes, and auto-generated payment QR codes.",
+        ticks: [
+          "Calculates 0%, 5%, and 18% pharma GST automatically",
+          "Prints on standard A4 or 3-inch thermal POS printers",
+          "Dynamic UPI QR prefilled with bill balance",
+          "Compliant with Indian drug licensing requirements",
+        ],
+        cta: "Preview GST Invoicing →",
+      },
+      udhaar: {
+        title: "Zero-Loss Udhaar Ledger with WhatsApp",
+        text: "Replace unorganized paper diaries with an audit-proof customer khata. Record partial payments, generate formal जमा पावती, and share updates on WhatsApp.",
+        ticks: [
+          "Automated running balance ledger for every customer",
+          "1-click WhatsApp bill and ledger statement sharing",
+          "Issue payment receipt vouchers (जमा पावती)",
+          "Set customer credit limits to protect against bad debts",
+        ],
+        cta: "Explore Udhaar Management →",
+      },
+      expiry: {
+        title: "Stop Losing Money on Expired Medicines",
+        text: "RxSync automatically enforces FEFO at billing and monitors shelf life weeks in advance, so you return unsold strips to stockists before the expiry deadline.",
+        ticks: [
+          "Earliest-expiring batches auto-selected at POS",
+          "Color-coded shelf radar: Red (<30 days), Amber (<90 days)",
+          "Export near-expiry lists for stockist returns",
+          "Prevent selling expired stock at the counter",
+        ],
+        cta: "Protect Your Stock Today →",
+      },
+    },
+    invoicePreview: {
+      storeName: "MAHALAXMI MEDICAL & GENERAL STORES",
+      dlNo: "D.L. No: MH-TZ5-204910",
+      gstin: "GSTIN: 27AABCM9821R1ZM",
+      billTo: "Patient: Suresh Patil",
+      doctor: "Dr. A. K. Joshi",
+      date: "12-Oct-2026",
+      invNo: "INV-202610-0142",
+      scanQr: "Scan with any UPI app to pay ₹368.05",
+      taxSummary: "Taxable: ₹328.62 | CGST 6%: ₹19.71 | SGST 6%: ₹19.72",
+    },
+    udhaarPreview: {
+      customer: "Ramesh Patil",
+      phone: "+91 98220 44321",
+      balance: "₹4,260",
+      dueLabel: "Total Udhaar Due",
+      sendWhatsApp: "Share Bill & Ledger on WhatsApp",
+      printReceipt: "Print Payment Voucher (जमा पावती)",
+      history: [
+        ["10 Oct", "Bill #INV-0891 (Augmentin, Shelcal)", "+₹650"],
+        ["02 Oct", "Payment received · Cash / UPI GPay", "-₹1,000"],
+        ["28 Sep", "Bill #INV-0764 (Pan 40, Dolo 650)", "+₹480"],
+      ],
+    },
+    expiryPreview: {
+      badge: "FEFO Stock Radar",
+      fefoNote: "Batch K891 automatically picked for billing because it expires first.",
+      returnCta: "Generate Stockist Return (Credit Note)",
+      items: [
+        ["Azithral 500mg", "Batch AZ-902 · 8 strips", "Expires in 18 days", "urgent"],
+        ["Combiflam Plus", "Batch CF-411 · 14 strips", "Expires in 55 days", "warning"],
+        ["Augmentin 625", "Batch K891 · 22 strips", "Expires in Aug 2027", "fefo"],
+      ],
+    },
   },
   features: {
     eyebrow: "Everything in one app",
@@ -375,6 +499,12 @@ const hi: LandingCopy = {
     ],
   },
   demo: {
+    tabs: {
+      pos: "⚡ काउंटर बिलिंग",
+      invoice: "🧾 GST इनवॉइस और QR",
+      udhaar: "📲 उधार खाता",
+      expiry: "⏳ एक्सपायरी और वापसी",
+    },
     window: "बिलिंग · क्विक सेल",
     keys: ["F2 खोजें", "Alt+H होल्ड", "F8 चेकआउट"],
     scanOrType: "स्कैन करें या टाइप करें",
@@ -395,6 +525,86 @@ const hi: LandingCopy = {
       "नकद, UPI, कार्ड लें या उधार में डालें",
     ],
     cta: "तेज़ बिलिंग मुफ़्त आज़माएँ →",
+    tabInfo: {
+      pos: {
+        title: "स्कैन करें या खोजें, बैच चुनें, बस।",
+        text: "RxSync सबसे पहले एक्सपायर होने वाला बैच (FEFO) चुनता है, छूट और फ़्री आइटम लगाता है, और GST निकाल देता है।",
+        ticks: [
+          "USB स्कैनर या फ़ोन कैमरे से बारकोड स्कैन",
+          "कीबोर्ड शॉर्टकट, ताकि हाथ कीबोर्ड से न हटें",
+          "भीड़ में बिल होल्ड करें और अगला ग्राहक निपटाएँ",
+          "नकद, UPI, कार्ड लें या उधार में डालें",
+        ],
+        cta: "तेज़ बिलिंग मुफ़्त आज़माएँ →",
+      },
+      invoice: {
+        title: "तुरंत UPI QR के साथ GST इनवॉइस",
+        text: "ड्रग लाइसेंस नंबर, HSN कोड और अपने-आप बनने वाले UPI QR के साथ वैध A4 और 80mm थर्मल रसीदें निकालें।",
+        ticks: [
+          "दवाइयों के 0%, 5% और 18% GST स्लैब अपने-आप निकालता है",
+          "साधारण A4 या 3-इंच थर्मल प्रिंटर पर आसानी से प्रिंट",
+          "बिल की सही बकाया रकम के साथ डायनामिक UPI QR",
+          "भारतीय ड्रग लाइसेंसिंग नियमों के पूरी तरह अनुकूल",
+        ],
+        cta: "GST इनवॉइसिंग देखें →",
+      },
+      udhaar: {
+        title: "WhatsApp के साथ सुरक्षित उधार खाता",
+        text: "कागज़ की डायरी छोड़ें और हर ग्राहक का पक्का खाता रखें। आंशिक भुगतान दर्ज करें, जमा पावती निकालें और WhatsApp पर भेजें।",
+        ticks: [
+          "हर ग्राहक के लिए ऑटोमैटिक रनिंग बैलेंस लेजर",
+          "एक टैप में WhatsApp पर बिल और खाते का हिसाब भेजें",
+          "भुगतान रसीद वाउचर (जमा पावती) प्रिंट करें",
+          "डूबते पैसों से बचने के लिए उधार की सीमा (क्रेडिट लिमिट) तय करें",
+        ],
+        cta: "उधार खाता समझें →",
+      },
+      expiry: {
+        title: "एक्सपायर दवाओं से नुकसान बंद करें",
+        text: "RxSync बिलिंग पर FEFO लागू करता है और हफ़्तों पहले अलर्ट देता है, ताकि बिना बिके पत्ते समय पर स्टॉकिस्ट को लौटा सकें।",
+        ticks: [
+          "काउंटर पर सबसे पहले एक्सपायर होने वाला बैच खुद चुना जाता है",
+          "रंगों से पहचान: लाल (<30 दिन), पीला (<90 दिन)",
+          "स्टॉकिस्ट वापसी के लिए एक्सपायरी लिस्ट एक क्लिक में निकालें",
+          "काउंटर पर एक्सपायर दवा बिकने से रोकें",
+        ],
+        cta: "अपना स्टॉक सुरक्षित करें →",
+      },
+    },
+    invoicePreview: {
+      storeName: "महालक्ष्मी मेडिकल एवं जनरल स्टोर्स",
+      dlNo: "D.L. नं: MH-TZ5-204910",
+      gstin: "GSTIN: 27AABCM9821R1ZM",
+      billTo: "मरीज़: सुरेश पाटिल",
+      doctor: "डॉ. ए. के. जोशी",
+      date: "12-अक्तू-2026",
+      invNo: "INV-202610-0142",
+      scanQr: "किसी भी UPI ऐप से ₹368.05 चुकाने के लिए स्कैन करें",
+      taxSummary: "कर योग्य: ₹328.62 | CGST 6%: ₹19.71 | SGST 6%: ₹19.72",
+    },
+    udhaarPreview: {
+      customer: "रमेश पाटिल",
+      phone: "+91 98220 44321",
+      balance: "₹4,260",
+      dueLabel: "कुल बकाया उधार",
+      sendWhatsApp: "WhatsApp पर बिल व खाता भेजें",
+      printReceipt: "जमा पावती प्रिंट करें (रसीद वाउचर)",
+      history: [
+        ["10 अक्तू", "बिल #INV-0891 (Augmentin, Shelcal)", "+₹650"],
+        ["02 अक्तू", "प्राप्त भुगतान · Cash / UPI GPay", "-₹1,000"],
+        ["28 सित", "बिल #INV-0764 (Pan 40, Dolo 650)", "+₹480"],
+      ],
+    },
+    expiryPreview: {
+      badge: "FEFO स्टॉक रडार",
+      fefoNote: "बैच K891 पहले एक्सपायर हो रहा है, इसलिए बिलिंग में अपने-आप चुना गया।",
+      returnCta: "स्टॉकिस्ट वापसी बनाएं (क्रेडिट नोट)",
+      items: [
+        ["Azithral 500mg", "बैच AZ-902 · 8 पत्ते", "18 दिन में एक्सपायर", "urgent"],
+        ["Combiflam Plus", "बैच CF-411 · 14 पत्ते", "55 दिन में एक्सपायर", "warning"],
+        ["Augmentin 625", "बैच K891 · 22 पत्ते", "अगस्त 2027 में एक्सपायर", "fefo"],
+      ],
+    },
   },
   features: {
     eyebrow: "सब कुछ एक ऐप में",
@@ -615,6 +825,12 @@ const mr: LandingCopy = {
     ],
   },
   demo: {
+    tabs: {
+      pos: "⚡ काउंटर बिलिंग",
+      invoice: "🧾 GST इन्व्हॉइस आणि QR",
+      udhaar: "📲 उधारी खाते",
+      expiry: "⏳ एक्स्पायरी आणि परतावा",
+    },
     window: "बिलिंग · क्विक सेल",
     keys: ["F2 शोधा", "Alt+H होल्ड", "F8 चेकआउट"],
     scanOrType: "स्कॅन करा किंवा टाइप करा",
@@ -635,6 +851,86 @@ const mr: LandingCopy = {
       "रोख, UPI, कार्ड घ्या किंवा उधारीत टाका",
     ],
     cta: "वेगवान बिलिंग मोफत वापरून पहा →",
+    tabInfo: {
+      pos: {
+        title: "स्कॅन करा किंवा शोधा, बॅच निवडा, झाले.",
+        text: "RxSync सर्वात आधी एक्स्पायर होणारी बॅच (FEFO) निवडते, सूट आणि फ्री आयटम लावते, आणि GST काढून देते.",
+        ticks: [
+          "USB स्कॅनर किंवा फोन कॅमेऱ्याने बारकोड स्कॅन",
+          "कीबोर्ड शॉर्टकट, म्हणजे हात कीबोर्डपासून हलत नाहीत",
+          "गर्दीत बिल होल्ड करा आणि पुढचा ग्राहक सांभाळा",
+          "रोख, UPI, कार्ड घ्या किंवा उधारीत टाका",
+        ],
+        cta: "वेगवान बिलिंग मोफत वापरून पहा →",
+      },
+      invoice: {
+        title: "तात्काळ UPI QR सह GST इन्व्हॉइस",
+        text: "ड्रग लायसन्स क्रमांक, HSN कोड आणि आपोआप तयार होणाऱ्या UPI QR सह कायदेशीर A4 आणि 80mm थर्मल पावत्या मिळवा.",
+        ticks: [
+          "औषधांचे 0%, 5% आणि 18% GST स्लॅब आपोआप मोजते",
+          "साध्या A4 किंवा 3-इंच थर्मल प्रिंटरवर सहज प्रिंटिंग",
+          "बिलाच्या अचूक रकमेसह डायनॅमिक UPI QR",
+          "भारतीय औषध परवाना नियमांचे तंतोतंत पालन",
+        ],
+        cta: "GST इन्व्हॉइसिंग पहा →",
+      },
+      udhaar: {
+        title: "WhatsApp सह सुरक्षित उधारी खाते",
+        text: "जुनी वही बाजूला ठेवा आणि प्रत्येक ग्राहकाचे अचूक खाते ठेवा. तात्पुरते पेमेंट नोंदवा, जमा पावती द्या आणि WhatsApp वर पाठवा.",
+        ticks: [
+          "प्रत्येक ग्राहकासाठी ऑटोमॅटिक रनिंग बॅलन्स लेजर",
+          "एका क्लिकमध्ये WhatsApp वर बिल आणि खात्याचा हिशोब पाठवा",
+          "पेमेंट पावती व्हाऊचर (जमा पावती) प्रिंट करा",
+          "थकबाकी टाळण्यासाठी उधारी मर्यादा (क्रेडिट लिमिट) निश्चित करा",
+        ],
+        cta: "उधारी खाते समजून घ्या →",
+      },
+      expiry: {
+        title: "मुदत संपणाऱ्या औषधांचे नुकसान टाळा",
+        text: "RxSync बिलिंगच्या वेळी FEFO लागू करते आणि आठवडे आधी सूचना देते, जेणेकरून न विकलेली औषधे वेळेत डिस्ट्रिब्युटरला परत करता येतील.",
+        ticks: [
+          "काउंटरवर सर्वात आधी एक्स्पायर होणारी बॅच आपोआप निवडली जाते",
+          "रंगांवरून ओळख: लाल (<30 दिवस), पिवळा (<90 दिवस)",
+          "परताव्यासाठी एक्स्पायरी यादी एका क्लिकमध्ये डाऊनलोड करा",
+          "काउंटरवर एक्स्पायर झालेली औषधे विकली जाणे थांबवा",
+        ],
+        cta: "तुमचा स्टॉक सुरक्षित करा →",
+      },
+    },
+    invoicePreview: {
+      storeName: "महालक्ष्मी मेडिकल अँड जनरल स्टोअर्स",
+      dlNo: "D.L. क्र: MH-TZ5-204910",
+      gstin: "GSTIN: 27AABCM9821R1ZM",
+      billTo: "रुग्ण: सुरेश पाटील",
+      doctor: "डॉ. ए. के. जोशी",
+      date: "12-ऑक्टो-2026",
+      invNo: "INV-202610-0142",
+      scanQr: "कोणत्याही UPI ॲपवरून ₹368.05 भरण्यासाठी स्कॅन करा",
+      taxSummary: "करपात्र: ₹328.62 | CGST 6%: ₹19.71 | SGST 6%: ₹19.72",
+    },
+    udhaarPreview: {
+      customer: "रमेश पाटील",
+      phone: "+91 98220 44321",
+      balance: "₹4,260",
+      dueLabel: "एकूण उधारी बाकी",
+      sendWhatsApp: "WhatsApp वर बिल व खाते पाठवा",
+      printReceipt: "जमा पावती प्रिंट करा",
+      history: [
+        ["10 ऑक्टो", "बिल #INV-0891 (Augmentin, Shelcal)", "+₹650"],
+        ["02 ऑक्टो", "मिळालेली रक्कम · Cash / UPI GPay", "-₹1,000"],
+        ["28 सप्टें", "बिल #INV-0764 (Pan 40, Dolo 650)", "+₹480"],
+      ],
+    },
+    expiryPreview: {
+      badge: "FEFO स्टॉक रडार",
+      fefoNote: "बॅच K891 आधी एक्स्पायर होत असल्याने बिलिंगमध्ये आपोआप निवडली गेली.",
+      returnCta: "डिस्ट्रिब्युटर परतावा तयार करा (क्रेडिट नोट)",
+      items: [
+        ["Azithral 500mg", "बॅच AZ-902 · 8 स्ट्रिप्स", "18 दिवसांत एक्स्पायर", "urgent"],
+        ["Combiflam Plus", "बॅच CF-411 · 14 स्ट्रिप्स", "55 दिवसांत एक्स्पायर", "warning"],
+        ["Augmentin 625", "बॅच K891 · 22 स्ट्रिप्स", "ऑगस्ट 2027 एक्स्पायरी", "fefo"],
+      ],
+    },
   },
   features: {
     eyebrow: "सर्व काही एका ॲपमध्ये",
