@@ -181,7 +181,9 @@ export function UserNav({ profile, subscription, unseenFeedbackCount = 0 }: User
         
         <DropdownMenuSeparator />
         
-        <DropdownMenuItem onClick={() => setSignOutOpen(true)}>
+        {/* Opened a beat after the menu closes: opening in the same tick lets the menu's close
+            (focus return / outside-press) dismiss the dialog before it ever shows. */}
+        <DropdownMenuItem onClick={() => window.setTimeout(() => setSignOutOpen(true), 150)}>
           <LogOut className="mr-2 h-4 w-4" />
           <span>{t("signOut")}</span>
         </DropdownMenuItem>

@@ -327,9 +327,11 @@ export function DashboardNav({
                 <button
                   type="button"
                   onClick={() => {
-                    // Close the drawer first so two modal layers never stack.
+                    // Close the drawer first so two modal layers never stack, and open the
+                    // dialog only once the drawer has finished closing (same-tick opens get
+                    // dismissed by the drawer's focus restoration).
                     setOpen(false);
-                    setSignOutOpen(true);
+                    window.setTimeout(() => setSignOutOpen(true), 250);
                   }}
                   className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-semibold text-destructive"
                 >
