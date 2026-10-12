@@ -192,7 +192,7 @@ export async function quickUpdateStorePlan(storeId: number, plan: "pro" | "free"
   // period, and a stale one would otherwise read as overdue in admin views.
   const { error } = await admin
     .from("stores")
-    .update(plan === "free" ? { plan, subscription_status: "active", paid_until: null } : { plan, subscription_status: "active" })
+    .update(plan === "free" ? { plan, plan_term: null, subscription_status: "active", paid_until: null } : { plan, subscription_status: "active" })
     .eq("id", storeId);
 
   if (error) return { error: "updateFailed" };

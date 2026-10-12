@@ -3,7 +3,6 @@ import Link from "next/link";
 const LEGAL_LINKS = [
   { href: "/terms", label: "Terms of Service" },
   { href: "/privacy", label: "Privacy Policy" },
-  { href: "/refund-policy", label: "Refund Policy" },
   { href: "/faq", label: "FAQ" },
 ];
 

@@ -14,6 +14,9 @@ import { cn, formatCurrency, formatDate, formatDateTime } from "@/lib/utils";
 import { StoreRowActions } from "../../store-row-actions";
 import { ImpersonateButton } from "../impersonate-button";
 import { StoreNotes } from "./store-notes";
+import { AdminSignOutDeviceButton } from "./admin-sign-out-device-button";
+import { getPlanLimits } from "@/lib/plans";
+import { isoAgo, minutesSince } from "@/lib/device-info";
 import { SnoozeReminders } from "./snooze-reminders";
 
 // One page per store for support calls: who they are, how they're doing,
@@ -151,6 +154,18 @@ export default async function AdminStoreDetailPage(props: { params: Promise<{ id
   for (const uid of (notes ?? []).map((n) => n.created_by).filter(Boolean) as string[]) {
     authorNames.set(uid, users.get(uid)?.email?.split("@")[0] ?? "admin");
   }
+
+  // Devices signed in right now (a session unseen for 5 minutes counts as gone, same as the app).
+  const { data: liveSessions } = await admin
+    .from("user_sessions")
+    .select("id, user_id, device_class, device_label, last_seen_at")
+    .eq("store_id", storeId)
+    .is("revoked_at", null)
+    .gte("last_seen_at", isoAgo(5 * 60 * 1000))
+    .order("last_seen_at", { ascending: false })
+    .returns<{ id: string; user_id: string; device_class: "desktop" | "mobile"; device_label: string; last_seen_at: string }[]>();
+  const staffAllowed = getPlanLimits(store).staffLogins;
+  const blockedStaff = staffAllowed ? 0 : (team ?? []).filter((m) => m.role !== "owner" && m.is_active).length;
 
   const owner = (team ?? []).find((m) => m.role === "owner");
   const ownerEmail = owner ? users.get(owner.id)?.email ?? null : null;
@@ -355,10 +370,16 @@ export default async function AdminStoreDetailPage(props: { params: Promise<{ id
           <Card>
             <CardHeader>
               <CardTitle className="text-base">Team ({(team ?? []).length})</CardTitle>
+              {blockedStaff > 0 ? (
+                <p className="text-xs text-warning">
+                  6-month package: {blockedStaff} staff login{blockedStaff > 1 ? "s are" : " is"} blocked until the store moves to the 12-month plan.
+                </p>
+              ) : null}
             </CardHeader>
             <CardContent className="flex flex-col">
               {(team ?? []).map((m) => {
                 const u = users.get(m.id);
+                const devices = (liveSessions ?? []).filter((d) => d.user_id === m.id);
                 return (
                   <div key={m.id} className="flex flex-wrap items-center justify-between gap-2 border-t border-dashed border-border py-2.5 text-sm first:border-t-0">
                     <span>
@@ -368,6 +389,19 @@ export default async function AdminStoreDetailPage(props: { params: Promise<{ id
                       <span className="block text-xs text-muted-foreground">{u?.email ?? "—"}</span>
                     </span>
                     <span className="text-xs text-muted-foreground">last login {relDays(daysAgo(u?.lastSignIn ?? null, now))}</span>
+                    {devices.length > 0 ? (
+                      <div className="flex w-full flex-col gap-1.5 pt-1">
+                        {devices.map((d) => (
+                          <div key={d.id} className="flex items-center justify-between gap-2 rounded-md bg-muted/40 px-2.5 py-1.5 text-xs">
+                            <span>
+                              <span className="font-medium">{d.device_label || (d.device_class === "mobile" ? "Phone / tablet" : "Computer")}</span>
+                              <span className="text-muted-foreground"> · {d.device_class === "mobile" ? "phone" : "computer"} · active {minutesSince(d.last_seen_at)} min ago</span>
+                            </span>
+                            <AdminSignOutDeviceButton sessionId={d.id} />
+                          </div>
+                        ))}
+                      </div>
+                    ) : null}
                   </div>
                 );
               })}

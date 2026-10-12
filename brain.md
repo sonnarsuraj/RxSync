@@ -55,7 +55,7 @@ onboards store owners as tenants; shared Postgres schema, `store_id` + RLS isola
 - Supabase project ref `epjayksrocvcafntrqdj`; migrations in `supabase/migrations/`
 - Customer-facing contact email is **`support.rxsync@gmail.com`** (dedicated account,
   not Suraj's personal one) — used in every `mailto:` link across the app (trial-ended,
-  account-suspended, terms, privacy, refund-policy, subscription upgrade CTAs). Use this
+  account-suspended, terms, privacy, subscription upgrade CTAs). Use this
   for any new contact link; don't reintroduce a personal address. The same mailbox now
   *sends* the verification and password-reset code emails: the app itself connects to Gmail
   SMTP with a Gmail App Password (`src/lib/email.ts`, nodemailer) — Supabase's own SMTP/email
@@ -282,8 +282,9 @@ districts, ₹25–40k savings, ISO 9001, a 1.5-lakh medicine DB, offline mode, 
 testimonials. Same rule as the earlier "100% GST Compliant" removal: capability statements only. Business
 settings at the top of the file: `PRO_PRICE_*` (null for now; the pricing card then shows "Plans after your trial / Coming soon" + "Ask about pricing"; set a price to show it),
 `WHATSAPP_NUMBER` (null hides WhatsApp buttons) and `TESTIMONIALS` (empty hides the section; real quotes only).
-The footer links FAQ instead of the refund policy, which is still a draft with placeholders; Terms and legal-page-nav still link it. **The landing page is now fully translated (en/hi/mr):** all visible text lives in `components/landing/landing-copy.ts` (typed `LandingCopy`, one object per locale, `getLandingCopy(locale)`), `LandingPage` is an async server component reading `getLocale()`, and `MobileNav` gets its labels as props. Icons stay in `landing-page.tsx` (`*_ICONS` arrays in dictionary order), so a copy edit must keep array lengths/order identical across the three languages (the type enforces tuple lengths for ticks, stats, etc.). Brand/product terms (RxSync, Udhaar, GST, UPI, WhatsApp, FEFO, HSN, Schedule H) stay untranslated on purpose; the assistant chat bubbles are fixed Hindi/Marathi samples.
+There is no refund-policy page any more (removed 2026-10-12 — it was an unfinished placeholder; do not re-add links or promise refunds in copy without an owner decision). **The landing page is now fully translated (en/hi/mr):** all visible text lives in `components/landing/landing-copy.ts` (typed `LandingCopy`, one object per locale, `getLandingCopy(locale)`), `LandingPage` is an async server component reading `getLocale()`, and `MobileNav` gets its labels as props. Icons stay in `landing-page.tsx` (`*_ICONS` arrays in dictionary order), so a copy edit must keep array lengths/order identical across the three languages (the type enforces tuple lengths for ticks, stats, etc.). Brand/product terms (RxSync, Udhaar, GST, UPI, WhatsApp, FEFO, HSN, Schedule H) stay untranslated on purpose; the assistant chat bubbles are fixed Hindi/Marathi samples.
 Mobile view optimizations (2026-10-10): added `MobileNav` drawer (`components/landing/mobile-nav.tsx`, section links + trial/login/support; the language switcher lives in the header, 44px targets), mobile-first stacked POS card in `#billing-demo` (replaces horizontal scroll table on mobile), 2-column compact feature & role grids, row-by-row before/after contrast card, inset hero floating badges for small screens (360–390px), and footer safe-area padding for the sticky bottom trial CTA. **Bug fixed in `LanguageSwitcher` (compact):** its own `[&>svg]:hidden` hid the Languages icon along with the chevron, so the switcher was an invisible button on every page that uses it (landing, login, signup, onboarding); the icon is now wrapped in a span.
+**Sign-out confirmation (2026-10-12):** `components/sign-out-dialog.tsx` (animated badge + staggered text; keyframes `rx-signout-*` in globals.css, off under reduced-motion; mentions held bills found in `localStorage` `rxsync_held_bills:*`; locks while signing out) is used by the sidebar button + mobile drawer (`dashboard-nav.tsx`, one shared instance; the drawer closes first) and the header avatar menu (`user-nav.tsx`, dialog sits outside the dropdown). Deliberately NOT used on `/trial-ended` and `/session-conflict` (user is already blocked/kicked) — those still call `signOut()` directly. `components/sign-out-button.tsx` is unused.
 **Settings reorganised (2026-10-12):** `settings/settings-tabs.tsx` is a two-level nav: left list of 5 sections (`store`, `team`, `emails` + Activity-log link row, `account`, `subscription`); only **Store** (inner tabs `details` / `invoice` wording+branding / `payments` UPI QR) and **My account** (`profile` / `security` / `preferences`) have inner tabs. URL = `?tab=<section>&sub=<inner>`; old flat links (`?tab=payments`, `?tab=profile`) still resolve via `resolve()`. ≥1280px = sticky left list + page; below = the menu is its own screen and a section opens with an "All settings" back button (`?tab=` present ⇒ section open). Staff only get My account. **Saves are per page now:** `updateStoreDetails` writes only name/GSTIN/phone/address/licence; new `updateInvoiceText` (`invoice-text-form.tsx`, with live preview) writes title/footer/notes/bank — the old single action wrote all and would blank the other half if split. Amber dot in the menu = GSTIN/licence/address missing (store) or no UPI (payments), computed in `settings/page.tsx` (`incomplete`). New page ⇒ add it to the `sections` array (or a section's `children`) and render its `TabsContent`/inner panel; the amber dot on a section/inner tab comes from `warn`.
 **Dashboard text size (2026-10-12):** `lib/text-size.ts` (levels, `DEFAULT_TEXT_SIZE`, cookie `rxsync_text_size`) · `components/text-size-provider.tsx` wraps `dashboard/layout.tsx` and renders the `data-text-size-root` marker · picker (Settings → Preferences only; the header A−/A+ stepper was tried and removed 2026-10-12) + preview in `settings/preferences-form.tsx` · CSS block "Text size" in `globals.css` (scoped with `html:has([data-text-size-root])`; phones cap xlarge→large, <380px →comfortable; hi/mr ×1.0625; print resets to 100%; printable routes opt out with `components/fixed-text-size.tsx` via `layout.tsx` in `sales/[id]/invoice` (covers /receipt), `credit-notes`, `customers/[id]/receipt` — **new printable/PDF-captured page ⇒ add the same marker**, since the invoice PDF share captures the page in an iframe). **Convention: use rem (`text-[0.75rem]`) not `text-[12px]` for UI text in dashboard code, or it won't scale.** Landing, login, admin, invoice/receipt/credit-note pages are intentionally fixed-px and excluded. Still px and unscaled: arbitrary `h-/w-[Npx]` sizes — check them if text clips at Large.
 **Landing showcase (2026-10-12):** `#billing-demo` is now `components/landing/interactive-showcase.tsx` (client; 4 tabs: POS / GST invoice+QR / Udhaar ledger / Expiry). Its sample invoice is all-5% GST (taxable ₹350.52, CGST 2.5% ₹8.76, SGST 2.5% ₹8.77 = ₹368.05) — never show 6%+6%/12%, only 0/5/18 slabs exist. Every visible string must come from `landing-copy.ts` (`demo.*` and the `extra` block, all 3 locales) — no hardcoded English; keep claims to real capabilities (no "audit-proof", "zero loss", "100% compliant").
@@ -2655,6 +2656,15 @@ fails OPEN if the new RPC/table is missing, so nothing breaks, limits just aren'
   not deleted. Settings → Security has an "Active devices" card (sign out any other device).
 - Admin: record-payment dialog now offers just the two packages (sets `p_plan_term`), Edit Store
   has a Package select, store detail shows it. MRR estimates use `MRR_PER_PRO` (₹417).
+- Admin audit 2026-10-12: store list/detail show the package (6 mo / 12 mo badge), package mix on
+  the Pro metric + dashboard card; store detail lists live devices per login with a "Sign out"
+  button (`admin_revoke_session` RPC, migration 20261012140000) and warns when a 6m store still
+  has staff logins; moving a store to Free clears `plan_term` (bulk + quick); payments page
+  shows the package and the WhatsApp renewal text names it + its price; renewal REMINDER EMAILS
+  quote the real package price ("₹4,999 for 12 months"; trial stores see both) instead of a
+  misleading per-month figure; `MRR_PER_PRO` (₹417) replaces the old ₹1,999 everywhere.
+  Migration 20261012130000 adds `revoke_my_other_sessions` (called after a password reset).
+- **GST: package prices are BEFORE 18% GST** (`PLAN_PRICE` ₹2,999 / ₹4,999; `GST_PERCENT`, `withGst()` in `lib/plans.ts`). Shown as "+ GST" on the landing cards, FAQ, renewal emails and the admin WhatsApp renewal text; the admin record-payment dialog pre-fills the amount WITH GST (₹3,539 / ₹5,899). Admin MRR/revenue figures sum recorded payments, so they include GST; `MRR_PER_PRO` is the pre-GST figure.
 - Landing: pricing = trial + 6-month + 12-month ("Best value", saves ₹999) cards; two new FAQ
   items; standalone `/faq` updated; `Common.proFeatureAudit` now says staff logins are 12-month.
 
@@ -3535,10 +3545,10 @@ Stripe) for later. Built everything that doesn't depend on that choice:
   exists) and a sign-out button.
 - **`proxy.ts`** now distinguishes two kinds of public route: `/login`+`/signup` (bounce
   an already-authenticated visitor away — no reason to show them the login form) vs.
-  `/terms`+`/privacy`+`/refund-policy` (always reachable, including by logged-in users
+  `/terms`+`/privacy` (always reachable, including by logged-in users
   re-reading the policy later — the old single `PUBLIC_PATHS` list would have wrongly
   redirected a signed-in customer away from these).
-- **Terms/Privacy/Refund Policy pages** (`src/app/{terms,privacy,refund-policy}`) —
+- **Terms/Privacy pages** (`src/app/{terms,privacy}`; the refund-policy page was deleted 2026-10-12) —
   draft content grounded in what the app actually does (multi-tenant isolation via RLS,
   Supabase/Vercel as processors, no prescription images stored yet, 14-day trial), but
   explicitly flagged in-page as placeholders needing real legal review and the
@@ -5234,7 +5244,7 @@ Root
     │   ├── onboarding/        page.tsx, onboarding-form.tsx (mandatory store-name+phone step
     │   │                      for a brand-new Google sign-in; gated in dashboard/layout.tsx)
     │   ├── trial-ended/       page.tsx · account-suspended/  page.tsx
-    │   ├── terms/, privacy/, refund-policy/, faq/   page.tsx each (draft legal content
+    │   ├── terms/, privacy/, faq/   page.tsx each (draft legal content
     │   │     + FAQ; cross-linked via components/legal-page-nav.tsx)
     │   ├── admin/            platform-admin area (+ payments/, health/, system/, emails/ (page, email-controls,
     │   │                     email-log-actions, store-email-row), stores/[id]/ (page, store-notes,

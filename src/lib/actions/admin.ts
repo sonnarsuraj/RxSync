@@ -115,7 +115,8 @@ export async function bulkUpdatePlan(storeIds: string[], plan: string) {
   const supabase = await createClient();
   const { error } = await supabase
     .from("stores")
-    .update({ plan })
+    // Free has no package: clear it so a later move back to Pro doesn't silently revive an old 6-month restriction.
+    .update(plan === "free" ? { plan, plan_term: null } : { plan })
     .in("id", storeIds);
 
   if (error) {

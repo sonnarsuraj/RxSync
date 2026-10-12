@@ -2,16 +2,16 @@ import "server-only";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { sendEmail } from "@/lib/email";
 import { getAppBaseUrl } from "@/lib/app-url";
-import { PLAN_PRICE } from "@/lib/plans";
+import { MRR_PER_PRO, isPlanTerm } from "@/lib/plans";
 import { buildWhatsAppShareUrl, SUPPORT_WHATSAPP_NUMBER } from "@/lib/whatsapp";
 import { getGmailBudget, getStoreRecipients } from "@/lib/daily-summary/service";
 import { istDate, renewalStageFor, type RenewalStoreInput } from "./stages";
 import { renderRenewalEmail, renewalWhatsAppMessage, type ReminderLocale, type RenewalPayload } from "./template";
 
 export const RENEWAL_KIND = "renewal_reminder";
-const LIST_PRICE = PLAN_PRICE["12m"]; // same default the admin payment dialog uses
+const LIST_PRICE = MRR_PER_PRO; // per-month fallback only; packages are quoted at their real price (see template.ts)
 
-type StoreRow = RenewalStoreInput & { id: number; name: string };
+type StoreRow = RenewalStoreInput & { id: number; name: string; plan_term?: string | null };
 
 export function renderRenewal(payload: RenewalPayload) {
   return renderRenewalEmail({
@@ -62,7 +62,7 @@ export async function runRenewalReminders(options: { deadline: number; now?: Dat
   const [{ data: stores }, { data: prefs }] = await Promise.all([
     admin
       .from("stores")
-      .select("id, name, plan, subscription_status, is_active, closed_at, trial_ends_at, paid_until")
+      .select("id, name, plan, plan_term, subscription_status, is_active, closed_at, trial_ends_at, paid_until")
       .in("subscription_status", ["trial", "active"])
       .returns<StoreRow[]>(),
     admin
@@ -124,6 +124,7 @@ export async function runRenewalReminders(options: { deadline: number; now?: Dat
       daysLeft: d.daysLeft,
       lockDate: d.lockDate,
       amount: amounts.get(store.id) ?? LIST_PRICE,
+      planTerm: isPlanTerm(store.plan_term) ? store.plan_term : null,
       locale: (pref?.language === "hi" || pref?.language === "mr" ? pref.language : "en") as ReminderLocale,
     };
     const { subject, html, text } = renderRenewal(payload);

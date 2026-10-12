@@ -200,6 +200,36 @@ html:has([data-text-size="xlarge"]) {
     --rx-scale: 1.125;
   }
 }
+/* Sign-out confirmation: soft rings expanding behind the icon, the door icon
+   nudging toward the exit, and a faster "leaving" loop once confirmed.
+   Everything is switched off for people who prefer reduced motion. */
+@keyframes rx-signout-ring {
+  0% { transform: scale(0.75); opacity: 0.55; }
+  100% { transform: scale(1.65); opacity: 0; }
+}
+@keyframes rx-signout-nudge {
+  0%, 100% { transform: translateX(0); }
+  50% { transform: translateX(3px); }
+}
+@keyframes rx-signout-leave {
+  0% { transform: translateX(0); opacity: 1; }
+  55% { transform: translateX(9px); opacity: 0; }
+  56% { transform: translateX(-9px); opacity: 0; }
+  100% { transform: translateX(0); opacity: 1; }
+}
+.rx-signout-ring { animation: rx-signout-ring 2.4s ease-out infinite; }
+.rx-signout-ring-delay { animation-delay: 1.2s; }
+.rx-signout-icon { animation: rx-signout-nudge 1.8s ease-in-out 0.4s infinite; }
+.rx-signout-busy .rx-signout-ring { animation-duration: 1.2s; }
+.rx-signout-busy .rx-signout-ring-delay { animation-delay: 0.6s; }
+.rx-signout-busy .rx-signout-icon { animation: rx-signout-leave 0.9s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) {
+  .rx-signout-ring,
+  .rx-signout-icon,
+  .rx-signout-busy .rx-signout-icon { animation: none; }
+  .rx-signout-ring { opacity: 0; }
+}
+
 /* Printable documents (invoice, receipt, credit notes, vouchers) opt out via
    <FixedTextSize/>: their layout is built for a fixed A4/80mm sheet and the PDF
    share captures them in an iframe, so scaling would break the page. */

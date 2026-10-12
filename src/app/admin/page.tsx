@@ -76,6 +76,8 @@ export default async function AdminDashboardPage() {
   // 2. Metrics calculation
   const totalStores = stores.length;
   const proStores = stores.filter((store) => store.plan === "pro").length;
+  const sixMonthStores = stores.filter((store) => store.plan === "pro" && store.plan_term === "6m").length;
+  const twelveMonthStores = stores.filter((store) => store.plan === "pro" && store.plan_term === "12m").length;
   const trialStores = stores.filter((store) => store.subscription_status === "trial").length;
   const resolvedStores = totalStores - trialStores;
   const conversionRate = resolvedStores > 0 ? Math.round((proStores / resolvedStores) * 100) : 0;
@@ -253,7 +255,7 @@ export default async function AdminDashboardPage() {
         <MetricCard
           label="Trial Conversion Rate"
           value={`${conversionRate}%`}
-          hint="Trial-to-Pro conversion ratio"
+          hint={`${proStores} Pro · ${sixMonthStores} on 6-month, ${twelveMonthStores} on 12-month`}
           tone="success"
         />
       </div>

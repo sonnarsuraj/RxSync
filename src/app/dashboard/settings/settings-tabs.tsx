@@ -62,7 +62,7 @@ const TAB_ROW_CLASS = `${ROW_CLASS} cursor-pointer data-active:bg-transparent da
 const LINK_ROW_CLASS = `${ROW_CLASS} hover:bg-card/70 xl:hover:text-foreground`;
 // Inner tabs (Details / Invoice / Payments, Profile / Security / Preferences).
 const SUB_TAB_CLASS =
-  "flex-none shrink-0 cursor-pointer gap-1.5 rounded-lg px-3.5 py-2 text-[0.8125rem] font-semibold data-active:shadow-xs";
+  "w-auto! flex-none shrink-0 cursor-pointer justify-center! gap-1.5 rounded-lg px-4 py-2 text-[0.8125rem] font-semibold data-active:shadow-xs";
 
 // Matches the `xl:` breakpoint used for the side-by-side layout, so keyboard
 // navigation (Up/Down vs Left/Right) follows what is actually on screen.
@@ -221,7 +221,10 @@ export function SettingsTabs({
     const children = section.children ?? [];
     return (
       <Tabs value={subFor(section)} className="flex flex-col gap-5">
-        <TabsList className="flex w-full justify-start gap-1 overflow-x-auto rounded-xl border border-border/50 bg-muted/60 p-1 [scrollbar-width:none] sm:w-fit [&::-webkit-scrollbar]:hidden">
+        {/* flex-row!: the shared TabsList stacks vertically whenever ANY ancestor
+            Tabs is vertical (`group-data-vertical/tabs`), and the outer menu is
+            vertical on desktop — so the inner tabs must force a horizontal row. */}
+        <TabsList className="flex w-full flex-row! items-center justify-start gap-2 overflow-x-auto rounded-xl border border-border/50 bg-muted/60 p-1.5 [scrollbar-width:none] sm:w-fit [&::-webkit-scrollbar]:hidden">
           {children.map((c) => {
             const Icon = c.icon;
             return (

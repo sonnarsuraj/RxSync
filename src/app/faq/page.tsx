@@ -24,7 +24,7 @@ const SECTIONS: FaqSection[] = [
       },
       {
         q: "What do the 6-month and 12-month plans cost, and how do they differ?",
-        a: "Both plans include every feature. The 6-month plan is ₹2,999 and the 12-month plan is ₹4,999 (about ₹417 a month, and ₹999 less than two 6-month plans). The only differences are devices and staff logins: the 6-month plan lets the owner log in on 1 computer + 1 phone or tablet at a time and has no staff logins; the 12-month plan allows 2 computers + 1 phone or tablet at a time and includes staff, pharmacist and accountant logins.",
+        a: "Both plans include every feature. The 6-month plan is ₹2,999 + GST and the 12-month plan is ₹4,999 + GST (about ₹417 a month before GST, and ₹999 less than two 6-month plans). The only differences are devices and staff logins: the 6-month plan lets the owner log in on 1 computer + 1 phone or tablet at a time and has no staff logins; the 12-month plan allows 2 computers + 1 phone or tablet at a time and includes staff, pharmacist and accountant logins.",
       },
       {
         q: "Can I use RxSync in Hindi or Marathi?",
@@ -91,7 +91,7 @@ const SECTIONS: FaqSection[] = [
     items: [
       {
         q: "How do I cancel my subscription?",
-        a: "Contact us any time and we'll process the cancellation — see our Refund Policy for what happens to charges already made.",
+        a: "Contact us any time and we'll process the cancellation.",
       },
       {
         q: "How do I report a bug or suggest something?",

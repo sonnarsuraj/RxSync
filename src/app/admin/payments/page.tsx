@@ -9,6 +9,15 @@ import { formatCurrency, formatDate } from "@/lib/utils";
 import { PAYMENT_GRACE_DAYS, paidPeriodState } from "@/lib/auth/account-access";
 import { VoidPaymentButton } from "./void-payment-button";
 import { buildWhatsAppShareUrl } from "@/lib/whatsapp";
+import { PLAN_PRICE, inr, isPlanTerm } from "@/lib/plans";
+
+/** WhatsApp renewal nudge that names the store's package and its price when one is on record. */
+function renewalMessage(storeName: string, paidUntil: string, planTerm: unknown) {
+  const term = isPlanTerm(planTerm) ? planTerm : null;
+  const label = term === "6m" ? "6-month" : term === "12m" ? "12-month" : "Pro";
+  const price = term ? ` (${inr(PLAN_PRICE[term])} + GST)` : "";
+  return `Namaste! Your RxSync ${label} plan for ${storeName} is paid until ${paidUntil}. To renew${price} and keep billing without interruption, reply here and we'll share payment details.`;
+}
 
 const METHOD_LABEL: Record<string, string> = {
   upi: "UPI",
@@ -37,7 +46,7 @@ export default async function AdminPaymentsPage() {
       .limit(300),
     supabase
       .from("stores")
-      .select("id, name, phone, plan, subscription_status, is_active, paid_until")
+      .select("id, name, phone, plan, plan_term, subscription_status, is_active, paid_until")
       .eq("subscription_status", "active")
       .eq("plan", "pro")
       .not("paid_until", "is", null),
@@ -74,7 +83,10 @@ export default async function AdminPaymentsPage() {
           <CardContent className="flex flex-col gap-2">
             {[...dueSoon, ...lapsed].map((s) => (
               <div key={s.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border px-3 py-2 text-sm">
-                <Link href={`/admin/stores/${s.id}`} className="font-medium hover:underline">{s.name}</Link>
+                <span className="flex items-center gap-2">
+                  <Link href={`/admin/stores/${s.id}`} className="font-medium hover:underline">{s.name}</Link>
+                  {s.plan_term ? <Badge variant="outline">{s.plan_term === "6m" ? "6 mo" : "12 mo"}</Badge> : null}
+                </span>
                 <span className="flex items-center gap-2 text-xs text-muted-foreground">
                   Paid until {formatDate(s.paid_until as string)}
                   {s.daysLeft >= 0 ? (
@@ -91,7 +103,8 @@ export default async function AdminPaymentsPage() {
                       rel="noopener noreferrer"
                       href={buildWhatsAppShareUrl(
                         s.phone,
-                        `Namaste! Your RxSync Pro subscription for ${s.name} is paid until ${s.paid_until}. Please renew to keep billing without interruption. Reply here for payment details.`,
+                        renewalMessage(s.name, s.paid_until as string, s.plan_term),
+
                       )}
                     >
                       WhatsApp

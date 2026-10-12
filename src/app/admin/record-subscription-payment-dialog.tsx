@@ -14,7 +14,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { recordSubscriptionPayment } from "@/lib/actions/admin-billing";
-import { PLAN_MONTHS, PLAN_PRICE, YEARLY_SAVING, inr, type PlanTerm } from "@/lib/plans";
+import { GST_PERCENT, PLAN_MONTHS, PLAN_PRICE, YEARLY_SAVING, inr, withGst, type PlanTerm } from "@/lib/plans";
 
 // Packages are sold as 6 or 12 months at a fixed price (src/lib/plans.ts); the amount stays
 // editable per payment (a founding-store discount, say) but the package decides the
@@ -66,7 +66,7 @@ export function RecordSubscriptionPaymentDialog({
     paidUntil && paidUntil >= today ? toISODate(new Date(parseISODate(paidUntil).getTime() + 86_400_000)) : today;
 
   const [planTerm, setPlanTerm] = useState<PlanTerm>("12m");
-  const [amount, setAmount] = useState(String(PLAN_PRICE["12m"]));
+  const [amount, setAmount] = useState(String(withGst(PLAN_PRICE["12m"])));
   const [method, setMethod] = useState<(typeof METHODS)[number]["value"]>("upi");
   const [paidOn, setPaidOn] = useState(today);
   const [periodStart, setPeriodStart] = useState(defaultStart);
@@ -79,7 +79,7 @@ export function RecordSubscriptionPaymentDialog({
   function choosePackage(term: PlanTerm) {
     setPlanTerm(term);
     setPeriodEnd(periodEndFor(periodStart, PLAN_MONTHS[term]));
-    setAmount(String(PLAN_PRICE[term]));
+    setAmount(String(withGst(PLAN_PRICE[term])));
   }
 
   function handleSave() {
@@ -145,14 +145,16 @@ export function RecordSubscriptionPaymentDialog({
                 >
                   <span className="text-sm font-semibold">{term === "6m" ? "6 months" : "12 months"}</span>
                   <span className="text-xs text-muted-foreground">
-                    {inr(PLAN_PRICE[term])} ·{" "}
+                    {inr(PLAN_PRICE[term])} + GST ·{" "}
                     {term === "6m" ? "1 computer + 1 phone, no staff logins" : "2 computers + 1 phone, staff logins"}
                   </span>
                 </button>
               ))}
             </div>
             <p className="text-[11px] text-muted-foreground">
-              12 months saves the customer {inr(YEARLY_SAVING)} over two 6-month packs.
+              Package prices are before {GST_PERCENT}% GST, so the amount to collect is pre-filled with GST added
+              ({inr(withGst(PLAN_PRICE[planTerm]))} for {planTerm === "6m" ? "6" : "12"} months). 12 months saves the
+              customer {inr(YEARLY_SAVING)} over two 6-month packs.
             </p>
           </div>
 

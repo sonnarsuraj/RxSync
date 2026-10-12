@@ -5,6 +5,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { getCurrentProfile, getCurrentStore } from "@/lib/auth/get-profile";
 import { getSubscriptionDisplay } from "@/lib/subscription-status";
 import { getStoreTeamMembers } from "@/lib/actions/team";
+import { PageIntro } from "@/components/page-intro";
 import { SettingsTabs } from "./settings-tabs";
 import { SubscriptionCard } from "./subscription-card";
 import { ActiveDevicesCard } from "./active-devices-card";
@@ -94,10 +95,7 @@ export default async function SettingsPage() {
 
   return (
     <div className="mx-auto flex w-full max-w-5xl flex-col gap-6 xl:max-w-6xl">
-      <div>
-        <h1 className="text-xl font-bold tracking-tight">{t("title")}</h1>
-        <p className="text-xs text-muted-foreground mt-0.5">{t("subtitle")}</p>
-      </div>
+      <PageIntro title={t("title")} description={t("subtitle")} />
 
       <SettingsTabs
         showActivityLog={profile.role === "owner" || profile.role === "platform_admin"}

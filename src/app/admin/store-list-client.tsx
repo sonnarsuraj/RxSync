@@ -375,6 +375,11 @@ export function StoreListClient({ initialStores }: { initialStores: AdminStore[]
                     <Badge variant={store.plan === "pro" ? "success" : "secondary"} className="uppercase text-[10px] font-bold">
                       {store.plan}
                     </Badge>
+                    {store.plan === "pro" && store.plan_term ? (
+                      <Badge variant="outline" className="ml-1.5 text-[10px] font-bold">
+                        {store.plan_term === "6m" ? "6 mo" : "12 mo"}
+                      </Badge>
+                    ) : null}
                   </TableCell>
 
                   {/* Subscription Status */}
@@ -489,6 +494,11 @@ export function StoreListClient({ initialStores }: { initialStores: AdminStore[]
                       <Badge variant={selectedStore.plan === "pro" ? "success" : "secondary"} className="capitalize w-fit px-2.5">
                         {selectedStore.plan} Plan
                       </Badge>
+                      {selectedStore.plan === "pro" && selectedStore.plan_term ? (
+                        <span className="text-[11px] text-muted-foreground">
+                          {selectedStore.plan_term === "6m" ? "6-month package · no staff logins" : "12-month package · staff logins"}
+                        </span>
+                      ) : null}
                     </div>
                     <div className="flex flex-col gap-1">
                       <span className="text-[11px] text-muted-foreground">Access Status</span>

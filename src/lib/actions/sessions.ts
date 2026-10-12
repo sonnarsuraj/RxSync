@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { claimCurrentSession, getAuthSessionId } from "@/lib/auth/device-session";
 import { logAuditEvent } from "@/lib/audit";
+import { getCurrentProfile } from "@/lib/auth/get-profile";
 
 export type SessionCheck = "ok" | "conflict" | "revoked" | "staff_not_allowed";
 
@@ -48,5 +49,18 @@ export async function signOutDevice(sessionId: string): Promise<{ error?: string
   if (error) return { error: "failed" };
 
   revalidatePath("/dashboard/settings");
+  return {};
+}
+
+/** Platform admin: signs one of a store's devices out (store detail page). */
+export async function adminSignOutDevice(sessionId: string): Promise<{ error?: string }> {
+  const profile = await getCurrentProfile(true);
+  if (profile?.role !== "platform_admin") return { error: "Unauthorized" };
+
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("admin_revoke_session", { p_session_id: sessionId });
+  if (error) return { error: "Could not sign that device out." };
+
+  revalidatePath("/admin", "layout");
   return {};
 }

@@ -12,6 +12,10 @@ Full original functional/nonfunctional requirements and AI-assisted build plan: 
 
 Newest first. Each entry: date, decision, why.
 
+### 2026-10-12 — Subscription prices are before GST; refund policy page removed
+
+Package prices (₹2,999 / ₹4,999) are quoted as "+ GST" everywhere and the admin payment dialog pre-fills the GST-inclusive amount to collect. The `/refund-policy` page was an unfinished placeholder (blank refund window), so it and every link to it were removed rather than shipping a policy nobody had decided; cancellation wording in Terms/FAQ no longer references it.
+
 ### 2026-10-12 — Two prepaid packages; device and staff-login limits are the only difference
 
 Sold as 6 months (₹2,999) or 12 months (₹4,999, saves ₹999) — no monthly plan. Every feature is in both so nothing the landing page promises is gated; the 12-month package adds a second computer and staff/accountant logins. Limits are enforced per account by device class (computer vs phone) with an "end the other session?" prompt rather than a hard block, so a crashed counter PC never locks the owner out. Stores without an explicit package (trial, manual grants, existing customers) keep full access.

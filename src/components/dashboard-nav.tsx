@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useTransition } from "react";
+import { useEffect, useState } from "react";
 import Link, { useLinkStatus } from "next/link";
 import { usePathname } from "next/navigation";
 import { useTranslations } from "next-intl";
@@ -23,7 +23,6 @@ import {
   BookOpen,
   Banknote,
   ReceiptText,
-  Loader2,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import {
@@ -38,7 +37,7 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
 } from "@/components/ui/dropdown-menu";
-import { signOut } from "@/lib/actions/auth";
+import { SignOutDialog } from "@/components/sign-out-dialog";
 import { QuickRecordPaymentDialog } from "@/app/dashboard/customers/quick-record-payment-dialog";
 import { QuickRecordSupplierPaymentDialog } from "@/app/dashboard/suppliers/quick-record-supplier-payment-dialog";
 
@@ -161,7 +160,7 @@ export function DashboardNav({
   const [isCollapsed, setIsCollapsed] = useState(false);
   const [quickPayment, setQuickPayment] = useState<QuickPaymentKind | null>(null);
   const [expandedOverrides, setExpandedOverrides] = useState<Record<string, boolean>>({});
-  const [isSigningOut, startSignOut] = useTransition();
+  const [signOutOpen, setSignOutOpen] = useState(false);
 
   useEffect(() => {
     const saved = localStorage.getItem("sidebar-collapsed");
@@ -327,15 +326,14 @@ export function DashboardNav({
                 </Link>
                 <button
                   type="button"
-                  disabled={isSigningOut}
-                  onClick={() => startSignOut(() => signOut())}
-                  className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-semibold text-destructive disabled:opacity-50"
+                  onClick={() => {
+                    // Close the drawer first so two modal layers never stack.
+                    setOpen(false);
+                    setSignOutOpen(true);
+                  }}
+                  className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-semibold text-destructive"
                 >
-                  {isSigningOut ? (
-                    <Loader2 className="h-4 w-4 animate-spin" />
-                  ) : (
-                    <LogOut className="h-4 w-4" />
-                  )}
+                  <LogOut className="h-4 w-4" />
                   {tCommon("signOut")}
                 </button>
               </div>
@@ -551,20 +549,19 @@ export function DashboardNav({
           </div>
           <button
             type="button"
-            disabled={isSigningOut}
-            onClick={() => startSignOut(() => signOut())}
+            onClick={() => setSignOutOpen(true)}
             title={isCollapsed ? tCommon("signOut") : undefined}
             className={cn(
-              "rounded-lg border border-sidebar-border py-1.5 transition-colors hover:bg-sidebar-accent hover:text-foreground flex items-center justify-center gap-1.5 disabled:opacity-50",
+              "rounded-lg border border-sidebar-border py-1.5 transition-colors hover:bg-sidebar-accent hover:text-foreground flex items-center justify-center gap-1.5",
               isCollapsed ? "px-0 text-muted-foreground" : "text-[0.71875rem] font-semibold text-muted-foreground"
             )}
           >
-            {isSigningOut && <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin" />}
-            {isCollapsed ? (isSigningOut ? null : <LogOut className="h-4 w-4" />) : tCommon("signOut")}
+            {isCollapsed ? <LogOut className="h-4 w-4" /> : tCommon("signOut")}
           </button>
         </div>
       </nav>
 
+      <SignOutDialog open={signOutOpen} onOpenChange={setSignOutOpen} />
       <QuickRecordPaymentDialog
         open={quickPayment === "customers"}
         onOpenChange={(o) => setQuickPayment(o ? "customers" : null)}

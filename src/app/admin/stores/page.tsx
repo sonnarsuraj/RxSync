@@ -52,6 +52,8 @@ export default async function AdminStoresPage() {
   // Directory KPI Highlights
   const totalStores = stores.length;
   const proStores = stores.filter((s) => s.plan === "pro").length;
+  const sixMonthStores = stores.filter((s) => s.plan === "pro" && s.plan_term === "6m").length;
+  const twelveMonthStores = stores.filter((s) => s.plan === "pro" && s.plan_term === "12m").length;
   const trialStores = stores.filter((s) => s.subscription_status === "trial").length;
   const suspendedStores = stores.filter((s) => !s.is_active || s.subscription_status === "suspended").length;
 
@@ -81,7 +83,7 @@ export default async function AdminStoresPage() {
         <MetricCard
           label="Pro Subscriptions"
           value={proStores}
-          hint={`₹${(proStores * MRR_PER_PRO).toLocaleString("en-IN")}/mo recurring revenue`}
+          hint={`${sixMonthStores} on 6-month · ${twelveMonthStores} on 12-month · ≈₹${(proStores * MRR_PER_PRO).toLocaleString("en-IN")}/mo`}
           tone="success"
         />
         <MetricCard

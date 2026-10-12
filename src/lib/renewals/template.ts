@@ -3,6 +3,7 @@
 
 import { BODY, C, HEAD, ctaButton, emailShell, esc, formatRupees } from "@/lib/email-ui";
 import type { RenewalStage } from "./stages";
+import { PLAN_MONTHS, PLAN_PRICE, inr, type PlanTerm } from "@/lib/plans";
 
 export type ReminderLocale = "en" | "hi" | "mr";
 
@@ -13,6 +14,8 @@ export type RenewalPayload = {
   daysLeft: number;
   lockDate: string | null;
   amount: number; // per month, from the store's last payment (or list price)
+  /** The store's recorded package. When set (or on a trial) the email quotes real package prices, not a per-month figure. */
+  planTerm?: PlanTerm | null;
   locale: ReminderLocale;
 };
 
@@ -24,6 +27,8 @@ type Copy = {
   planTrial: string;
   planPro: string;
   perMonth: string;
+  /** "₹4,999 for 12 months" */
+  forMonths: (months: number, price: string) => string;
   accessUntil: (date: string) => string;
   accessPaused: string;
   days: (n: number) => string;
@@ -55,6 +60,7 @@ const COPY: Record<ReminderLocale, Copy> = {
     planTrial: "Free trial",
     planPro: "RxSync Pro",
     perMonth: "/ month",
+    forMonths: (months, price) => `${price} for ${months} months`,
     accessUntil: (date) => `Working until ${date}`,
     accessPaused: "Paused",
     days: (n) => (n === 0 ? "Today" : n === 1 ? "1 day" : `${n} days`),
@@ -83,6 +89,7 @@ const COPY: Record<ReminderLocale, Copy> = {
     planTrial: "फ्री ट्रायल",
     planPro: "RxSync Pro",
     perMonth: "/ महीना",
+    forMonths: (months, price) => `${months} महीने: ${price}`,
     accessUntil: (date) => `${date} तक चालू`,
     accessPaused: "रुका हुआ",
     days: (n) => (n === 0 ? "आज" : n === 1 ? "1 दिन" : `${n} दिन`),
@@ -111,6 +118,7 @@ const COPY: Record<ReminderLocale, Copy> = {
     planTrial: "फ्री ट्रायल",
     planPro: "RxSync Pro",
     perMonth: "/ महिना",
+    forMonths: (months, price) => `${months} महिने: ${price}`,
     accessUntil: (date) => `${date} पर्यंत चालू`,
     accessPaused: "थांबलेला",
     days: (n) => (n === 0 ? "आज" : n === 1 ? "1 दिवस" : `${n} दिवस`),
@@ -174,13 +182,22 @@ export function renderRenewalEmail(params: {
   const toneCls = tone === "alert" ? "rx-red" : tone === "warn" ? "rx-amber" : "rx-soft";
 
   const timeLeft = p.stage === "trial_ended" ? t.ended : p.daysLeft >= 0 ? t.days(p.daysLeft) : t.overdue(-p.daysLeft);
+  // Packages are prepaid for 6 or 12 months, so quote the real price for the period. A trial
+  // store (or one with no package on record) is shown both options; only a paying store with
+  // no package keeps the old per-month figure derived from its last payment.
+  const packageLabel = (term: PlanTerm) => `${t.forMonths(PLAN_MONTHS[term], inr(PLAN_PRICE[term]))} + GST`;
+  const amountLabel = p.planTerm
+    ? packageLabel(p.planTerm)
+    : isTrial
+      ? `${packageLabel("6m")} · ${packageLabel("12m")}`
+      : `${formatRupees(p.amount)} ${t.perMonth}`;
   const facts: [string, string][] = [
     [t.facts.store, p.storeName],
     [t.facts.plan, isTrial ? t.planTrial : t.planPro],
     [isTrial ? t.facts.trialEnds : t.facts.validTill, date],
     [t.facts.daysLeft, timeLeft],
     ...(p.lockDate && p.daysLeft < 0 ? ([[t.facts.access, p.stage === "lapsed" ? t.accessPaused : t.accessUntil(lock)]] as [string, string][]) : []),
-    [t.facts.amount, `${formatRupees(p.amount)} ${t.perMonth}`],
+    [t.facts.amount, amountLabel],
   ];
   const factRows = facts
     .map(

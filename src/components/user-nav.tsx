@@ -1,6 +1,6 @@
 "use client";
 
-import { useTransition } from "react";
+import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import { Settings, LogOut, Globe, ListChecks } from "lucide-react";
@@ -22,7 +22,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { locales, localeLabels, type Locale } from "@/i18n/config";
 import { setLocale } from "@/lib/actions/locale";
-import { signOut } from "@/lib/actions/auth";
+import { SignOutDialog } from "@/components/sign-out-dialog";
 import { type SubscriptionDisplay } from "@/lib/subscription-status";
 import { formatDate } from "@/lib/utils";
 
@@ -46,7 +46,8 @@ export function UserNav({ profile, subscription, unseenFeedbackCount = 0 }: User
   const t = useTranslations("Common");
   const locale = useLocale();
   const router = useRouter();
-  const [isPending, startTransition] = useTransition();
+  const [, startTransition] = useTransition();
+  const [signOutOpen, setSignOutOpen] = useState(false);
 
   const roleLabel = profile.role.replace(/_/g, " ");
 
@@ -58,10 +59,6 @@ export function UserNav({ profile, subscription, unseenFeedbackCount = 0 }: User
     });
   }
 
-  function handleSignOut() {
-    startTransition(() => signOut());
-  }
-
   function handleSettingsClick() {
     router.push("/dashboard/settings");
   }
@@ -71,6 +68,7 @@ export function UserNav({ profile, subscription, unseenFeedbackCount = 0 }: User
   }
 
   return (
+    <>
     <DropdownMenu>
       <DropdownMenuTrigger
         render={
@@ -183,11 +181,14 @@ export function UserNav({ profile, subscription, unseenFeedbackCount = 0 }: User
         
         <DropdownMenuSeparator />
         
-        <DropdownMenuItem onClick={handleSignOut} disabled={isPending}>
+        <DropdownMenuItem onClick={() => setSignOutOpen(true)}>
           <LogOut className="mr-2 h-4 w-4" />
           <span>{t("signOut")}</span>
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
+      {/* Outside the menu on purpose: the menu unmounts its items when it closes. */}
+      <SignOutDialog open={signOutOpen} onOpenChange={setSignOutOpen} />
+    </>
   );
 }

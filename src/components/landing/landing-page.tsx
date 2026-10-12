@@ -769,6 +769,7 @@ export async function LandingPage() {
             </ul>
 
             <p className="mx-auto mt-8 max-w-2xl text-center text-sm text-muted-foreground">{c.pricing.plans.howTo}</p>
+            <p className="mx-auto mt-2 max-w-2xl text-center text-xs text-muted-foreground">{c.pricing.plans.gstNote}</p>
             <p className="mt-3 text-center text-sm text-muted-foreground">
               {c.pricing.questions}{" "}
               <a href={`mailto:${SUPPORT_EMAIL}`} className="font-semibold text-primary underline">{SUPPORT_EMAIL}</a>

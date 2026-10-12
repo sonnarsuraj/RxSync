@@ -5,7 +5,7 @@
 // The assistant chat bubbles are fixed Hindi/Marathi samples on purpose.
 
 import type { Locale } from "@/i18n/config";
-import { PLAN_PRICE, YEARLY_SAVING, inr } from "@/lib/plans";
+import { GST_PERCENT, PLAN_PRICE, YEARLY_SAVING, inr } from "@/lib/plans";
 
 type Pair = { before: string; after: string };
 type Item = { title: string; text: string };
@@ -167,6 +167,7 @@ export type LandingCopy = {
       diffRows: [string, string, string][];
       trust: { title: string; text: string }[];
       howTo: string;
+      gstNote: string;
     };
     questions: string;
   };
@@ -490,7 +491,7 @@ const en: LandingCopy = {
         title: "6 months",
         sub: "A good way to start.",
         price: inr(PLAN_PRICE["6m"]),
-        per: " for 6 months",
+        per: " + GST for 6 months",
         monthly: `Works out to ${inr(Math.round(PLAN_PRICE["6m"] / 6))} a month`,
         items: ["Every feature included", "1 computer + 1 phone or tablet at a time", "Owner login only"],
         cta: "Choose 6 months",
@@ -499,7 +500,7 @@ const en: LandingCopy = {
         title: "12 months",
         sub: "For a counter that runs on RxSync every day.",
         price: inr(PLAN_PRICE["12m"]),
-        per: " for 12 months",
+        per: " + GST for 12 months",
         monthly: `Works out to ${inr(Math.round(PLAN_PRICE["12m"] / 12))} a month`,
         items: ["Every feature included", "2 computers + 1 phone or tablet at a time", "Staff, pharmacist & accountant logins"],
         cta: "Choose 12 months",
@@ -527,6 +528,7 @@ const en: LandingCopy = {
         { title: "Your records stay yours", text: "If a plan ends, your bills, stock and Udhaar stay saved." },
       ],
       howTo: "To start a plan, email or message us. We confirm your payment by UPI or bank transfer, switch your plan on and send a receipt.",
+      gstNote: `Prices are before ${GST_PERCENT}% GST, which is added when you pay.`,
     },
     questions: "Questions about plans? Email",
   },
@@ -897,7 +899,7 @@ const hi: LandingCopy = {
         title: "6 महीने",
         sub: "शुरुआत का अच्छा तरीका।",
         price: inr(PLAN_PRICE["6m"]),
-        per: " / 6 महीने",
+        per: " + GST / 6 महीने",
         monthly: `औसतन ${inr(Math.round(PLAN_PRICE["6m"] / 6))} प्रति माह`,
         items: ["हर सुविधा शामिल", "एक समय में 1 कंप्यूटर + 1 फ़ोन या टैबलेट", "केवल मालिक का लॉगिन"],
         cta: "6 महीने चुनें",
@@ -906,7 +908,7 @@ const hi: LandingCopy = {
         title: "12 महीने",
         sub: "उस काउंटर के लिए जो रोज़ RxSync पर चलता है।",
         price: inr(PLAN_PRICE["12m"]),
-        per: " / 12 महीने",
+        per: " + GST / 12 महीने",
         monthly: `औसतन ${inr(Math.round(PLAN_PRICE["12m"] / 12))} प्रति माह`,
         items: ["हर सुविधा शामिल", "एक समय में 2 कंप्यूटर + 1 फ़ोन या टैबलेट", "स्टाफ़, फ़ार्मासिस्ट और अकाउंटेंट लॉगिन"],
         cta: "12 महीने चुनें",
@@ -934,6 +936,7 @@ const hi: LandingCopy = {
         { title: "आपका रिकॉर्ड आपका रहता है", text: "प्लान खत्म होने पर भी आपके बिल, स्टॉक और उधार सुरक्षित रहते हैं।" },
       ],
       howTo: "प्लान शुरू करने के लिए हमें ईमेल या मैसेज करें। हम UPI या बैंक ट्रांसफ़र से आपका भुगतान पुष्ट करते हैं, प्लान चालू करते हैं और रसीद भेजते हैं।",
+      gstNote: `कीमतें ${GST_PERCENT}% GST से पहले की हैं, जो भुगतान के समय जोड़ा जाता है।`,
     },
     questions: "प्लान के बारे में सवाल? ईमेल करें",
   },
@@ -1304,7 +1307,7 @@ const mr: LandingCopy = {
         title: "6 महिने",
         sub: "सुरुवात करण्याचा चांगला मार्ग.",
         price: inr(PLAN_PRICE["6m"]),
-        per: " / 6 महिने",
+        per: " + GST / 6 महिने",
         monthly: `सरासरी ${inr(Math.round(PLAN_PRICE["6m"] / 6))} प्रति महिना`,
         items: ["प्रत्येक सुविधा समाविष्ट", "एका वेळी 1 कॉम्प्युटर + 1 फोन किंवा टॅबलेट", "फक्त मालकाचा लॉगिन"],
         cta: "6 महिने निवडा",
@@ -1313,7 +1316,7 @@ const mr: LandingCopy = {
         title: "12 महिने",
         sub: "रोज RxSync वर चालणाऱ्या काउंटरसाठी.",
         price: inr(PLAN_PRICE["12m"]),
-        per: " / 12 महिने",
+        per: " + GST / 12 महिने",
         monthly: `सरासरी ${inr(Math.round(PLAN_PRICE["12m"] / 12))} प्रति महिना`,
         items: ["प्रत्येक सुविधा समाविष्ट", "एका वेळी 2 कॉम्प्युटर + 1 फोन किंवा टॅबलेट", "स्टाफ, फार्मासिस्ट आणि अकाउंटंट लॉगिन"],
         cta: "12 महिने निवडा",
@@ -1341,6 +1344,7 @@ const mr: LandingCopy = {
         { title: "तुमची नोंद तुमचीच राहते", text: "प्लॅन संपला तरी तुमची बिले, स्टॉक आणि उधारी सुरक्षित राहतात." },
       ],
       howTo: "प्लॅन सुरू करण्यासाठी आम्हाला ईमेल किंवा मेसेज करा. आम्ही UPI किंवा बँक ट्रान्सफरने तुमचे पेमेंट खात्री करतो, प्लॅन चालू करतो आणि पावती पाठवतो.",
+      gstNote: `किंमती ${GST_PERCENT}% GST पूर्वीच्या आहेत, जो पेमेंटच्या वेळी जोडला जातो.`,
     },
     questions: "प्लॅनबद्दल प्रश्न? ईमेल करा",
   },

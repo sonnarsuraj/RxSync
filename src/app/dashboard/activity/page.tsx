@@ -1,4 +1,6 @@
+import Link from "next/link";
 import { redirect } from "next/navigation";
+import { ChevronLeft } from "lucide-react";
 import { getTranslations } from "next-intl/server";
 import { PageIntro } from "@/components/page-intro";
 import { Card, CardContent } from "@/components/ui/card";
@@ -73,6 +75,7 @@ export default async function ActivityPage({
   if (profile.role !== "owner" && profile.role !== "platform_admin") redirect("/dashboard");
 
   const t = await getTranslations("Corrections");
+  const tSettings = await getTranslations("Settings");
   const supabase = await createClient();
 
   const page = Math.max(1, Number(pageParam) || 1);
@@ -95,6 +98,14 @@ export default async function ActivityPage({
 
   return (
     <div className="mx-auto flex w-full max-w-[1200px] flex-col gap-6">
+      {/* This page is opened from Settings (menu row), so give it a way back. */}
+      <Link
+        href="/dashboard/settings"
+        className="-mb-3 inline-flex w-fit items-center gap-1 rounded-lg px-2 py-1.5 text-sm font-semibold text-primary transition-colors hover:bg-muted"
+      >
+        <ChevronLeft className="size-4" aria-hidden />
+        {tSettings("navBack")}
+      </Link>
       <PageIntro title={t("activityLogTitle")} description={t("activityLogSubtitle")} />
 
       <Card>

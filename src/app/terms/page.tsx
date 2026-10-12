@@ -78,9 +78,8 @@ export default function TermsPage() {
         <h2 className="font-heading text-base font-semibold">7. Suspension and termination</h2>
         <p>
           We may suspend or terminate access for non-payment, breach of these Terms, or suspected
-          fraudulent or unlawful use. You may cancel your subscription at any time; see our{" "}
-          <Link href="/refund-policy" className="underline underline-offset-2">Refund Policy</Link>{" "}
-          for what happens to charges already made. On termination, we retain Customer Data for a
+          fraudulent or unlawful use. You may cancel your subscription at any time by contacting us.
+          On termination, we retain Customer Data for a
           reasonable period to allow export, after which it may be deleted.
         </p>
       </section>
@@ -148,7 +147,7 @@ export default function TermsPage() {
         <h2 className="font-heading text-base font-semibold">14. Severability and entire agreement</h2>
         <p>
           If any provision of these Terms is found unenforceable, the remaining provisions continue in
-          full force. These Terms, together with the Privacy Policy and Refund Policy, form the entire
+          full force. These Terms, together with the Privacy Policy, form the entire
           agreement between you and us regarding the Service, superseding any prior understanding.
         </p>
       </section>

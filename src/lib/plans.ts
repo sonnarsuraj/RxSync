@@ -14,8 +14,14 @@ export const PLAN_TERMS: PlanTerm[] = ["6m", "12m"];
 
 export const PLAN_MONTHS: Record<PlanTerm, number> = { "6m": 6, "12m": 12 };
 
-/** Whole rupees, GST-inclusive. Prices end in 99 on purpose. */
+/** Whole rupees, BEFORE GST (see GST_PERCENT / withGst). Prices end in 99 on purpose. */
 export const PLAN_PRICE: Record<PlanTerm, number> = { "6m": 2999, "12m": 4999 };
+
+/** GST on a subscription, in percent. Package prices above are BEFORE this. */
+export const GST_PERCENT = 18;
+
+/** Package price plus GST, rounded to the nearest rupee: what the customer actually pays. */
+export const withGst = (amount: number) => Math.round(amount * (1 + GST_PERCENT / 100));
 
 /** What the owner saves by taking the year instead of two 6-month packs. */
 export const YEARLY_SAVING = PLAN_PRICE["6m"] * 2 - PLAN_PRICE["12m"];
