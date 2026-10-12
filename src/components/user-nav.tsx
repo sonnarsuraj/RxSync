@@ -123,7 +123,7 @@ export function UserNav({ profile, subscription, unseenFeedbackCount = 0 }: User
                       ? t("trialEndsToday")
                       : t("trialDaysLeft", { count: subscription.daysRemaining ?? 0 })}
                   </p>
-                  <p className="mt-0.5 text-[11px] text-muted-foreground">
+                  <p className="mt-0.5 text-[0.6875rem] text-muted-foreground">
                     {t("trialDayOf", { day: subscription.daysElapsed + 1, total: subscription.daysElapsed + (subscription.daysRemaining ?? 0) })}
                     {subscription.trialEndsAt ? ` · ${t("trialEndsOn", { date: formatDate(subscription.trialEndsAt) })}` : ""}
                   </p>
@@ -155,7 +155,7 @@ export function UserNav({ profile, subscription, unseenFeedbackCount = 0 }: User
               <ListChecks className="mr-2 h-4 w-4" />
               <span>{t("myFeedback")}</span>
               {unseenFeedbackCount > 0 ? (
-                <span className="ml-auto flex h-5 min-w-5 items-center justify-center rounded-full bg-destructive/15 px-1.5 text-[11px] font-semibold text-destructive">
+                <span className="ml-auto flex h-5 min-w-5 items-center justify-center rounded-full bg-destructive/15 px-1.5 text-[0.6875rem] font-semibold text-destructive">
                   {unseenFeedbackCount}
                 </span>
               ) : null}

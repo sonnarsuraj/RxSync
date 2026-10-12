@@ -1039,7 +1039,7 @@ export function ChatWidget({
                 <Sparkles className="size-3.5 text-primary animate-pulse" />
                 <span>{t("title")}</span>
               </span>
-              <span className="rounded-md bg-secondary/80 px-1.5 py-0.5 text-[10px] text-muted-foreground font-mono transition-colors group-hover:bg-primary/10 group-hover:text-primary">
+              <span className="rounded-md bg-secondary/80 px-1.5 py-0.5 text-[0.625rem] text-muted-foreground font-mono transition-colors group-hover:bg-primary/10 group-hover:text-primary">
                 {t("shortcutHint")}
               </span>
             </div>
@@ -1091,12 +1091,12 @@ export function ChatWidget({
           className={cn(
             "flex flex-col overflow-hidden bg-card/95 shadow-2xl backdrop-blur-xl transition-all duration-300 ease-in-out border-border pointer-events-auto",
             isDocked
-              ? "fixed top-0 right-0 h-[100dvh] w-full sm:w-[440px] lg:w-[460px] z-50 rounded-none border-l border-t-0 border-r-0 border-b-0 animate-in slide-in-from-right duration-300"
+              ? "fixed top-0 right-0 h-[100dvh] w-full sm:w-[27.5rem] lg:w-[28.75rem] z-50 rounded-none border-l border-t-0 border-r-0 border-b-0 animate-in slide-in-from-right duration-300"
               : cn(
                   "rounded-3xl border shadow-2xl origin-bottom-right animate-in fade-in zoom-in-95 slide-in-from-bottom-3 duration-250",
                   isExpanded
-                    ? "h-[min(85dvh,760px)] max-h-[calc(100dvh-5rem)] w-[calc(100vw-2rem)] sm:w-[540px] lg:w-[640px]"
-                    : "h-[min(70dvh,600px)] max-h-[calc(100dvh-8rem)] w-[calc(100vw-2rem)] sm:w-[380px] lg:w-[420px]",
+                    ? "h-[min(85dvh,760px)] max-h-[calc(100dvh-5rem)] w-[calc(100vw-2rem)] sm:w-[33.75rem] lg:w-[40rem]"
+                    : "h-[min(70dvh,600px)] max-h-[calc(100dvh-8rem)] w-[calc(100vw-2rem)] sm:w-[23.75rem] lg:w-[26.25rem]",
                 ),
           )}
         >
@@ -1109,11 +1109,11 @@ export function ChatWidget({
             <div className="min-w-0 flex-1">
               <div className="flex items-center gap-1.5">
                 <p className="font-heading text-sm font-semibold text-foreground truncate">{t("title")}</p>
-                <Badge variant="outline" className="hidden sm:inline-flex text-[10px] text-muted-foreground px-1 py-0 font-normal">
+                <Badge variant="outline" className="hidden sm:inline-flex text-[0.625rem] text-muted-foreground px-1 py-0 font-normal">
                   {t("shortcutHint")}
                 </Badge>
               </div>
-              <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground truncate">
+              <div className="flex items-center gap-1.5 text-[0.6875rem] text-muted-foreground truncate">
                 <span className="size-1.5 rounded-full bg-emerald-500 inline-block shrink-0" />
                 <span className="truncate">{contextLabel}</span>
                 {speakingMessageId && (
@@ -1195,14 +1195,14 @@ export function ChatWidget({
           {/* Context pill banner if on a specific screen */}
           {isInvoicePage && (
             <div className="flex items-center justify-between border-b border-border/60 bg-primary/5 px-3.5 py-1.5 text-xs text-foreground">
-              <span className="flex items-center gap-1.5 truncate text-[11px] font-medium text-muted-foreground">
+              <span className="flex items-center gap-1.5 truncate text-[0.6875rem] font-medium text-muted-foreground">
                 <FileText className="size-3.5 text-primary shrink-0" />
                 Viewing Invoice #{currentSaleId}
               </span>
               <button
                 type="button"
                 onClick={() => void handleQuickInvoice(currentSaleId)}
-                className="shrink-0 font-semibold text-primary hover:underline text-[11px]"
+                className="shrink-0 font-semibold text-primary hover:underline text-[0.6875rem]"
               >
                 {t("suggestionExplainInvoice")}
               </button>
@@ -1215,7 +1215,7 @@ export function ChatWidget({
               {messages.length === 0 && isResting && (
                 <div className="flex flex-1 flex-col items-center justify-center gap-3 text-center">
                   <Moon className="size-6 text-muted-foreground" />
-                  <p className="text-sm text-muted-foreground max-w-[260px]">
+                  <p className="text-sm text-muted-foreground max-w-[16.25rem]">
                     {t("restingMessage", { time: formattedRestingTime })}
                   </p>
                   <button
@@ -1235,7 +1235,7 @@ export function ChatWidget({
                   </div>
                   <div>
                     <p className="font-heading text-sm font-semibold text-foreground">{t("title")}</p>
-                    <p className="text-xs text-muted-foreground max-w-[260px] mt-0.5">{t("greeting")}</p>
+                    <p className="text-xs text-muted-foreground max-w-[16.25rem] mt-0.5">{t("greeting")}</p>
                   </div>
                   {summary && (summary.lowStockCount > 0 || summary.todaySalesCount > 0) && (
                     <div className="flex flex-wrap justify-center gap-2">
@@ -1249,7 +1249,7 @@ export function ChatWidget({
                   )}
 
                   {/* Context-aware suggestion chips */}
-                  <div className="flex flex-wrap justify-center gap-1.5 px-2 max-w-[340px]">
+                  <div className="flex flex-wrap justify-center gap-1.5 px-2 max-w-[21.25rem]">
                     {isInvoicePage && (
                       <button
                         type="button"
@@ -1376,7 +1376,7 @@ export function ChatWidget({
                           >
                             {copiedMessageId === message.id ? (
                               <>
-                                <Check className="size-3 text-emerald-600" /> <span className="text-[10px]">{t("copied")}</span>
+                                <Check className="size-3 text-emerald-600" /> <span className="text-[0.625rem]">{t("copied")}</span>
                               </>
                             ) : (
                               <Copy className="size-3" />
@@ -1487,12 +1487,12 @@ export function ChatWidget({
           <div className="relative border-t border-border p-3 shrink-0 bg-card">
             {showSlashMenu && filteredSlashCommands.length > 0 && (
               <div className="absolute bottom-[calc(100%+0.5rem)] left-3 right-3 rounded-2xl border border-border bg-popover/95 p-1.5 shadow-xl backdrop-blur-md z-30 animate-in fade-in slide-in-from-bottom-2 duration-150">
-                <div className="flex items-center justify-between px-2.5 py-1 text-[11px] font-semibold text-muted-foreground border-b border-border/50">
+                <div className="flex items-center justify-between px-2.5 py-1 text-[0.6875rem] font-semibold text-muted-foreground border-b border-border/50">
                   <span className="flex items-center gap-1.5">
                     <Sparkles className="size-3 text-primary" />
                     {t("slashCommandsTitle")}
                   </span>
-                  <span className="text-[10px] text-muted-foreground/80">Esc to dismiss</span>
+                  <span className="text-[0.625rem] text-muted-foreground/80">Esc to dismiss</span>
                 </div>
                 <div className="flex flex-col gap-0.5 p-1 max-h-48 overflow-y-auto">
                   {filteredSlashCommands.map((item) => {
@@ -1507,9 +1507,9 @@ export function ChatWidget({
                         <div className="flex items-center gap-2">
                           <Icon className="size-3.5 text-primary shrink-0" />
                           <span className="font-mono font-medium text-foreground">{item.cmd}</span>
-                          <span className="text-muted-foreground text-[11px] truncate">{t(item.labelKey)}</span>
+                          <span className="text-muted-foreground text-[0.6875rem] truncate">{t(item.labelKey)}</span>
                         </div>
-                        <span className="text-[10px] text-muted-foreground/70 opacity-0 group-hover:opacity-100 transition-opacity">
+                        <span className="text-[0.625rem] text-muted-foreground/70 opacity-0 group-hover:opacity-100 transition-opacity">
                           ↵ Select
                         </span>
                       </button>
@@ -1520,7 +1520,7 @@ export function ChatWidget({
             )}
 
             {handsFree && (
-              <div className="flex items-center justify-between bg-primary/10 border border-primary/25 rounded-xl px-2.5 py-1 mb-2 text-[11px] text-primary animate-in fade-in slide-in-from-bottom-1">
+              <div className="flex items-center justify-between bg-primary/10 border border-primary/25 rounded-xl px-2.5 py-1 mb-2 text-[0.6875rem] text-primary animate-in fade-in slide-in-from-bottom-1">
                 <span className="flex items-center gap-1.5 font-medium">
                   <Headphones className="size-3.5 animate-pulse text-primary shrink-0" />
                   <span>{t("handsFreeActive")}</span>
@@ -1528,7 +1528,7 @@ export function ChatWidget({
                 <button
                   type="button"
                   onClick={toggleHandsFree}
-                  className="text-[10px] text-muted-foreground hover:text-foreground font-semibold px-1 py-0.5 hover:underline shrink-0"
+                  className="text-[0.625rem] text-muted-foreground hover:text-foreground font-semibold px-1 py-0.5 hover:underline shrink-0"
                 >
                   Turn off
                 </button>

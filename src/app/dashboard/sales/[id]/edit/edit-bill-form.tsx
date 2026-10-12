@@ -461,12 +461,12 @@ export function EditBillForm({ sale }: { sale: EditableSale }) {
                   <p className={cn("font-semibold leading-snug", line.removed && "line-through")}>
                     {line.medicineName}
                     {!line.original ? (
-                      <span className="ml-2 rounded bg-primary/10 px-1.5 py-0.5 text-[10px] font-semibold uppercase text-primary">
+                      <span className="ml-2 rounded bg-primary/10 px-1.5 py-0.5 text-[0.625rem] font-semibold uppercase text-primary">
                         {t("newLine")}
                       </span>
                     ) : null}
                     {line.removed ? (
-                      <span className="ml-2 rounded bg-destructive/10 px-1.5 py-0.5 text-[10px] font-semibold uppercase text-destructive">
+                      <span className="ml-2 rounded bg-destructive/10 px-1.5 py-0.5 text-[0.625rem] font-semibold uppercase text-destructive">
                         {t("removedLine")}
                       </span>
                     ) : null}
@@ -542,12 +542,12 @@ export function EditBillForm({ sale }: { sale: EditableSale }) {
                     </div>
                   ) : null}
                   <div className="ml-auto text-right">
-                    <p className="text-[11px] text-muted-foreground">
+                    <p className="text-[0.6875rem] text-muted-foreground">
                       {t("inStock", { count: capByBatch(line.batchId) })}
                     </p>
                     <p className="font-semibold">{lineAmount === null ? "—" : formatCurrency(lineAmount)}</p>
                     {line.original && changed ? (
-                      <p className="text-[11px] text-muted-foreground">
+                      <p className="text-[0.6875rem] text-muted-foreground">
                         {t("wasQty", { qty: line.original.quantity, free: line.original.freeQuantity })}
                       </p>
                     ) : null}

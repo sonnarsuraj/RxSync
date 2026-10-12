@@ -216,7 +216,7 @@ export default async function CustomerDetailPage({
           <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-full bg-secondary font-heading text-3xl font-bold text-primary">
             {customer.name[0]}
           </div>
-          <div className="min-w-[140px] flex-1">
+          <div className="min-w-[8.75rem] flex-1">
             <p className="font-heading text-xl font-bold">
               {customer.name}
               {!customer.is_active ? (
@@ -321,7 +321,7 @@ export default async function CustomerDetailPage({
                     <TableHead className="hidden sm:table-cell text-right">{t("billedLabel")}</TableHead>
                     <TableHead className="hidden sm:table-cell text-right">{t("receivedLabel")}</TableHead>
                     <TableHead className="text-right">{t("balanceAfterLabel")}</TableHead>
-                    <TableHead className="w-[90px]"></TableHead>
+                    <TableHead className="w-[5.625rem]"></TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -332,7 +332,7 @@ export default async function CustomerDetailPage({
                           <TableCell className="hidden sm:table-cell whitespace-nowrap text-muted-foreground">
                             {formatDateTime(row.timestamp)}
                           </TableCell>
-                          <TableCell className="max-w-[320px]">
+                          <TableCell className="max-w-[20rem]">
                             <a
                               href={`/dashboard/sales/${row.saleId}/invoice`}
                               target="_blank"
@@ -341,17 +341,17 @@ export default async function CustomerDetailPage({
                             >
                               #{row.billNo}
                             </a>
-                            <span className="ml-2 inline-flex items-center rounded-md bg-secondary px-2 py-0.5 text-[10px] font-medium capitalize text-secondary-foreground">
+                            <span className="ml-2 inline-flex items-center rounded-md bg-secondary px-2 py-0.5 text-[0.625rem] font-medium capitalize text-secondary-foreground">
                               {row.paymentMode}
                             </span>
                             {row.isCancelled ? (
-                              <span className="ml-1 inline-flex items-center rounded-md bg-destructive/10 px-2 py-0.5 text-[10px] font-medium text-destructive">
+                              <span className="ml-1 inline-flex items-center rounded-md bg-destructive/10 px-2 py-0.5 text-[0.625rem] font-medium text-destructive">
                                 {t("billCancelled")}
                               </span>
                             ) : null}
                             <p className="mt-1 truncate text-xs text-muted-foreground">{row.items}</p>
                             {/* Phones: date + amounts (their columns are hidden). */}
-                            <p className="mt-1 text-[11px] text-muted-foreground sm:hidden">
+                            <p className="mt-1 text-[0.6875rem] text-muted-foreground sm:hidden">
                               {formatDateTime(row.timestamp)} · {t("totalAmountLabel")} {formatCurrency(row.billTotal)}
                               {row.creditedAmount > 0 ? (
                                 <span className="text-warning"> · {t("billedLabel")} +{formatCurrency(row.creditedAmount)}</span>
@@ -402,7 +402,7 @@ export default async function CustomerDetailPage({
                         <TableCell className="hidden sm:table-cell whitespace-nowrap text-muted-foreground">
                           {formatDateTime(row.timestamp)}
                         </TableCell>
-                        <TableCell className="max-w-[320px]">
+                        <TableCell className="max-w-[20rem]">
                           <span
                             className={cn(
                               "inline-flex items-center rounded-md px-2 py-1 text-xs font-medium",
@@ -419,7 +419,7 @@ export default async function CustomerDetailPage({
                           <p className="mt-1 truncate text-xs text-muted-foreground">
                             {formatOptionalText(row.note, t("noNote"))}
                           </p>
-                          <p className="mt-1 text-[11px] text-muted-foreground sm:hidden">
+                          <p className="mt-1 text-[0.6875rem] text-muted-foreground sm:hidden">
                             {formatDateTime(row.timestamp)} ·{" "}
                             <span className={isPositive ? "text-warning" : "text-success"}>
                               {isPositive ? `+${formatCurrency(row.amount)}` : `−${formatCurrency(Math.abs(row.amount))}`}

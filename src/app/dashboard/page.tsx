@@ -367,7 +367,7 @@ export default async function DashboardPage() {
                         sale.customers?.name ?? t("walkIn")
                       )}
                     </p>
-                    <p className="text-[11px] text-muted-foreground">
+                    <p className="text-[0.6875rem] text-muted-foreground">
                       {formatDateTime(sale.sale_date)}
                     </p>
                   </div>
@@ -409,7 +409,7 @@ export default async function DashboardPage() {
                 >
                   <div className="min-w-0">
                     <p className="truncate text-sm font-semibold text-foreground">{item.name}</p>
-                    <p className="text-[11px] text-muted-foreground">
+                    <p className="text-[0.6875rem] text-muted-foreground">
                       {t("lowStockLine", {
                         qty: item.total_quantity_on_hand,
                         unit: item.unit_label,

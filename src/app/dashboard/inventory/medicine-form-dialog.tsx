@@ -147,7 +147,6 @@ export function MedicineFormDialog({
       setPackSizeVal(String(medicine?.pack_size ?? 1));
       setUnitLabelVal(medicine?.unit_label ?? "unit");
       setShowSuggestions(false);
-      if (!medicine && initialBarcode) void handleBarcodeAutoFill(initialBarcode);
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, medicine?.id]);
@@ -213,6 +212,14 @@ export function MedicineFormDialog({
     }
   };
 
+  // Opened from an unrecognised scan: look the barcode up right away so name/company
+  // are prefilled. Queued after the reset effect's microtask so it fills a clean form.
+  useEffect(() => {
+    if (!open || medicine || !initialBarcode) return;
+    queueMicrotask(() => void handleBarcodeAutoFill(initialBarcode));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, initialBarcode]);
+
   return (
     <>
     <Dialog open={open} onOpenChange={setOpen}>
@@ -264,7 +271,7 @@ export function MedicineFormDialog({
 
                 {showSuggestions && suggestions.length > 0 ? (
                   <div className="absolute top-full left-0 right-0 z-50 mt-1 max-h-56 overflow-y-auto rounded-xl border border-border bg-popover p-1.5 shadow-xl animate-in fade-in-50">
-                    <div className="px-2 py-1 text-[11px] font-semibold text-muted-foreground uppercase tracking-wider flex items-center gap-1">
+                    <div className="px-2 py-1 text-[0.6875rem] font-semibold text-muted-foreground uppercase tracking-wider flex items-center gap-1">
                       <Sparkles className="h-3 w-3 text-primary" />
                       Master Catalog Auto-Suggestions
                     </div>
@@ -278,10 +285,10 @@ export function MedicineFormDialog({
                         <div className="flex items-center justify-between">
                           <span className="font-semibold text-foreground">{s.name}</span>
                           {s.gstPercent !== null ? (
-                            <span className="text-[10px] font-semibold text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/40 px-1.5 py-0.5 rounded">GST {s.gstPercent}%</span>
+                            <span className="text-[0.625rem] font-semibold text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/40 px-1.5 py-0.5 rounded">GST {s.gstPercent}%</span>
                           ) : null}
                         </div>
-                        <div className="flex items-center gap-2 text-[11px] text-muted-foreground">
+                        <div className="flex items-center gap-2 text-[0.6875rem] text-muted-foreground">
                           <span>{s.company || "Unknown Brand"}</span>
                           {s.genericName ? <span>· {s.genericName}</span> : null}
                         </div>
@@ -335,7 +342,7 @@ export function MedicineFormDialog({
                       type="button"
                       onClick={() => handleBarcodeAutoFill()}
                       disabled={isLookingUp || !barcodeVal.trim()}
-                      className="flex items-center gap-1 text-[11px] font-semibold text-primary hover:underline disabled:opacity-50 cursor-pointer"
+                      className="flex items-center gap-1 text-[0.6875rem] font-semibold text-primary hover:underline disabled:opacity-50 cursor-pointer"
                       title="Scan barcode & auto-fetch product details"
                     >
                       <Sparkles className="h-3 w-3" />
@@ -523,7 +530,7 @@ export function MedicineFormDialog({
                 <ShieldAlert className="h-5 w-5 text-warning shrink-0" />
                 <div className="flex flex-col">
                   <span className="text-xs font-bold text-foreground">{t("prescriptionRequired")}</span>
-                  <span className="text-[11px] text-muted-foreground">Requires prescription doctor details at POS checkout (Schedule H/H1/X)</span>
+                  <span className="text-[0.6875rem] text-muted-foreground">Requires prescription doctor details at POS checkout (Schedule H/H1/X)</span>
                 </div>
               </div>
               <input

@@ -1,5 +1,6 @@
 import { UserNav } from "@/components/user-nav";
 import { HeaderTitle } from "@/components/header-title";
+import { TextSizeStepper } from "@/components/text-size-stepper";
 import { HeaderTrialBadge } from "@/components/header-trial-badge";
 import { getCurrentProfile, getCurrentStore } from "@/lib/auth/get-profile";
 import { getSubscriptionDisplay, type SubscriptionDisplay } from "@/lib/subscription-status";
@@ -28,11 +29,12 @@ export async function AppHeader({ subtitle }: { subtitle?: string } = {}) {
 
   return (
     <header className="flex h-14 shrink-0 items-center justify-between gap-3 border-b border-border bg-background px-4 sm:px-5 sticky top-0 z-30">
-      <h1 className="truncate font-heading text-lg font-bold sm:text-[19px]">
+      <h1 className="truncate font-heading text-lg font-bold sm:text-[1.1875rem]">
         {subtitle ?? <HeaderTitle />}
       </h1>
       <div className="ml-auto flex items-center gap-2.5 sm:gap-3 shrink-0">
         <span className="hidden text-xs text-muted-foreground sm:inline">{today}</span>
+        <TextSizeStepper />
         {subscription && (
           <HeaderTrialBadge
             subscription={subscription}

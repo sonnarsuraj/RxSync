@@ -33,7 +33,7 @@ export function LanguageSwitcher({ compact = false }: { compact?: boolean }) {
         className={
           compact
             ? "w-9 h-9 justify-center gap-0 rounded-full border-none bg-transparent p-0 [&>svg]:hidden"
-            : "w-[120px]"
+            : "w-[7.5rem]"
         }
         aria-label="Language"
       >

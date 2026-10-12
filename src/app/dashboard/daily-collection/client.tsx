@@ -188,7 +188,7 @@ export function DailyCollectionClient({
         <div className="flex items-center gap-3 flex-wrap">
           <span className="text-sm text-muted-foreground font-medium">Date Range:</span>
           <Select value={fromParam && toParam ? "custom" : days.toString()} onValueChange={handleRangeChange}>
-            <SelectTrigger className="w-[160px] bg-background">
+            <SelectTrigger className="w-[10rem] bg-background">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -206,14 +206,14 @@ export function DailyCollectionClient({
                 type="date"
                 value={fromDate}
                 onChange={(e) => setFromDate(e.target.value)}
-                className="w-[140px] h-9 text-xs bg-background"
+                className="w-[8.75rem] h-9 text-xs bg-background"
               />
               <span className="text-xs text-muted-foreground">to</span>
               <Input
                 type="date"
                 value={toDate}
                 onChange={(e) => setToDate(e.target.value)}
-                className="w-[140px] h-9 text-xs bg-background"
+                className="w-[8.75rem] h-9 text-xs bg-background"
               />
               <Button size="sm" className="h-9 text-xs" onClick={applyCustomDates}>
                 Apply
@@ -486,7 +486,7 @@ export function DailyCollectionClient({
                         <TableCell className="font-medium">
                           <Link href={`/dashboard/suppliers/${row.supplierId}`} className="hover:underline">{row.supplierName}</Link>
                         </TableCell>
-                        <TableCell className="max-w-[240px] truncate text-muted-foreground">{row.note || "—"}</TableCell>
+                        <TableCell className="max-w-[15rem] truncate text-muted-foreground">{row.note || "—"}</TableCell>
                         <TableCell className="text-right font-semibold text-warning">
                           <Link href={`/dashboard/suppliers/${row.supplierId}`} className="hover:underline">{formatCurrency(row.amount)}</Link>
                         </TableCell>
@@ -592,7 +592,7 @@ export function DailyCollectionClient({
                             {row.paymentMode}
                           </Badge>
                         </TableCell>
-                        <TableCell className="max-w-[200px] truncate text-muted-foreground">{row.note || "—"}</TableCell>
+                        <TableCell className="max-w-[12.5rem] truncate text-muted-foreground">{row.note || "—"}</TableCell>
                         <TableCell className="text-right font-semibold text-rose-600">
                           {formatCurrency(row.amount)}
                         </TableCell>

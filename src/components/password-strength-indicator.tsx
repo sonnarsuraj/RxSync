@@ -44,11 +44,11 @@ export function PasswordStrengthIndicator({ password }: { password: string }) {
             className={cn("h-1.5 flex-1 rounded-full transition-colors duration-300", item.met ? strengthColor : "bg-border")}
           />
         ))}
-        <span className={cn("shrink-0 text-[11px] font-semibold", metCount === items.length ? "text-success" : "text-muted-foreground")}>
+        <span className={cn("shrink-0 text-[0.6875rem] font-semibold", metCount === items.length ? "text-success" : "text-muted-foreground")}>
           {strengthLabel}
         </span>
       </div>
-      <p className="font-semibold text-muted-foreground mb-0.5 text-[11px] uppercase tracking-wider">
+      <p className="font-semibold text-muted-foreground mb-0.5 text-[0.6875rem] uppercase tracking-wider">
         Password Requirements:
       </p>
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">

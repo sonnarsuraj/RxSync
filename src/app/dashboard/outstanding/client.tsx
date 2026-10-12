@@ -54,7 +54,7 @@ export function OutstandingClient({
               />
             </div>
             <Select value={outstandingView} onValueChange={(v) => v && setOutstandingView(v as typeof outstandingView)}>
-              <SelectTrigger className="w-[160px]">
+              <SelectTrigger className="w-[10rem]">
                 <SelectValue>{(v: string | null) => (v === "stockist" ? "Stockist-wise" : "Party-wise")}</SelectValue>
               </SelectTrigger>
               <SelectContent>

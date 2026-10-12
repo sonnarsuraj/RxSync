@@ -60,7 +60,7 @@ export function EditTeamMemberDialog({
     <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogTrigger
         render={
-          <Button type="button" variant="outline" size="sm" className="h-7 gap-1 px-2.5 text-[11px] font-bold">
+          <Button type="button" variant="outline" size="sm" className="h-7 gap-1 px-2.5 text-[0.6875rem] font-bold">
             <Pencil className="h-3 w-3" /> Edit
           </Button>
         }

@@ -182,7 +182,7 @@ export function ExpensesClient({
                       </td>
                       <td className="px-4 py-3">
                         <Badge variant="outline" className="text-xs font-normal">
-                          {catLabel.en} <span className="text-[10px] text-muted-foreground ml-1">({catLabel.mr})</span>
+                          {catLabel.en} <span className="text-[0.625rem] text-muted-foreground ml-1">({catLabel.mr})</span>
                         </Badge>
                       </td>
                       <td className="px-4 py-3">
@@ -195,7 +195,7 @@ export function ExpensesClient({
                       </td>
                       <td className="px-4 py-3 text-xs text-muted-foreground whitespace-nowrap">
                         <div>{formatVoucherDate(expDate)}</div>
-                        <div className="text-[11px] text-muted-foreground/70">{formatVoucherTime(expDate)}</div>
+                        <div className="text-[0.6875rem] text-muted-foreground/70">{formatVoucherTime(expDate)}</div>
                       </td>
                       <td className="px-4 py-3 text-right font-bold text-foreground">
                         ₹{Number(expense.amount).toLocaleString("en-IN", { minimumFractionDigits: 2 })}

@@ -192,7 +192,7 @@ export function DashboardNav({
             >
               <NavLinkFeedback>
                 <Icon className="h-5 w-5" />
-                <span className="text-[10px] font-medium">{t(link.key)}</span>
+                <span className="text-[0.625rem] font-medium">{t(link.key)}</span>
               </NavLinkFeedback>
             </Link>
           );
@@ -208,7 +208,7 @@ export function DashboardNav({
             }
           >
             <MoreHorizontal className="h-5 w-5" />
-            <span className="text-[10px] font-medium">{tCommon("more")}</span>
+            <span className="text-[0.625rem] font-medium">{tCommon("more")}</span>
           </SheetTrigger>
           <SheetContent side="bottom" className="rounded-t-2xl border-border bg-card px-4 pb-8 pt-6 h-auto border-t">
             <div className="mb-3 px-2">
@@ -219,7 +219,7 @@ export function DashboardNav({
             <nav className="flex flex-col gap-3 max-h-[70vh] overflow-y-auto">
               {navSections.map((sec) => (
                 <div key={sec.categoryKey} className="flex flex-col gap-1">
-                  <p className="px-2 text-[10px] font-bold uppercase tracking-wider text-muted-foreground/70">
+                  <p className="px-2 text-[0.625rem] font-bold uppercase tracking-wider text-muted-foreground/70">
                     {t(sec.categoryKey)}
                   </p>
                   {sec.items.map((link) => {
@@ -358,7 +358,7 @@ export function DashboardNav({
                 Rx<span className="text-[#84cc16]">Sync</span>
               </p>
               {storeName ? (
-                <p className="truncate text-[10.5px] text-muted-foreground mt-0.5">{storeName}</p>
+                <p className="truncate text-[0.65625rem] text-muted-foreground mt-0.5">{storeName}</p>
               ) : null}
             </div>
           ) : (
@@ -384,11 +384,11 @@ export function DashboardNav({
             bottom-right corner, and at the 64px collapsed width it visually
             crowds the first (often active/colored) nav icon with only mt-1 —
             confirmed via a real screenshot, not just spacing math. */}
-        <div className={cn("flex flex-1 flex-col gap-3 overflow-y-auto text-[13px]", isCollapsed ? "mt-4" : "mt-1")}>
+        <div className={cn("flex flex-1 flex-col gap-3 overflow-y-auto text-[0.8125rem]", isCollapsed ? "mt-4" : "mt-1")}>
           {navSections.map((sec, secIdx) => (
             <div key={sec.categoryKey} className="flex flex-col gap-0.5">
               {!isCollapsed ? (
-                <p className="px-3 pt-2 pb-1 text-[10px] font-bold uppercase tracking-wider text-muted-foreground/60">
+                <p className="px-3 pt-2 pb-1 text-[0.625rem] font-bold uppercase tracking-wider text-muted-foreground/60">
                   {t(sec.categoryKey)}
                 </p>
               ) : secIdx > 0 ? (
@@ -539,13 +539,13 @@ export function DashboardNav({
 
         <div className="mt-auto flex flex-col gap-2 border-t border-sidebar-border pt-3">
           <div className={cn("flex items-center px-1", isCollapsed ? "justify-center" : "gap-2")}>
-            <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-sidebar-accent text-[11px] font-bold text-primary">
+            <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-sidebar-accent text-[0.6875rem] font-bold text-primary">
               {getInitial(userName)}
             </div>
             {!isCollapsed && (
               <div className="min-w-0">
                 <p className="truncate text-xs font-semibold leading-tight">{userName}</p>
-                <p className="truncate text-[10px] capitalize text-muted-foreground">{roleLabel}</p>
+                <p className="truncate text-[0.625rem] capitalize text-muted-foreground">{roleLabel}</p>
               </div>
             )}
           </div>
@@ -556,7 +556,7 @@ export function DashboardNav({
             title={isCollapsed ? tCommon("signOut") : undefined}
             className={cn(
               "rounded-lg border border-sidebar-border py-1.5 transition-colors hover:bg-sidebar-accent hover:text-foreground flex items-center justify-center gap-1.5 disabled:opacity-50",
-              isCollapsed ? "px-0 text-muted-foreground" : "text-[11.5px] font-semibold text-muted-foreground"
+              isCollapsed ? "px-0 text-muted-foreground" : "text-[0.71875rem] font-semibold text-muted-foreground"
             )}
           >
             {isSigningOut && <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin" />}

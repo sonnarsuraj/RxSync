@@ -36,6 +36,7 @@ export function InteractiveShowcase({ copy, extra, primaryCtaClass, serifClass }
   const [activeTab, setActiveTab] = useState<"pos" | "invoice" | "udhaar" | "expiry">("pos");
   const [udhaarView, setUdhaarView] = useState<"none" | "whatsapp" | "voucher">("none");
   const [selectedPayMode, setSelectedPayMode] = useState<number>(1); // UPI QR default
+  const [returnPreview, setReturnPreview] = useState(false);
 
   const info = copy.tabInfo[activeTab];
 
@@ -498,11 +499,31 @@ export function InteractiveShowcase({ copy, extra, primaryCtaClass, serifClass }
                   </p>
                   <button
                     type="button"
+                    onClick={() => setReturnPreview((v) => !v)}
+                    aria-expanded={returnPreview}
                     className="flex w-full items-center justify-center gap-2 rounded-xl bg-card border border-border/80 py-2 text-xs font-semibold text-foreground shadow-2xs transition-all hover:bg-muted"
                   >
                     <ShieldAlert className="size-3.5 text-warning" aria-hidden />
-                    <span>{copy.expiryPreview.returnCta}</span>
+                    <span>{returnPreview ? copy.expiryPreview.returnDone.hide : copy.expiryPreview.returnCta}</span>
                   </button>
+
+                  {returnPreview ? (
+                    <div className="mt-3 rounded-lg border border-success/30 bg-card p-3 text-xs">
+                      <p className="mb-2 flex items-center gap-1.5 font-semibold text-success">
+                        <CheckCircle2 className="size-4" aria-hidden />
+                        {copy.expiryPreview.returnDone.title}
+                      </p>
+                      <dl className="divide-y divide-border/40">
+                        {copy.expiryPreview.returnDone.rows.map(([label, value]) => (
+                          <div key={label} className="flex justify-between gap-3 py-1.5">
+                            <dt className="text-muted-foreground">{label}</dt>
+                            <dd className="text-right font-semibold text-foreground">{value}</dd>
+                          </div>
+                        ))}
+                      </dl>
+                      <p className="mt-2 text-[11px] text-muted-foreground">{copy.expiryPreview.returnDone.note}</p>
+                    </div>
+                  ) : null}
                 </div>
               </div>
 

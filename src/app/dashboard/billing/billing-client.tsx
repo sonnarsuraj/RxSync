@@ -1194,7 +1194,7 @@ Thank you!`;
             >
               <PauseCircle className="h-3.5 w-3.5" />
               <span>{tc("holdBill")}</span>
-              <kbd className="hidden rounded border border-border px-1 font-mono text-[9px] sm:inline">Alt+H</kbd>
+              <kbd className="hidden rounded border border-border px-1 font-mono text-[0.5625rem] sm:inline">Alt+H</kbd>
             </Button>
 
             <HeldBillsMenu
@@ -1221,7 +1221,7 @@ Thank you!`;
             >
               <Sparkles className="h-3.5 w-3.5" />
               <span>Salt Substitutes</span>
-              <kbd className="hidden rounded border border-emerald-600/30 px-1 py-0.2 font-mono text-[9px] sm:inline">F4</kbd>
+              <kbd className="hidden rounded border border-emerald-600/30 px-1 py-0.2 font-mono text-[0.5625rem] sm:inline">F4</kbd>
             </Button>
 
             <Button
@@ -1281,7 +1281,7 @@ Thank you!`;
                     <div className="min-w-0">
                       <p className="text-sm font-semibold leading-tight">{item.medicineName}</p>
                       {item.prescriptionRequired ? (
-                        <span className="text-[10px] font-semibold uppercase tracking-wider text-destructive">
+                        <span className="text-[0.625rem] font-semibold uppercase tracking-wider text-destructive">
                           Prescription Required
                         </span>
                       ) : null}
@@ -1300,7 +1300,7 @@ Thank you!`;
                     </Button>
                   </div>
                   <div className="mt-2 grid grid-cols-3 gap-2">
-                    <label className="flex flex-col gap-1 text-[10px] font-medium uppercase text-muted-foreground">
+                    <label className="flex flex-col gap-1 text-[0.625rem] font-medium uppercase text-muted-foreground">
                       {t("quantity")}
                       <CartNumberInput
                         min="1"
@@ -1313,7 +1313,7 @@ Thank you!`;
                         className="w-full"
                       />
                     </label>
-                    <label className="flex flex-col gap-1 text-[10px] font-medium uppercase text-muted-foreground">
+                    <label className="flex flex-col gap-1 text-[0.625rem] font-medium uppercase text-muted-foreground">
                       Free
                       <CartNumberInput
                         min="0"
@@ -1326,7 +1326,7 @@ Thank you!`;
                         className="w-full"
                       />
                     </label>
-                    <label className="flex flex-col gap-1 text-[10px] font-medium uppercase text-muted-foreground">
+                    <label className="flex flex-col gap-1 text-[0.625rem] font-medium uppercase text-muted-foreground">
                       Disc %
                       <CartNumberInput
                         min="0"
@@ -1383,7 +1383,7 @@ Thank you!`;
                       <TableCell>
                         <p className="font-medium text-xs">{item.medicineName}</p>
                         {item.prescriptionRequired ? (
-                          <span className="text-[10px] font-semibold text-destructive uppercase tracking-wider">
+                          <span className="text-[0.625rem] font-semibold text-destructive uppercase tracking-wider">
                             Prescription Required
                           </span>
                         ) : null}
@@ -1405,7 +1405,7 @@ Thank you!`;
                           />
                           {item.secondaryPackSize && item.secondaryUnitLabel ? (
                             <div className="flex flex-col gap-0.5">
-                              <span className="text-[10.5px] font-medium text-muted-foreground">
+                              <span className="text-[0.65625rem] font-medium text-muted-foreground">
                                 {(() => {
                                   const pack = item.secondaryPackSize!;
                                   const boxes = Math.floor(item.quantity / pack);
@@ -1424,7 +1424,7 @@ Thank you!`;
                                   const newQty = item.quantity + item.secondaryPackSize!;
                                   updateItem(item.batchId, "quantity", newQty);
                                 }}
-                                className="text-[10px] text-primary hover:underline text-left font-medium cursor-pointer"
+                                className="text-[0.625rem] text-primary hover:underline text-left font-medium cursor-pointer"
                                 title={`Add +1 ${item.secondaryUnitLabel} (${item.secondaryPackSize} ${item.unitLabel})`}
                               >
                                 +1 {item.secondaryUnitLabel}
@@ -1511,7 +1511,7 @@ Thank you!`;
           requiresPrescription ? "border-amber-500/40 bg-amber-500/5 dark:bg-amber-950/20" : ""
         )}>
           {requiresPrescription ? (
-            <div className="sm:col-span-2 text-[11px] font-semibold text-amber-700 dark:text-amber-400 flex items-center gap-1">
+            <div className="sm:col-span-2 text-[0.6875rem] font-semibold text-amber-700 dark:text-amber-400 flex items-center gap-1">
               <span>⚠️ Cart contains Schedule H/H1/X drugs requiring prescription doctor details:</span>
             </div>
           ) : null}
@@ -1665,7 +1665,7 @@ Thank you!`;
                     setAmountPaidTouched(false);
                     setAmountPaid((paymentMode === "credit" ? 0 : total).toFixed(2));
                   }}
-                  className="text-[11px] font-semibold text-primary hover:underline cursor-pointer"
+                  className="text-[0.6875rem] font-semibold text-primary hover:underline cursor-pointer"
                 >
                   ↻ Sync with Total
                 </button>
@@ -1713,7 +1713,7 @@ Thank you!`;
             </div>
             {/* Selling prices already include GST — show it as contained in the
                 total, not as a separate line that looked like it was added on. */}
-            <p className="pb-1 text-right text-[11px] text-muted-foreground">
+            <p className="pb-1 text-right text-[0.6875rem] text-muted-foreground">
               {t("gstIncluded", { amount: formatCurrency(gstTotal) })}
             </p>
             {balanceDue > 0 ? (
@@ -1747,7 +1747,7 @@ Thank you!`;
       {cart.length > 0 ? (
         <div className="sm:hidden fixed bottom-14 left-0 right-0 z-40 flex items-center justify-between border-t border-border bg-card/95 backdrop-blur-md p-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] shadow-2xl">
           <div className="flex flex-col">
-            <span className="text-[11px] text-muted-foreground">{t("total")} ({cart.length} items)</span>
+            <span className="text-[0.6875rem] text-muted-foreground">{t("total")} ({cart.length} items)</span>
             <span className="text-lg font-bold font-heading text-emerald-700 dark:text-emerald-400">{formatCurrency(total)}</span>
           </div>
           <Button

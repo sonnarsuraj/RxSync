@@ -187,7 +187,7 @@ export function BatchesDialog({
                               maxLength={50}
                               aria-label={t("batchNo")}
                               onChange={(e) => setDraft((d) => ({ ...d, batchNo: e.target.value }))}
-                              className="h-8 min-w-[90px]"
+                              className="h-8 min-w-[5.625rem]"
                             />
                           </TableCell>
                           <TableCell>
@@ -196,7 +196,7 @@ export function BatchesDialog({
                               value={draft.expiryDate}
                               aria-label={t("expiryDate")}
                               onChange={(e) => setDraft((d) => ({ ...d, expiryDate: e.target.value }))}
-                              className="h-8 min-w-[130px]"
+                              className="h-8 min-w-[8.125rem]"
                             />
                           </TableCell>
                           <TableCell>{batch.quantity_on_hand}</TableCell>
@@ -208,7 +208,7 @@ export function BatchesDialog({
                               value={draft.mrp}
                               aria-label="MRP"
                               onChange={(e) => setDraft((d) => ({ ...d, mrp: e.target.value }))}
-                              className="h-8 w-[90px]"
+                              className="h-8 w-[5.625rem]"
                             />
                           </TableCell>
                           <TableCell>

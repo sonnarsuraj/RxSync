@@ -183,7 +183,7 @@ export function FeedbackDialog({
               value={description}
               onChange={(e) => setDescription(e.target.value)}
               placeholder={t("descriptionPlaceholder")}
-              className="min-h-[100px] break-words resize-none"
+              className="min-h-[6.25rem] break-words resize-none"
               maxLength={5000}
               disabled={isPending}
               required

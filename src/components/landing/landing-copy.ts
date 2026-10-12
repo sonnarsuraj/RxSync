@@ -112,6 +112,7 @@ export type LandingCopy = {
       badge: string;
       fefoNote: string;
       returnCta: string;
+      returnDone: { title: string; rows: [string, string][]; note: string; hide: string };
       items: [string, string, string, string][];
     };
   };
@@ -335,6 +336,17 @@ const en: LandingCopy = {
       badge: "FEFO Stock Radar",
       fefoNote: "Batch K891 automatically picked for billing because it expires first.",
       returnCta: "Generate Stockist Return (Credit Note)",
+      returnDone: {
+        title: "Credit Note CN-0142 created",
+        rows: [
+          ["Stockist", "Shree Medico Distributors"],
+          ["Item", "Azithral 500mg · Batch AZ-902"],
+          ["Quantity", "8 strips"],
+          ["Credit value", "₹1,184"],
+        ],
+        note: "Sample preview. In RxSync it's saved, deducts stock and reduces what you owe the stockist.",
+        hide: "Hide preview",
+      },
       items: [
         ["Azithral 500mg", "Batch AZ-902 · 8 strips", "Expires in 18 days", "urgent"],
         ["Combiflam Plus", "Batch CF-411 · 14 strips", "Expires in 55 days", "warning"],
@@ -692,6 +704,17 @@ const hi: LandingCopy = {
       badge: "FEFO स्टॉक रडार",
       fefoNote: "बैच K891 पहले एक्सपायर हो रहा है, इसलिए बिलिंग में अपने-आप चुना गया।",
       returnCta: "स्टॉकिस्ट वापसी बनाएं (क्रेडिट नोट)",
+      returnDone: {
+        title: "क्रेडिट नोट CN-0142 बन गया",
+        rows: [
+          ["स्टॉकिस्ट", "श्री मेडिको डिस्ट्रीब्यूटर्स"],
+          ["आइटम", "Azithral 500mg · बैच AZ-902"],
+          ["मात्रा", "8 पत्ते"],
+          ["क्रेडिट राशि", "₹1,184"],
+        ],
+        note: "यह नमूना प्रिव्यू है। RxSync में यह सेव होता है, स्टॉक घटाता है और स्टॉकिस्ट को देय राशि कम करता है।",
+        hide: "प्रिव्यू छिपाएं",
+      },
       items: [
         ["Azithral 500mg", "बैच AZ-902 · 8 पत्ते", "18 दिन में एक्सपायर", "urgent"],
         ["Combiflam Plus", "बैच CF-411 · 14 पत्ते", "55 दिन में एक्सपायर", "warning"],
@@ -1049,6 +1072,17 @@ const mr: LandingCopy = {
       badge: "FEFO स्टॉक रडार",
       fefoNote: "बॅच K891 आधी एक्स्पायर होत असल्याने बिलिंगमध्ये आपोआप निवडली गेली.",
       returnCta: "डिस्ट्रिब्युटर परतावा तयार करा (क्रेडिट नोट)",
+      returnDone: {
+        title: "क्रेडिट नोट CN-0142 तयार झाली",
+        rows: [
+          ["डिस्ट्रिब्युटर", "श्री मेडिको डिस्ट्रिब्युटर्स"],
+          ["आयटम", "Azithral 500mg · बॅच AZ-902"],
+          ["प्रमाण", "8 स्ट्रिप्स"],
+          ["क्रेडिट रक्कम", "₹1,184"],
+        ],
+        note: "हे नमुना प्रिव्ह्यू आहे. RxSync मध्ये हे सेव्ह होते, स्टॉक कमी करते आणि डिस्ट्रिब्युटरला देय रक्कम कमी करते.",
+        hide: "प्रिव्ह्यू लपवा",
+      },
       items: [
         ["Azithral 500mg", "बॅच AZ-902 · 8 स्ट्रिप्स", "18 दिवसांत एक्स्पायर", "urgent"],
         ["Combiflam Plus", "बॅच CF-411 · 14 स्ट्रिप्स", "55 दिवसांत एक्स्पायर", "warning"],

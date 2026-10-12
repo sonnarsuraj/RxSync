@@ -55,7 +55,7 @@ export function BillingShortcutsDialog({
               className="flex items-center justify-between gap-3 rounded-lg border border-border/60 bg-muted/40 px-3 py-2 text-xs"
             >
               <span className="font-medium text-foreground">{item.label}</span>
-              <kbd className="shrink-0 rounded border border-border bg-background px-2 py-1 font-mono text-[11px] font-semibold text-foreground shadow-xs">
+              <kbd className="shrink-0 rounded border border-border bg-background px-2 py-1 font-mono text-[0.6875rem] font-semibold text-foreground shadow-xs">
                 {item.key}
               </kbd>
             </div>

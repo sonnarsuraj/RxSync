@@ -136,7 +136,7 @@ export default async function ActivityPage({
                         <TableCell className="whitespace-nowrap font-medium">
                           {t.has(actionKey) ? t(actionKey) : row.action}
                         </TableCell>
-                        <TableCell className="max-w-[420px] text-xs text-muted-foreground">
+                        <TableCell className="max-w-[26.25rem] text-xs text-muted-foreground">
                           {summarize(row.details) || "—"}
                         </TableCell>
                       </TableRow>

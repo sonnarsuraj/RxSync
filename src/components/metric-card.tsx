@@ -27,10 +27,10 @@ export function MetricCard({
         className
       )}
     >
-      <p className="text-[11.5px] text-muted-foreground">{label}</p>
+      <p className="text-[0.71875rem] text-muted-foreground">{label}</p>
       <p
         className={cn(
-          "mt-0.5 truncate font-heading text-lg font-bold leading-tight sm:text-[22px]",
+          "mt-0.5 truncate font-heading text-lg font-bold leading-tight sm:text-[1.375rem]",
           tone === "warning" && "text-warning",
           tone === "success" && "text-success",
           tone === "destructive" && "text-destructive"
@@ -38,7 +38,7 @@ export function MetricCard({
       >
         {value}
       </p>
-      {hint ? <p className="mt-0.5 hidden text-[11px] text-muted-foreground sm:block">{hint}</p> : null}
+      {hint ? <p className="mt-0.5 hidden text-[0.6875rem] text-muted-foreground sm:block">{hint}</p> : null}
     </Comp>
   );
 }

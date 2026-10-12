@@ -65,7 +65,7 @@ export default async function SupplierDetailPage({
           <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-secondary font-heading text-lg font-bold text-primary">
             {supplier.name[0]}
           </div>
-          <div className="min-w-[140px] flex-1">
+          <div className="min-w-[8.75rem] flex-1">
             <p className="font-heading text-lg font-bold">{supplier.name}</p>
             <p className="text-xs text-muted-foreground">{formatOptionalText(supplier.phone)}</p>
             {supplier.contact_person ? (
@@ -73,7 +73,7 @@ export default async function SupplierDetailPage({
             ) : null}
           </div>
           <div className="text-right">
-            <p className="text-[11px] text-muted-foreground">{t("outstandingBalance")}</p>
+            <p className="text-[0.6875rem] text-muted-foreground">{t("outstandingBalance")}</p>
             <p
               className={cn(
                 "font-heading text-2xl font-bold",
@@ -131,12 +131,12 @@ export default async function SupplierDetailPage({
                     <p className={cn("text-sm font-bold", isPayable ? "text-warning" : "text-success")}>
                       {t(TYPE_KEY[transaction.type] ?? "typeAdjustment")}
                       {isReversed ? (
-                        <span className="ml-2 rounded-md bg-destructive/10 px-1.5 py-0.5 text-[10px] font-medium text-destructive">
+                        <span className="ml-2 rounded-md bg-destructive/10 px-1.5 py-0.5 text-[0.625rem] font-medium text-destructive">
                           {t("paymentReversed")}
                         </span>
                       ) : null}
                     </p>
-                    <p className="truncate text-[10.5px] text-muted-foreground">
+                    <p className="truncate text-[0.65625rem] text-muted-foreground">
                       {formatDateTime(transaction.created_at)} ·{" "}
                       {formatOptionalText(transaction.note, t("noNote"))}
                     </p>
@@ -181,7 +181,7 @@ export default async function SupplierDetailPage({
                       {formatOptionalText(purchase.invoice_number)}
                     </Link>
                   </p>
-                  <p className="truncate text-[10.5px] text-muted-foreground">
+                  <p className="truncate text-[0.65625rem] text-muted-foreground">
                     {formatDateTime(purchase.purchase_date)}
                     {purchase.amount_paid < purchase.total
                       ? ` · ${formatCurrency(purchase.total - purchase.amount_paid)} due`

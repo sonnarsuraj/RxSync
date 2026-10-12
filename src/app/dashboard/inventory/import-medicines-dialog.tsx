@@ -430,7 +430,7 @@ export function ImportMedicinesDialog({
                   <Download className="h-4 w-4" />
                   {isDownloadingSample ? tCommon("loading") : t("importDownloadSample")}
                 </Button>
-                <div className="text-[11px] text-muted-foreground bg-muted/40 border border-border px-3 py-1.5 rounded-lg flex items-center gap-1.5">
+                <div className="text-[0.6875rem] text-muted-foreground bg-muted/40 border border-border px-3 py-1.5 rounded-lg flex items-center gap-1.5">
                   <span className="font-semibold text-foreground">💡 Supported Expiry Formats:</span>
                   <span>MM/YY (12/27), DD/MM/YYYY (31/12/2027), Dec 2027, or Excel Date Serials</span>
                 </div>
@@ -685,17 +685,17 @@ function MappingRow({
       <div className="flex items-center gap-1.5 sm:w-44 sm:shrink-0">
         <span className="text-sm font-medium">{t(field.key)}</span>
         {field.mustMap ? (
-          <Badge variant="secondary" className="text-[10px]">
+          <Badge variant="secondary" className="text-[0.625rem]">
             {t("importRequiredField")}
           </Badge>
         ) : null}
         {matchScore !== undefined ? (
           matchScore >= MATCH_HIGH_CONFIDENCE_THRESHOLD ? (
-            <Badge variant="outline" className="text-[10px] text-success border-success/30" title={t("importFieldMatchExact")}>
+            <Badge variant="outline" className="text-[0.625rem] text-success border-success/30" title={t("importFieldMatchExact")}>
               ✓
             </Badge>
           ) : (
-            <Badge variant="warning" className="text-[10px]" title={t("importFieldMatchGuess")}>
+            <Badge variant="warning" className="text-[0.625rem]" title={t("importFieldMatchGuess")}>
               ?
             </Badge>
           )

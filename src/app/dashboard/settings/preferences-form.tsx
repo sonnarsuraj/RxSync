@@ -21,6 +21,9 @@ import {
 } from "@/components/ui/select";
 import { locales, localeLabels, type Locale } from "@/i18n/config";
 import { setLocale } from "@/lib/actions/locale";
+import { useTextSize } from "@/components/text-size-provider";
+import { TEXT_SIZES, TEXT_SIZE_SCALE, type TextSize } from "@/lib/text-size";
+import { cn } from "@/lib/utils";
 
 export function PreferencesForm() {
   const t = useTranslations("Settings");
@@ -28,6 +31,13 @@ export function PreferencesForm() {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
   const { theme, setTheme } = useTheme();
+  const { size: textSize, setSize: setTextSize } = useTextSize();
+  const sizeLabels: Record<TextSize, string> = {
+    standard: t("textSizeStandard"),
+    comfortable: t("textSizeComfortable"),
+    large: t("textSizeLarge"),
+    xlarge: t("textSizeXLarge"),
+  };
   const [mounted, setMounted] = useState(false);
 
   useEffect(() => {
@@ -93,6 +103,49 @@ export function PreferencesForm() {
               <SelectItem value="system">{t("themeSystem")}</SelectItem>
             </SelectContent>
           </Select>
+        </div>
+        <div className="flex flex-col gap-2 sm:col-span-2">
+          <Label id="text-size-label">{t("textSize")}</Label>
+          <div
+            role="radiogroup"
+            aria-labelledby="text-size-label"
+            className="grid grid-cols-2 gap-2 sm:grid-cols-4"
+          >
+            {TEXT_SIZES.map((level) => {
+              const selected = level === textSize;
+              return (
+                <button
+                  key={level}
+                  type="button"
+                  role="radio"
+                  aria-checked={selected}
+                  onClick={() => setTextSize(level)}
+                  className={cn(
+                    "flex flex-col items-start gap-1 rounded-xl border px-3 py-2.5 text-left transition-colors",
+                    selected
+                      ? "border-primary bg-primary/10 text-foreground"
+                      : "border-border bg-card text-muted-foreground hover:bg-muted hover:text-foreground",
+                  )}
+                >
+                  <span
+                    className="font-heading font-bold leading-none"
+                    style={{ fontSize: `${18 * TEXT_SIZE_SCALE[level]}px` }}
+                    aria-hidden
+                  >
+                    Aa
+                  </span>
+                  <span className="text-xs font-semibold">{sizeLabels[level]}</span>
+                </button>
+              );
+            })}
+          </div>
+          <p
+            className="rounded-lg bg-muted/60 px-3 py-2 text-foreground"
+            style={{ fontSize: `${14 * TEXT_SIZE_SCALE[textSize]}px` }}
+          >
+            {t("textSizeSample")}
+          </p>
+          <p className="text-xs text-muted-foreground">{t("textSizeHint")}</p>
         </div>
       </CardContent>
     </Card>

@@ -131,7 +131,7 @@ export default async function CustomersPage({
                   <TableHead>{t("name")}</TableHead>
                   <TableHead>{t("phone")}</TableHead>
                   <TableHead>{t("creditBalance")}</TableHead>
-                  <TableHead className="w-[150px]"></TableHead>
+                  <TableHead className="w-[9.375rem]"></TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>

@@ -132,7 +132,7 @@ export function ChatToolResult({ part }: { part: ToolPart }) {
                   customer.id ? (
                     <Link
                       href={`/dashboard/customers/${customer.id}`}
-                      className="inline-flex items-center gap-1 text-[10px] font-medium text-primary hover:underline bg-primary/10 px-2 py-0.5 rounded-full transition-colors hover:bg-primary/20"
+                      className="inline-flex items-center gap-1 text-[0.625rem] font-medium text-primary hover:underline bg-primary/10 px-2 py-0.5 rounded-full transition-colors hover:bg-primary/20"
                       title={t("viewCustomerLedger")}
                     >
                       {t("viewCustomerLedger")}
@@ -160,7 +160,7 @@ export function ChatToolResult({ part }: { part: ToolPart }) {
               actionButton={
                 <Link
                   href="/dashboard/billing"
-                  className="inline-flex items-center gap-1 text-[10px] font-medium text-primary hover:underline bg-primary/10 px-2 py-0.5 rounded-full transition-colors hover:bg-primary/20"
+                  className="inline-flex items-center gap-1 text-[0.625rem] font-medium text-primary hover:underline bg-primary/10 px-2 py-0.5 rounded-full transition-colors hover:bg-primary/20"
                   title={t("billMedicineNow")}
                 >
                   {t("billMedicineNow")}
@@ -288,7 +288,7 @@ export function ChatToolResult({ part }: { part: ToolPart }) {
               <span className="capitalize font-medium text-foreground">{sale.paymentMethod}</span>
             </div>
             {sale.customerCreditBalance && (
-              <span className="text-[11px] text-destructive">
+              <span className="text-[0.6875rem] text-destructive">
                 {t("customerBalanceLabel")}: {sale.customerCreditBalance}
               </span>
             )}

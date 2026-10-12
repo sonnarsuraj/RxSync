@@ -77,7 +77,7 @@ export function TeamManagement({
               }
             />
 
-            <DialogContent className="sm:max-w-[440px]">
+            <DialogContent className="sm:max-w-[27.5rem]">
               <DialogHeader>
                 <DialogTitle className="flex items-center gap-2 font-heading text-base">
                   <UserPlus className="h-4 w-4 text-primary" />
@@ -161,7 +161,7 @@ export function TeamManagement({
                 <div className="flex flex-col gap-0.5">
                   <div className="flex items-center gap-2">
                     <span className="font-heading text-sm font-bold text-foreground">{member.full_name}</span>
-                    <span className={`text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-md ${roleConfig.color}`}>
+                    <span className={`text-[0.625rem] font-bold uppercase tracking-wider px-2 py-0.5 rounded-md ${roleConfig.color}`}>
                       {roleConfig.label}
                     </span>
                   </div>
@@ -172,7 +172,7 @@ export function TeamManagement({
               </div>
 
               <div className="flex items-center gap-2 self-end sm:self-auto">
-                <span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[10px] font-bold ${
+                <span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[0.625rem] font-bold ${
                   member.is_active ? "bg-success/10 text-success" : "bg-destructive/10 text-destructive"
                 }`}>
                   {member.is_active ? <Check className="h-3 w-3" /> : <X className="h-3 w-3" />}
@@ -188,7 +188,7 @@ export function TeamManagement({
                     variant="outline"
                     size="sm"
                     onClick={() => toggleTeamMemberStatus(member.id, member.is_active)}
-                    className="text-[11px] font-bold h-7 px-2.5 cursor-pointer"
+                    className="text-[0.6875rem] font-bold h-7 px-2.5 cursor-pointer"
                   >
                     {member.is_active ? "Deactivate" : "Activate"}
                   </Button>

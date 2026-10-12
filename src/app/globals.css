@@ -162,6 +162,58 @@
   }
 }
 
+/* Text size — dashboard only.
+   TextSizeProvider renders <div data-text-size-root data-text-size="…"> around
+   the dashboard; only pages that contain it get a scaled root font size, so
+   the landing page, login and admin keep their own fixed sizes. Everything in
+   rem (Tailwind's text-*, spacing, icon sizes) scales together; text-[Npx]
+   literals were converted to rem for this reason.
+   Levels must match src/lib/text-size.ts. Hindi/Marathi get a small boost
+   because Devanagari system fonts read smaller than Latin at the same size. */
+html:has([data-text-size-root]) {
+  --rx-scale: 1;
+  --rx-script: 1;
+  font-size: calc(100% * var(--rx-scale) * var(--rx-script));
+}
+html[lang="hi"]:has([data-text-size-root]),
+html[lang="mr"]:has([data-text-size-root]) {
+  --rx-script: 1.0625;
+}
+html:has([data-text-size="comfortable"]) {
+  --rx-scale: 1.125;
+}
+html:has([data-text-size="large"]) {
+  --rx-scale: 1.25;
+}
+html:has([data-text-size="xlarge"]) {
+  --rx-scale: 1.375;
+}
+/* Small screens: Extra large behaves as Large; very narrow phones top out at Comfortable. */
+@media (max-width: 639px) {
+  html:has([data-text-size="xlarge"]) {
+    --rx-scale: 1.25;
+  }
+}
+@media (max-width: 379px) {
+  html:has([data-text-size="large"]),
+  html:has([data-text-size="xlarge"]) {
+    --rx-scale: 1.125;
+  }
+}
+/* Printable documents (invoice, receipt, credit notes, vouchers) opt out via
+   <FixedTextSize/>: their layout is built for a fixed A4/80mm sheet and the PDF
+   share captures them in an iframe, so scaling would break the page. */
+html:has([data-text-fixed]) {
+  --rx-scale: 1 !important;
+  --rx-script: 1 !important;
+}
+/* Printed bills have their own fixed layout — never scale them. */
+@media print {
+  html:has([data-text-size-root]) {
+    font-size: 100% !important;
+  }
+}
+
 @layer utilities {
   .fullpage-snap-container {
     scroll-snap-type: y mandatory;

@@ -9,6 +9,8 @@ import { getSubscriptionDisplay } from "@/lib/subscription-status";
 import { AppHeader } from "@/components/app-header";
 import { DashboardNav } from "@/components/dashboard-nav";
 import { TrialBottomBanner } from "@/components/trial-bottom-banner";
+import { TextSizeProvider } from "@/components/text-size-provider";
+import { parseTextSize, TEXT_SIZE_COOKIE } from "@/lib/text-size";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ImpersonationBanner } from "./impersonation-banner";
 import { AnnouncementBanner } from "./announcement-banner";
@@ -140,11 +142,14 @@ export default async function DashboardLayout({
   }
 
   const subscription = store ? getSubscriptionDisplay(store) : null;
+  const cookieStore = await cookies();
   const impersonationExpiresAt = isImpersonating
-    ? (await cookies()).get("impersonated_store_expires_at")?.value ?? null
+    ? cookieStore.get("impersonated_store_expires_at")?.value ?? null
     : null;
+  const textSize = parseTextSize(cookieStore.get(TEXT_SIZE_COOKIE)?.value);
 
   return (
+    <TextSizeProvider initial={textSize}>
     <div className="flex min-h-screen bg-background pb-16 sm:pb-0">
       <div className="print:hidden z-50">
         <DashboardNav
@@ -190,5 +195,6 @@ export default async function DashboardLayout({
         )}
       </div>
     </div>
+    </TextSizeProvider>
   );
 }

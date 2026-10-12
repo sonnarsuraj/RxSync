@@ -188,7 +188,7 @@ export function SalesTrendChart({
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-48 shadow-lg rounded-xl border border-border/80 p-1.5 bg-popover z-50">
               <DropdownMenuGroup>
-                <DropdownMenuLabel className="text-[10px] uppercase font-bold text-muted-foreground px-2 py-1 flex items-center gap-1">
+                <DropdownMenuLabel className="text-[0.625rem] uppercase font-bold text-muted-foreground px-2 py-1 flex items-center gap-1">
                   <Filter className="w-3 h-3" /> Period Filter
                 </DropdownMenuLabel>
               </DropdownMenuGroup>
@@ -260,14 +260,14 @@ export function SalesTrendChart({
             type="date"
             value={customFrom}
             onChange={(e) => setCustomFrom(e.target.value)}
-            className="h-7 text-xs bg-background w-[130px]"
+            className="h-7 text-xs bg-background w-[8.125rem]"
           />
-          <span className="text-muted-foreground text-[10px]">to</span>
+          <span className="text-muted-foreground text-[0.625rem]">to</span>
           <Input
             type="date"
             value={customTo}
             onChange={(e) => setCustomTo(e.target.value)}
-            className="h-7 text-xs bg-background w-[130px]"
+            className="h-7 text-xs bg-background w-[8.125rem]"
           />
           <Button size="sm" onClick={applyCustomFilter} className="h-7 text-xs px-2.5">
             Apply
@@ -289,7 +289,7 @@ export function SalesTrendChart({
             <div className="border-b border-foreground/20 w-full" />
           </div>
 
-          {/* gap-0.5 / min-w-[4px] on phones: 30 bars at 8px + 6px gaps needed ~414px,
+          {/* gap-0.5 / min-w-[0.25rem] on phones: 30 bars at 8px + 6px gaps needed ~414px,
               wider than a phone card, so the newest days (today) were clipped. */}
           <div className="relative z-10 flex h-36 items-end gap-0.5 min-w-0 sm:gap-1.5">
             {chartData.map((point, index) => {
@@ -302,7 +302,7 @@ export function SalesTrendChart({
               return (
                 <div
                   key={point.date}
-                  className="relative flex flex-1 flex-col items-center gap-1.5 h-full justify-end min-w-[4px] sm:min-w-[8px] group cursor-pointer"
+                  className="relative flex flex-1 flex-col items-center gap-1.5 h-full justify-end min-w-[0.25rem] sm:min-w-[0.5rem] group cursor-pointer"
                   onMouseEnter={() => setHovered(index)}
                   onMouseLeave={() => setHovered(null)}
                 >
@@ -310,7 +310,7 @@ export function SalesTrendChart({
                   {isHovered ? (
                     <div className="absolute -top-10 z-30 flex flex-col items-center animate-in fade-in zoom-in-95 duration-150 pointer-events-none">
                       <div className="rounded-lg bg-foreground text-background px-3 py-1.5 text-xs font-semibold whitespace-nowrap shadow-lg flex items-center gap-1.5">
-                        <span className="text-[10px] text-background/70 font-mono">{point.label}:</span>
+                        <span className="text-[0.625rem] text-background/70 font-mono">{point.label}:</span>
                         <span className="font-bold">{formatCurrency(point.total)}</span>
                       </div>
                       <div className="w-2 h-2 bg-foreground rotate-45 -mt-1" />
@@ -338,7 +338,7 @@ export function SalesTrendChart({
 
                   {/* X-Axis Label */}
                   <span
-                    className={`text-[10px] font-medium whitespace-nowrap h-4 transition-colors ${
+                    className={`text-[0.625rem] font-medium whitespace-nowrap h-4 transition-colors ${
                       showLabel
                         ? isHovered
                           ? "text-primary font-bold z-10"

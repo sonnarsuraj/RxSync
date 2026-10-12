@@ -90,7 +90,7 @@ export function NavigationProgress() {
   return (
     <div
       aria-hidden
-      className="pointer-events-none fixed inset-x-0 top-0 z-[100] h-[3px]"
+      className="pointer-events-none fixed inset-x-0 top-0 z-[100] h-[0.1875rem]"
       style={{ opacity: visible ? 1 : 0, transition: "opacity 200ms ease" }}
     >
       <div

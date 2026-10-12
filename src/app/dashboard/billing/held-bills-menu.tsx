@@ -48,7 +48,7 @@ export function HeldBillsMenu({
       >
         <Layers className="h-3.5 w-3.5" />
         <span>{t("heldBills")}</span>
-        <span className="rounded-full bg-primary px-1.5 text-[10px] text-primary-foreground">{bills.length}</span>
+        <span className="rounded-full bg-primary px-1.5 text-[0.625rem] text-primary-foreground">{bills.length}</span>
       </PopoverTrigger>
       <PopoverContent align="end" className="w-72 p-2">
         <p className="px-2 pb-2 pt-1 text-xs text-muted-foreground">{t("heldBillsHint")}</p>
@@ -64,7 +64,7 @@ export function HeldBillsMenu({
                 className="flex min-w-0 flex-1 flex-col items-start px-2 py-1.5 text-left"
               >
                 <span className="w-full truncate text-sm font-medium">{bill.label}</span>
-                <span className="text-[11px] text-muted-foreground">
+                <span className="text-[0.6875rem] text-muted-foreground">
                   {t("heldBillMeta", { count: bill.itemCount })} · {formatCurrency(bill.total)} ·{" "}
                   {new Date(bill.heldAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
                 </span>

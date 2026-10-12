@@ -90,10 +90,10 @@ export async function PaymentQr({
   if (variant === "thermal") {
     return (
       <div className="mt-2 flex flex-col items-center gap-1 text-center">
-        <div className="text-[11px] font-bold">{heading}</div>
+        <div className="text-[0.6875rem] font-bold">{heading}</div>
         {code}
-        {store.upi_vpa ? <div className="text-[10px]">UPI: {store.upi_vpa}</div> : null}
-        <div className="text-[9px]">{sub}</div>
+        {store.upi_vpa ? <div className="text-[0.625rem]">UPI: {store.upi_vpa}</div> : null}
+        <div className="text-[0.5625rem]">{sub}</div>
       </div>
     );
   }
@@ -101,8 +101,8 @@ export async function PaymentQr({
   return (
     <div className="flex items-center gap-2">
       {code}
-      <div className="min-w-0 text-[10px] leading-snug text-gray-700">
-        <div className="text-[11px] font-bold text-gray-900">{heading}</div>
+      <div className="min-w-0 text-[0.625rem] leading-snug text-gray-700">
+        <div className="text-[0.6875rem] font-bold text-gray-900">{heading}</div>
         {store.upi_payee_name ? <div className="truncate font-medium uppercase">{store.upi_payee_name}</div> : null}
         {store.upi_vpa ? <div className="break-all">UPI: {store.upi_vpa}</div> : null}
         <div className="mt-0.5 text-gray-500">{sub}</div>

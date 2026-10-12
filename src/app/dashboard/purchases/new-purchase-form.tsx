@@ -650,7 +650,7 @@ export function NewPurchaseForm({
               <TableHeader>
                 <TableRow>
                   <TableHead className="w-8">#</TableHead>
-                  <TableHead className="w-[220px]">{t("medicine")}</TableHead>
+                  <TableHead className="w-[13.75rem]">{t("medicine")}</TableHead>
                   <TableHead className="w-28">{t("batchNo")}</TableHead>
                   <TableHead className="w-36">{t("expiryDate")}</TableHead>
                   <TableHead className="w-20">MRP</TableHead>
@@ -715,7 +715,7 @@ export function NewPurchaseForm({
                           }}
                         />
                         {getMedicineUnitLabel(item.medicineId) ? (
-                          <span className="mt-0.5 block truncate text-[10px] text-muted-foreground">
+                          <span className="mt-0.5 block truncate text-[0.625rem] text-muted-foreground">
                             {getMedicineUnitLabel(item.medicineId)}
                           </span>
                         ) : null}
@@ -785,7 +785,7 @@ export function NewPurchaseForm({
                           t={t}
                         />
                         {item.boxCalcApplied ? (
-                          <p className="mt-0.5 text-[9.5px] font-semibold text-primary">
+                          <p className="mt-0.5 text-[0.59375rem] font-semibold text-primary">
                             📦 {item.boxCalcApplied.boxes} {item.boxCalcApplied.packLabel} @ ₹{item.boxCalcApplied.boxPrice}/{item.boxCalcApplied.packLabel}
                           </p>
                         ) : null}
@@ -834,12 +834,12 @@ export function NewPurchaseForm({
                           onChange={(event) => updateItem(item.key, { unitCost: event.target.value })}
                         />
                         {hasMargin ? (
-                          <p className={cn("mt-0.5 whitespace-nowrap text-[10px]", isNegativeMargin ? "text-destructive" : "text-muted-foreground")}>
+                          <p className={cn("mt-0.5 whitespace-nowrap text-[0.625rem]", isNegativeMargin ? "text-destructive" : "text-muted-foreground")}>
                             {isNegativeMargin ? t("purchaseRateAboveMrp") : t("marginHint", { percent: marginPercent ?? 0 })}
                           </p>
                         ) : null}
                         {costOutlier ? (
-                          <div className="mt-0.5 flex flex-col gap-0.5 text-[10px] font-medium text-warning">
+                          <div className="mt-0.5 flex flex-col gap-0.5 text-[0.625rem] font-medium text-warning">
                             <span>
                               {t(costOutlier.direction === "higher" ? "costOutlierHigh" : "costOutlierLow", {
                                 percent: costOutlier.percent,
@@ -980,7 +980,7 @@ export function NewPurchaseForm({
                   <Label htmlFor={`${formId}-${index}-quantity`} className="text-xs">{t("quantity")}</Label>
                   <div className="flex items-center gap-1.5">
                     {getMedicineUnitLabel(item.medicineId) ? (
-                      <span className="truncate text-[10px] text-muted-foreground">
+                      <span className="truncate text-[0.625rem] text-muted-foreground">
                         {getMedicineUnitLabel(item.medicineId)}
                       </span>
                     ) : null}

@@ -37,7 +37,7 @@ export function TrialBottomBanner({ subscription, storeName, storeId }: TrialBot
               ? t("trialEndsTodayTitle")
               : t("trialEndsInDaysTitle", { count: daysRemaining })}
           </p>
-          <p className="text-[11px] text-amber-800/80 dark:text-amber-300/80 truncate hidden sm:block">
+          <p className="text-[0.6875rem] text-amber-800/80 dark:text-amber-300/80 truncate hidden sm:block">
             {t("trialBannerSubtext", { storeName })}
           </p>
         </div>

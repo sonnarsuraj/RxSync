@@ -153,7 +153,7 @@ export function GrossProfitClient({
             value={fromParam && toParam ? "custom" : days.toString()}
             onValueChange={handleRangeChange}
           >
-            <SelectTrigger className="w-[160px] bg-background">
+            <SelectTrigger className="w-[10rem] bg-background">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -173,14 +173,14 @@ export function GrossProfitClient({
                 type="date"
                 value={fromDate}
                 onChange={(e) => setFromDate(e.target.value)}
-                className="w-[140px] h-9 text-xs bg-background"
+                className="w-[8.75rem] h-9 text-xs bg-background"
               />
               <span className="text-xs text-muted-foreground">to</span>
               <Input
                 type="date"
                 value={toDate}
                 onChange={(e) => setToDate(e.target.value)}
-                className="w-[140px] h-9 text-xs bg-background"
+                className="w-[8.75rem] h-9 text-xs bg-background"
               />
               <Button size="sm" className="h-9 text-xs" onClick={applyCustomDates}>
                 Apply
@@ -235,7 +235,7 @@ export function GrossProfitClient({
           </div>
           <div className="flex items-center gap-2 flex-wrap">
             <Select value={profitView} onValueChange={(v) => v && setProfitView(v as typeof profitView)}>
-              <SelectTrigger className="w-full sm:w-[140px]"><SelectValue /></SelectTrigger>
+              <SelectTrigger className="w-full sm:w-[8.75rem]"><SelectValue /></SelectTrigger>
               <SelectContent>
                 <SelectItem value="daily">Daily</SelectItem>
                 <SelectItem value="monthly">Monthly</SelectItem>
@@ -243,7 +243,7 @@ export function GrossProfitClient({
               </SelectContent>
             </Select>
             <Select value={profitSortField} onValueChange={(v) => v && setProfitSortField(v as typeof profitSortField)}>
-              <SelectTrigger className="w-full sm:w-[140px]">
+              <SelectTrigger className="w-full sm:w-[8.75rem]">
                 <SelectValue>{(v: string | null) => (v ? `Sort: ${v[0].toUpperCase()}${v.slice(1)}` : "Sort by")}</SelectValue>
               </SelectTrigger>
               <SelectContent>
@@ -350,7 +350,7 @@ export function GrossProfitClient({
           <CardTitle className="text-base">Sale Breakdown</CardTitle>
           <div className="flex items-center gap-2 flex-wrap">
             <Select value={breakdownView} onValueChange={(v) => v && setBreakdownView(v as typeof breakdownView)}>
-              <SelectTrigger className="w-[180px]"><SelectValue /></SelectTrigger>
+              <SelectTrigger className="w-[11.25rem]"><SelectValue /></SelectTrigger>
               <SelectContent>
                 <SelectItem value="product">Product-wise</SelectItem>
                 <SelectItem value="company">Company-wise</SelectItem>
@@ -358,7 +358,7 @@ export function GrossProfitClient({
               </SelectContent>
             </Select>
             <Select value={breakdownSortField} onValueChange={(v) => v && setBreakdownSortField(v as typeof breakdownSortField)}>
-              <SelectTrigger className="w-[140px]">
+              <SelectTrigger className="w-[8.75rem]">
                 <SelectValue>{(v: string | null) => (v ? `Sort: ${v[0].toUpperCase()}${v.slice(1)}` : "Sort by")}</SelectValue>
               </SelectTrigger>
               <SelectContent>

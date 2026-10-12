@@ -105,7 +105,7 @@ function CustomerPaymentStep({
               <span>{formatCurrency(state.amount || 0)}</span>
             </div>
             {state.note && (
-              <div className="pt-1 text-[11px]">
+              <div className="pt-1 text-[0.6875rem]">
                 <span>Narration: {state.note}</span>
               </div>
             )}

@@ -104,7 +104,7 @@ export function LedgerClient({
             value={fromParam && toParam ? "custom" : days.toString()}
             onValueChange={handleRangeChange}
           >
-            <SelectTrigger className="w-[160px] bg-background">
+            <SelectTrigger className="w-[10rem] bg-background">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -125,14 +125,14 @@ export function LedgerClient({
                 type="date"
                 value={fromDate}
                 onChange={(e) => setFromDate(e.target.value)}
-                className="w-[140px] h-9 text-xs bg-background"
+                className="w-[8.75rem] h-9 text-xs bg-background"
               />
               <span className="text-xs text-muted-foreground">to</span>
               <Input
                 type="date"
                 value={toDate}
                 onChange={(e) => setToDate(e.target.value)}
-                className="w-[140px] h-9 text-xs bg-background"
+                className="w-[8.75rem] h-9 text-xs bg-background"
               />
               <Button size="sm" className="h-9 text-xs" onClick={applyCustomDates}>
                 Apply
@@ -165,7 +165,7 @@ export function LedgerClient({
             <CardHeader className="flex flex-row items-center justify-between">
               <CardTitle className="text-base">Ledger Activity</CardTitle>
               <Select value={ledgerView} onValueChange={(v) => v && setLedgerView(v as typeof ledgerView)}>
-                <SelectTrigger className="w-[160px]"><SelectValue /></SelectTrigger>
+                <SelectTrigger className="w-[10rem]"><SelectValue /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value="party">Party-wise</SelectItem>
                   <SelectItem value="stockist">Stockist-wise</SelectItem>
@@ -197,7 +197,7 @@ export function LedgerClient({
                           <Link href={partyHref(ledgerView, row.partyId)} className="hover:underline">{row.partyName}</Link>
                         </TableCell>
                         <TableCell className="capitalize">{row.type.replace("_", " ")}</TableCell>
-                        <TableCell className="max-w-[240px] truncate text-muted-foreground">{row.note || "—"}</TableCell>
+                        <TableCell className="max-w-[15rem] truncate text-muted-foreground">{row.note || "—"}</TableCell>
                         <TableCell className={cn("text-right font-semibold", row.amount > 0 ? "text-warning" : "text-success")}>
                           <Link href={partyHref(ledgerView, row.partyId)} className="hover:underline">
                             {row.amount > 0 ? "+" : "−"}{formatCurrency(Math.abs(row.amount))}
@@ -232,7 +232,7 @@ export function LedgerClient({
             <CardHeader className="flex flex-row items-center justify-between">
               <CardTitle className="text-base">Payments</CardTitle>
               <Select value={paymentsView} onValueChange={(v) => v && setPaymentsView(v as typeof paymentsView)}>
-                <SelectTrigger className="w-[200px]"><SelectValue /></SelectTrigger>
+                <SelectTrigger className="w-[12.5rem]"><SelectValue /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value="party">Party payments received</SelectItem>
                   <SelectItem value="stockist">Stockist payments made</SelectItem>
@@ -262,7 +262,7 @@ export function LedgerClient({
                         <TableCell className="font-medium">
                           <Link href={partyHref(paymentsView, row.partyId)} className="hover:underline">{row.partyName}</Link>
                         </TableCell>
-                        <TableCell className="max-w-[240px] truncate text-muted-foreground">{row.note || "—"}</TableCell>
+                        <TableCell className="max-w-[15rem] truncate text-muted-foreground">{row.note || "—"}</TableCell>
                         <TableCell className="text-right font-semibold">
                           <Link href={partyHref(paymentsView, row.partyId)} className="hover:underline">{formatCurrency(Math.abs(row.amount))}</Link>
                         </TableCell>

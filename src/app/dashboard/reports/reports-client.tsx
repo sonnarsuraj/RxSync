@@ -804,7 +804,7 @@ export function ReportsClient({
             value={fromParam && toParam ? "custom" : days.toString()}
             onValueChange={handleRangeChange}
           >
-            <SelectTrigger className="w-[160px] bg-background">
+            <SelectTrigger className="w-[10rem] bg-background">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -822,14 +822,14 @@ export function ReportsClient({
                 type="date"
                 value={fromDate}
                 onChange={(e) => setFromDate(e.target.value)}
-                className="w-[140px] h-9 text-xs bg-background"
+                className="w-[8.75rem] h-9 text-xs bg-background"
               />
               <span className="text-xs text-muted-foreground">to</span>
               <Input
                 type="date"
                 value={toDate}
                 onChange={(e) => setToDate(e.target.value)}
-                className="w-[140px] h-9 text-xs bg-background"
+                className="w-[8.75rem] h-9 text-xs bg-background"
               />
               <Button size="sm" className="h-9 text-xs" onClick={applyCustomDates}>
                 Apply
@@ -856,7 +856,7 @@ export function ReportsClient({
           {/* Card 1: Sales & Revenue */}
           <Card className="border border-border/70 shadow-xs rounded-2xl p-4 bg-card">
             <div className="flex flex-col gap-3">
-              <div className="px-1 text-[11px] font-bold text-primary/80 uppercase tracking-wider flex items-center gap-1.5">
+              <div className="px-1 text-[0.6875rem] font-bold text-primary/80 uppercase tracking-wider flex items-center gap-1.5">
                 <TrendingUp className="w-3.5 h-3.5" />
                 <span>Sales &amp; Revenue</span>
               </div>
@@ -923,7 +923,7 @@ export function ReportsClient({
           {/* Card 2: Compliance & Audit */}
           <Card className="border border-border/70 shadow-xs rounded-2xl p-4 bg-card">
             <div className="flex flex-col gap-3">
-              <div className="px-1 text-[11px] font-bold text-primary/80 uppercase tracking-wider flex items-center gap-1.5">
+              <div className="px-1 text-[0.6875rem] font-bold text-primary/80 uppercase tracking-wider flex items-center gap-1.5">
                 <ShieldCheck className="w-3.5 h-3.5" />
                 <span>Compliance &amp; Audit</span>
               </div>
@@ -943,7 +943,7 @@ export function ReportsClient({
                     <span className="truncate">Schedule H/H1</span>
                   </div>
                   {scheduleHRecords.length > 0 && (
-                    <Badge variant={activeTab === "scheduleH" ? "secondary" : "outline"} className="text-[10px] px-1.5 py-0 font-bold shrink-0">
+                    <Badge variant={activeTab === "scheduleH" ? "secondary" : "outline"} className="text-[0.625rem] px-1.5 py-0 font-bold shrink-0">
                       {scheduleHRecords.length}
                     </Badge>
                   )}
@@ -983,7 +983,7 @@ export function ReportsClient({
           {/* Card 3: Stock & Inventory */}
           <Card className="border border-border/70 shadow-xs rounded-2xl p-4 bg-card">
             <div className="flex flex-col gap-3">
-              <div className="px-1 text-[11px] font-bold text-primary/80 uppercase tracking-wider flex items-center gap-1.5">
+              <div className="px-1 text-[0.6875rem] font-bold text-primary/80 uppercase tracking-wider flex items-center gap-1.5">
                 <ClipboardList className="w-3.5 h-3.5" />
                 <span>Stock &amp; Inventory</span>
               </div>
@@ -1017,7 +1017,7 @@ export function ReportsClient({
                     <span className="truncate">Low Stock</span>
                   </div>
                   {lowStock.length > 0 && (
-                    <Badge variant="warning" className="text-[10px] px-1.5 py-0 font-bold shrink-0">
+                    <Badge variant="warning" className="text-[0.625rem] px-1.5 py-0 font-bold shrink-0">
                       {lowStock.length}
                     </Badge>
                   )}
@@ -1038,7 +1038,7 @@ export function ReportsClient({
                     <span className="truncate">Expiring Batches</span>
                   </div>
                   {expiring.length > 0 && (
-                    <Badge variant="destructive" className="text-[10px] px-1.5 py-0 font-bold shrink-0">
+                    <Badge variant="destructive" className="text-[0.625rem] px-1.5 py-0 font-bold shrink-0">
                       {expiring.length}
                     </Badge>
                   )}
@@ -1215,7 +1215,7 @@ export function ReportsClient({
               <div className="flex items-center gap-2 flex-wrap sm:flex-nowrap overflow-x-auto shrink-0 pb-1 sm:pb-0">
                 {!showFullCompanyReport && (
                   <Select value={selectedCompany} onValueChange={(val) => setSelectedCompany(val || "all")}>
-                    <SelectTrigger id="company-select-trigger" className="w-[170px] h-9 text-xs bg-background shrink-0">
+                    <SelectTrigger id="company-select-trigger" className="w-[10.625rem] h-9 text-xs bg-background shrink-0">
                       <SelectValue placeholder="Select Brand" />
                     </SelectTrigger>
                     <SelectContent>
@@ -1503,7 +1503,7 @@ export function ReportsClient({
               <CardTitle className="text-base">Sale Breakdown</CardTitle>
               <div className="flex items-center gap-2">
                 <Select value={breakdownView} onValueChange={(v) => v && setBreakdownView(v as typeof breakdownView)}>
-                  <SelectTrigger className="w-[180px]">
+                  <SelectTrigger className="w-[11.25rem]">
                     <SelectValue>
                       {(v: string | null) => {
                         const labels: Record<string, string> = {
@@ -1627,7 +1627,7 @@ export function ReportsClient({
             <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <CardTitle className="text-base">Credit Notes</CardTitle>
               <Select value={creditNoteView} onValueChange={(v) => v && setCreditNoteView(v as typeof creditNoteView)}>
-                <SelectTrigger className="w-full sm:w-[200px]"><SelectValue /></SelectTrigger>
+                <SelectTrigger className="w-full sm:w-[12.5rem]"><SelectValue /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value="sale">Sale Return Credit Notes</SelectItem>
                   <SelectItem value="purchase">Purchase Return Credit Notes</SelectItem>
@@ -1665,7 +1665,7 @@ export function ReportsClient({
                             row.reference
                           )}
                         </TableCell>
-                        <TableCell className="max-w-[200px] truncate text-muted-foreground">{row.reason || "—"}</TableCell>
+                        <TableCell className="max-w-[12.5rem] truncate text-muted-foreground">{row.reason || "—"}</TableCell>
                         <TableCell className="text-right font-semibold">{formatCurrency(row.amount)}</TableCell>
                         <TableCell className="text-right">
                           <Link
@@ -1724,7 +1724,7 @@ export function ReportsClient({
                             <Badge variant="outline" className="ml-2 normal-case">Undone</Badge>
                           ) : null}
                         </TableCell>
-                        <TableCell className="max-w-[200px] truncate text-muted-foreground">{row.note || "—"}</TableCell>
+                        <TableCell className="max-w-[12.5rem] truncate text-muted-foreground">{row.note || "—"}</TableCell>
                         <TableCell className={cn("text-right font-semibold", row.quantityDelta > 0 ? "text-success" : "text-destructive")}>
                           {row.quantityDelta > 0 ? "+" : ""}{row.quantityDelta}
                         </TableCell>
@@ -2043,7 +2043,7 @@ export function ReportsClient({
                 <Table>
                   <TableHeader>
                     <TableRow>
-                      <TableHead className="w-[100px]">Date</TableHead>
+                      <TableHead className="w-[6.25rem]">Date</TableHead>
                       <TableHead>Bill No</TableHead>
                       <TableHead>Patient Details</TableHead>
                       <TableHead>Prescriber / Rx Note</TableHead>
@@ -2067,10 +2067,10 @@ export function ReportsClient({
                         <TableCell>
                           <div className="font-medium text-xs text-foreground">{row.customerName}</div>
                           {row.customerPhone && (
-                            <div className="text-[11px] text-muted-foreground">{row.customerPhone}</div>
+                            <div className="text-[0.6875rem] text-muted-foreground">{row.customerPhone}</div>
                           )}
                         </TableCell>
-                        <TableCell className="max-w-[200px]">
+                        <TableCell className="max-w-[12.5rem]">
                           {row.prescriptionNote ? (
                             <div className="text-xs bg-muted/60 rounded px-2 py-1 border border-border/60 text-foreground font-mono">
                               {row.prescriptionNote}
@@ -2082,19 +2082,19 @@ export function ReportsClient({
                         <TableCell>
                           <div className="font-semibold text-xs text-foreground">{row.medicineName}</div>
                           {row.genericName && (
-                            <div className="text-[11px] text-muted-foreground line-clamp-1">{row.genericName}</div>
+                            <div className="text-[0.6875rem] text-muted-foreground line-clamp-1">{row.genericName}</div>
                           )}
                           {row.company && (
-                            <div className="text-[10px] text-muted-foreground/80">{row.company}</div>
+                            <div className="text-[0.625rem] text-muted-foreground/80">{row.company}</div>
                           )}
                         </TableCell>
                         <TableCell className="whitespace-nowrap text-xs">
                           <div className="font-mono font-medium">{row.batchNo}</div>
-                          <div className="text-[11px] text-muted-foreground">Exp: {row.expiryDate ? formatDate(row.expiryDate) : "—"}</div>
+                          <div className="text-[0.6875rem] text-muted-foreground">Exp: {row.expiryDate ? formatDate(row.expiryDate) : "—"}</div>
                         </TableCell>
                         <TableCell className="text-right font-bold text-xs">
                           {row.quantity}
-                          {row.freeQuantity > 0 && <span className="text-[10px] text-muted-foreground font-normal ml-1">+{row.freeQuantity} free</span>}
+                          {row.freeQuantity > 0 && <span className="text-[0.625rem] text-muted-foreground font-normal ml-1">+{row.freeQuantity} free</span>}
                         </TableCell>
                         <TableCell className="text-right font-semibold text-xs whitespace-nowrap">
                           {formatCurrency(row.lineTotal)}
@@ -2195,7 +2195,7 @@ export function ReportsClient({
               <div className="flex flex-col gap-2">
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-xs font-bold text-primary uppercase tracking-wider">Government Portal Upload</span>
-                  <Badge variant="outline" className="text-[10px]">JSON Schema</Badge>
+                  <Badge variant="outline" className="text-[0.625rem]">JSON Schema</Badge>
                 </div>
                 <h3 className="font-bold text-base text-foreground mt-1">Official GSTR-1 JSON File</h3>
                 <p className="text-xs text-muted-foreground leading-relaxed">
@@ -2228,7 +2228,7 @@ export function ReportsClient({
               <div className="flex flex-col gap-2">
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-xs font-bold text-primary uppercase tracking-wider">Registered Buyers</span>
-                  <Badge variant="outline" className="text-[10px]">B2B Table</Badge>
+                  <Badge variant="outline" className="text-[0.625rem]">B2B Table</Badge>
                 </div>
                 <h3 className="font-bold text-base text-foreground mt-1">GSTR-1 B2B Invoices CSV</h3>
                 <p className="text-xs text-muted-foreground leading-relaxed">
@@ -2262,7 +2262,7 @@ export function ReportsClient({
               <div className="flex flex-col gap-2">
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-xs font-bold text-primary uppercase tracking-wider">Retail Sales &amp; HSN</span>
-                  <Badge variant="outline" className="text-[10px]">B2C &amp; HSN</Badge>
+                  <Badge variant="outline" className="text-[0.625rem]">B2C &amp; HSN</Badge>
                 </div>
                 <h3 className="font-bold text-base text-foreground mt-1">GSTR-1 B2C &amp; HSN Code Summary</h3>
                 <p className="text-xs text-muted-foreground leading-relaxed">
@@ -2312,7 +2312,7 @@ export function ReportsClient({
               <div className="flex flex-col gap-2">
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-xs font-bold text-primary uppercase tracking-wider">Monthly Return</span>
-                  <Badge variant="outline" className="text-[10px]">GSTR-3B</Badge>
+                  <Badge variant="outline" className="text-[0.625rem]">GSTR-3B</Badge>
                 </div>
                 <h3 className="font-bold text-base text-foreground mt-1">GSTR-3B Monthly Tax Summary</h3>
                 <p className="text-xs text-muted-foreground leading-relaxed">
@@ -2346,7 +2346,7 @@ export function ReportsClient({
               <div className="flex flex-col gap-2">
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-xs font-bold text-primary uppercase tracking-wider">Table 13</span>
-                  <Badge variant="outline" className="text-[10px]">Documents Issued</Badge>
+                  <Badge variant="outline" className="text-[0.625rem]">Documents Issued</Badge>
                 </div>
                 <h3 className="font-bold text-base text-foreground mt-1">Documents Issued Summary</h3>
                 <p className="text-xs text-muted-foreground leading-relaxed">
@@ -2394,13 +2394,13 @@ export function ReportsClient({
                   </DialogDescription>
                 </div>
               </div>
-              <Badge variant="outline" className="text-[10px] sm:text-xs font-semibold uppercase w-fit">
+              <Badge variant="outline" className="text-[0.625rem] sm:text-xs font-semibold uppercase w-fit">
                 {previewType === "json" ? "JSON Format" : "CSV Format"}
               </Badge>
             </div>
           </DialogHeader>
 
-          <div className="flex-1 overflow-y-auto min-h-[300px] max-h-[55vh] rounded-2xl border border-border/80 bg-card p-1 shadow-inner">
+          <div className="flex-1 overflow-y-auto min-h-[18.75rem] max-h-[55vh] rounded-2xl border border-border/80 bg-card p-1 shadow-inner">
             {isPreviewLoading ? (
               <div className="flex flex-col items-center justify-center h-64 gap-3 text-muted-foreground">
                 <Clock className="w-7 h-7 animate-spin text-primary" />
@@ -2412,11 +2412,11 @@ export function ReportsClient({
               </pre>
             ) : parsedPreviewCSV.headers.length > 0 ? (
               <div className="overflow-x-auto rounded-xl border border-border/60 bg-card max-h-[50vh]">
-                <Table className="w-full min-w-[700px] text-xs">
+                <Table className="w-full min-w-[43.75rem] text-xs">
                   <TableHeader className="sticky top-0 z-10 bg-muted/90 backdrop-blur">
                     <TableRow className="hover:bg-muted/90 border-b border-border">
                       {parsedPreviewCSV.headers.map((header, idx) => (
-                        <TableHead key={idx} className="text-[11px] font-bold uppercase tracking-wider text-foreground whitespace-nowrap px-3.5 py-2.5">
+                        <TableHead key={idx} className="text-[0.6875rem] font-bold uppercase tracking-wider text-foreground whitespace-nowrap px-3.5 py-2.5">
                           {header}
                         </TableHead>
                       ))}

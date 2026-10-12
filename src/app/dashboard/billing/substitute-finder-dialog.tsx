@@ -173,7 +173,7 @@ export function SubstituteFinderDialog({
                   <DialogTitle className="text-lg font-bold tracking-tight text-foreground">
                     Salt &amp; Molecule Substitute Finder
                   </DialogTitle>
-                  <Badge variant="outline" className="text-[11px] font-medium border-primary/30 bg-primary/5 text-primary">
+                  <Badge variant="outline" className="text-[0.6875rem] font-medium border-primary/30 bg-primary/5 text-primary">
                     पर्यायी औषध शोध
                   </Badge>
                 </div>
@@ -216,7 +216,7 @@ export function SubstituteFinderDialog({
           </div>
 
           <div className="flex items-center gap-2 overflow-x-auto pb-1 pt-0.5 text-xs">
-            <span className="text-[11px] font-semibold text-muted-foreground shrink-0 uppercase tracking-wider">Quick Search:</span>
+            <span className="text-[0.6875rem] font-semibold text-muted-foreground shrink-0 uppercase tracking-wider">Quick Search:</span>
             {POPULAR_SALTS.map((salt) => (
               <button
                 key={salt}
@@ -233,7 +233,7 @@ export function SubstituteFinderDialog({
           </div>
         </div>
 
-        <div className="flex-1 overflow-y-auto min-h-[320px] p-0">
+        <div className="flex-1 overflow-y-auto min-h-[20rem] p-0">
           {loading ? (
             <div className="flex flex-col items-center justify-center p-16 text-sm text-muted-foreground gap-2">
               <RefreshCw className="w-5 h-5 animate-spin text-primary" />
@@ -257,7 +257,7 @@ export function SubstituteFinderDialog({
                   <TableHead className="w-[35%] py-3 font-semibold text-foreground">SALT / COMPOSITION</TableHead>
                   <TableHead className="text-right py-3 font-semibold text-foreground">AVAILABLE STOCK</TableHead>
                   <TableHead className="text-right py-3 font-semibold text-foreground">MRP / PRICE</TableHead>
-                  <TableHead className="text-right py-3 pr-5 font-semibold text-foreground w-[120px]">ACTION</TableHead>
+                  <TableHead className="text-right py-3 pr-5 font-semibold text-foreground w-[7.5rem]">ACTION</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -267,7 +267,7 @@ export function SubstituteFinderDialog({
                       <div className="font-bold text-sm text-foreground flex items-center gap-2">
                         {medicine.name}
                         {medicine.prescription_required && (
-                          <Badge variant="outline" className="text-[9px] px-1.5 py-0 bg-warning/15 text-warning border-warning/30 font-semibold">
+                          <Badge variant="outline" className="text-[0.5625rem] px-1.5 py-0 bg-warning/15 text-warning border-warning/30 font-semibold">
                             Rx
                           </Badge>
                         )}
@@ -278,7 +278,7 @@ export function SubstituteFinderDialog({
                     </TableCell>
                     <TableCell className="py-3.5">
                       {medicine.generic_name ? (
-                        <div className="inline-block text-xs font-mono font-medium text-emerald-800 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200/60 dark:border-emerald-800/60 px-2.5 py-1 rounded-md max-w-[320px] truncate" title={medicine.generic_name}>
+                        <div className="inline-block text-xs font-mono font-medium text-emerald-800 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200/60 dark:border-emerald-800/60 px-2.5 py-1 rounded-md max-w-[20rem] truncate" title={medicine.generic_name}>
                           {medicine.generic_name}
                         </div>
                       ) : (
@@ -292,13 +292,13 @@ export function SubstituteFinderDialog({
                             {formatStockWithPacks(totalStock, medicine)}
                           </div>
                           {latestBatch?.expiry_date && (
-                            <div className="text-[11px] text-muted-foreground font-medium">
+                            <div className="text-[0.6875rem] text-muted-foreground font-medium">
                               Exp: {formatDate(latestBatch.expiry_date)}
                             </div>
                           )}
                         </div>
                       ) : (
-                        <Badge variant="destructive" className="text-[10px]">Out of Stock</Badge>
+                        <Badge variant="destructive" className="text-[0.625rem]">Out of Stock</Badge>
                       )}
                     </TableCell>
                     <TableCell className="text-right py-3.5">
@@ -306,7 +306,7 @@ export function SubstituteFinderDialog({
                         {formatCurrency(medicine.selling_price)}
                       </div>
                       {latestBatch?.mrp && latestBatch.mrp !== medicine.selling_price && (
-                        <div className="text-[11px] text-muted-foreground line-through">
+                        <div className="text-[0.6875rem] text-muted-foreground line-through">
                           MRP {formatCurrency(latestBatch.mrp)}
                         </div>
                       )}
