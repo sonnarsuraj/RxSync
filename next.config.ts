@@ -18,21 +18,22 @@ const baseCspRules = [
   // eval()); production builds never need it, so keep prod strictly without it.
   // https://apis.google.com: Firebase Auth's signInWithPopup loads Google's
   // gapi loader script from here for the Google Sign-In popup flow.
-  `script-src 'self' 'unsafe-inline' https://apis.google.com${isDev ? " 'unsafe-eval'" : ""}`,
+  `script-src 'self' 'unsafe-inline' https://apis.google.com https://checkout.razorpay.com${isDev ? " 'unsafe-eval'" : ""}`,
   "style-src 'self' 'unsafe-inline'",
-  `img-src 'self' data: blob: ${supabaseOrigin}`,
-  "font-src 'self'",
+  `img-src 'self' data: blob: ${supabaseOrigin} https://*.razorpay.com`,
+  "font-src 'self' https://*.razorpay.com",
   // Firebase Auth's popup flow opens a hidden same-origin-to-Firebase iframe
   // (<project>.firebaseapp.com/__/auth/iframe) to relay the sign-in result
   // back to this page — without this, the popup completes on Google's side
   // but the promise from signInWithPopup() never resolves.
-  `frame-src 'self' ${firebaseAuthDomain} https://accounts.google.com`,
+  `frame-src 'self' ${firebaseAuthDomain} https://accounts.google.com https://api.razorpay.com https://checkout.razorpay.com`,
+  // *.razorpay.com: Razorpay Standard Checkout (script, payment iframe, its own API calls, logos).
   // Open Food Facts / Open Beauty Facts: the barcode auto-fill lookup
   // (src/lib/barcode-lookup.ts) fetches these directly from the browser.
   // apis.google.com/www.googleapis.com/identitytoolkit.googleapis.com/
   // securetoken.googleapis.com: Firebase Auth's REST calls for Google
   // sign-in and session token refresh.
-  `connect-src 'self' ${supabaseOrigin} ${supabaseWsOrigin} https://world.openfoodfacts.org https://world.openbeautyfacts.org https://apis.google.com https://www.googleapis.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com`,
+  `connect-src 'self' ${supabaseOrigin} ${supabaseWsOrigin} https://world.openfoodfacts.org https://world.openbeautyfacts.org https://apis.google.com https://www.googleapis.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://api.razorpay.com https://checkout.razorpay.com https://lumberjack.razorpay.com`,
   "base-uri 'self'",
   "form-action 'self'",
   "object-src 'none'",
