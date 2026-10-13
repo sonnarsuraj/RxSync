@@ -26,7 +26,7 @@ const SECTIONS: FaqSection[] = [
       {
         q: "What do the 6-month and 12-month plans cost, and how do they differ?",
         // Prices come from lib/plans.ts so this answer can never drift from the pricing page.
-        a: `Both plans include every feature. The 6-month plan is ${inr(PLAN_PRICE["6m"])} + GST and the 12-month plan is ${inr(PLAN_PRICE["12m"])} + GST (about ${inr(MRR_PER_PRO)} a month before GST, and ${inr(YEARLY_SAVING)} less than two 6-month plans). The only differences are devices and staff logins: the 6-month plan lets the owner log in on 1 computer + 1 phone or tablet at a time and has no staff logins; the 12-month plan allows 2 computers + 1 phone or tablet at a time and includes staff, pharmacist and accountant logins.`,
+        a: `Both plans include every feature. The 6-month plan is ${inr(PLAN_PRICE["6m"])} and the 12-month plan is ${inr(PLAN_PRICE["12m"])} (about ${inr(MRR_PER_PRO)} a month, and ${inr(YEARLY_SAVING)} less than two 6-month plans). The only differences are devices and staff logins: the 6-month plan lets the owner log in on 1 computer + 1 phone or tablet at a time and has no staff logins; the 12-month plan allows 2 computers + 1 phone or tablet at a time and includes staff, pharmacist and accountant logins.`,
       },
       {
         q: "Can I use RxSync in Hindi or Marathi?",

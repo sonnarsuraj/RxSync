@@ -14,11 +14,15 @@ export const PLAN_TERMS: PlanTerm[] = ["6m", "12m"];
 
 export const PLAN_MONTHS: Record<PlanTerm, number> = { "6m": 6, "12m": 12 };
 
-/** Whole rupees, BEFORE GST (see GST_PERCENT / withGst). Prices end in 99 on purpose. */
+/** Whole rupees. Prices end in 99 on purpose. While GST_PERCENT is 0 this is exactly what the customer pays. */
 export const PLAN_PRICE: Record<PlanTerm, number> = { "6m": 5299, "12m": 9999 };
 
-/** GST on a subscription, in percent. Package prices above are BEFORE this. */
-export const GST_PERCENT = 18;
+/**
+ * GST on a subscription, in percent. Package prices above are BEFORE this. 0 while RxSync has no GST
+ * registration (a business below the turnover threshold must not charge GST). Once registered, set it
+ * to 18: checkout, receipts, admin dialog all follow. Re-check the landing/FAQ copy mentioning GST.
+ */
+export const GST_PERCENT = 0;
 
 /** Package price plus GST, rounded to the nearest rupee: what the customer actually pays. */
 export const withGst = (amount: number) => Math.round(amount * (1 + GST_PERCENT / 100));

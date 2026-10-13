@@ -147,14 +147,16 @@ export function RecordSubscriptionPaymentDialog({
                 >
                   <span className="text-sm font-semibold">{term === "6m" ? "6 months" : "12 months"}</span>
                   <span className="text-xs text-muted-foreground">
-                    {inr(PLAN_PRICE[term])} + GST ·{" "}
+                    {inr(PLAN_PRICE[term])}{GST_PERCENT > 0 ? " + GST" : ""} ·{" "}
                     {term === "6m" ? "1 computer + 1 phone, no staff logins" : "2 computers + 1 phone, staff logins"}
                   </span>
                 </button>
               ))}
             </div>
             <p className="text-[11px] text-muted-foreground">
-              Package prices are before {GST_PERCENT}% GST, so the amount to collect is pre-filled with GST added
+              {GST_PERCENT > 0
+                ? `Package prices are before ${GST_PERCENT}% GST, so the amount to collect is pre-filled with GST added `
+                : "No GST is charged right now, so the amount to collect is the package price "}
               ({inr(withGst(PLAN_PRICE[planTerm]))} for {planTerm === "6m" ? "6" : "12"} months). 12 months saves the
               customer {inr(YEARLY_SAVING)} over two 6-month packs.
             </p>
@@ -204,6 +206,7 @@ export function RecordSubscriptionPaymentDialog({
             </div>
           </div>
 
+          {GST_PERCENT > 0 ? (
           <label className="flex items-start gap-2 rounded-lg border border-border bg-muted/40 px-3 py-2 text-xs">
             <input
               type="checkbox"
@@ -219,6 +222,7 @@ export function RecordSubscriptionPaymentDialog({
               </span>
             </span>
           </label>
+          ) : null}
 
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="pay-note" className="text-xs font-bold">Note</Label>

@@ -120,8 +120,12 @@ export function PayOnline({ storeName, phone }: { storeName?: string; phone?: st
           </span>
           <span className="text-right text-xs leading-tight">
             {inr(withGst(PLAN_PRICE[term]))}
-            <br />
-            <span className="opacity-80">{t("inclGst", { percent: GST_PERCENT })}</span>
+            {GST_PERCENT > 0 ? (
+              <>
+                <br />
+                <span className="opacity-80">{t("inclGst", { percent: GST_PERCENT })}</span>
+              </>
+            ) : null}
           </span>
         </Button>
       ))}

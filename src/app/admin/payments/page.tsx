@@ -15,7 +15,7 @@ import { PLAN_PRICE, inr, isPlanTerm } from "@/lib/plans";
 function renewalMessage(storeName: string, paidUntil: string, planTerm: unknown) {
   const term = isPlanTerm(planTerm) ? planTerm : null;
   const label = term === "6m" ? "6-month" : term === "12m" ? "12-month" : "Pro";
-  const price = term ? ` (${inr(PLAN_PRICE[term])} + GST)` : "";
+  const price = term ? ` (${inr(PLAN_PRICE[term])})` : "";
   return `Namaste! Your RxSync ${label} plan for ${storeName} is paid until ${paidUntil}. To renew${price} and keep billing without interruption, reply here and we'll share payment details.`;
 }
 

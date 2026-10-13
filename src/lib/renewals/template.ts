@@ -185,7 +185,7 @@ export function renderRenewalEmail(params: {
   // Packages are prepaid for 6 or 12 months, so quote the real price for the period. A trial
   // store (or one with no package on record) is shown both options; only a paying store with
   // no package keeps the old per-month figure derived from its last payment.
-  const packageLabel = (term: PlanTerm) => `${t.forMonths(PLAN_MONTHS[term], inr(PLAN_PRICE[term]))} + GST`;
+  const packageLabel = (term: PlanTerm) => `${t.forMonths(PLAN_MONTHS[term], inr(PLAN_PRICE[term]))}`;
   const amountLabel = p.planTerm
     ? packageLabel(p.planTerm)
     : isTrial
