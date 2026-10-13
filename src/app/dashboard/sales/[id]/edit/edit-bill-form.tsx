@@ -289,6 +289,8 @@ export function EditBillForm({ sale }: { sale: EditableSale }) {
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<SearchResult[]>([]);
   const [searching, setSearching] = useState(false);
+  // Unique key for lines added during this edit (a counter, not Date.now(), to stay render-pure).
+  const lineSeq = useRef(0);
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
@@ -331,6 +333,7 @@ export function EditBillForm({ sale }: { sale: EditableSale }) {
       return;
     }
     const existing = lines.find((line) => !line.removed && line.batchId === batch.id);
+    const newKey = `new-${medicine.id}-${batch.id}-${++lineSeq.current}`;
     if (existing) {
       stepQty(existing, 1);
     } else {
@@ -352,7 +355,7 @@ export function EditBillForm({ sale }: { sale: EditableSale }) {
           quantity: 1,
           freeQuantity: 0,
           discountPercent: 0,
-          key: `new-${medicine.id}-${batch.id}-${Date.now()}`,
+          key: newKey,
           original: null,
           removed: false,
           qtyText: "1",
@@ -364,6 +367,12 @@ export function EditBillForm({ sale }: { sale: EditableSale }) {
     }
     setQuery("");
     setResults([]);
+    // The search box is now above the lines but the new line lands at the bottom: bring the
+    // line that was just added (or bumped) into view so it is obvious something happened.
+    const targetKey = existing ? existing.key : newKey;
+    window.setTimeout(() => {
+      document.getElementById(`bill-line-${targetKey}`)?.scrollIntoView({ behavior: "smooth", block: "center" });
+    }, 120);
   }
 
   // ---- submit -------------------------------------------------------------------
@@ -433,6 +442,50 @@ export function EditBillForm({ sale }: { sale: EditableSale }) {
           {t("deadlineHint", { date: formatYmd(sale.deadline) })}
         </p>
 
+        {/* Add medicine: first, so it is the first thing reachable on a phone. */}
+        <div className="rounded-xl border border-dashed border-border bg-card p-3">
+          <Label htmlFor="edit-bill-search" className="text-xs">{t("addMedicine")}</Label>
+          <div className="relative mt-1">
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+            <Input
+              id="edit-bill-search"
+              className="pl-9"
+              placeholder={t("searchPlaceholder")}
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              autoComplete="off"
+            />
+          </div>
+          {query.trim() ? (
+            <div className="mt-2 max-h-64 overflow-y-auto rounded-md border border-border">
+              {searching ? (
+                <p className="p-3 text-sm text-muted-foreground">{t("searching")}</p>
+              ) : results.length === 0 ? (
+                <p className="p-3 text-sm text-muted-foreground">{t("noResults")}</p>
+              ) : (
+                results.map((medicine) => {
+                  const stock = (medicine.medicine_batches ?? [])
+                    .filter((b) => b.expiry_date >= today)
+                    .reduce((sum, b) => sum + b.quantity_on_hand, 0);
+                  return (
+                    <button
+                      key={medicine.id}
+                      type="button"
+                      onClick={() => addMedicine(medicine)}
+                      className="flex w-full items-center justify-between gap-2 border-b border-border px-3 py-2 text-left text-sm last:border-b-0 hover:bg-muted"
+                    >
+                      <span className="min-w-0 truncate font-medium">{medicine.name}</span>
+                      <span className="shrink-0 text-xs text-muted-foreground">
+                        {formatCurrency(Number(medicine.selling_price))} · {t("inStock", { count: stock })}
+                      </span>
+                    </button>
+                  );
+                })
+              )}
+            </div>
+          ) : null}
+        </div>
+
         {lines.map((line) => {
           const p = parsed.find((row) => row.line.key === line.key)!;
           const issue = lineIssues.get(line.key);
@@ -450,8 +503,9 @@ export function EditBillForm({ sale }: { sale: EditableSale }) {
           return (
             <div
               key={line.key}
+              id={`bill-line-${line.key}`}
               className={cn(
-                "rounded-xl border bg-card p-3 shadow-sm",
+                "scroll-mt-4 rounded-xl border bg-card p-3 shadow-sm",
                 line.removed && "opacity-60",
                 issue ? "border-destructive" : changed || !line.original ? "border-primary" : "border-border",
               )}
@@ -563,50 +617,6 @@ export function EditBillForm({ sale }: { sale: EditableSale }) {
             </div>
           );
         })}
-
-        {/* Add medicine */}
-        <div className="rounded-xl border border-dashed border-border bg-card p-3">
-          <Label htmlFor="edit-bill-search" className="text-xs">{t("addMedicine")}</Label>
-          <div className="relative mt-1">
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-            <Input
-              id="edit-bill-search"
-              className="pl-9"
-              placeholder={t("searchPlaceholder")}
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-              autoComplete="off"
-            />
-          </div>
-          {query.trim() ? (
-            <div className="mt-2 max-h-64 overflow-y-auto rounded-md border border-border">
-              {searching ? (
-                <p className="p-3 text-sm text-muted-foreground">{t("searching")}</p>
-              ) : results.length === 0 ? (
-                <p className="p-3 text-sm text-muted-foreground">{t("noResults")}</p>
-              ) : (
-                results.map((medicine) => {
-                  const stock = (medicine.medicine_batches ?? [])
-                    .filter((b) => b.expiry_date >= today)
-                    .reduce((sum, b) => sum + b.quantity_on_hand, 0);
-                  return (
-                    <button
-                      key={medicine.id}
-                      type="button"
-                      onClick={() => addMedicine(medicine)}
-                      className="flex w-full items-center justify-between gap-2 border-b border-border px-3 py-2 text-left text-sm last:border-b-0 hover:bg-muted"
-                    >
-                      <span className="min-w-0 truncate font-medium">{medicine.name}</span>
-                      <span className="shrink-0 text-xs text-muted-foreground">
-                        {formatCurrency(Number(medicine.selling_price))} · {t("inStock", { count: stock })}
-                      </span>
-                    </button>
-                  );
-                })
-              )}
-            </div>
-          ) : null}
-        </div>
       </div>
 
       {/* Summary + payment */}
@@ -724,6 +734,19 @@ export function EditBillForm({ sale }: { sale: EditableSale }) {
 
         {blocker ? <p className="text-xs font-medium text-muted-foreground">{blocker}</p> : null}
         <Button type="button" className="w-full" disabled={!!blocker} onClick={() => setReviewOpen(true)}>
+          {t("review")}
+        </Button>
+      </div>
+
+      {/* Phones and tablets: the summary + Review button sit at the very bottom of a long list,
+          so keep the new total and the Review button in reach while scrolling. lg and up already
+          has the sticky summary column. bottom-14 clears the phone bottom nav. */}
+      <div className="sticky bottom-14 z-30 flex items-center justify-between gap-3 rounded-xl border border-border bg-card/95 p-3 shadow-lg backdrop-blur-md sm:bottom-2 lg:hidden">
+        <div className="min-w-0">
+          <p className="text-[11px] text-muted-foreground">{t("newTotal")}</p>
+          <p className="truncate text-base font-bold">{formatCurrency(newTotal)}</p>
+        </div>
+        <Button type="button" className="shrink-0" disabled={!!blocker} onClick={() => setReviewOpen(true)}>
           {t("review")}
         </Button>
       </div>

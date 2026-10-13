@@ -498,8 +498,14 @@ export default async function InvoicePage(props: {
             </div>
           )}
 
+          {/* Paper size (A4 / A5 half sheet) for printing from a phone or tablet too */}
+          <div className="flex items-center justify-between gap-2 pt-2 border-t border-border/60">
+            <span className="text-xs font-medium text-muted-foreground">Paper size</span>
+            <PaperSizeToggle paper={paper} />
+          </div>
+
           {/* Primary Action Buttons: Print & Share */}
-          <div className="grid grid-cols-2 gap-2 pt-2 border-t border-border/60">
+          <div className="grid grid-cols-2 gap-2">
             <PrintButton className="w-full justify-center h-9" />
             <InvoiceShareDialog
               saleId={sale.id}

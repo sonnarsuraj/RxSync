@@ -1013,7 +1013,7 @@ export function ChatWidget({
           : cn(
               "fixed right-4 flex flex-col-reverse items-end gap-3 sm:right-6 sm:bottom-[calc(1.5rem+env(safe-area-inset-bottom))]",
               open ? "z-50" : "z-40",
-              pathname?.startsWith("/dashboard/billing")
+              pathname?.startsWith("/dashboard/billing") || /^\/dashboard\/sales\/\d+\/edit/.test(pathname ?? "")
                 ? "bottom-[calc(9.5rem+env(safe-area-inset-bottom))]"
                 : "bottom-[calc(6rem+env(safe-area-inset-bottom))]",
             ),
