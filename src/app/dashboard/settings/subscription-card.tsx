@@ -165,7 +165,7 @@ export async function SubscriptionCard({
           </div>
         )}
 
-        {canPay && (isTrial || status === "past_due" || subscription.renewalDue || subscription.inGrace) ? (
+        {canPay && (isTrial || planLabel !== "Pro" || status === "past_due" || subscription.renewalDue || subscription.inGrace) ? (
           <div className="flex flex-col gap-2 border-t border-border pt-3">
             <p className="text-xs font-semibold text-foreground">{tPay("payTitle")}</p>
             <PayOnline storeName={storeName} />
