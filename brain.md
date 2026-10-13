@@ -2643,7 +2643,7 @@ fails OPEN if the new RPC/table is missing, so nothing breaks, limits just aren'
   note; existing staff of a store that moves to 6m are refused at sign-in (`staff_not_allowed`),
   not deleted. Settings → Security has an "Active devices" card (sign out any other device).
 - Admin: record-payment dialog now offers just the two packages (sets `p_plan_term`), Edit Store
-  has a Package select, store detail shows it. MRR estimates use `MRR_PER_PRO` (₹417).
+  has a Package select, store detail shows it. MRR estimates use `MRR_PER_PRO` (derived from the 12-month price in `lib/plans.ts`).
 - Admin audit 2026-10-12: store list/detail show the package (6 mo / 12 mo badge), package mix on
   the Pro metric + dashboard card; store detail lists live devices per login with a "Sign out"
   button (`admin_revoke_session` RPC, migration 20261012140000) and warns when a 6m store still
@@ -2654,7 +2654,7 @@ fails OPEN if the new RPC/table is missing, so nothing breaks, limits just aren'
   Migration 20261012130000 adds `revoke_my_other_sessions` (called after a password reset).
 - Owner feedback pass 2026-10-13: (1) tax invoice has an A4 / A5 toggle (`invoice/paper-size-toggle.tsx`; `?paper=a5`, remembered in cookie `rx_invoice_paper`): A5 = `@page A5 landscape` 5mm margin, sheet scaled 0.8 (`.a5-print-sheet` in globals.css), item area no longer forced to 400px tall, rows never split, ~9 rows per A5 page; A4 unchanged (still a 400px-min body, so a 1-item bill covers ~60% of the sheet). Credit notes / receipts / WhatsApp PDF are NOT affected. (2) Billing search box was squeezed to ~2 chars on tablets (sidebar open) - the row now wraps with a 16rem minimum, and the cart uses the card layout below `lg` instead of `sm`. (3) The floating assistant button covered bottom-right actions (Save purchase): dashboard `<main>` now has `pb-28`. Follow-ups: the WhatsApp PDF iframe now loads the invoice with `?paper=a4` so it never follows the cookie; the printable sheet has `print:block` so printing from a phone-width screen is no longer blank; the purchase form's item table is `lg:` and up (cards below, it was clipped on tablets).
 - **GST: package prices are BEFORE 18% GST** (`PLAN_PRICE` ₹5,299 / ₹9,999; `GST_PERCENT`, `withGst()` in `lib/plans.ts`). Shown as "+ GST" on the landing cards (price line "₹5,299 + GST", then a bold "For 6 months · ₹6,253 with 18% GST" line — `tax` field of each plan card in `landing-copy.ts` — and a footnote spelling out what each price becomes with GST; never write "GST for 6 months", it reads as if the tax itself were periodic), FAQ, renewal emails and the admin WhatsApp renewal text; the admin record-payment dialog pre-fills the amount WITH GST (₹6,253 / ₹11,799). **Prices live ONLY in `lib/plans.ts`** — landing cards/FAQ, `faq/page.tsx`, admin dialog, renewal emails and MRR all derive from it, so a price change is a one-line edit there plus the docs; never hardcode a price in copy. Admin MRR/revenue figures sum recorded payments, so they include GST; `MRR_PER_PRO` is the pre-GST figure.
-- Landing: pricing = trial + 6-month + 12-month ("Best value", saves ₹999) cards; two new FAQ
+- Landing: pricing = trial + 6-month + 12-month ("Better value", shows the saving vs two 6-month plans) cards; two new FAQ
   items; standalone `/faq` updated; `Common.proFeatureAudit` now says staff logins are 12-month.
 
 **Admin: Audit Logs viewer + Master Catalog + dashboard metrics, 2026-08-31**
