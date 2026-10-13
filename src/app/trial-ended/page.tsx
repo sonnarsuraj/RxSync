@@ -5,6 +5,7 @@ import { getCurrentProfile } from "@/lib/auth/get-profile";
 import { createClient } from "@/lib/supabase/server";
 import { signOut } from "@/lib/actions/auth";
 import { Button } from "@/components/ui/button";
+import { PayOnline } from "@/components/pay-online";
 import { buildWhatsAppShareUrl, SUPPORT_WHATSAPP_NUMBER } from "@/lib/whatsapp";
 
 export default async function TrialEndedPage() {
@@ -37,6 +38,7 @@ export default async function TrialEndedPage() {
           <p className="font-heading text-lg font-bold">{t("trialEndedTitle")}</p>
           <p className="text-sm text-muted-foreground">{t("trialEndedDescription")}</p>
         </div>
+        {profile.role === "owner" ? <PayOnline storeName={storeName} phone={profile.phone} /> : null}
         <a
           href={whatsappUrl}
           target="_blank"

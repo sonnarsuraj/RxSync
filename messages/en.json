@@ -64,6 +64,20 @@
     "paidUntilLabel": "Paid until",
     "paymentHistory": "Payment history"
   },
+  "Payments": {
+    "package6m": "6-month package",
+    "package12m": "12-month package",
+    "inclGst": "incl. {percent}% GST",
+    "secureNote": "Secure payment by Razorpay (UPI, cards, net banking).",
+    "verifying": "Confirming your payment…",
+    "success": "Payment successful. Your plan is active.",
+    "cancelled": "Payment cancelled. You have not been charged.",
+    "paymentFailed": "Payment failed. Please try again.",
+    "startFailed": "Could not start the payment. Please try again.",
+    "scriptFailed": "Could not load the payment window. Check your internet and try again.",
+    "verifyFailed": "We could not confirm the payment. If money was deducted, your plan will activate automatically within a few minutes.",
+    "payTitle": "Pay online"
+  },
   "Feedback": {
     "dialogTitle": "Send feedback",
     "dialogDescription": "Report a bug, ask a question, or suggest something — we read every one.",

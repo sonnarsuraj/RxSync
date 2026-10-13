@@ -118,7 +118,7 @@ export default async function SettingsPage() {
             {profile.role === "owner" ? <DataExportCard /> : null}
           </>
         }
-        subscriptionNode={subscription ? <SubscriptionCard subscription={subscription} storeName={store?.name} storeId={profile.store_id} /> : null}
+        subscriptionNode={subscription ? <SubscriptionCard subscription={subscription} storeName={store?.name} storeId={profile.store_id} canPay={profile.role === "owner"} /> : null}
       />
     </div>
   );

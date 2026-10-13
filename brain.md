@@ -515,7 +515,7 @@ stale state (now keyed on `open`), export paging without ORDER BY, and the grace
 APPLIED LIVE.** Verified with 37/37 live RPC checks and a 13/13 Playwright run against a production build,
 zero browser errors, all test data deleted. Two-factor login for admin was deliberately left out at Suraj's request.
 - **Payments** (`subscription_payments`, `stores.paid_until`): manual recording only (upi/bank/cash/
-  cheque/gateway/other), with no gateway integration. `record_subscription_payment` makes the store Pro/active
+  cheque/gateway/other) PLUS self-serve Razorpay (2026-10-13, see below). `record_subscription_payment` makes the store Pro/active
   and only ever moves paid_until forward. `void_subscription_payment` keeps the row (marked VOID) and
   recomputes paid_until from the remaining payments. Receipts `SUB-YYYYMM-NNNN` are served at the top-level
   `/subscription-receipt/[id]`, readable by the admin and that store's owner via RLS. Payment rows outlive a
@@ -2686,9 +2686,26 @@ fails OPEN if the new RPC/table is missing, so nothing breaks, limits just aren'
     edit's changes under the items; the WhatsApp PDF iframe forces `?paper=a4&edits=clean`.
   * **Assistant on touch devices**: floating button hidden under `@media (pointer: coarse)` (phones, tablets, iPads); a small
     header icon (`assistant-trigger.tsx`, dashboard only) opens it via the `rxsync:open-assistant` event. Desktop unchanged.
+  * **Responsive/overlap pass 2026-10-13**: audited every dashboard page at 360/390/768/1024 + a narrow non-touch window with
+    Playwright against `next build && next start` (fast; dev is unusably slow on this disk). Found + fixed: inventory's floating "+"
+    covered each row's "..." menu (removed, header "Add medicine" stays); the floating assistant button is now hidden on touch
+    devices AND below `md` (browser "Responsive" mode is not touch), header assistant button shows under the same rule;
+    `viewport-fit=cover` added (`env(safe-area-inset-*)` is 0 on iPhones without it) + side safe-area padding on `body`.
+    Remaining controls only ever sit under the bottom nav mid-scroll, never at the bottom of the page.
   * `npm run test:sessions` (scripts/test-device-sessions.cjs) = 25 rolled-back DB checks for the device limits.
   * NOT built (need Suraj): payment gateway, legal page wording, offline billing, multi-store, "free items" in the company stock
     statement (meaning unclear), daily error-count email.
+- **Razorpay online payments, 2026-10-13** (migration `20261013180000_razorpay_online_payments.sql` — **must be applied**).
+  Owner picks 6m/12m via `components/pay-online.tsx` (Settings subscription card, `/trial-ended`, `/account-suspended?reason=past-due`).
+  `POST /api/razorpay/create-order` (price = `withGst(PLAN_PRICE)` computed server-side, owner-only, 10 orders/hour, refuses admin-closed
+  stores, returns `key_id` so no NEXT_PUBLIC var) → table `razorpay_orders` (service-role only) → Checkout modal →
+  `POST /api/razorpay/verify-payment` (HMAC check, order must belong to caller's store, re-fetches the payment from Razorpay,
+  captures if only authorized) → `finalize_razorpay_order` RPC (service_role only, idempotent, row-locked): inserts a
+  `subscription_payments` row (method gateway, reference = payment id), stacks `paid_until` on remaining time, sets pro/active/plan_term.
+  A store an admin closed/suspended/deactivated is NOT reopened: payment recorded, order → `needs_review`.
+  `POST /api/razorpay/webhook` (public in proxy.ts, needs `RAZORPAY_WEBHOOK_SECRET`; events payment.captured/order.paid) is the
+  closed-tab safety net and calls the same RPC. Env: `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET`. Helpers: `lib/razorpay.ts`.
+  Refunds are not automated (do in Razorpay dashboard, then void the payment in /admin/payments).
 - **GST: package prices are BEFORE 18% GST** (`PLAN_PRICE` ₹5,299 / ₹9,999; `GST_PERCENT`, `withGst()` in `lib/plans.ts`). Shown as "+ GST" on the landing cards (price line "₹5,299 + GST", then a bold "For 6 months · ₹6,253 with 18% GST" line — `tax` field of each plan card in `landing-copy.ts` — and a footnote spelling out what each price becomes with GST; never write "GST for 6 months", it reads as if the tax itself were periodic), FAQ, renewal emails and the admin WhatsApp renewal text; the admin record-payment dialog pre-fills the amount WITH GST (₹6,253 / ₹11,799). **Prices live ONLY in `lib/plans.ts`** — landing cards/FAQ, `faq/page.tsx`, admin dialog, renewal emails and MRR all derive from it, so a price change is a one-line edit there plus the docs; never hardcode a price in copy. Admin MRR/revenue figures sum recorded payments, so they include GST; `MRR_PER_PRO` is the pre-GST figure.
 - Landing: pricing = trial + 6-month + 12-month ("Better value", shows the saving vs two 6-month plans) cards; two new FAQ
   items; standalone `/faq` updated; `Common.proFeatureAudit` now says staff logins are 12-month.

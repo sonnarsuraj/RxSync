@@ -4,6 +4,7 @@ import { AlertTriangle, CreditCard, XCircle } from "lucide-react";
 import { getCurrentProfile } from "@/lib/auth/get-profile";
 import { signOut } from "@/lib/actions/auth";
 import { Button } from "@/components/ui/button";
+import { PayOnline } from "@/components/pay-online";
 
 const REASON_CONFIG = {
   suspended: { icon: AlertTriangle, titleKey: "accountSuspendedTitle", descriptionKey: "accountSuspendedDescription", subject: "Account suspended" },
@@ -34,6 +35,9 @@ export default async function AccountSuspendedPage({
           <p className="font-heading text-lg font-bold">{t(config.titleKey)}</p>
           <p className="text-sm text-muted-foreground">{t(config.descriptionKey)}</p>
         </div>
+        {config === REASON_CONFIG["past-due"] && profile.role === "owner" ? (
+          <PayOnline storeName={profile.store?.name} phone={profile.phone} />
+        ) : null}
         <a
           href={`mailto:support.rxsync@gmail.com?subject=RxSync%20-%20${encodeURIComponent(config.subject)}`}
           className="w-full"

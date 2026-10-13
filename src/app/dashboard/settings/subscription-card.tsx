@@ -7,19 +7,24 @@ import { formatCurrency, formatDate } from "@/lib/utils";
 import { type SubscriptionDisplay } from "@/lib/subscription-status";
 import { buildWhatsAppShareUrl, SUPPORT_WHATSAPP_NUMBER } from "@/lib/whatsapp";
 import { createClient } from "@/lib/supabase/server";
+import { PayOnline } from "@/components/pay-online";
 
 export async function SubscriptionCard({
   subscription,
   storeName = "my pharmacy",
   storeId,
+  canPay = false,
 }: {
   subscription: SubscriptionDisplay;
   storeName?: string;
   storeId?: number | null;
+  /** Owner of a real store: may pay online with Razorpay. */
+  canPay?: boolean;
 }) {
   const t = await getTranslations("Settings");
   const tSession = await getTranslations("Session");
   const tCommon = await getTranslations("Common");
+  const tPay = await getTranslations("Payments");
   const { status, statusLabel, isTrial, planLabel, daysRemaining, daysElapsed, trialEndsAt } = subscription;
   const blocked = status === "past_due" || status === "suspended" || status === "canceled";
 
@@ -159,6 +164,13 @@ export async function SubscriptionCard({
             </p>
           </div>
         )}
+
+        {canPay && (isTrial || status === "past_due" || subscription.renewalDue || subscription.inGrace) ? (
+          <div className="flex flex-col gap-2 border-t border-border pt-3">
+            <p className="text-xs font-semibold text-foreground">{tPay("payTitle")}</p>
+            <PayOnline storeName={storeName} />
+          </div>
+        ) : null}
 
         {payments && payments.length > 0 ? (
           <div className="flex flex-col gap-1.5 border-t border-border pt-3">
