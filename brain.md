@@ -44,7 +44,7 @@ onboards store owners as tenants; shared Postgres schema, `store_id` + RLS isola
   desktop side-by-side docking / drawer mode (pinnable 440px right panel so bills & tables remain 100% visible, saved in `rxsync_chat_docked`),
   4-bar animated equalizer audio waveform indicator, global shortcuts `Alt+C` / `Ctrl+/` / `Esc`, expandable window sizing (compact
   380px vs wide 640px modal for batch tables and bills), header close (X) and reset controls, ambient breathing beacon pulse animation
-  (`.chat-beacon` with smooth icon morph and companion chip), floating slash commands popover (`/stock`, `/expiring`, `/today`,
+  (`.chat-beacon` with smooth icon morph; clean circular launcher without redundant companion chip), floating slash commands popover (`/stock`, `/expiring`, `/today`,
   `/invoice`, `/udhaar`, `/supplier`, `/top`, `/help`), clean single-source prompt suggestions (deduplicated: no repetitive pills above input),
   thumbs up/down message feedback with toasts, rich markdown with clickable in-app router links (`/dashboard/...`), mini tables, inline code badges,
   actionable POS tool cards (1-click "Bill Item" from stock search, "Ledger & Settle" from customer udhaar, "Edit Bill" from invoice details),
@@ -284,6 +284,7 @@ settings at the top of the file: `PRO_PRICE_*` (null for now; the pricing card t
 `WHATSAPP_NUMBER` (null hides WhatsApp buttons) and `TESTIMONIALS` (empty hides the section; real quotes only).
 There is no refund-policy page any more (removed 2026-10-12 — it was an unfinished placeholder; do not re-add links or promise refunds in copy without an owner decision). **The landing page is now fully translated (en/hi/mr):** all visible text lives in `components/landing/landing-copy.ts` (typed `LandingCopy`, one object per locale, `getLandingCopy(locale)`), `LandingPage` is an async server component reading `getLocale()`, and `MobileNav` gets its labels as props. Icons stay in `landing-page.tsx` (`*_ICONS` arrays in dictionary order), so a copy edit must keep array lengths/order identical across the three languages (the type enforces tuple lengths for ticks, stats, etc.). Brand/product terms (RxSync, Udhaar, GST, UPI, WhatsApp, FEFO, HSN, Schedule H) stay untranslated on purpose; the assistant chat bubbles are fixed Hindi/Marathi samples.
 Mobile view optimizations (2026-10-10): added `MobileNav` drawer (`components/landing/mobile-nav.tsx`, section links + trial/login/support; the language switcher lives in the header, 44px targets), mobile-first stacked POS card in `#billing-demo` (replaces horizontal scroll table on mobile), 2-column compact feature & role grids, row-by-row before/after contrast card, inset hero floating badges for small screens (360–390px), and footer safe-area padding for the sticky bottom trial CTA. **Bug fixed in `LanguageSwitcher` (compact):** its own `[&>svg]:hidden` hid the Languages icon along with the chevron, so the switcher was an invisible button on every page that uses it (landing, login, signup, onboarding); the icon is now wrapped in a span.
+**Device-session kick (2026-10-13):** a device whose session was taken over used to keep working until its next 60 s poll / page load. `session-heartbeat.tsx` now also subscribes to Realtime on its own `user_sessions` row (migration `20261013150000_user_sessions_realtime.sql` adds the table to `supabase_realtime`, **must be applied or only the fallback runs**) and polls every 20 s + on focus/online. Known limit: the revoked browser's JWT stays valid until it expires (≤1 h, Supabase can't revoke JWTs), so only the dashboard layout/heartbeat block it — server actions don't re-check the session.
 **Sign-out confirmation (2026-10-12):** `components/sign-out-dialog.tsx` (animated badge + staggered text; keyframes `rx-signout-*` in globals.css, off under reduced-motion; mentions held bills found in `localStorage` `rxsync_held_bills:*`; locks while signing out) is used by the sidebar button + mobile drawer (`dashboard-nav.tsx`, one shared instance; the drawer closes first) and the header avatar menu (`user-nav.tsx`, dialog sits outside the dropdown). Deliberately NOT used on `/trial-ended` and `/session-conflict` (user is already blocked/kicked) — those still call `signOut()` directly. `components/sign-out-button.tsx` is unused.
 **Settings reorganised (2026-10-12):** `settings/settings-tabs.tsx` is a two-level nav: left list of 5 sections (`store`, `team`, `emails` + Activity-log link row, `account`, `subscription`); only **Store** (inner tabs `details` / `invoice` wording+branding / `payments` UPI QR) and **My account** (`profile` / `security` / `preferences`) have inner tabs. URL = `?tab=<section>&sub=<inner>`; old flat links (`?tab=payments`, `?tab=profile`) still resolve via `resolve()`. ≥1280px = sticky left list + page; below = the menu is its own screen and a section opens with an "All settings" back button (`?tab=` present ⇒ section open). Staff only get My account. **Saves are per page now:** `updateStoreDetails` writes only name/GSTIN/phone/address/licence; new `updateInvoiceText` (`invoice-text-form.tsx`, with live preview) writes title/footer/notes/bank — the old single action wrote all and would blank the other half if split. Amber dot in the menu = GSTIN/licence/address missing (store) or no UPI (payments), computed in `settings/page.tsx` (`incomplete`). New page ⇒ add it to the `sections` array (or a section's `children`) and render its `TabsContent`/inner panel; the amber dot on a section/inner tab comes from `warn`.
 **Dashboard text size (2026-10-12):** `lib/text-size.ts` (levels, `DEFAULT_TEXT_SIZE`, cookie `rxsync_text_size`) · `components/text-size-provider.tsx` wraps `dashboard/layout.tsx` and renders the `data-text-size-root` marker · picker (Settings → Preferences only; the header A−/A+ stepper was tried and removed 2026-10-12) + preview in `settings/preferences-form.tsx` · CSS block "Text size" in `globals.css` (scoped with `html:has([data-text-size-root])`; phones cap xlarge→large, <380px →comfortable; hi/mr ×1.0625; print resets to 100%; printable routes opt out with `components/fixed-text-size.tsx` via `layout.tsx` in `sales/[id]/invoice` (covers /receipt), `credit-notes`, `customers/[id]/receipt` — **new printable/PDF-captured page ⇒ add the same marker**, since the invoice PDF share captures the page in an iframe). **Convention: use rem (`text-[0.75rem]`) not `text-[12px]` for UI text in dashboard code, or it won't scale.** Landing, login, admin, invoice/receipt/credit-note pages are intentionally fixed-px and excluded. Still px and unscaled: arbitrary `h-/w-[Npx]` sizes — check them if text clips at Large.
@@ -912,29 +913,16 @@ Playwright after each fix — same discipline as every other change this session
   pre-existing findings from earlier in the session (the sidebar-collapse effect, two
   `fields?: any` signatures) — nothing new.
 
-**Sentry error monitoring live in production, 2026-09-24** — `@sentry/nextjs` v10 (free
-Developer tier), hand-wired rather than via the Sentry wizard: `src/instrumentation.ts`
-(register + `onRequestError`), `src/instrumentation-client.ts`, `src/sentry.server.config.ts`,
-`src/sentry.edge.config.ts`, `src/app/global-error.tsx`, and `next.config.ts` wrapped with
-`withSentryConfig` (import from `@sentry/nextjs/config`, not `@sentry/nextjs` — the old path is
-deprecated). Don't run the wizard: it would try to recreate these files. Config is env-driven:
-`NEXT_PUBLIC_SENTRY_DSN` (client-safe; also drives the CSP `connect-src` entry, derived from the
-DSN's origin at build time) and optional `SENTRY_ORG`/`SENTRY_PROJECT`/`SENTRY_AUTH_TOKEN`
-(source-map upload only — set in Vercel prod as of 2026-09-24; prod chunks carry Sentry debug
-IDs and no `.map` files are publicly served, since Sentry deletes maps after upload by default;
-the local `.env` SENTRY_* lines have spaces around `=`, which dotenv tolerates but which made a
-masking grep miss the token and print it — never print `.env` lines, parse with `@next/env` and
-report lengths instead). That token was printed into a chat transcript on 2026-09-24; Suraj
-chose to keep it (couldn't create a new one) — it's an org:ci token, i.e. source-map/release
-upload only. Sentry already holds one build-created release for the rxsync project. Unset DSN =
-Sentry is a silent no-op. Tracing sampled at 10% in production. `.env` and Vercel must both
-carry the DSN — they don't sync, and Vercel only applies a changed env var on the next deploy.
-**Gotcha that cost ~2 hours**: the DSN was copied from a *different* Sentry project than the
-one being viewed, so every event got `403 event submission rejected with_reason: ProjectId`. I
-misdiagnosed it as new-project propagation delay; the tell was that the last number in a DSN is
-the project ID and it didn't match the `project=` param in the Sentry UI URL. Always compare
-those two before assuming a delay. Fixed by copying the DSN from Settings → Projects → rxsync →
-Client Keys (DSN). Verified against production: all requests now 200 with the new key/project.
+**Sentry REMOVED, 2026-10-13** — Suraj: it slowed the app (the dev server sat for many minutes
+on "Compiling instrumentation" on this slow disk) and he doesn't want it. Deleted
+`src/instrumentation.ts`, `src/instrumentation-client.ts`, `src/sentry.{server,edge}.config.ts`;
+`next.config.ts` is plain `withNextIntl(nextConfig)` again (CSP `connect-src` no longer has a
+Sentry entry); `global-error.tsx` just `console.error`s; `@sentry/nextjs` uninstalled; the
+`SENTRY_*` / `NEXT_PUBLIC_SENTRY_DSN` lines are gone from `.env` and `.env.example`. There is no
+error reporting any more (Vercel's runtime logs are the only trace). Don't re-add it without a
+decision. Leftover chores that only Suraj can do: delete the same variables from the Vercel
+project settings, and revoke the `SENTRY_AUTH_TOKEN` in sentry.io (it was printed into a chat
+transcript on 2026-09-24). Older notes above that mention Sentry's bundle size are historical.
 
 **Verification/reset emails redesigned — animated GIF header + CSS-animated code tiles,
 2026-09-24** — Suraj: "make this more creative and interactive and animations" after seeing the
@@ -2636,7 +2624,7 @@ keeping in mind if that earlier finding is ever cited again.
 **6-month / 12-month packages + device limits, 2026-10-12** — migration
 `20261012120000_plan_terms_and_device_sessions.sql` (**must be applied before deploy; app code
 fails OPEN if the new RPC/table is missing, so nothing breaks, limits just aren't enforced**).
-- Packages (`src/lib/plans.ts` is the single source: `PLAN_PRICE` ₹2,999 / ₹4,999, `getPlanLimits`):
+- Packages (`src/lib/plans.ts` is the single source: `PLAN_PRICE` ₹5,299 / ₹9,999 since 2026-10-13 (was ₹2,999 / ₹4,999), `getPlanLimits`):
   `stores.plan_term` ('6m'|'12m'|NULL, admin-only via the store trigger). **Only an `active` +
   `pro` + `6m` store is restricted**; trial, Free, manual grants and every pre-package store
   (NULL) keep full access. Both packages have every feature — they differ ONLY in (a) owner
@@ -2661,10 +2649,11 @@ fails OPEN if the new RPC/table is missing, so nothing breaks, limits just aren'
   button (`admin_revoke_session` RPC, migration 20261012140000) and warns when a 6m store still
   has staff logins; moving a store to Free clears `plan_term` (bulk + quick); payments page
   shows the package and the WhatsApp renewal text names it + its price; renewal REMINDER EMAILS
-  quote the real package price ("₹4,999 for 12 months"; trial stores see both) instead of a
-  misleading per-month figure; `MRR_PER_PRO` (₹417) replaces the old ₹1,999 everywhere.
+  quote the real package price ("₹9,999 for 12 months"; trial stores see both) instead of a
+  misleading per-month figure; `MRR_PER_PRO` (₹833, derived from the 12-month price) replaces the old ₹1,999 everywhere.
   Migration 20261012130000 adds `revoke_my_other_sessions` (called after a password reset).
-- **GST: package prices are BEFORE 18% GST** (`PLAN_PRICE` ₹2,999 / ₹4,999; `GST_PERCENT`, `withGst()` in `lib/plans.ts`). Shown as "+ GST" on the landing cards, FAQ, renewal emails and the admin WhatsApp renewal text; the admin record-payment dialog pre-fills the amount WITH GST (₹3,539 / ₹5,899). Admin MRR/revenue figures sum recorded payments, so they include GST; `MRR_PER_PRO` is the pre-GST figure.
+- Owner feedback pass 2026-10-13: (1) tax invoice has an A4 / A5 toggle (`invoice/paper-size-toggle.tsx`; `?paper=a5`, remembered in cookie `rx_invoice_paper`): A5 = `@page A5 landscape` 5mm margin, sheet scaled 0.8 (`.a5-print-sheet` in globals.css), item area no longer forced to 400px tall, rows never split, ~9 rows per A5 page; A4 unchanged (still a 400px-min body, so a 1-item bill covers ~60% of the sheet). Credit notes / receipts / WhatsApp PDF are NOT affected. (2) Billing search box was squeezed to ~2 chars on tablets (sidebar open) - the row now wraps with a 16rem minimum, and the cart uses the card layout below `lg` instead of `sm`. (3) The floating assistant button covered bottom-right actions (Save purchase): dashboard `<main>` now has `pb-28`. Follow-ups: the WhatsApp PDF iframe now loads the invoice with `?paper=a4` so it never follows the cookie; the printable sheet has `print:block` so printing from a phone-width screen is no longer blank; the purchase form's item table is `lg:` and up (cards below, it was clipped on tablets).
+- **GST: package prices are BEFORE 18% GST** (`PLAN_PRICE` ₹5,299 / ₹9,999; `GST_PERCENT`, `withGst()` in `lib/plans.ts`). Shown as "+ GST" on the landing cards (price line "₹5,299 + GST", then a bold "For 6 months · ₹6,253 with 18% GST" line — `tax` field of each plan card in `landing-copy.ts` — and a footnote spelling out what each price becomes with GST; never write "GST for 6 months", it reads as if the tax itself were periodic), FAQ, renewal emails and the admin WhatsApp renewal text; the admin record-payment dialog pre-fills the amount WITH GST (₹6,253 / ₹11,799). **Prices live ONLY in `lib/plans.ts`** — landing cards/FAQ, `faq/page.tsx`, admin dialog, renewal emails and MRR all derive from it, so a price change is a one-line edit there plus the docs; never hardcode a price in copy. Admin MRR/revenue figures sum recorded payments, so they include GST; `MRR_PER_PRO` is the pre-GST figure.
 - Landing: pricing = trial + 6-month + 12-month ("Best value", saves ₹999) cards; two new FAQ
   items; standalone `/faq` updated; `Common.proFeatureAudit` now says staff logins are 12-month.
 

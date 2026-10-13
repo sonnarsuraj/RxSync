@@ -43,7 +43,9 @@ function waitForInvoiceElement(saleId: number): Promise<{ iframe: HTMLIFrameElem
     iframe.setAttribute("aria-hidden", "true");
 
     document.body.appendChild(iframe);
-    iframe.src = `/dashboard/sales/${saleId}/invoice`;
+    // Always the A4 layout: the page otherwise follows the paper size this browser last chose for
+    // printing (A5 drops the sheet's minimum height), and the shared PDF must not depend on that.
+    iframe.src = `/dashboard/sales/${saleId}/invoice?paper=a4`;
 
     const startedAt = Date.now();
 

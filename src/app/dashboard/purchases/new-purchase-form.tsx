@@ -606,11 +606,11 @@ export function NewPurchaseForm({
             onUnknown={(barcode) => openAddMedicineForScan(barcode)}
           />
 
-          {/* Desktop/tablet: dense invoice-style table, one row per line —
+          {/* Desktop (lg and up; tablets get the card layout below, the table was clipped there): dense invoice-style table, one row per line —
               matches the layout distributors' own paper invoices already use
               (a real store owner asked for this explicitly), so a pharmacist
               transcribing from a paper bill can scan column-for-column. */}
-          <div className="hidden overflow-hidden rounded-lg border border-border md:block">
+          <div className="hidden overflow-hidden rounded-lg border border-border lg:block">
             {/* Live-verified bug (reported as "MRP is missing / field too
                 small"): with this table's default table-layout (`auto`), and
                 even under `table-layout: fixed` alone, this many narrow
@@ -880,7 +880,7 @@ export function NewPurchaseForm({
 
           {/* Mobile: the table above gets cramped below md, so line items
               fall back to one stacked card per item instead. */}
-          <div className="flex flex-col gap-3 md:hidden">
+          <div className="flex flex-col gap-3 lg:hidden">
           {items.map((item, index) => (
             <div
               key={item.key}

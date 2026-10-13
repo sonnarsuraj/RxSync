@@ -691,6 +691,7 @@ export async function LandingPage() {
                     <p className="mb-5">
                       <span className={cn(serif.className, "text-[36px] font-medium text-foreground sm:text-[44px] sm:font-semibold")}>{plan.price}</span>
                       <span className="text-sm text-muted-foreground">{plan.per}</span>
+                      <span className="mt-1.5 block text-xs font-semibold text-foreground">{plan.tax}</span>
                       <span className="mt-1 block text-xs text-muted-foreground">{plan.monthly}</span>
                       {better ? (
                         <span className="mt-1 block text-xs font-semibold text-foreground">{c.pricing.plans.save}</span>

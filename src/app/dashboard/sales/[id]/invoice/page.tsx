@@ -1,11 +1,13 @@
 import Link from "next/link";
 import { FilePenLine, History, Receipt, RotateCcw } from "lucide-react";
 import { notFound } from "next/navigation";
+import { cookies } from "next/headers";
 import { getTranslations } from "next-intl/server";
 import { createClient } from "@/lib/supabase/server";
 import { formatCurrency, formatDate, numberToWords } from "@/lib/utils";
 import { getSaleEditBlock } from "@/lib/sale-edit";
 import { PrintButton } from "./print-button";
+import { PaperSizeToggle, PAPER_COOKIE } from "./paper-size-toggle";
 import { ReturnItemsDialog } from "./return-items-dialog";
 import { ReturnsDisplayToggle } from "./returns-display";
 import { EditPaymentButton } from "./edit-payment-button";
@@ -104,8 +106,15 @@ type GSTSummaryRow = {
   igst: number;
 };
 
-export default async function InvoicePage(props: { params: Promise<{ id: string }> }) {
+export default async function InvoicePage(props: {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<{ paper?: string }>;
+}) {
   const params = await props.params;
+  // Paper size: ?paper=a4|a5 wins, otherwise the size this browser used last time (cookie), else A4.
+  const { paper: paperParam } = await props.searchParams;
+  const savedPaper = (await cookies()).get(PAPER_COOKIE)?.value;
+  const paper: "a4" | "a5" = (paperParam ?? savedPaper) === "a5" ? "a5" : "a4";
   const saleId = parseInt(params.id, 10);
   if (isNaN(saleId)) return notFound();
 
@@ -445,8 +454,7 @@ export default async function InvoicePage(props: { params: Promise<{ id: string 
       <style dangerouslySetInnerHTML={{__html: `
         @media print {
           @page {
-            size: A4 portrait;
-            margin: 8mm;
+            ${paper === "a5" ? "size: A5 landscape;\n            margin: 5mm;" : "size: A4 portrait;\n            margin: 8mm;"}
           }
         }
       `}} />
@@ -709,7 +717,7 @@ export default async function InvoicePage(props: { params: Promise<{ id: string 
       </div>
 
       {/* --- DESKTOP & PRINT VIEW (Full A4 Paper Document Sheet) --- */}
-      <div className="hidden sm:block min-h-screen py-6 print:py-0 print:bg-white overflow-x-auto print:overflow-visible font-sans text-foreground selection:bg-primary/20">
+      <div className="hidden sm:block print:block min-h-screen py-6 print:py-0 print:bg-white overflow-x-auto print:overflow-visible font-sans text-foreground selection:bg-primary/20">
 
         {/* Top Control Bar (Desktop) */}
         <div
@@ -764,6 +772,7 @@ export default async function InvoicePage(props: { params: Promise<{ id: string 
                 label="WhatsApp"
                 size="sm"
               />
+              <PaperSizeToggle paper={paper} />
               <PrintButton size="sm" />
             </div>
           </div>
@@ -803,7 +812,7 @@ export default async function InvoicePage(props: { params: Promise<{ id: string 
         {/* A4 Container — fixed 794px A4 width. id is the capture target for
             client-side PDF generation (invoice-share-dialog.tsx snapshots
             exactly this element out of an off-screen iframe). */}
-        <div id="invoice-print-sheet" style={{ width: "794px", minWidth: "794px" }} className="a4-print-sheet mx-auto bg-white border border-gray-300 print:border-none shadow-xl print:shadow-none relative flex flex-col text-[12px] leading-snug">
+        <div id="invoice-print-sheet" style={{ width: "794px", minWidth: "794px" }} className={`${paper === "a5" ? "a5-print-sheet" : "a4-print-sheet"} mx-auto bg-white border border-gray-300 print:border-none shadow-xl print:shadow-none relative flex flex-col text-[12px] leading-snug`}>
 
         {/* Invoice Border Wrapper */}
         <div className="border-[1.5px] border-black m-2 print:m-0 flex flex-col h-full">
@@ -886,7 +895,8 @@ export default async function InvoicePage(props: { params: Promise<{ id: string 
 
           {/* --- ITEMS TABLE --- */}
           {/* We use a min-height here to stretch the invoice body out. */}
-          <div className="flex-1 min-h-[400px] flex flex-col border-b-[1.5px] border-black relative z-0">
+          {/* A5 (half sheet) drops the stretch so a short bill is only as tall as it needs to be. */}
+          <div className={`flex-1 ${paper === "a5" ? "min-h-0" : "min-h-[400px]"} flex flex-col border-b-[1.5px] border-black relative z-0`}>
             {/* Watermark */}
             {store?.invoice_watermark === "none" ? null : store?.invoice_watermark === "logo" && store.logo_image ? (
               <div className="absolute inset-0 flex items-center justify-center -z-10 overflow-hidden pointer-events-none opacity-[0.05] print:opacity-[0.05]">
@@ -901,7 +911,7 @@ export default async function InvoicePage(props: { params: Promise<{ id: string 
               </div>
             )}
 
-            <table className="w-full text-center border-collapse flex-1" style={{ minHeight: "400px", height: "100%" }}>
+            <table className="w-full text-center border-collapse flex-1" style={{ minHeight: paper === "a5" ? undefined : "400px", height: "100%" }}>
               <thead className="bg-gray-100 print:bg-transparent font-semibold border-b-[1.5px] border-black text-[11px] text-gray-800 h-[30px]">
                 <tr>
                   <th className="border-r border-black py-2 px-1 w-[36px]">Sn.</th>

@@ -1021,30 +1021,7 @@ export function ChatWidget({
     >
       {/* Floating launcher trigger with micro-interactions and beacon glow (hidden when docked & open) */}
       {!(open && isDocked) && (
-        <div className="flex items-center gap-2.5 group select-none">
-          {!open && (
-            <div
-              onClick={() => setOpen(true)}
-              role="button"
-              tabIndex={0}
-              onKeyDown={(e) => {
-                if (e.key === "Enter" || e.key === " ") {
-                  e.preventDefault();
-                  setOpen(true);
-                }
-              }}
-              className="hidden sm:inline-flex items-center gap-2 rounded-full border border-border/80 bg-card/95 py-1.5 pl-3.5 pr-2 shadow-md backdrop-blur-md text-xs font-medium text-foreground transition-all duration-300 hover:bg-secondary hover:shadow-lg hover:-translate-x-1 cursor-pointer select-none animate-in fade-in slide-in-from-right-3 duration-300"
-            >
-              <span className="flex items-center gap-1.5 font-medium">
-                <Sparkles className="size-3.5 text-primary animate-pulse" />
-                <span>{t("title")}</span>
-              </span>
-              <span className="rounded-md bg-secondary/80 px-1.5 py-0.5 text-[0.625rem] text-muted-foreground font-mono transition-colors group-hover:bg-primary/10 group-hover:text-primary">
-                {t("shortcutHint")}
-              </span>
-            </div>
-          )}
-
+        <div className="flex items-center select-none">
           <div className="relative">
             <Button
               type="button"

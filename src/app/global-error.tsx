@@ -1,6 +1,5 @@
 "use client";
 
-import * as Sentry from "@sentry/nextjs";
 import { useEffect } from "react";
 
 // Only fires if the ROOT layout itself throws — everything else in this app
@@ -15,7 +14,7 @@ export default function GlobalError({
   error: Error & { digest?: string };
 }) {
   useEffect(() => {
-    Sentry.captureException(error);
+    console.error("Root layout error:", error);
   }, [error]);
 
   return (

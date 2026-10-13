@@ -543,3 +543,19 @@ html:has([data-text-fixed]) {
     zoom: 0.92;
   }
 }
+
+/* A5 landscape (half an A4 sheet: 210 x 148mm). The sheet is 794px wide, the same as A4
+   portrait, so width only needs the 5mm @page margin (200mm = ~756px usable): 0.8 x 794 =
+   635px fits with room to spare, and at 0.8 about 9 line items fit the 148mm height before
+   a second A5 page starts. Rows never split across pages. */
+@media print {
+  .a5-print-sheet {
+    width: 794px !important;
+    min-width: 794px !important;
+    max-width: none !important;
+    zoom: 0.8;
+  }
+  .a5-print-sheet tr {
+    break-inside: avoid;
+  }
+}

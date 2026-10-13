@@ -12,6 +12,10 @@ Full original functional/nonfunctional requirements and AI-assisted build plan: 
 
 Newest first. Each entry: date, decision, why.
 
+### 2026-10-13 — Package prices raised to ₹5,299 (6 months) / ₹9,999 (12 months)
+
+Changed from ₹2,999 / ₹4,999 (still before 18% GST; GST-inclusive ₹6,253 / ₹11,799). Only `PLAN_PRICE` in `src/lib/plans.ts` holds the numbers; the landing pricing cards (en/hi/mr), the FAQ page (now built from the constants instead of hardcoded text), the admin record-payment dialog, renewal emails, the admin WhatsApp renewal text and MRR estimates all derive from it. Derived figures moved with it: 12 months now saves ₹599 over two 6-month packs (was ₹999), about ₹833 a month on the 12-month plan, ₹883 on the 6-month. Payments already recorded keep the amount that was actually collected.
+
 ### 2026-10-12 — Subscription prices are before GST; refund policy page removed
 
 Package prices (₹2,999 / ₹4,999) are quoted as "+ GST" everywhere and the admin payment dialog pre-fills the GST-inclusive amount to collect. The `/refund-policy` page was an unfinished placeholder (blank refund window), so it and every link to it were removed rather than shipping a policy nobody had decided; cancellation wording in Terms/FAQ no longer references it.

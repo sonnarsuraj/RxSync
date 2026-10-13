@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { cookies } from "next/headers";
 import { getCurrentProfile, canEditInventory, getCurrentStore } from "@/lib/auth/get-profile";
 import { getAccountAccessBlock, accessBlockRedirectPath } from "@/lib/auth/account-access";
-import { ensureSession } from "@/lib/auth/device-session";
+import { ensureSession, getAuthSessionId } from "@/lib/auth/device-session";
 import { SessionHeartbeat } from "@/components/session-heartbeat";
 import { createClient } from "@/lib/supabase/server";
 import { formatCurrency } from "@/lib/utils";
@@ -100,7 +100,11 @@ export default async function DashboardLayout({
 }) {
   // Session check runs in parallel with the profile lookup so it adds no latency to
   // navigation: one primary-key read in the normal case (see ensureSession).
-  const [profile, sessionCheck] = await Promise.all([getCurrentProfile(), ensureSession()]);
+  const [profile, sessionCheck, authSessionId] = await Promise.all([
+    getCurrentProfile(),
+    ensureSession(),
+    getAuthSessionId(),
+  ]);
 
   if (!profile) {
     // No profile row can mean either "never signed in" or "signed in via
@@ -163,7 +167,7 @@ export default async function DashboardLayout({
 
   return (
     <TextSizeProvider initial={textSize}>
-    {!isAdmin ? <SessionHeartbeat /> : null}
+    {!isAdmin ? <SessionHeartbeat sessionId={authSessionId} /> : null}
     <div className="flex min-h-screen bg-background pb-16 sm:pb-0">
       <div className="print:hidden z-50">
         <DashboardNav
@@ -181,7 +185,7 @@ export default async function DashboardLayout({
           </Suspense>
           <AppHeader />
         </div>
-        <main className="flex-1 overflow-y-auto bg-background p-4 sm:p-5 lg:p-6 print:p-0 print:overflow-visible">
+        <main className="flex-1 overflow-y-auto bg-background p-4 pb-28 sm:p-5 sm:pb-28 lg:p-6 lg:pb-28 print:p-0 print:overflow-visible">
           <div className="mx-auto max-w-[1140px] print:max-w-none">
             {children}
           </div>

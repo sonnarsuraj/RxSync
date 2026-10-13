@@ -1087,8 +1087,12 @@ Thank you!`;
     // pb-36 on phones: room for the sticky checkout bar (bottom-14) plus the bottom nav.
     <div className="grid grid-cols-1 gap-6 xl:grid-cols-[1.65fr_0.95fr] pb-36 sm:pb-0">
       <div className="rounded-lg border border-border bg-card text-card-foreground flex flex-col gap-4 p-4 sm:p-5">
-        <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-          <div className="relative flex-1">
+        {/* Wrapping row, not a fixed side-by-side one: on a tablet with the sidebar open the
+            buttons took nearly all the width and squeezed the search box to ~2 characters,
+            so there was no usable way to add a medicine. The search box now always gets at
+            least 16rem (or the full row) and the buttons drop below it when space is tight. */}
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="relative min-w-[min(100%,16rem)] flex-1 basis-64">
             <Input
               id="search-input"
               placeholder={t("searchPlaceholder")}
@@ -1270,9 +1274,10 @@ Thank you!`;
 
         {cart.length > 0 ? (
           <>
-          {/* Phones: one card per line. The 8-column table only fit three
-              columns at 390px, hiding free qty, discount, price and Remove. */}
-          <div className="flex flex-col gap-2 sm:hidden">
+          {/* Phones AND tablets (below lg): one card per line. The 8-column table needs
+              roughly 700px; with the sidebar open a tablet's content area is far narrower, so
+              free qty, discount, price and Remove were pushed off-screen. */}
+          <div className="flex flex-col gap-2 lg:hidden">
             {cart.map((item) => {
               const isExpiringSoon = new Date(item.expiryDate) <= in30Days;
               return (
@@ -1361,7 +1366,7 @@ Thank you!`;
               );
             })}
           </div>
-          <div className="hidden overflow-x-auto sm:block">
+          <div className="hidden overflow-x-auto lg:block">
             <Table>
               <TableHeader>
                 <TableRow>
