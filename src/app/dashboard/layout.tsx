@@ -168,7 +168,7 @@ export default async function DashboardLayout({
   return (
     <TextSizeProvider initial={textSize}>
     {!isAdmin ? <SessionHeartbeat sessionId={authSessionId} /> : null}
-    <div className="flex min-h-screen bg-background pb-16 sm:pb-0">
+    <div className="flex min-h-screen bg-background pb-[calc(4rem+env(safe-area-inset-bottom))] sm:pb-0">
       <div className="print:hidden z-50">
         <DashboardNav
           storeName={store?.name}
@@ -177,13 +177,13 @@ export default async function DashboardLayout({
           canRecordSupplierPayment={canEditInventory(profile.role)}
         />
       </div>
-      <div className="flex flex-1 flex-col overflow-hidden print:overflow-visible">
+      <div className="flex flex-1 flex-col min-w-0 overflow-hidden print:overflow-visible">
         <div className="print:hidden flex flex-col">
           {isImpersonating && <ImpersonationBanner expiresAt={impersonationExpiresAt} />}
           <Suspense fallback={null}>
             <AnnouncementsSection />
           </Suspense>
-          <AppHeader />
+          <AppHeader assistant />
         </div>
         <main className="flex-1 overflow-y-auto bg-background p-4 pb-28 sm:p-5 sm:pb-28 lg:p-6 lg:pb-28 print:p-0 print:overflow-visible">
           <div className="mx-auto max-w-[1140px] print:max-w-none">
@@ -196,7 +196,7 @@ export default async function DashboardLayout({
               // Same fixed position/size as the real launcher button in chat-widget.tsx —
               // a null fallback left a bare gap where the button pops in once its data
               // resolves; this keeps the same footprint the whole time.
-              <div className="fixed right-4 bottom-[calc(6rem+env(safe-area-inset-bottom))] z-40 sm:right-6 sm:bottom-[calc(1.5rem+env(safe-area-inset-bottom))]">
+              <div className="fixed right-4 bottom-[calc(6rem+env(safe-area-inset-bottom))] z-40 sm:right-6 sm:bottom-[calc(1.5rem+env(safe-area-inset-bottom))] max-md:hidden [@media(pointer:coarse)]:hidden">
                 <Skeleton className="size-13 rounded-full" />
               </div>
             }

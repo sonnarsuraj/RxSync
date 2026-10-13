@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
+import { reportClientError } from "@/lib/actions/error-log";
 
 // Only fires if the ROOT layout itself throws — everything else in this app
 // has its own error.tsx/notFound() boundaries. Deliberately plain (inline
@@ -15,6 +16,13 @@ export default function GlobalError({
 }) {
   useEffect(() => {
     console.error("Root layout error:", error);
+    void reportClientError({
+      source: "global",
+      message: error.message || "Unknown error",
+      stack: error.stack,
+      digest: error.digest,
+      path: window.location.pathname,
+    }).catch(() => {});
   }, [error]);
 
   return (

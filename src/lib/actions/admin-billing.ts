@@ -32,6 +32,8 @@ const paymentSchema = z
     periodStart: dateStr,
     periodEnd: dateStr,
     planTerm: z.enum(["6m", "12m"]).optional(),
+    // GST rate INCLUDED in `amount` (0 = no breakdown on the receipt).
+    gstPercent: z.number().min(0).max(40).default(0),
     reference: z.string().trim().max(120).optional(),
     note: z.string().trim().max(300).optional(),
   })
@@ -56,6 +58,7 @@ export async function recordSubscriptionPayment(input: z.infer<typeof paymentSch
     p_reference: d.reference || null,
     p_note: d.note || null,
     p_plan_term: d.planTerm ?? null,
+    p_gst_percent: d.gstPercent,
   });
   if (error) return { error: "Could not record the payment. Please try again." };
 

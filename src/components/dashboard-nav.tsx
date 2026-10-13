@@ -176,7 +176,7 @@ export function DashboardNav({
   return (
     <>
       {/* Mobile Bottom Navigation */}
-      <div className="sm:hidden fixed bottom-0 left-0 right-0 z-50 flex items-stretch justify-around border-t border-border bg-card pb-safe px-1 pt-1.5 pb-1.5">
+      <div className="sm:hidden fixed bottom-0 left-0 right-0 z-50 flex items-stretch justify-around border-t border-border bg-card px-1 pt-1.5 pb-[calc(0.375rem+env(safe-area-inset-bottom))]">
         {allLinks.slice(0, 3).map((link) => {
           const isActive = isLinkActive(pathname, link.href);
           const Icon = link.icon;
@@ -209,7 +209,7 @@ export function DashboardNav({
             <MoreHorizontal className="h-5 w-5" />
             <span className="text-[0.625rem] font-medium">{tCommon("more")}</span>
           </SheetTrigger>
-          <SheetContent side="bottom" className="rounded-t-2xl border-border bg-card px-4 pb-8 pt-6 h-auto border-t">
+          <SheetContent side="bottom" className="rounded-t-2xl border-border bg-card px-4 pb-[calc(2rem+env(safe-area-inset-bottom))] pt-6 h-auto border-t">
             <div className="mb-3 px-2">
               <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                 {storeName || t("mobileEyebrow")}

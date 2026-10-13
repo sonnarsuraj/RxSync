@@ -1,5 +1,5 @@
 import { getTranslations } from "next-intl/server";
-import { Package, Plus } from "lucide-react";
+import { ClipboardCheck, Package, Tags } from "lucide-react";
 import { InventorySearch } from "./inventory-search";
 import { MedicineFormDialog } from "./medicine-form-dialog";
 import { MedicineRowActions } from "./medicine-row-actions";
@@ -36,6 +36,8 @@ export default async function InventoryPage({
   const showInactive = show === "inactive";
   const t = await getTranslations("Inventory");
   const tc = await getTranslations("Corrections");
+  const tCount = await getTranslations("StockCount");
+  const tLabels = await getTranslations("Labels");
   const profile = await getCurrentProfile();
   const canEdit = profile ? canEditInventory(profile.role) : false;
   const bulkEnabled = canEdit && !showInactive;
@@ -82,6 +84,14 @@ export default async function InventoryPage({
         action={
           canEdit ? (
             <>
+              <Button variant="outline" render={<Link href="/dashboard/inventory/stock-count" />} nativeButton={false} className="gap-1.5">
+                <ClipboardCheck className="h-4 w-4" />
+                {tCount("title")}
+              </Button>
+              <Button variant="outline" render={<Link href="/dashboard/inventory/labels" />} nativeButton={false} className="gap-1.5">
+                <Tags className="h-4 w-4" />
+                {tLabels("title")}
+              </Button>
               <ImportMedicinesDialog trigger={<Button variant="outline">{t("importMedicines")}</Button>} />
               <MedicineFormDialog trigger={<Button>{t("addMedicine")}</Button>} />
             </>
@@ -220,22 +230,6 @@ export default async function InventoryPage({
           )}
         </CardContent>
       </Card>
-
-      {canEdit && (
-        <div className="sm:hidden fixed bottom-20 right-4 z-40">
-          <MedicineFormDialog
-            trigger={
-              <Button
-                size="icon"
-                className="h-14 w-14 rounded-full shadow-lg transition-transform active:scale-95 animate-in slide-in-from-bottom-6"
-              >
-                <Plus className="h-6 w-6" />
-                <span className="sr-only">{t("addMedicine")}</span>
-              </Button>
-            }
-          />
-        </div>
-      )}
     </div>
   );
 }

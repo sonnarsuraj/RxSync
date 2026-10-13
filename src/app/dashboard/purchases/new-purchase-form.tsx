@@ -1163,7 +1163,7 @@ export function NewPurchaseForm({
             ) : null}
           </div>
 
-          <Button type="submit" disabled={isPending} loading={isPending}>
+          <Button type="submit" className="w-full sm:w-auto" disabled={isPending} loading={isPending}>
             {isPending
               ? tCommon("loading")
               : editingPurchase

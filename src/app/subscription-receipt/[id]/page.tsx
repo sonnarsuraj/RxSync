@@ -2,6 +2,18 @@ import { notFound, redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { formatCurrency, formatDate, numberToWords } from "@/lib/utils";
 import { PrintButton } from "@/app/dashboard/sales/[id]/invoice/print-button";
+import { round2 } from "@/lib/utils";
+
+// Your company's legal details for the tax invoice. Set these in the environment (never guess a
+// GSTIN): COMPANY_LEGAL_NAME, COMPANY_GSTIN, COMPANY_ADDRESS, COMPANY_SAC. Until COMPANY_GSTIN is set the
+// document stays a "Payment Receipt" (it still shows the GST split), because only a GST-registered supplier
+// may issue a tax invoice.
+const COMPANY = {
+  name: process.env.COMPANY_LEGAL_NAME || "RxSync",
+  gstin: process.env.COMPANY_GSTIN || "",
+  address: process.env.COMPANY_ADDRESS || "",
+  sac: process.env.COMPANY_SAC || "",
+};
 
 const METHOD_LABEL: Record<string, string> = {
   upi: "UPI",
@@ -31,12 +43,24 @@ export default async function SubscriptionReceiptPage({ params }: { params: Prom
 
   const { data: p } = await supabase
     .from("subscription_payments")
-    .select("receipt_number, store_name, amount, method, paid_on, period_start, period_end, reference, note, voided_at, void_reason, created_at")
+    .select("receipt_number, store_id, store_name, amount, gst_percent, method, paid_on, period_start, period_end, reference, note, voided_at, void_reason, created_at")
     .eq("id", paymentId)
     .maybeSingle();
   if (!p) notFound();
 
   const amount = Number(p.amount);
+  const gstPercent = Number(p.gst_percent ?? 0);
+  // gst_percent > 0 means the recorded amount INCLUDES that GST.
+  const taxable = gstPercent > 0 ? round2(amount / (1 + gstPercent / 100)) : amount;
+  const gstAmount = gstPercent > 0 ? round2(amount - taxable) : 0;
+  const isTaxInvoice = gstPercent > 0 && !!COMPANY.gstin;
+
+  // The customer's GSTIN, if they have one on their store profile (RLS: owner of that store or an admin).
+  let customerGstin: string | null = null;
+  if (p.store_id) {
+    const { data: store } = await supabase.from("stores").select("gstin").eq("id", p.store_id).maybeSingle();
+    customerGstin = store?.gstin ?? null;
+  }
 
   return (
     <div className="min-h-screen bg-gray-100 py-10 print:bg-white print:py-0 text-neutral-900">
@@ -53,11 +77,13 @@ export default async function SubscriptionReceiptPage({ params }: { params: Prom
 
         <div className="flex items-start justify-between border-b border-gray-300 pb-4">
           <div>
-            <p className="text-2xl font-bold text-emerald-800">RxSync</p>
+            <p className="text-2xl font-bold text-emerald-800">{COMPANY.name}</p>
             <p className="text-xs text-gray-600">Pharmacy management software · support.rxsync@gmail.com</p>
+            {COMPANY.address ? <p className="text-xs text-gray-600">{COMPANY.address}</p> : null}
+            {COMPANY.gstin ? <p className="text-xs text-gray-600">GSTIN: {COMPANY.gstin}</p> : null}
           </div>
           <div className="text-right">
-            <p className="text-sm font-bold uppercase tracking-wider">Payment Receipt</p>
+            <p className="text-sm font-bold uppercase tracking-wider">{isTaxInvoice ? "Tax Invoice / Receipt" : "Payment Receipt"}</p>
             <p className="text-xs text-gray-600">{p.receipt_number}</p>
             <p className="text-xs text-gray-600">Date: {formatDate(p.paid_on)}</p>
           </div>
@@ -65,14 +91,28 @@ export default async function SubscriptionReceiptPage({ params }: { params: Prom
 
         <div className="mt-5 space-y-2 text-sm">
           <Row label="Received from" value={p.store_name} />
+          {customerGstin ? <Row label="Customer GSTIN" value={customerGstin} /> : null}
           <Row label="Towards" value={`RxSync Pro subscription, ${formatDate(p.period_start)} – ${formatDate(p.period_end)}`} />
           <Row label="Payment method" value={METHOD_LABEL[p.method] ?? p.method} />
           {p.reference ? <Row label="Reference / UTR" value={p.reference} /> : null}
           {p.note ? <Row label="Note" value={p.note} /> : null}
         </div>
 
-        <div className="mt-6 flex items-center justify-between rounded-md bg-emerald-50 px-4 py-3">
-          <span className="text-sm font-semibold">Amount received</span>
+        {gstPercent > 0 ? (
+          <div className="mt-5 space-y-1 rounded-md border border-gray-200 px-4 py-3 text-sm">
+            <div className="flex justify-between">
+              <span className="text-gray-600">Taxable value{COMPANY.sac ? ` (SAC ${COMPANY.sac})` : ""}</span>
+              <span className="font-medium">{formatCurrency(taxable)}</span>
+            </div>
+            <div className="flex justify-between">
+              <span className="text-gray-600">GST @ {gstPercent}% (CGST + SGST, or IGST, as applicable)</span>
+              <span className="font-medium">{formatCurrency(gstAmount)}</span>
+            </div>
+          </div>
+        ) : null}
+
+        <div className="mt-4 flex items-center justify-between rounded-md bg-emerald-50 px-4 py-3">
+          <span className="text-sm font-semibold">{gstPercent > 0 ? "Total received (incl. GST)" : "Amount received"}</span>
           <span className="text-xl font-bold text-emerald-800">{formatCurrency(amount)}</span>
         </div>
         <p className="mt-2 text-xs text-gray-600">In words: Rupees {numberToWords(amount)} only</p>

@@ -9,6 +9,7 @@ import { PageIntro } from "@/components/page-intro";
 import { SettingsTabs } from "./settings-tabs";
 import { SubscriptionCard } from "./subscription-card";
 import { ActiveDevicesCard } from "./active-devices-card";
+import { DataExportCard } from "./data-export-card";
 import { getPlanLimits } from "@/lib/plans";
 import type { EmailReportSettings } from "./email-reports-form";
 
@@ -111,7 +112,12 @@ export default async function SettingsPage() {
         teamMembers={teamMembers}
         emailReports={emailReports}
         staffLoginsAllowed={staffLoginsAllowed}
-        devicesNode={<ActiveDevicesCard role={profile.role} store={currentStore} />}
+        devicesNode={
+          <>
+            <ActiveDevicesCard role={profile.role} store={currentStore} />
+            {profile.role === "owner" ? <DataExportCard /> : null}
+          </>
+        }
         subscriptionNode={subscription ? <SubscriptionCard subscription={subscription} storeName={store?.name} storeId={profile.store_id} /> : null}
       />
     </div>

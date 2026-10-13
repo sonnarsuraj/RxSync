@@ -75,3 +75,21 @@ export function canonicalBarcode(input: string): string {
 export function scanMatchesBarcode(info: ScanInfo, stored: string | null | undefined): boolean {
   return !!stored && info.candidates.includes(stored);
 }
+
+/** EAN-13 check digit for the first 12 digits (weights 1,3,1,3,… from the left). */
+export function ean13CheckDigit(first12: string): number {
+  let sum = 0;
+  for (let i = 0; i < 12; i++) sum += Number(first12[i]) * (i % 2 === 0 ? 1 : 3);
+  return (10 - (sum % 10)) % 10;
+}
+
+/**
+ * An in-store barcode for a medicine that has none, so a label can be printed for it. EAN-13
+ * numbers starting with 2 are reserved for retailer-internal use and are never assigned to a real
+ * product, so this can't collide with a manufacturer's barcode. Derived from the medicine id, so
+ * it is unique within the store (the barcode column is unique per store).
+ */
+export function internalBarcodeFor(medicineId: number): string {
+  const first12 = `20000${String(medicineId).padStart(7, "0")}`;
+  return first12 + ean13CheckDigit(first12);
+}

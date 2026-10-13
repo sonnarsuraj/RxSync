@@ -1750,7 +1750,7 @@ Thank you!`;
 
       {/* Floating Mobile Checkout Bar for fast mobile browser billing */}
       {cart.length > 0 ? (
-        <div className="sm:hidden fixed bottom-14 left-0 right-0 z-40 flex items-center justify-between border-t border-border bg-card/95 backdrop-blur-md p-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] shadow-2xl">
+        <div className="sm:hidden fixed bottom-[calc(3.5rem+env(safe-area-inset-bottom))] left-0 right-0 z-40 flex items-center justify-between border-t border-border bg-card/95 backdrop-blur-md p-3 shadow-2xl">
           <div className="flex flex-col">
             <span className="text-[0.6875rem] text-muted-foreground">{t("total")} ({cart.length} items)</span>
             <span className="text-lg font-bold font-heading text-emerald-700 dark:text-emerald-400">{formatCurrency(total)}</span>

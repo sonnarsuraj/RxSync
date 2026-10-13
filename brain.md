@@ -247,10 +247,23 @@ onboards store owners as tenants; shared Postgres schema, `store_id` + RLS isola
   Never rely on `print:w-full` there (the inline 794px width wins), and keep the dashboard layout column
   `print:overflow-visible`; together these cut off GST%/Amount/totals on paper until 2026-10-07.
 - Composition uses `render={<X/>}` prop, not `asChild`.
-- **Phone widths (360–412px)**: `DialogContent` gives its children `min-w-0` and `SelectValue` clips, so a long
-  label no longer widens a dialog off-screen (2026-10-09). Still: a row of buttons must `flex-wrap` or use a
-  grid (the invoice phone toolbar is `grid-cols-2`), and a wide table needs a stacked phone layout when its key
-  figure would hide behind a sideways scroll (payment receipt voucher). Check with a 360px Playwright run.
+- **Phone widths (360–412px) & iPad (768–1024px) Responsive Guidelines (Audit & Hardening 2026-10-13)**:
+  - **Safe-area insets & bottom navigation**: On iOS and gesture-based mobile devices, fixed/sticky bottom bars
+    (like `TrialBottomBanner`, `billing-client.tsx` mobile checkout bar, and the mobile bottom navigation
+    in `dashboard-nav.tsx`) must incorporate `env(safe-area-inset-bottom)`. In Tailwind v4, arbitrary properties like
+    `pb-[calc(0.375rem+env(safe-area-inset-bottom))]` and `bottom-[calc(4.5rem+env(safe-area-inset-bottom))]` are used
+    because `pb-safe` is not a default utility.
+  - **iPad Layout & Sidebar horizontal blowout prevention**: On tablets/iPads (768px-1024px), the desktop sidebar
+    is 224px wide (`w-56`), leaving ~544px for the main content column. In `dashboard/layout.tsx`, the main column
+    container has `min-w-0` so wide child tables (inventory, purchases, reports) scroll within their own containers
+    instead of pushing the entire page sideways.
+  - **Flex controls & Custom date pickers**: All top action bars (customers, purchases, expenses, daily-collection,
+    gross-profit, ledger, reports) use `flex-wrap gap-2` / `gap-3` so custom date pickers (`[from] to [to] [Apply]`)
+    and search inputs wrap naturally without overflowing or colliding with pagination controls on ≤390px screens.
+  - **Invoice mobile view**: Mobile store & customer headers use `min-w-0 flex-1 truncate` to prevent customer names
+    from colliding on narrow screens; desktop invoice sheet has `overflow-x-auto` to protect iPad portrait view.
+  - Still: a row of buttons must `flex-wrap` or use a grid (the invoice phone toolbar is `grid-cols-2`), and a wide
+    table needs a stacked phone layout when its key figure would hide behind a sideways scroll (payment receipt voucher).
 - Full generated Supabase TS types unavailable (needs Docker); use `.returns<T>()` per-query.
 - Never `git push` — Suraj pushes manually.
 - Migrations get applied to the live DB via `npx supabase db push --db-url "$SUPABASE_DB_URL"`
@@ -2653,6 +2666,29 @@ fails OPEN if the new RPC/table is missing, so nothing breaks, limits just aren'
   misleading per-month figure; `MRR_PER_PRO` (₹833, derived from the 12-month price) replaces the old ₹1,999 everywhere.
   Migration 20261012130000 adds `revoke_my_other_sessions` (called after a password reset).
 - Owner feedback pass 2026-10-13: (1) tax invoice has an A4 / A5 toggle (`invoice/paper-size-toggle.tsx`; `?paper=a5`, remembered in cookie `rx_invoice_paper`): A5 = `@page A5 landscape` 5mm margin, sheet scaled 0.8 (`.a5-print-sheet` in globals.css), item area no longer forced to 400px tall, rows never split, ~9 rows per A5 page; A4 unchanged (still a 400px-min body, so a 1-item bill covers ~60% of the sheet). Credit notes / receipts / WhatsApp PDF are NOT affected. (2) Billing search box was squeezed to ~2 chars on tablets (sidebar open) - the row now wraps with a 16rem minimum, and the cart uses the card layout below `lg` instead of `sm`. (3) The floating assistant button covered bottom-right actions (Save purchase): dashboard `<main>` now has `pb-28`. Follow-ups: the WhatsApp PDF iframe now loads the invoice with `?paper=a4` so it never follows the cookie; the printable sheet has `print:block` so printing from a phone-width screen is no longer blank; the purchase form's item table is `lg:` and up (cards below, it was clipped on tablets).
+- **Improvement batch 2026-10-13** (migration `20261013160000`, applied):
+  * **Own error log replaces Sentry**: `lib/error-log.ts` (fingerprint + counter, rate-limited, never throws),
+    `src/instrumentation.ts` `onRequestError` (server errors, production only; `ERROR_LOG_IN_DEV=1` to test),
+    `reportClientError` action called by new `src/app/error.tsx` + `global-error.tsx`, admin `/admin/errors`
+    (sidebar badge, Resolve). Table `error_logs` is service-role-write / admin-read.
+  * **New-device email**: `claim_session` returns `new_device` (never-seen browser+OS label on an account with history);
+    `device-session.ts` sends `lib/new-device-email.ts` via `after()`. Skips @example.com.
+  * **Subscription receipt GST**: `subscription_payments.gst_percent` (amount INCLUDES it); admin dialog has an "includes GST"
+    box; receipt shows taxable/GST/total. Becomes "Tax Invoice / Receipt" only when env `COMPANY_GSTIN` is set
+    (also `COMPANY_LEGAL_NAME/ADDRESS/SAC`). Old payments (0) show no breakdown.
+  * **Stock count** `/dashboard/inventory/stock-count` (scan/search -> count per batch -> review -> `adjustStock` reason
+    "correction"; draft kept in localStorage). **Barcode labels** `/dashboard/inventory/labels` (jsbarcode, 3 A4 sticker presets,
+    "create barcode" assigns an in-store EAN-13 starting with 2 via `internalBarcodeFor` + `linkBarcodeToMedicine`).
+  * **Owner data export** `/dashboard/settings/export` (owner only, 3/hour, drops billing columns) sharing
+    `lib/store-export.ts` with the admin export. **PWA**: `src/app/manifest.ts` + `public/icons/pwa-*.png`, no service worker
+    (not offline). `/manifest.webmanifest` is public in `proxy.ts`.
+  * **Edited-bill print choice**: invoice toggle "Updated bill | With changes" (`?edits=marked`, cookie `rx_invoice_edits`) lists each
+    edit's changes under the items; the WhatsApp PDF iframe forces `?paper=a4&edits=clean`.
+  * **Assistant on touch devices**: floating button hidden under `@media (pointer: coarse)` (phones, tablets, iPads); a small
+    header icon (`assistant-trigger.tsx`, dashboard only) opens it via the `rxsync:open-assistant` event. Desktop unchanged.
+  * `npm run test:sessions` (scripts/test-device-sessions.cjs) = 25 rolled-back DB checks for the device limits.
+  * NOT built (need Suraj): payment gateway, legal page wording, offline billing, multi-store, "free items" in the company stock
+    statement (meaning unclear), daily error-count email.
 - **GST: package prices are BEFORE 18% GST** (`PLAN_PRICE` ₹5,299 / ₹9,999; `GST_PERCENT`, `withGst()` in `lib/plans.ts`). Shown as "+ GST" on the landing cards (price line "₹5,299 + GST", then a bold "For 6 months · ₹6,253 with 18% GST" line — `tax` field of each plan card in `landing-copy.ts` — and a footnote spelling out what each price becomes with GST; never write "GST for 6 months", it reads as if the tax itself were periodic), FAQ, renewal emails and the admin WhatsApp renewal text; the admin record-payment dialog pre-fills the amount WITH GST (₹6,253 / ₹11,799). **Prices live ONLY in `lib/plans.ts`** — landing cards/FAQ, `faq/page.tsx`, admin dialog, renewal emails and MRR all derive from it, so a price change is a one-line edit there plus the docs; never hardcode a price in copy. Admin MRR/revenue figures sum recorded payments, so they include GST; `MRR_PER_PRO` is the pre-GST figure.
 - Landing: pricing = trial + 6-month + 12-month ("Better value", shows the saving vs two 6-month plans) cards; two new FAQ
   items; standalone `/faq` updated; `Common.proFeatureAudit` now says staff logins are 12-month.

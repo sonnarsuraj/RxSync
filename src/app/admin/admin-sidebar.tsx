@@ -14,6 +14,7 @@ import {
   HeartPulse,
   Gauge,
   Mail,
+  Bug,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -69,13 +70,18 @@ const adminNavItems = [
     icon: LifeBuoy,
   },
   {
+    title: "Errors",
+    href: "/admin/errors",
+    icon: Bug,
+  },
+  {
     title: "Platform Limits",
     href: "/admin/system",
     icon: Gauge,
   },
 ];
 
-export function AdminSidebar({ openFeedbackCount = 0 }: { openFeedbackCount?: number }) {
+export function AdminSidebar({ openFeedbackCount = 0, openErrorCount = 0 }: { openFeedbackCount?: number; openErrorCount?: number }) {
   const pathname = usePathname();
 
   return (
@@ -105,6 +111,11 @@ export function AdminSidebar({ openFeedbackCount = 0 }: { openFeedbackCount?: nu
               {item.href === "/admin/feedback" && openFeedbackCount > 0 ? (
                 <span className="ml-auto flex h-5 min-w-5 items-center justify-center rounded-full bg-destructive/15 px-1.5 text-xs font-semibold text-destructive">
                   {openFeedbackCount}
+                </span>
+              ) : null}
+              {item.href === "/admin/errors" && openErrorCount > 0 ? (
+                <span className="ml-auto flex h-5 min-w-5 items-center justify-center rounded-full bg-destructive/15 px-1.5 text-xs font-semibold text-destructive">
+                  {openErrorCount}
                 </span>
               ) : null}
             </Link>

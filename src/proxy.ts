@@ -14,7 +14,7 @@ const AUTH_ONLY_PATHS = ["/login", "/signup", "/verify-email", "/forgot-password
 // itself rejects anything without the CRON_SECRET bearer token. /pay/<token>
 // is a customer's payment page, opened from WhatsApp without logging in;
 // the page itself verifies the signed token.
-const ALWAYS_PUBLIC_PATHS = ["/", "/terms", "/privacy", "/faq", "/api/cron", "/pay"];
+const ALWAYS_PUBLIC_PATHS = ["/", "/terms", "/privacy", "/faq", "/manifest.webmanifest", "/api/cron", "/pay"];
 
 function matchesPath(pathname: string, paths: string[]) {
   return paths.some((path) => pathname === path || pathname.startsWith(`${path}/`));

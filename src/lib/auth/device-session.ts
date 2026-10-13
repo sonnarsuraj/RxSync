@@ -1,5 +1,8 @@
 import "server-only";
-import { headers } from "next/headers";
+import { headers, cookies } from "next/headers";
+import { after } from "next/server";
+import { defaultLocale, isSupportedLocale } from "@/i18n/config";
+import { sendNewDeviceEmail } from "@/lib/new-device-email";
 import { createClient } from "@/lib/supabase/server";
 import { parseDevice, type DeviceClass } from "@/lib/device-info";
 
@@ -31,6 +34,7 @@ export async function getAuthSessionId(): Promise<string | null> {
 
 type ClaimResult = {
   status?: string;
+  new_device?: boolean;
   limit?: number;
   device_class?: DeviceClass;
   sessions?: ConflictingSession[];
@@ -63,6 +67,31 @@ export async function claimCurrentSession(force = false): Promise<SessionStatus>
     }
 
     const res = data as ClaimResult;
+
+    // A browser/OS this account hasn't used lately just signed in: tell the account owner by email.
+    // Sent after the response so it never slows the page; failures are swallowed inside.
+    if (res.status === "ok" && res.new_device) {
+      try {
+        const { data: claims } = await supabase.auth.getClaims();
+        const email = (claims?.claims as { email?: string } | undefined)?.email;
+        if (email && !email.endsWith("@example.com")) {
+          const cookieLocale = (await cookies()).get("locale")?.value;
+          const locale = isSupportedLocale(cookieLocale) ? cookieLocale : defaultLocale;
+          after(() =>
+            sendNewDeviceEmail({
+              to: email,
+              locale,
+              deviceLabel: device.label,
+              deviceClass: device.deviceClass,
+              storeId: null,
+            }),
+          );
+        }
+      } catch (err) {
+        console.error("new-device notice skipped:", err);
+      }
+    }
+
     switch (res.status) {
       case "conflict":
         return {

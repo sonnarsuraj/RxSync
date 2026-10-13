@@ -19,6 +19,7 @@ const PAGE_SIZE = 50;
 const KIND_LABEL: Record<string, string> = {
   daily_summary: "Daily sales",
   renewal_reminder: "Renewal reminder",
+  new_device_signin: "New-device alert",
   admin_digest: "Admin brief",
   verify: "Verify code",
   reset: "Reset code",

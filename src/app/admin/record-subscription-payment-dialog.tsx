@@ -67,6 +67,7 @@ export function RecordSubscriptionPaymentDialog({
 
   const [planTerm, setPlanTerm] = useState<PlanTerm>("12m");
   const [amount, setAmount] = useState(String(withGst(PLAN_PRICE["12m"])));
+  const [includesGst, setIncludesGst] = useState(true);
   const [method, setMethod] = useState<(typeof METHODS)[number]["value"]>("upi");
   const [paidOn, setPaidOn] = useState(today);
   const [periodStart, setPeriodStart] = useState(defaultStart);
@@ -102,6 +103,7 @@ export function RecordSubscriptionPaymentDialog({
         periodStart,
         periodEnd,
         planTerm,
+        gstPercent: includesGst ? GST_PERCENT : 0,
         reference: reference || undefined,
         note: note || undefined,
       });
@@ -201,6 +203,22 @@ export function RecordSubscriptionPaymentDialog({
               <Input id="pay-end" type="date" value={periodEnd} onChange={(e) => setPeriodEnd(e.target.value)} />
             </div>
           </div>
+
+          <label className="flex items-start gap-2 rounded-lg border border-border bg-muted/40 px-3 py-2 text-xs">
+            <input
+              type="checkbox"
+              checked={includesGst}
+              onChange={(e) => setIncludesGst(e.target.checked)}
+              className="mt-0.5 size-4 accent-primary"
+            />
+            <span>
+              <span className="font-semibold">Amount received includes {GST_PERCENT}% GST</span>
+              <span className="block text-muted-foreground">
+                The receipt then shows the taxable value and the GST separately. Untick for an amount that has no GST in it
+                (a discount deal, an old payment).
+              </span>
+            </span>
+          </label>
 
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="pay-note" className="text-xs font-bold">Note</Label>

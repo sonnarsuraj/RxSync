@@ -108,7 +108,7 @@ export default async function CustomersPage({
               {showInactive ? t("showActive") : t("showInactive")}
             </Link>
           </div>
-          <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center gap-3 w-full sm:w-auto">
             <PaginationBar
               page={page}
               totalPages={totalPages}
@@ -118,7 +118,7 @@ export default async function CustomersPage({
               nextHref={hrefForPage(page + 1)}
               itemLabel="customers"
             />
-            <div className="sm:w-80">
+            <div className="w-full sm:w-80">
               <CustomerSearch initialQuery={q ?? ""} />
             </div>
           </div>

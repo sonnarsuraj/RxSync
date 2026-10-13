@@ -1,5 +1,5 @@
 import { Suspense } from "react";
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Bricolage_Grotesque } from "next/font/google";
 import { NextIntlClientProvider } from "next-intl";
 import { getLocale, getMessages } from "next-intl/server";
@@ -22,8 +22,18 @@ export const metadata: Metadata = {
       { url: "/icon.svg", type: "image/svg+xml" },
       { url: "/favicon.ico" },
     ],
-    apple: "/icon.svg",
+    apple: "/icons/apple-touch-icon.png",
   },
+  // iOS "Add to Home Screen": launches full-screen under its own name.
+  appleWebApp: { capable: true, title: "RxSync", statusBarStyle: "default" },
+};
+
+// Colours the browser bar / splash on phones to match the app.
+export const viewport: Viewport = {
+  themeColor: "#4b7355",
+  // Without this, env(safe-area-inset-*) is always 0 on iPhones, so the bottom-nav / checkout-bar padding
+  // that clears the home indicator does nothing. The side padding in globals.css keeps content off the notch.
+  viewportFit: "cover",
 };
 
 export default async function RootLayout({

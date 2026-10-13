@@ -237,7 +237,7 @@ export default async function CustomerDetailPage({
               </p>
             ) : null}
           </div>
-          <div className="text-right">
+          <div className="w-full text-left sm:w-auto sm:text-right">
             <p className="text-sm text-muted-foreground">{t("creditBalance")}</p>
             <p
               className={cn(

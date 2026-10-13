@@ -446,7 +446,7 @@ export default async function DashboardPage() {
                   key={item.batch_id}
                   className="flex items-center justify-between gap-2.5 border-t border-dashed border-border/60 py-2.5 first:border-t-0"
                 >
-                  <span className="truncate text-sm font-semibold text-foreground">{item.medicine_name}</span>
+                  <span className="truncate text-sm font-semibold text-foreground min-w-0">{item.medicine_name}</span>
                   <Badge variant={item.days_to_expiry < 0 ? "destructive" : "warning"} className="shrink-0 font-semibold">
                     {item.days_to_expiry < 0
                       ? t("expired")

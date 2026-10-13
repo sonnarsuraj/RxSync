@@ -24,7 +24,7 @@ export function TrialBottomBanner({ subscription, storeName, storeId }: TrialBot
   if (!isUrgent) return null;
 
   return (
-    <div className="fixed bottom-3 left-1/2 -translate-x-1/2 z-40 w-[94%] max-w-3xl rounded-2xl border border-amber-500/30 bg-amber-500/10 dark:bg-amber-950/80 backdrop-blur-md p-3 shadow-lg flex items-center justify-between gap-3 text-foreground animate-in slide-in-from-bottom-5">
+    <div className="fixed bottom-[calc(4.5rem+env(safe-area-inset-bottom))] sm:bottom-3 left-1/2 -translate-x-1/2 z-40 w-[94%] max-w-3xl rounded-2xl border border-amber-500/30 bg-amber-500/10 dark:bg-amber-950/80 backdrop-blur-md p-3 shadow-lg flex items-center justify-between gap-3 text-foreground animate-in slide-in-from-bottom-5">
       <div className="flex items-center gap-2.5 min-w-0">
         <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-amber-500/20 text-amber-600 dark:text-amber-400">
           <AlertTriangle className="h-4 w-4 animate-bounce" />

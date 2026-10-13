@@ -5,9 +5,10 @@ import { cookies } from "next/headers";
 import { getTranslations } from "next-intl/server";
 import { createClient } from "@/lib/supabase/server";
 import { formatCurrency, formatDate, numberToWords } from "@/lib/utils";
-import { getSaleEditBlock } from "@/lib/sale-edit";
+import { getSaleEditBlock, formatIstDateTime } from "@/lib/sale-edit";
 import { PrintButton } from "./print-button";
 import { PaperSizeToggle, PAPER_COOKIE } from "./paper-size-toggle";
+import { EditsDisplayToggle, EDITS_COOKIE } from "./edits-display-toggle";
 import { ReturnItemsDialog } from "./return-items-dialog";
 import { ReturnsDisplayToggle } from "./returns-display";
 import { EditPaymentButton } from "./edit-payment-button";
@@ -108,12 +109,15 @@ type GSTSummaryRow = {
 
 export default async function InvoicePage(props: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ paper?: string }>;
+  searchParams: Promise<{ paper?: string; edits?: string }>;
 }) {
   const params = await props.params;
   // Paper size: ?paper=a4|a5 wins, otherwise the size this browser used last time (cookie), else A4.
-  const { paper: paperParam } = await props.searchParams;
-  const savedPaper = (await cookies()).get(PAPER_COOKIE)?.value;
+  const { paper: paperParam, edits: editsParam } = await props.searchParams;
+  const cookieStore = await cookies();
+  const savedPaper = cookieStore.get(PAPER_COOKIE)?.value;
+  // Edited bills: ?edits=clean|marked wins, otherwise this browser's last choice, else clean.
+  const editsView: "clean" | "marked" = (editsParam ?? cookieStore.get(EDITS_COOKIE)?.value) === "marked" ? "marked" : "clean";
   const paper: "a4" | "a5" = (paperParam ?? savedPaper) === "a5" ? "a5" : "a4";
   const saleId = parseInt(params.id, 10);
   if (isNaN(saleId)) return notFound();
@@ -287,6 +291,26 @@ export default async function InvoicePage(props: {
     : { data: null };
   const customerNameById = new Map((revisionCustomers ?? []).map((c) => [Number(c.id), c.name as string]));
   const editorName = new Map((editors ?? []).map((p) => [p.id as string, (p.full_name as string | null)?.trim() || "—"]));
+
+  // "With changes" copy: list what each bill edit changed under the items. Payment-only edits don't
+  // change the bill's lines, so they are left out of this list.
+  const billEdits = [...(revisions ?? [])].filter((r) => r.before_snapshot?.kind !== "payment" && r.changes.length > 0).reverse();
+  const showEditMarks = editsView === "marked" && billEdits.length > 0;
+  const describeChange = (c: SaleRevision["changes"][number]) => {
+    const extras = (free: number | null, disc: number | null) =>
+      [free ? tEdit("history.freeSuffix", { free }) : null, disc ? tEdit("history.discSuffix", { disc }) : null].filter(Boolean).join(", ");
+    const withExtras = (qty: number | null, free: number | null, disc: number | null) => {
+      const extra = extras(free, disc);
+      return extra ? `${qty} (${extra})` : String(qty);
+    };
+    if (c.old_qty === null) return tEdit("history.lineAdded", { name: c.medicine_name, qty: withExtras(c.new_qty, c.new_free, c.new_disc) });
+    if (c.new_qty === null) return tEdit("history.lineRemoved", { name: c.medicine_name, qty: withExtras(c.old_qty, c.old_free, c.old_disc) });
+    return tEdit("history.lineChanged", {
+      name: c.medicine_name,
+      from: withExtras(c.old_qty, c.old_free, c.old_disc),
+      to: withExtras(c.new_qty, c.new_free, c.new_disc),
+    });
+  };
 
   const editBillLink = canEdit ? (
     <Button
@@ -498,6 +522,13 @@ export default async function InvoicePage(props: {
             </div>
           )}
 
+          {editCount > 0 ? (
+            <div className="flex items-center justify-between gap-2 pt-2 border-t border-border/60">
+              <span className="text-xs font-medium text-muted-foreground">{tEdit("history.viewLabel")}</span>
+              <EditsDisplayToggle view={editsView} />
+            </div>
+          ) : null}
+
           {/* Paper size (A4 / A5 half sheet) for printing from a phone or tablet too */}
           <div className="flex items-center justify-between gap-2 pt-2 border-t border-border/60">
             <span className="text-xs font-medium text-muted-foreground">Paper size</span>
@@ -565,21 +596,21 @@ export default async function InvoicePage(props: {
 
         {/* Store & Customer Info */}
         <div className="rounded-xl border border-border bg-card p-4 shadow-xs space-y-3 text-card-foreground">
-          <div className="flex justify-between items-start">
-            <div>
+          <div className="flex justify-between items-start gap-3">
+            <div className="min-w-0 flex-1">
               <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Store</p>
-              <p className="font-heading font-bold text-base text-primary">{store?.name || "RxSync Pharmacy"}</p>
+              <p className="font-heading font-bold text-base text-primary truncate">{store?.name || "RxSync Pharmacy"}</p>
               {store?.phone && <p className="text-xs text-muted-foreground">Ph: {store.phone}</p>}
               <p className="text-xs font-medium text-foreground mt-0.5">GSTIN: {store?.gstin || "URP"}</p>
-              {store?.drug_license_no ? <p className="text-xs text-muted-foreground">D.L.: {store.drug_license_no}</p> : null}
+              {store?.drug_license_no ? <p className="text-xs text-muted-foreground truncate">D.L.: {store.drug_license_no}</p> : null}
             </div>
-            <div className="text-right">
+            <div className="min-w-0 flex-1 text-right">
               <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Billed To</p>
-              <p className="font-heading font-bold text-base text-foreground">{customer?.name || "Cash Customer"}</p>
+              <p className="font-heading font-bold text-base text-foreground truncate">{customer?.name || "Cash Customer"}</p>
               {customer?.phone && <p className="text-xs text-muted-foreground">Ph: {customer.phone}</p>}
               {customerGstin ? <p className="text-xs text-foreground font-medium">GSTIN: {customerGstin}</p> : null}
               {sale.doctor_name ? (
-                <p className="text-xs text-muted-foreground font-medium mt-1">
+                <p className="text-xs text-muted-foreground font-medium mt-1 truncate">
                   Dr. {sale.doctor_name}{sale.doctor_reg_no ? ` (Reg: ${sale.doctor_reg_no})` : ""}
                 </p>
               ) : null}
@@ -758,7 +789,7 @@ export default async function InvoicePage(props: {
               </div>
             </div>
 
-            <div className="flex shrink-0 items-center gap-2">
+            <div className="flex flex-wrap items-center justify-end gap-2">
               <Button
                 variant="outline"
                 size="sm"
@@ -778,6 +809,7 @@ export default async function InvoicePage(props: {
                 label="WhatsApp"
                 size="sm"
               />
+              {editCount > 0 ? <EditsDisplayToggle view={editsView} /> : null}
               <PaperSizeToggle paper={paper} />
               <PrintButton size="sm" />
             </div>
@@ -1005,6 +1037,27 @@ export default async function InvoicePage(props: {
               </tbody>
             </table>
           </div>
+
+          {showEditMarks ? (
+            <div className="border-b-[1.5px] border-black p-2 text-[10px] leading-snug">
+              <p className="mb-1 font-bold uppercase tracking-wide">{tEdit("history.printTitle")}</p>
+              {billEdits.map((r) => (
+                <div key={r.id} className="mb-1.5 last:mb-0">
+                  <p className="font-semibold">
+                    {tEdit("history.printEdit", { n: r.revision_no, date: formatIstDateTime(r.edited_at) })} · {r.reason}
+                  </p>
+                  <ul className="ml-3 list-disc">
+                    {r.changes.map((c, i) => (
+                      <li key={i}>{describeChange(c)}</li>
+                    ))}
+                  </ul>
+                  <p className="text-gray-700">
+                    {tEdit("history.printTotal", { from: formatCurrency(r.before_total), to: formatCurrency(r.after_total) })}
+                  </p>
+                </div>
+              ))}
+            </div>
+          ) : null}
 
           {/* --- FOOTER TOTALS --- */}
           <div className="flex border-b-[1.5px] border-black bg-white">

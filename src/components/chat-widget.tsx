@@ -246,6 +246,13 @@ export function ChatWidget({
             ? "Suppliers"
             : "Counter Copilot";
 
+  // The header button on touch devices (assistant-trigger.tsx) opens the assistant via this event.
+  useEffect(() => {
+    const openFromHeader = () => setOpen(true);
+    window.addEventListener("rxsync:open-assistant", openFromHeader);
+    return () => window.removeEventListener("rxsync:open-assistant", openFromHeader);
+  }, []);
+
   // Global Keyboard Shortcuts: Alt + C or Ctrl + / to toggle; Esc to close
   useEffect(() => {
     function handleGlobalKeyDown(e: KeyboardEvent) {
@@ -1020,8 +1027,10 @@ export function ChatWidget({
       )}
     >
       {/* Floating launcher trigger with micro-interactions and beacon glow (hidden when docked & open) */}
+      {/* Hidden on touch devices (phones, tablets, iPads): it covered buttons and lists there. The
+          header button (assistant-trigger.tsx) opens the assistant instead; desktop is unchanged. */}
       {!(open && isDocked) && (
-        <div className="flex items-center select-none">
+        <div className="flex items-center select-none max-md:hidden [@media(pointer:coarse)]:hidden">
           <div className="relative">
             <Button
               type="button"

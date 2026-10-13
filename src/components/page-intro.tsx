@@ -15,8 +15,8 @@ export function PageIntro({
   className?: string;
 }) {
   return (
-    <div className={cn("flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between", className)}>
-      <div>
+    <div className={cn("flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between", className)}>
+      <div className="min-w-0 flex-1">
         {/* Visually hidden: AppHeader's sticky <h1> (via HeaderTitle) already shows this
             page's title. This h1 exists only so the page has exactly one real <h1> for
             accessibility/semantics, without rendering the title a second time on screen. */}
@@ -25,7 +25,7 @@ export function PageIntro({
           <p className="text-sm text-muted-foreground">{description}</p>
         ) : null}
       </div>
-      {action ? <div className="flex shrink-0 flex-wrap items-center gap-2">{action}</div> : null}
+      {action ? <div className="flex flex-wrap items-center gap-2 sm:justify-end">{action}</div> : null}
     </div>
   );
 }
