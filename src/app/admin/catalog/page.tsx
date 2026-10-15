@@ -1,6 +1,8 @@
 import { PageIntro } from "@/components/page-intro";
 import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { CatalogClient } from "./catalog-client";
+import { CommunityEntries, type CommunityEntry } from "./community-entries";
 
 export default async function AdminCatalogPage() {
   const supabase = await createClient();
@@ -31,6 +33,20 @@ export default async function AdminCatalogPage() {
     .limit(TABLE_ROW_LIMIT);
 
   const medicines = rawMedicines || [];
+
+  // Medicines stores added to the shared catalog (published once two different stores added them). Read with the service
+  // role: hidden rows are invisible to everyone else, including this page's normal session.
+  const admin = createAdminClient();
+  const [{ data: communityRows }, { count: communityTotal }] = await Promise.all([
+    admin
+      .from("drug_reference_catalog")
+      .select("id, name, company, generic_name, category, store_count, hidden, created_at")
+      .eq("source", "community")
+      .order("created_at", { ascending: false })
+      .limit(300)
+      .returns<CommunityEntry[]>(),
+    admin.from("drug_reference_catalog").select("id", { count: "exact", head: true }).eq("source", "community").eq("hidden", false),
+  ]);
   const isTruncated = (totalSKUs ?? 0) > medicines.length;
 
   return (
@@ -39,6 +55,8 @@ export default async function AdminCatalogPage() {
         title="Master Drug Catalog"
         description="Platform-wide medicine repository, manufacturer distribution, and GST slab breakdown."
       />
+
+      <CommunityEntries entries={communityRows ?? []} total={communityTotal ?? 0} />
 
       <CatalogClient
         medicines={medicines as any}

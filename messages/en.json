@@ -693,6 +693,7 @@
     "importGstZeroWarning": "{count, plural, one {# medicine will be saved at 0% GST.} other {# medicines will be saved at 0% GST.}} That is right only for nil-rated drugs. If the file has no GST values, choose a GST rate above.",
     "gstZeroHint": "This HSN is a medicine, and most medicines are 5% GST. Choose 0% only for a nil-rated drug.",
     "genericTag": "Generic",
+    "communityTag": "Added by RxSync stores",
     "importFieldMatchExact": "Matched",
     "importFieldMatchGuess": "Best guess — please check"
   },

@@ -689,6 +689,7 @@
     "importGstZeroWarning": "{count, plural, one {# दवा 0% GST पर सेव होगी।} other {# दवाइयाँ 0% GST पर सेव होंगी।}} यह केवल निल-रेटेड दवाओं के लिए सही है। अगर फ़ाइल में GST की वैल्यू नहीं है, तो ऊपर GST दर चुनें।",
     "gstZeroHint": "यह HSN दवा का है, और ज़्यादातर दवाइयों पर 5% GST है। 0% केवल निल-रेटेड दवा के लिए चुनें।",
     "genericTag": "जेनेरिक",
+    "communityTag": "RxSync स्टोर्स द्वारा जोड़ी गई",
     "importFieldMatchExact": "मेल हो गया",
     "importFieldMatchGuess": "अनुमान — कृपया जाँचें",
     "eyebrow": "स्टॉक रूम",

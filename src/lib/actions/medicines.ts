@@ -1,11 +1,13 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { after } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { medicineSchema, firstZodErrorCode, type MedicineInput } from "@/lib/validators";
 import { normalizeText } from "@/lib/import/medicine-import-fields";
 import { requireInventoryEditor } from "@/lib/auth/get-profile";
 import { logAuditEvent } from "@/lib/audit";
+import { contributeToCatalog } from "@/lib/catalog-contribute";
 
 /**
  * Both `medicines_store_barcode_key` and `medicines_store_name_key` raise the
@@ -74,7 +76,8 @@ export async function createMedicine(
 ): Promise<MedicineFormState> {
   const rawFields = Object.fromEntries(formData.entries());
   const fields = Object.fromEntries(Object.entries(rawFields).filter(([k]) => !k.startsWith("$")));
-  if (!(await requireInventoryEditor())) return { error: "saveFailed", fields };
+  const editor = await requireInventoryEditor();
+  if (!editor) return { error: "saveFailed", fields };
   const parsed = parseMedicineForm(formData);
   if (!parsed.success) return { error: "invalidInput", fields };
   const d = parsed.data;
@@ -142,6 +145,14 @@ export async function createMedicine(
       fields,
     };
   }
+
+  // Tell the shared catalog about it (identity only). It becomes visible to other stores once a second store adds the
+  // same medicine; after() keeps it off the save's critical path.
+  after(() =>
+    contributeToCatalog(editor.store_id, [
+      { name: d.name, company: d.company, generic_name: d.genericName, category: d.category, pack_size: d.packSize, unit_label: d.unitLabel },
+    ]),
+  );
 
   revalidatePath("/dashboard/inventory");
   revalidatePath("/dashboard");
@@ -419,6 +430,21 @@ export async function bulkImportMedicines(
     .select("id, name");
 
   if (!error) {
+    // New medicines only (not the duplicates merged above): same identity-only contribution as the single add form.
+    after(() =>
+      contributeToCatalog(
+        storeId,
+        toInsert.map(({ data: d }) => ({
+          name: d.name,
+          company: d.company,
+          generic_name: d.genericName,
+          category: d.category,
+          pack_size: d.packSize,
+          unit_label: d.unitLabel,
+        })),
+      ),
+    );
+
     const insertedByName = new Map<string, number>();
     (inserted ?? []).forEach((m) => {
       insertedByName.set(normalizeText(m.name), m.id);
@@ -470,6 +496,8 @@ export type MasterCatalogSuggestion = {
   barcode?: string | null;
   // From the Jan Aushadhi (PMBI) generic list: a generic product, not a brand, so the form doesn't copy "PMBI" in as the company.
   isGeneric?: boolean;
+  // Added by stores (two different stores added it), not from a verified source: shown below verified ones and labelled.
+  isCommunity?: boolean;
 };
 
 export async function searchMasterCatalog(query: string): Promise<MasterCatalogSuggestion[]> {
@@ -528,6 +556,8 @@ export async function searchMasterCatalog(query: string): Promise<MasterCatalogS
       .order("name")
       .limit(400);
     let refData = prefixRows ?? [];
+    // Verified rows (government lists, the loaded brand list) always rank above rows the stores added themselves.
+    const communityRank = (row: { source?: string | null }) => (row.source === "community" ? 1 : 0);
     // While the user is still typing the brand name (no space yet), alphabetical order buries the brands people
     // actually mean. There is no sales data, so a brand with many variants (strengths, forms) stands in for
     // "well known": show one row per brand, biggest brand families first. Once they type past the first word
@@ -543,13 +573,30 @@ export async function searchMasterCatalog(query: string): Promise<MasterCatalogS
         const others = [...families.entries()]
           .filter(([key]) => key !== term.toLowerCase())
           .map(([, rows]) => rows)
-          .sort((a, b) => b.length - a.length || a[0].name.localeCompare(b[0].name))
-          .map((rows) => rows.reduce((best, r) => (r.name.length < best.name.length ? r : best)));
+          .sort(
+            (a, b) =>
+              Math.min(...a.map(communityRank)) - Math.min(...b.map(communityRank)) ||
+              b.length - a.length ||
+              a[0].name.localeCompare(b[0].name),
+          )
+          // The brand's representative: a verified row over a community one, then the shortest name.
+          .map((rows) =>
+            rows.reduce(
+              (best, r) =>
+                communityRank(r) < communityRank(best) || (communityRank(r) === communityRank(best) && r.name.length < best.name.length)
+                  ? r
+                  : best,
+            ),
+          );
         // The brand typed in full ("augmentin") lists all its own variants first, then other brands.
-        refData = [...(typedBrand ? [...typedBrand].sort((a, b) => a.name.length - b.name.length) : []), ...others];
+        refData = [
+          ...(typedBrand ? [...typedBrand].sort((a, b) => communityRank(a) - communityRank(b) || a.name.length - b.name.length) : []),
+          ...others,
+        ];
       }
     }
-    refData = refData.slice(0, room);
+    // Stable: verified first, community after (also while typing a longer, alphabetical search).
+    refData = [...refData.filter((r) => communityRank(r) === 0), ...refData.filter((r) => communityRank(r) === 1)].slice(0, room);
     if (refData.length < room) {
       const { data: containsRows } = await supabase
         .from("drug_reference_catalog")
@@ -576,6 +623,7 @@ export async function searchMasterCatalog(query: string): Promise<MasterCatalogS
         unitLabel: item.unit_label || "unit",
         barcode: null,
         isGeneric: typeof item.source === "string" && item.source.startsWith("pmbi:"),
+        isCommunity: item.source === "community",
       });
     }
   }

@@ -143,6 +143,16 @@ export function MedicineFormDialog({
     queueMicrotask(() => {
       setBarcodeVal(medicine?.barcode ?? initialBarcode ?? "");
       setNameVal(medicine?.name ?? initialName ?? "");
+      // Opened with a name already typed (e.g. from a billing search that found nothing): show the catalog matches right
+      // away, instead of waiting for a keystroke that may never come.
+      if (!medicine && initialName && initialName.trim().length >= 2) {
+        const requestId = ++searchRequestIdRef.current;
+        void searchMasterCatalog(initialName).then((results) => {
+          if (requestId !== searchRequestIdRef.current) return;
+          setSuggestions(results);
+          setShowSuggestions(results.length > 0);
+        });
+      }
       setGenericNameVal(medicine?.generic_name ?? "");
       setCompanyVal(medicine?.company ?? "");
       setCategoryVal(medicine?.category ?? "");
@@ -291,6 +301,9 @@ export function MedicineFormDialog({
                             {s.name}
                             {s.isGeneric ? (
                               <span className="ml-1.5 rounded bg-muted px-1.5 py-0.5 text-[0.625rem] font-semibold text-muted-foreground">{t("genericTag")}</span>
+                            ) : null}
+                            {s.isCommunity ? (
+                              <span className="ml-1.5 rounded bg-muted px-1.5 py-0.5 text-[0.625rem] font-semibold text-muted-foreground">{t("communityTag")}</span>
                             ) : null}
                           </span>
                           {s.gstPercent !== null ? (
