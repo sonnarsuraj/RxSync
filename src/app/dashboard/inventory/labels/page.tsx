@@ -31,8 +31,6 @@ export default async function LabelsPage() {
       <PageIntro
         title={t("title")}
         description={t("subtitle")}
-        backHref="/dashboard/inventory"
-        backLabel="Back to Inventory"
       />
       <LabelsClient medicines={data ?? []} />
     </div>

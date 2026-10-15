@@ -10,7 +10,8 @@ import { createClient } from "@/lib/supabase/server";
 import { cn, formatCurrency, formatDateTime, formatOptionalText } from "@/lib/utils";
 import { WhatsAppShareButton } from "@/components/whatsapp-share-button";
 import { ReversePaymentButton } from "@/components/reverse-payment-button";
-import { getCurrentProfile } from "@/lib/auth/get-profile";
+import { getCurrentProfile, canEditInventory } from "@/lib/auth/get-profile";
+import { ShoppingCart } from "lucide-react";
 
 const TYPE_KEY: Record<string, string> = {
   purchase_payable: "typePurchasePayable",
@@ -50,6 +51,7 @@ export default async function SupplierDetailPage({
 
   const hasBalance = supplier.payable_balance > 0;
   const profile = await getCurrentProfile();
+  const canEdit = profile ? canEditInventory(profile.role) : false;
   const canReversePayments = !!profile && profile.role !== "staff";
   const reversedTxIds = new Set(
     (transactions ?? []).filter((tx) => tx.reversal_of !== null).map((tx) => tx.reversal_of as number),
@@ -60,8 +62,6 @@ export default async function SupplierDetailPage({
     <div className="flex flex-col gap-3.5">
       <PageIntro
         title={supplier.name}
-        backHref="/dashboard/suppliers"
-        backLabel={`Back to ${t("title")}`}
       />
 
       <Card>
@@ -96,6 +96,16 @@ export default async function SupplierDetailPage({
                 className="w-full flex-1 sm:flex-none"
               />
             )}
+            {canEdit ? (
+              <Button
+                render={<Link href={`/dashboard/purchases/new?supplierId=${supplier.id}`} />}
+                nativeButton={false}
+                className="flex-1 sm:flex-none gap-1.5"
+              >
+                <ShoppingCart className="h-4 w-4" />
+                <span>{t("newPurchase")}</span>
+              </Button>
+            ) : null}
             <SupplierFormDialog
               supplier={supplier}
               trigger={

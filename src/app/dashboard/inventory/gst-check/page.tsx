@@ -47,8 +47,6 @@ export default async function GstCheckPage() {
       <PageIntro
         title={t("title")}
         description={t("subtitle")}
-        backHref="/dashboard/inventory"
-        backLabel="Back to Inventory"
       />
       <GstCheckClient rows={rows} counts={counts} />
     </div>

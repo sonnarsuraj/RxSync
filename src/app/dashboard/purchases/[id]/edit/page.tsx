@@ -96,8 +96,6 @@ export default async function EditPurchasePage({
       <PageIntro
         title={t("editPurchaseTitle")}
         description={t("editPurchaseSubtitle")}
-        backHref="/dashboard/purchases"
-        backLabel={`Back to ${t("title")}`}
       />
       <div className="rounded-lg border border-border bg-card p-4 sm:p-6">
         <NewPurchaseForm

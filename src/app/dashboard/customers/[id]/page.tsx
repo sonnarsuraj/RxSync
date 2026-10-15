@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 import Link from "next/link";
-import { Repeat } from "lucide-react";
+import { Receipt, Repeat } from "lucide-react";
 import { getTranslations } from "next-intl/server";
 import { CustomerFormDialog } from "../customer-form-dialog";
 import { RecordPaymentDialog } from "../record-payment-dialog";
@@ -211,8 +211,6 @@ export default async function CustomerDetailPage({
     <div className="flex flex-col gap-6">
       <PageIntro
         title={customer.name}
-        backHref="/dashboard/customers"
-        backLabel={`Back to ${t("title")}`}
       />
 
       <Card>
@@ -273,6 +271,16 @@ export default async function CustomerDetailPage({
                 className="w-full flex-1 sm:flex-none"
               />
             )}
+            {customer.is_active ? (
+              <Button
+                render={<Link href={`/dashboard/billing?customer=${customer.id}`} />}
+                nativeButton={false}
+                className="flex-1 sm:flex-none gap-1.5"
+              >
+                <Receipt className="h-4 w-4" />
+                <span>{t("billCustomer")}</span>
+              </Button>
+            ) : null}
             <CustomerFormDialog
               customer={customer}
               trigger={

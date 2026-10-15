@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowLeft, FilePenLine, History, Receipt, RotateCcw } from "lucide-react";
+import { FilePenLine, History, Receipt, RotateCcw } from "lucide-react";
 import { notFound } from "next/navigation";
 import { cookies } from "next/headers";
 import { getTranslations } from "next-intl/server";
@@ -486,15 +486,8 @@ export default async function InvoicePage(props: {
       <div className="block sm:hidden print:hidden p-4 space-y-4 bg-background min-h-dvh text-foreground">
         {/* Top Control Bar Card */}
         <div className="flex flex-col gap-3.5 rounded-xl border border-border bg-card p-4 shadow-xs text-card-foreground">
-          <div className="flex items-center justify-between pb-2 border-b border-border/60">
-            <Link
-              href="/dashboard/daily-collection"
-              className="group inline-flex items-center gap-1.5 text-xs font-semibold text-muted-foreground hover:text-foreground transition-colors py-1 -ml-1 px-1.5 rounded-md hover:bg-muted active:scale-95 touch-manipulation"
-            >
-              <ArrowLeft className="size-4 shrink-0 transition-transform group-hover:-translate-x-0.5" />
-              <span>Back to Bills</span>
-            </Link>
-            {customer && sale.customer_id ? (
+          {customer && sale.customer_id ? (
+            <div className="flex items-center justify-end pb-2 border-b border-border/60">
               <Link
                 href={`/dashboard/customers/${sale.customer_id}`}
                 className="text-xs text-primary font-medium hover:underline truncate max-w-[150px]"
@@ -502,8 +495,8 @@ export default async function InvoicePage(props: {
               >
                 {customer.name}
               </Link>
-            ) : null}
-          </div>
+            </div>
+          ) : null}
 
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0">
@@ -782,14 +775,6 @@ export default async function InvoicePage(props: {
         >
           <div className="flex items-center justify-between gap-3">
             <div className="min-w-0 flex items-center gap-3">
-              <Link
-                href="/dashboard/daily-collection"
-                className="group inline-flex items-center gap-1.5 rounded-lg border border-border/80 bg-muted/40 px-2.5 py-1.5 text-xs font-semibold text-muted-foreground hover:text-foreground hover:bg-muted transition-colors shrink-0"
-                title="Back to Daily Collection / Bills"
-              >
-                <ArrowLeft className="size-3.5 shrink-0 transition-transform group-hover:-translate-x-0.5" />
-                <span>Back</span>
-              </Link>
               <div className="min-w-0">
                 <h1 className="font-heading text-lg font-bold leading-tight text-foreground">#{sale.sale_number}</h1>
                 <div className="mt-1 flex flex-wrap items-center gap-1.5">

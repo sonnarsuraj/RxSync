@@ -33,8 +33,6 @@ export default async function StockCountPage() {
       <PageIntro
         title={t("title")}
         description={t("subtitle")}
-        backHref="/dashboard/inventory"
-        backLabel="Back to Inventory"
       />
       <StockCountClient storeId={profile.store_id} medicines={medicines} />
     </div>

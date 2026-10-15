@@ -48,8 +48,6 @@ export default async function NewPurchasePage({
       <PageIntro
         title={t("newPurchaseTitle")}
         description={t("newPurchaseSubtitle")}
-        backHref="/dashboard/purchases"
-        backLabel={`Back to ${t("title")}`}
       />
       <div className="rounded-lg border border-border bg-card p-4 sm:p-6">
         <NewPurchaseForm
