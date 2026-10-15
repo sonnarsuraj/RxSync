@@ -1,4 +1,6 @@
 import { activatePaidOrder } from "@/lib/razorpay-activate";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { sendRefundAlertEmail } from "@/lib/subscription-email";
 import { isValidWebhookSignature } from "@/lib/razorpay";
 
 // Safety net for the "paid, then closed the tab / lost network" case: Razorpay calls this after
@@ -13,12 +15,45 @@ export async function POST(request: Request) {
 
   let event: {
     event?: string;
-    payload?: { payment?: { entity?: { id?: string; order_id?: string; amount?: number; status?: string } } };
+    payload?: {
+      payment?: { entity?: { id?: string; order_id?: string; amount?: number; status?: string } };
+      refund?: { entity?: { payment_id?: string; amount?: number } };
+    };
   };
   try {
     event = JSON.parse(rawBody);
   } catch {
     return Response.json({ error: "Bad payload" }, { status: 400 });
+  }
+
+  // A refund (made from the Razorpay dashboard) does not end the plan by itself: tell the platform owner
+  // so they can void the payment if access should stop.
+  if (event.event === "refund.processed") {
+    const refund = event.payload?.refund?.entity;
+    if (refund?.payment_id && typeof refund.amount === "number") {
+      const admin = createAdminClient();
+      const { data: order } = await admin
+        .from("razorpay_orders")
+        .select("store_id, subscription_payment_id")
+        .eq("razorpay_payment_id", refund.payment_id)
+        .maybeSingle();
+      if (order?.store_id) {
+        const [{ data: store }, { data: pay }] = await Promise.all([
+          admin.from("stores").select("name").eq("id", order.store_id).maybeSingle(),
+          order.subscription_payment_id
+            ? admin.from("subscription_payments").select("receipt_number").eq("id", order.subscription_payment_id).maybeSingle()
+            : Promise.resolve({ data: null }),
+        ]);
+        await sendRefundAlertEmail({
+          storeName: store?.name ?? `store ${order.store_id}`,
+          storeId: order.store_id,
+          amount: refund.amount / 100,
+          paymentId: refund.payment_id,
+          receiptNumber: pay?.receipt_number ?? null,
+        });
+      }
+    }
+    return Response.json({ ok: true });
   }
 
   if (event.event !== "payment.captured" && event.event !== "order.paid") {

@@ -37,7 +37,7 @@ export default async function AdminPaymentsPage() {
   lastMonthDate.setMonth(lastMonthDate.getMonth() - 1);
   const lastMonthStart = lastMonthDate.toISOString().slice(0, 7) + "-01";
 
-  const [{ data: payments }, { data: stores }] = await Promise.all([
+  const [{ data: payments }, { data: stores }, { data: needsReview }] = await Promise.all([
     supabase
       .from("subscription_payments")
       .select("id, store_id, store_name, receipt_number, amount, method, paid_on, period_start, period_end, reference, voided_at")
@@ -50,6 +50,12 @@ export default async function AdminPaymentsPage() {
       .eq("subscription_status", "active")
       .eq("plan", "pro")
       .not("paid_until", "is", null),
+    supabase
+      .from("razorpay_orders")
+      .select("id, store_id, amount_paise, plan_term, paid_at, razorpay_payment_id")
+      .eq("status", "needs_review")
+      .order("paid_at", { ascending: false })
+      .limit(20),
   ]);
 
   const valid = (payments ?? []).filter((p) => !p.voided_at);
@@ -68,6 +74,25 @@ export default async function AdminPaymentsPage() {
         title="Subscription Payments"
         description="Money actually received, who is due for renewal, and who has lapsed. Record payments from a store's row menu."
       />
+
+      {needsReview && needsReview.length > 0 ? (
+        <div className="rounded-xl border border-warning/40 bg-warning/10 p-4 text-sm">
+          <p className="font-semibold text-warning">
+            {needsReview.length} online payment{needsReview.length > 1 ? "s" : ""} need review
+          </p>
+          <p className="mt-1 text-xs text-muted-foreground">
+            These stores paid online while closed or suspended. The money is recorded but access was not restored.
+            Reopen the store (or refund in Razorpay) and void the payment if needed.
+          </p>
+          <ul className="mt-2 flex flex-col gap-1 text-xs">
+            {needsReview.map((o) => (
+              <li key={o.id}>
+                Store #{o.store_id} · {formatCurrency(o.amount_paise / 100)} · {o.plan_term} · {o.razorpay_payment_id}
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
 
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
         <MetricCard label="Collected this month" value={formatCurrency(thisMonth)} hint={`Last month ${formatCurrency(lastMonth)}`} tone="success" />

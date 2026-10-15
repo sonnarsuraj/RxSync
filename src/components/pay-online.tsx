@@ -100,13 +100,20 @@ export function PayOnline({
   }, []);
 
   useEffect(() => {
-    void loadState();
-    void reconcile().then((found) => {
-      if (found) {
-        setSuccess(found);
-        void loadState();
-      }
+    let cancelled = false;
+    queueMicrotask(() => {
+      if (cancelled) return;
+      void loadState();
+      void reconcile().then((found) => {
+        if (found && !cancelled) {
+          setSuccess(found);
+          void loadState();
+        }
+      });
     });
+    return () => {
+      cancelled = true;
+    };
   }, [loadState, reconcile]);
 
   async function confirmPayment(response: RazorpaySuccess) {
@@ -186,6 +193,13 @@ export function PayOnline({
         body: JSON.stringify({ planTerm: term }),
       });
       const order = await orderRes.json().catch(() => ({}));
+      if (orderRes.status === 409 && order.code === "already_paid" && order.activation) {
+        setConfirmTerm(null);
+        setBusy(null);
+        setSuccess(order.activation as Activation);
+        void loadState();
+        return;
+      }
       if (!orderRes.ok) {
         toast.error(order.error ?? t("startFailed"));
         setBusy(null);

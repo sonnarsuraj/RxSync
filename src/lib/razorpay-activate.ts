@@ -25,7 +25,7 @@ export async function activatePaidOrder(
   orderId: string,
   paymentId: string,
   amountPaise: number,
-  locale: "en" | "hi" | "mr" = "en",
+  locale?: "en" | "hi" | "mr",
 ): Promise<ActivationResult> {
   const admin = createAdminClient();
 
@@ -39,7 +39,7 @@ export async function activatePaidOrder(
   const [{ data: order }, { data: pay }] = await Promise.all([
     admin
       .from("razorpay_orders")
-      .select("store_id, user_id, plan_term, kind, credit_paise, status")
+      .select("store_id, user_id, plan_term, kind, credit_paise, status, locale")
       .eq("razorpay_order_id", orderId)
       .maybeSingle(),
     admin
@@ -80,7 +80,7 @@ export async function activatePaidOrder(
     if (to) {
       await sendSubscriptionActiveEmail({
         to,
-        locale,
+        locale: locale ?? (order.locale as "en" | "hi" | "mr" | null) ?? "en",
         storeName: pay.store_name,
         storeId: order.store_id,
         term,

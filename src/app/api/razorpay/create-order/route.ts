@@ -4,6 +4,9 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { getRazorpay } from "@/lib/razorpay";
 import { GST_PERCENT } from "@/lib/plans";
 import { getBillingState, isBlocked } from "@/lib/billing-quote";
+import { reconcileStoreOrders } from "@/lib/razorpay-reconcile";
+import { cookies } from "next/headers";
+import { isSupportedLocale } from "@/i18n/config";
 
 // The amount is NEVER taken from the browser: the client only names a package ("6m" | "12m") and the
 // price, credit and period are worked out here by getBillingState (lib/billing-quote.ts).
@@ -22,6 +25,24 @@ export async function POST(request: Request) {
   const parsed = bodySchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return Response.json({ error: "Choose a valid package." }, { status: 400 });
   const { planTerm } = parsed.data;
+
+  const localeCookie = (await cookies()).get("locale")?.value;
+  const locale = isSupportedLocale(localeCookie) ? localeCookie : null;
+
+  // Never take a second payment while an earlier one is paid but not yet activated: finish that one first
+  // and tell the screen, which then shows the success state instead of opening Razorpay again.
+  const finished = await reconcileStoreOrders(profile.store_id, {
+    locale: locale ?? undefined,
+    lookbackMs: 30 * 60_000,
+    recheckMs: 0,
+    max: 3,
+  });
+  if (finished.length > 0) {
+    return Response.json(
+      { error: "Your earlier payment has just been activated.", code: "already_paid", activation: finished[finished.length - 1] },
+      { status: 409 },
+    );
+  }
 
   const state = await getBillingState(profile.store_id);
   if (!state) return Response.json({ error: "Store not found." }, { status: 404 });
@@ -87,6 +108,7 @@ export async function POST(request: Request) {
     kind: quote.kind,
     list_paise: quote.listPaise,
     credit_paise: quote.creditPaise,
+    locale,
   });
   if (insertError) {
     console.error("razorpay_orders insert failed", insertError);

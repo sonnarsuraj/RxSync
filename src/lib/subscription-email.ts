@@ -197,3 +197,27 @@ export async function sendPaymentAlertEmail(p: {
     console.error("sendPaymentAlertEmail failed:", err);
   }
 }
+
+/** A refund was processed at Razorpay: the plan stays active until someone decides what to do. */
+export async function sendRefundAlertEmail(p: {
+  storeName: string;
+  storeId: number | null;
+  amount: number;
+  paymentId: string;
+  receiptNumber: string | null;
+}) {
+  try {
+    const subject = `[Refund] ${rupees(p.amount)} refunded · ${p.storeName}`;
+    const receipt = p.receiptNumber ? `, receipt ${p.receiptNumber}` : "";
+    const text = `Razorpay refunded ${rupees(p.amount)} for ${p.storeName} (store ${p.storeId}), payment ${p.paymentId}${receipt}. The plan is still active: void the payment in /admin/payments if access should end.`;
+    await sendEmail({
+      to: [process.env.GMAIL_SMTP_USER || SUPPORT_EMAIL],
+      subject,
+      html: `<p style="font:14px/1.5 sans-serif">${esc(text)}</p>`,
+      text,
+      log: { kind: "refund_alert", storeId: p.storeId, trigger: "payment" },
+    });
+  } catch (err) {
+    console.error("sendRefundAlertEmail failed:", err);
+  }
+}
