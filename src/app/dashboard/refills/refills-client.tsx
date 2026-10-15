@@ -45,10 +45,12 @@ function daysBetween(fromKey: string, toKey: string) {
 
 export function RefillsClient({
   customers,
+  loadFailed,
   storeId,
   storeName,
 }: {
   customers: RefillCustomer[];
+  loadFailed: boolean;
   storeId: number;
   storeName: string;
 }) {
@@ -106,6 +108,14 @@ export function RefillsClient({
     if (days === 0) return t("dueToday");
     if (days < 0) return t("dueIn", { days: -days });
     return t("lateBy", { days });
+  }
+
+  if (customers.length === 0 && loadFailed) {
+    return (
+      <div className="rounded-xl border border-destructive/30 bg-destructive/5 px-4 py-10 text-center text-sm font-medium text-destructive">
+        {t("loadFailed")}
+      </div>
+    );
   }
 
   if (customers.length === 0) {

@@ -33,10 +33,11 @@ export default async function RefillsPage() {
   const supabase = await createClient();
 
   const lines: SaleLine[] = [];
+  let loadFailed = false;
   if (profile?.store_id) {
     const cutoff = isoDaysAgo(LOOKBACK_DAYS);
     for (let page = 0; page < MAX_PAGES; page++) {
-      const { data } = await supabase
+      const { data, error } = await supabase
         .from("sale_items")
         .select(
           "medicine_id, medicines(name), sales!inner(sale_date, customer_id, status, store_id, customers!inner(id, name, phone))",
@@ -48,6 +49,11 @@ export default async function RefillsPage() {
         .order("id", { ascending: false })
         .range(page * PAGE, page * PAGE + PAGE - 1)
         .returns<Row[]>();
+      // Say so, instead of showing a calm "no refills due" when the bills could not be read.
+      if (error) {
+        loadFailed = true;
+        break;
+      }
       const rows = data ?? [];
       for (const row of rows) {
         if (!row.sales?.customers || !row.medicines) continue;
@@ -69,7 +75,7 @@ export default async function RefillsPage() {
   return (
     <div className="mx-auto flex w-full max-w-[1200px] flex-col gap-5">
       <PageIntro title={t("title")} description={t("subtitle")} />
-      <RefillsClient customers={customers} storeId={profile?.store_id ?? 0} storeName={profile?.store?.name ?? ""} />
+      <RefillsClient customers={customers} loadFailed={loadFailed} storeId={profile?.store_id ?? 0} storeName={profile?.store?.name ?? ""} />
     </div>
   );
 }

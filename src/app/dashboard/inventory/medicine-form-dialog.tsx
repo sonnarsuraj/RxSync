@@ -194,7 +194,7 @@ export function MedicineFormDialog({
   const handleBarcodeAutoFill = async (codeOverride?: string) => {
     const code = (codeOverride ?? barcodeVal).trim();
     if (!code) {
-      toast.error(t("barcodeAutoFillEnterFirst"));
+      toast.error(t("barcodeAutoFillEmptyError"));
       return;
     }
     // A GS1 DataMatrix scan arrives as a long element string; the medicine should be

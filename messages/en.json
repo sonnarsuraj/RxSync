@@ -923,6 +923,7 @@
     "filterLapsed": "Overdue a while ({count})",
     "search": "Search customer or medicine",
     "noMatches": "Nothing matches your search.",
+    "loadFailed": "Couldn't load your bills just now. Please refresh the page in a moment.",
     "bucket_dueNow": "Due now",
     "bucket_upcoming": "Coming up",
     "bucket_lapsed": "Overdue a while",
