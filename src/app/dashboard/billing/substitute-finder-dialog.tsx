@@ -250,68 +250,52 @@ export function SubstituteFinderDialog({
               </p>
             </div>
           ) : (
-            <Table>
-              <TableHeader>
-                <TableRow className="bg-muted/40 text-xs hover:bg-muted/40">
-                  <TableHead className="w-[30%] py-3 pl-5 font-semibold text-foreground">BRAND NAME &amp; COMPANY</TableHead>
-                  <TableHead className="w-[35%] py-3 font-semibold text-foreground">SALT / COMPOSITION</TableHead>
-                  <TableHead className="text-right py-3 font-semibold text-foreground">AVAILABLE STOCK</TableHead>
-                  <TableHead className="text-right py-3 font-semibold text-foreground">MRP / PRICE</TableHead>
-                  <TableHead className="text-right py-3 pr-5 font-semibold text-foreground w-[7.5rem]">ACTION</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
+            <>
+              {/* Mobile Card List View (< sm) */}
+              <div className="block sm:hidden divide-y divide-border/50 p-3 space-y-3">
                 {displayedResults.map(({ medicine, totalStock, latestBatch }) => (
-                  <TableRow key={medicine.id} className="hover:bg-muted/30 transition-colors border-b border-border/40">
-                    <TableCell className="pl-5 py-3.5">
-                      <div className="font-bold text-sm text-foreground flex items-center gap-2">
-                        {medicine.name}
-                        {medicine.prescription_required && (
-                          <Badge variant="outline" className="text-[0.5625rem] px-1.5 py-0 bg-warning/15 text-warning border-warning/30 font-semibold">
-                            Rx
-                          </Badge>
-                        )}
-                      </div>
-                      {medicine.company && (
-                        <div className="text-xs text-muted-foreground mt-0.5 font-medium">{medicine.company}</div>
-                      )}
-                    </TableCell>
-                    <TableCell className="py-3.5">
-                      {medicine.generic_name ? (
-                        <div className="inline-block text-xs font-mono font-medium text-emerald-800 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200/60 dark:border-emerald-800/60 px-2.5 py-1 rounded-md max-w-[20rem] truncate" title={medicine.generic_name}>
-                          {medicine.generic_name}
-                        </div>
-                      ) : (
-                        <span className="text-xs text-muted-foreground italic">—</span>
-                      )}
-                    </TableCell>
-                    <TableCell className="text-right py-3.5">
-                      {totalStock > 0 ? (
-                        <div>
-                          <div className="text-xs font-bold text-emerald-600 dark:text-emerald-400">
-                            {formatStockWithPacks(totalStock, medicine)}
-                          </div>
-                          {latestBatch?.expiry_date && (
-                            <div className="text-[0.6875rem] text-muted-foreground font-medium">
-                              Exp: {formatDate(latestBatch.expiry_date)}
-                            </div>
+                  <div key={medicine.id} className="pt-3 first:pt-0 flex flex-col gap-2">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0 flex-1">
+                        <div className="font-bold text-sm text-foreground flex items-center gap-1.5 flex-wrap">
+                          <span>{medicine.name}</span>
+                          {medicine.prescription_required && (
+                            <Badge variant="outline" className="text-[0.5625rem] px-1 py-0 bg-warning/15 text-warning border-warning/30 font-semibold">
+                              Rx
+                            </Badge>
                           )}
                         </div>
-                      ) : (
-                        <Badge variant="destructive" className="text-[0.625rem]">Out of Stock</Badge>
-                      )}
-                    </TableCell>
-                    <TableCell className="text-right py-3.5">
-                      <div className="text-sm font-bold text-foreground">
-                        {formatCurrency(medicine.selling_price)}
+                        {medicine.company ? (
+                          <div className="text-xs text-muted-foreground mt-0.5">{medicine.company}</div>
+                        ) : null}
                       </div>
-                      {latestBatch?.mrp && latestBatch.mrp !== medicine.selling_price && (
-                        <div className="text-[0.6875rem] text-muted-foreground line-through">
-                          MRP {formatCurrency(latestBatch.mrp)}
-                        </div>
-                      )}
-                    </TableCell>
-                    <TableCell className="text-right pr-5 py-3.5">
+                      <div className="text-right shrink-0">
+                        <div className="text-sm font-bold text-foreground">{formatCurrency(medicine.selling_price)}</div>
+                        {latestBatch?.mrp && latestBatch.mrp !== medicine.selling_price ? (
+                          <div className="text-[0.625rem] text-muted-foreground line-through">MRP {formatCurrency(latestBatch.mrp)}</div>
+                        ) : null}
+                      </div>
+                    </div>
+
+                    {medicine.generic_name ? (
+                      <div className="text-xs font-mono text-emerald-800 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200/60 dark:border-emerald-800/60 px-2 py-0.5 rounded text-[11px] truncate">
+                        {medicine.generic_name}
+                      </div>
+                    ) : null}
+
+                    <div className="flex items-center justify-between gap-2 pt-1">
+                      <div className="text-xs">
+                        {totalStock > 0 ? (
+                          <div className="flex items-center gap-1.5 font-bold text-emerald-600 dark:text-emerald-400">
+                            <span>{formatStockWithPacks(totalStock, medicine)}</span>
+                            {latestBatch?.expiry_date ? (
+                              <span className="font-normal text-muted-foreground text-[10px]">· Exp: {formatDate(latestBatch.expiry_date)}</span>
+                            ) : null}
+                          </div>
+                        ) : (
+                          <Badge variant="destructive" className="text-[0.625rem]">Out of Stock</Badge>
+                        )}
+                      </div>
                       <Button
                         size="sm"
                         disabled={totalStock === 0}
@@ -322,14 +306,98 @@ export function SubstituteFinderDialog({
                         }}
                         className="h-8 px-3 text-xs gap-1.5 font-semibold bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs"
                       >
-                        <Plus className="w-3.5 h-3.5" /> Add to Cart
+                        <Plus className="w-3.5 h-3.5" /> Add
                       </Button>
-                    </TableCell>
-                  </TableRow>
+                    </div>
+                  </div>
                 ))}
-              </TableBody>
-            </Table>
+              </div>
+
+              {/* Desktop Table View (>= sm) */}
+              <div className="hidden sm:block">
+                <Table>
+                  <TableHeader>
+                    <TableRow className="bg-muted/40 text-xs hover:bg-muted/40">
+                      <TableHead className="w-[30%] py-3 pl-5 font-semibold text-foreground">BRAND NAME &amp; COMPANY</TableHead>
+                      <TableHead className="w-[35%] py-3 font-semibold text-foreground">SALT / COMPOSITION</TableHead>
+                      <TableHead className="text-right py-3 font-semibold text-foreground">AVAILABLE STOCK</TableHead>
+                      <TableHead className="text-right py-3 font-semibold text-foreground">MRP / PRICE</TableHead>
+                      <TableHead className="text-right py-3 pr-5 font-semibold text-foreground w-[7.5rem]">ACTION</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {displayedResults.map(({ medicine, totalStock, latestBatch }) => (
+                      <TableRow key={medicine.id} className="hover:bg-muted/30 transition-colors border-b border-border/40">
+                        <TableCell className="pl-5 py-3.5">
+                          <div className="font-bold text-sm text-foreground flex items-center gap-2">
+                            {medicine.name}
+                            {medicine.prescription_required && (
+                              <Badge variant="outline" className="text-[0.5625rem] px-1.5 py-0 bg-warning/15 text-warning border-warning/30 font-semibold">
+                                Rx
+                              </Badge>
+                            )}
+                          </div>
+                          {medicine.company && (
+                            <div className="text-xs text-muted-foreground mt-0.5 font-medium">{medicine.company}</div>
+                          )}
+                        </TableCell>
+                        <TableCell className="py-3.5">
+                          {medicine.generic_name ? (
+                            <div className="inline-block text-xs font-mono font-medium text-emerald-800 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200/60 dark:border-emerald-800/60 px-2.5 py-1 rounded-md max-w-[20rem] truncate" title={medicine.generic_name}>
+                              {medicine.generic_name}
+                            </div>
+                          ) : (
+                            <span className="text-xs text-muted-foreground italic">—</span>
+                          )}
+                        </TableCell>
+                        <TableCell className="text-right py-3.5">
+                          {totalStock > 0 ? (
+                            <div>
+                              <div className="text-xs font-bold text-emerald-600 dark:text-emerald-400">
+                                {formatStockWithPacks(totalStock, medicine)}
+                              </div>
+                              {latestBatch?.expiry_date && (
+                                <div className="text-[0.6875rem] text-muted-foreground font-medium">
+                                  Exp: {formatDate(latestBatch.expiry_date)}
+                                </div>
+                              )}
+                            </div>
+                          ) : (
+                            <Badge variant="destructive" className="text-[0.625rem]">Out of Stock</Badge>
+                          )}
+                        </TableCell>
+                        <TableCell className="text-right py-3.5">
+                          <div className="text-sm font-bold text-foreground">
+                            {formatCurrency(medicine.selling_price)}
+                          </div>
+                          {latestBatch?.mrp && latestBatch.mrp !== medicine.selling_price && (
+                            <div className="text-[0.6875rem] text-muted-foreground line-through">
+                              MRP {formatCurrency(latestBatch.mrp)}
+                            </div>
+                          )}
+                        </TableCell>
+                        <TableCell className="text-right pr-5 py-3.5">
+                          <Button
+                            size="sm"
+                            disabled={totalStock === 0}
+                            onClick={() => {
+                              onSelectSubstitute(medicine);
+                              onOpenChange(false);
+                              toast.success(`Added ${medicine.name} (Substitute) to Cart!`);
+                            }}
+                            className="h-8 px-3 text-xs gap-1.5 font-semibold bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs"
+                          >
+                            <Plus className="w-3.5 h-3.5" /> Add to Cart
+                          </Button>
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </div>
+            </>
           )}
+
         </div>
       </DialogContent>
     </Dialog>

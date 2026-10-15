@@ -1502,6 +1502,8 @@
     "received": "Payment received, complete bill"
   },
   "PaymentRequest": {
+    "ready": "Payment link ready",
+    "openWhatsApp": "Open WhatsApp",
     "label": "Request payment",
     "message": "Namaste {name}, your outstanding amount at {store} is {amount}. You can pay securely by UPI here: {url}\nThank you!",
     "copied": "Payment link copied. Paste it in WhatsApp or SMS.",

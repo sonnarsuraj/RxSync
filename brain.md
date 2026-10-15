@@ -264,6 +264,16 @@ onboards store owners as tenants; shared Postgres schema, `store_id` + RLS isola
     from colliding on narrow screens; desktop invoice sheet has `overflow-x-auto` to protect iPad portrait view.
   - Still: a row of buttons must `flex-wrap` or use a grid (the invoice phone toolbar is `grid-cols-2`), and a wide
     table needs a stacked phone layout when its key figure would hide behind a sideways scroll (payment receipt voucher).
+  - **Child & Sub-child Page Navigation Standard (2026-10-15)**: Every sub-child/detail page
+    (`customers/[id]`, `suppliers/[id]`, `purchases/new`, `purchases/[id]/edit`, `inventory/stock-count`,
+    `inventory/labels`, `inventory/gst-check`, `sales/[id]/invoice`, `credit-notes/sale/[id]`, `credit-notes/purchase/[id]`)
+    must offer: (1) Sticky header-level back navigation via `HeaderTitle` (`ArrowLeft` button returning to direct parent);
+    (2) In-page breadcrumb back link via `PageIntro` (`backHref` + `backLabel` with min-h-[36px] touch target);
+    (3) Prominent Back-to-Bills / Back-to-Purchases button bars above invoice/credit note sheets on both mobile (<sm) and desktop (sm+).
+  - **Mobile Dialog Table Reflow**: Dialogs containing multi-column tables (e.g. `SubstituteFinderDialog`) must provide
+    a mobile card list view (`block sm:hidden`) alongside the desktop table (`hidden sm:block`) to prevent horizontal
+    squishing and unreadable columns on phones.
+
 - Full generated Supabase TS types unavailable (needs Docker); use `.returns<T>()` per-query.
 - Never `git push` — Suraj pushes manually.
 - Migrations get applied to the live DB via `npx supabase db push --db-url "$SUPABASE_DB_URL"`

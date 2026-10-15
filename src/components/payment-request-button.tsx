@@ -33,18 +33,22 @@ export function PaymentRequestButton({
   const [pending, start] = useTransition();
 
   function send() {
-    // Open the window synchronously (popup blockers), fill it once the link exists.
-    const win = phone && isPlausiblePhone(phone) ? window.open("", "_blank") : null;
+    const canWhatsApp = !!phone && isPlausiblePhone(phone);
     start(async () => {
       const r = await createPaymentRequestLink(customerId);
       if (r.error || !r.url) {
-        win?.close();
         toast.error(t("failed"));
         return;
       }
       const message = t("message", { name: customerName, store: r.storeName ?? "", amount: formatCurrency(Math.max(0, r.balance ?? 0)), url: r.url });
-      if (win && phone) {
-        win.location.href = buildWhatsAppShareUrl(phone, message);
+      if (canWhatsApp && phone) {
+        // Not a pre-opened blank tab redirected later: phones leave that tab blank. The link exists now, so
+        // WhatsApp opens from a fresh tap on this button instead, which phones always allow.
+        const whatsappUrl = buildWhatsAppShareUrl(phone, message);
+        toast.success(t("ready"), {
+          action: { label: t("openWhatsApp"), onClick: () => window.open(whatsappUrl, "_blank", "noopener,noreferrer") },
+          duration: 20000,
+        });
       } else {
         try {
           await navigator.clipboard.writeText(message);

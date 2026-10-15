@@ -209,7 +209,11 @@ export default async function CustomerDetailPage({
 
   return (
     <div className="flex flex-col gap-6">
-      <PageIntro title={customer.name} />
+      <PageIntro
+        title={customer.name}
+        backHref="/dashboard/customers"
+        backLabel={`Back to ${t("title")}`}
+      />
 
       <Card>
         <CardContent className="flex flex-wrap items-center gap-6 pt-6">

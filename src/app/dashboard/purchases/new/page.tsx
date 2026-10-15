@@ -45,7 +45,12 @@ export default async function NewPurchasePage({
 
   return (
     <div className="mx-auto flex w-full max-w-[1280px] flex-col gap-6">
-      <PageIntro title={t("newPurchaseTitle")} description={t("newPurchaseSubtitle")} />
+      <PageIntro
+        title={t("newPurchaseTitle")}
+        description={t("newPurchaseSubtitle")}
+        backHref="/dashboard/purchases"
+        backLabel={`Back to ${t("title")}`}
+      />
       <div className="rounded-lg border border-border bg-card p-4 sm:p-6">
         <NewPurchaseForm
           suppliers={suppliers ?? []}

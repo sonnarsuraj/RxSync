@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { FilePenLine, History, Receipt, RotateCcw } from "lucide-react";
+import { ArrowLeft, FilePenLine, History, Receipt, RotateCcw } from "lucide-react";
 import { notFound } from "next/navigation";
 import { cookies } from "next/headers";
 import { getTranslations } from "next-intl/server";
@@ -486,6 +486,25 @@ export default async function InvoicePage(props: {
       <div className="block sm:hidden print:hidden p-4 space-y-4 bg-background min-h-dvh text-foreground">
         {/* Top Control Bar Card */}
         <div className="flex flex-col gap-3.5 rounded-xl border border-border bg-card p-4 shadow-xs text-card-foreground">
+          <div className="flex items-center justify-between pb-2 border-b border-border/60">
+            <Link
+              href="/dashboard/daily-collection"
+              className="group inline-flex items-center gap-1.5 text-xs font-semibold text-muted-foreground hover:text-foreground transition-colors py-1 -ml-1 px-1.5 rounded-md hover:bg-muted active:scale-95 touch-manipulation"
+            >
+              <ArrowLeft className="size-4 shrink-0 transition-transform group-hover:-translate-x-0.5" />
+              <span>Back to Bills</span>
+            </Link>
+            {customer && sale.customer_id ? (
+              <Link
+                href={`/dashboard/customers/${sale.customer_id}`}
+                className="text-xs text-primary font-medium hover:underline truncate max-w-[150px]"
+                title={`Go to ${customer.name}`}
+              >
+                {customer.name}
+              </Link>
+            ) : null}
+          </div>
+
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0">
               <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">{invoiceTitle}</span>
@@ -762,9 +781,18 @@ export default async function InvoicePage(props: {
           className="mx-auto mb-3 rounded-xl border border-border bg-card px-4 py-3 text-card-foreground shadow-xs print:hidden print:w-full print:min-w-0"
         >
           <div className="flex items-center justify-between gap-3">
-            <div className="min-w-0">
-              <h1 className="font-heading text-lg font-bold leading-tight text-foreground">#{sale.sale_number}</h1>
-              <div className="mt-1 flex flex-wrap items-center gap-1.5">
+            <div className="min-w-0 flex items-center gap-3">
+              <Link
+                href="/dashboard/daily-collection"
+                className="group inline-flex items-center gap-1.5 rounded-lg border border-border/80 bg-muted/40 px-2.5 py-1.5 text-xs font-semibold text-muted-foreground hover:text-foreground hover:bg-muted transition-colors shrink-0"
+                title="Back to Daily Collection / Bills"
+              >
+                <ArrowLeft className="size-3.5 shrink-0 transition-transform group-hover:-translate-x-0.5" />
+                <span>Back</span>
+              </Link>
+              <div className="min-w-0">
+                <h1 className="font-heading text-lg font-bold leading-tight text-foreground">#{sale.sale_number}</h1>
+                <div className="mt-1 flex flex-wrap items-center gap-1.5">
                 {isCancelled ? (
                   <Badge variant="destructive">Cancelled</Badge>
                 ) : amountDue > 0 ? (
@@ -788,8 +816,9 @@ export default async function InvoicePage(props: {
                 ) : null}
               </div>
             </div>
+          </div>
 
-            <div className="flex flex-wrap items-center justify-end gap-2">
+          <div className="flex flex-wrap items-center justify-end gap-2">
               <Button
                 variant="outline"
                 size="sm"

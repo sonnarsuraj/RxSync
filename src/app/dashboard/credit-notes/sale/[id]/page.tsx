@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
 import Link from "next/link";
+import { ArrowLeft } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { formatCurrency, formatDate } from "@/lib/utils";
 import { PrintButton } from "@/app/dashboard/sales/[id]/invoice/print-button";
@@ -53,6 +54,15 @@ export default async function SaleCreditNotePage(props: { params: Promise<{ id: 
       {/* Mobile Smartphone Card View (< sm) */}
       <div className="block sm:hidden print:hidden p-4 space-y-4 bg-gray-50 min-h-dvh text-neutral-900">
         <div className="flex flex-col gap-3 rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
+          <div className="flex items-center justify-between pb-2 border-b border-gray-100">
+            <Link
+              href={sale ? `/dashboard/sales/${sale.id}/invoice` : "/dashboard/daily-collection"}
+              className="group inline-flex items-center gap-1.5 text-xs font-semibold text-neutral-600 hover:text-neutral-900 transition-colors py-1 -ml-1 px-1.5 rounded-md hover:bg-neutral-100 active:scale-95 touch-manipulation"
+            >
+              <ArrowLeft className="size-4 shrink-0 transition-transform group-hover:-translate-x-0.5" />
+              <span>{sale ? `Back to Bill #${sale.sale_number}` : "Back to Bills"}</span>
+            </Link>
+          </div>
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div className="min-w-0">
               <span className="text-xs font-semibold uppercase tracking-wider text-rose-600">Credit Note</span>
@@ -63,6 +73,7 @@ export default async function SaleCreditNotePage(props: { params: Promise<{ id: 
               <PrintButton />
             </div>
           </div>
+
           {sale && (
             <p className="text-xs text-gray-600 border-t border-gray-100 pt-2">
               Against Sale: <Link href={`/dashboard/sales/${sale.id}/invoice`} className="font-semibold text-primary hover:underline">#{sale.sale_number}</Link>
@@ -103,10 +114,21 @@ export default async function SaleCreditNotePage(props: { params: Promise<{ id: 
       <style dangerouslySetInnerHTML={{ __html: "@media print { @page { size: A4 portrait; margin: 8mm; } }" }} />
       {/* Desktop & Print A4 Document View (sm: and above) */}
       <div className="hidden sm:block min-h-dvh bg-neutral-100 py-6 sm:py-12 px-2 sm:px-4 print:py-0 print:px-0 print:bg-white overflow-x-auto print:overflow-visible font-sans text-neutral-900">
+        <div style={{ width: "794px", minWidth: "794px" }} className="mx-auto mb-3 flex items-center justify-between print:hidden">
+          <Link
+            href={sale ? `/dashboard/sales/${sale.id}/invoice` : "/dashboard/daily-collection"}
+            className="group inline-flex items-center gap-1.5 rounded-lg border border-neutral-300 bg-white px-3 py-1.5 text-xs font-semibold text-neutral-700 hover:text-neutral-900 hover:bg-neutral-50 shadow-xs transition-colors"
+          >
+            <ArrowLeft className="size-3.5 shrink-0 transition-transform group-hover:-translate-x-0.5" />
+            <span>{sale ? `Back to Bill #${sale.sale_number}` : "Back to Bills"}</span>
+          </Link>
+        </div>
+
         <div style={{ width: "794px", minWidth: "794px" }} className="a4-print-sheet mx-auto bg-white shadow-2xl ring-1 ring-neutral-200/60 print:shadow-none print:ring-0 relative flex flex-col overflow-hidden rounded-xl print:rounded-none">
         <div className="absolute top-6 right-6 print:hidden z-10">
           <PrintButton />
         </div>
+
 
         <div className="h-2 w-full bg-gradient-to-r from-rose-600 via-red-600 to-orange-600 print:from-[#7a1f1f] print:to-[#7a1f1f]" style={{ WebkitPrintColorAdjust: "exact", printColorAdjust: "exact" }} />
 

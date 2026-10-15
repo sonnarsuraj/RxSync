@@ -30,8 +30,14 @@ export default async function StockCountPage() {
 
   return (
     <div className="mx-auto flex w-full max-w-[900px] flex-col gap-6">
-      <PageIntro title={t("title")} description={t("subtitle")} />
+      <PageIntro
+        title={t("title")}
+        description={t("subtitle")}
+        backHref="/dashboard/inventory"
+        backLabel="Back to Inventory"
+      />
       <StockCountClient storeId={profile.store_id} medicines={medicines} />
     </div>
   );
+
 }

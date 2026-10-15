@@ -44,8 +44,14 @@ export default async function GstCheckPage() {
 
   return (
     <div className="mx-auto flex w-full max-w-[1000px] flex-col gap-6">
-      <PageIntro title={t("title")} description={t("subtitle")} />
+      <PageIntro
+        title={t("title")}
+        description={t("subtitle")}
+        backHref="/dashboard/inventory"
+        backLabel="Back to Inventory"
+      />
       <GstCheckClient rows={rows} counts={counts} />
     </div>
   );
+
 }

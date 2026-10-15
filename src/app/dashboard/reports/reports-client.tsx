@@ -118,8 +118,14 @@ type StoreInfo = {
 };
 
 function downloadRows(filename: string, headers: string[], rows: (string | number)[][]) {
+  // Spreadsheet formula injection: a customer/medicine name typed as "=HYPERLINK(...)" would run when the owner opens
+  // the CSV in Excel. A leading ' makes it plain text. Real numbers (even negative) are left alone.
+  const safe = (cell: string | number) => {
+    if (typeof cell === "number") return String(cell);
+    return /^[=+\-@	]/.test(cell) && Number.isNaN(Number(cell)) ? `'${cell}` : cell;
+  };
   const lines = [headers, ...rows].map((row) =>
-    row.map((cell) => `"${String(cell).replace(/"/g, '""')}"`).join(","),
+    row.map((cell) => `"${safe(cell).replace(/"/g, '""')}"`).join(","),
   );
   const blob = new Blob([lines.join("\n")], { type: "text/csv;charset=utf-8;" });
   const url = URL.createObjectURL(blob);
@@ -132,6 +138,17 @@ function downloadRows(filename: string, headers: string[], rows: (string | numbe
   URL.revokeObjectURL(url);
 }
 
+// Everything written into the print window comes from user-typed data (customer, medicine, doctor, store). It is
+// written into a same-origin window, so unescaped it would run as script in the owner's session.
+function escapeHtml(value: unknown): string {
+  return String(value ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
 function printScheduleHRegister(records: ScheduleHRecord[], storeInfo: StoreInfo | null, periodLabel: string) {
   const printWindow = window.open("", "_blank");
   if (!printWindow) {
@@ -142,13 +159,13 @@ function printScheduleHRegister(records: ScheduleHRecord[], storeInfo: StoreInfo
     .map((r, idx) => `
       <tr>
         <td style="text-align:center;">${idx + 1}</td>
-        <td>${formatDate(r.saleDate)}</td>
-        <td><strong>${r.saleNumber}</strong></td>
-        <td>${r.customerName}${r.customerPhone ? `<br/><span style="font-size:10px;color:#555;">Ph: ${r.customerPhone}</span>` : ""}</td>
-        <td>${r.prescriptionNote || "RMP Prescribed"}</td>
-        <td><strong>${r.medicineName}</strong>${r.genericName ? `<br/><span style="font-size:10px;color:#555;">(${r.genericName})</span>` : ""}</td>
-        <td>${r.batchNo}</td>
-        <td>${r.expiryDate ? formatDate(r.expiryDate) : "—"}</td>
+        <td>${escapeHtml(formatDate(r.saleDate))}</td>
+        <td><strong>${escapeHtml(r.saleNumber)}</strong></td>
+        <td>${escapeHtml(r.customerName)}${r.customerPhone ? `<br/><span style="font-size:10px;color:#555;">Ph: ${escapeHtml(r.customerPhone)}</span>` : ""}</td>
+        <td>${escapeHtml(r.prescriptionNote || "RMP Prescribed")}</td>
+        <td><strong>${escapeHtml(r.medicineName)}</strong>${r.genericName ? `<br/><span style="font-size:10px;color:#555;">(${escapeHtml(r.genericName)})</span>` : ""}</td>
+        <td>${escapeHtml(r.batchNo)}</td>
+        <td>${r.expiryDate ? escapeHtml(formatDate(r.expiryDate)) : "—"}</td>
         <td style="text-align:right;"><strong>${r.quantity + (r.freeQuantity || 0)}</strong></td>
         <td style="border-bottom:1px dashed #999;"></td>
       </tr>
@@ -159,7 +176,7 @@ function printScheduleHRegister(records: ScheduleHRecord[], storeInfo: StoreInfo
     <!DOCTYPE html>
     <html>
       <head>
-        <title>Schedule H / H1 Register - ${storeInfo?.name || "RxSync Pharmacy"}</title>
+        <title>Schedule H / H1 Register - ${escapeHtml(storeInfo?.name || "RxSync Pharmacy")}</title>
         <style>
           @page { size: A4 landscape; margin: 10mm; }
           body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; font-size: 11px; color: #111; margin: 0; padding: 10px; }
@@ -186,10 +203,10 @@ function printScheduleHRegister(records: ScheduleHRecord[], storeInfo: StoreInfo
           </button>
         </div>
         <div class="header">
-          <div class="store-name">${storeInfo?.name || "PHARMACY STORE"}</div>
-          <div class="meta">${storeInfo?.address || ""} ${storeInfo?.phone ? `| Ph: ${storeInfo.phone}` : ""} ${storeInfo?.gstin ? `| GSTIN: ${storeInfo.gstin}` : ""}</div>
+          <div class="store-name">${escapeHtml(storeInfo?.name || "PHARMACY STORE")}</div>
+          <div class="meta">${escapeHtml(storeInfo?.address || "")} ${storeInfo?.phone ? `| Ph: ${escapeHtml(storeInfo.phone)}` : ""} ${storeInfo?.gstin ? `| GSTIN: ${escapeHtml(storeInfo.gstin)}` : ""}</div>
           <div class="reg-title">SCHEDULE H / H1 / RESTRICTED DRUG DISPENSING REGISTER (औषध निरीक्षक रजिस्टर)</div>
-          <div class="meta">Under Drugs &amp; Cosmetics Rules 1945 | Period: <strong>${periodLabel}</strong> | Total Entries: <strong>${records.length}</strong></div>
+          <div class="meta">Under Drugs &amp; Cosmetics Rules 1945 | Period: <strong>${escapeHtml(periodLabel)}</strong> | Total Entries: <strong>${records.length}</strong></div>
         </div>
         <table>
           <thead>

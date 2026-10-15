@@ -19,6 +19,12 @@
       "skillPath": "skills/frontend-design/SKILL.md",
       "computedHash": "93f53fd1c0352d3d7ec17b8f73d7351bf76f4821e55d123c9d2abc2c53ba48e4"
     },
+    "responsive-design": {
+      "source": "owl-listener/designer-skills",
+      "sourceType": "github",
+      "skillPath": "ui-design/skills/responsive-design/SKILL.md",
+      "computedHash": "204aa5bd3c5d61b8c096ceba9981d92b153bc5a328c8f5c7bf435852c3096dd1"
+    },
     "supabase": {
       "source": "supabase/agent-skills",
       "sourceType": "github",

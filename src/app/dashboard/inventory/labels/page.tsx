@@ -28,8 +28,14 @@ export default async function LabelsPage() {
 
   return (
     <div className="mx-auto flex w-full max-w-[1100px] flex-col gap-6">
-      <PageIntro title={t("title")} description={t("subtitle")} />
+      <PageIntro
+        title={t("title")}
+        description={t("subtitle")}
+        backHref="/dashboard/inventory"
+        backLabel="Back to Inventory"
+      />
       <LabelsClient medicines={data ?? []} />
     </div>
   );
+
 }
