@@ -135,6 +135,11 @@ export function UserNav({ profile, subscription, unseenFeedbackCount = 0 }: User
                     : "text-success"
                 }`}>
                   {subscription.planLabel} plan · {subscription.statusLabel}
+                  {subscription.paidUntil ? (
+                    <span className="mt-0.5 block text-[0.6875rem] font-normal text-muted-foreground">
+                      {t("paidUntilLabel")}: {formatDate(subscription.paidUntil)}
+                    </span>
+                  ) : null}
                 </p>
               )}
             </div>

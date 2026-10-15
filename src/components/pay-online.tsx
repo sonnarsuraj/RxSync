@@ -6,7 +6,7 @@ import { toast } from "sonner";
 import { AlertTriangle, ArrowUpCircle, CheckCircle2, CreditCard, Loader2, Mail, MailCheck, ShieldCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { PLAN_MONTHS, inr, type PlanTerm } from "@/lib/plans";
+import { inr, type PlanTerm } from "@/lib/plans";
 import { formatDate } from "@/lib/utils";
 import { SUPPORT_WHATSAPP_NUMBER } from "@/lib/whatsapp";
 import type { BillingState, BlockedQuote, Quote } from "@/lib/billing-quote";
@@ -346,7 +346,7 @@ export function PayOnline({
                 </DialogDescription>
               </DialogHeader>
               <dl className="flex flex-col divide-y divide-dashed divide-border rounded-lg border border-border px-3 text-sm">
-                <Row k={t("rowPackage")} v={`${pkgLabel(confirmQuote.term)} · ${PLAN_MONTHS[confirmQuote.term]}`} />
+                <Row k={t("rowPackage")} v={pkgLabel(confirmQuote.term)} />
                 <Row k={t("rowPrice")} v={rupees(confirmQuote.listPaise)} />
                 {confirmQuote.creditPaise > 0 ? (
                   <Row k={t("rowCredit")} v={`− ${rupees(confirmQuote.creditPaise)}`} hint={t("creditDays", { count: confirmQuote.creditDays })} />
@@ -396,7 +396,7 @@ export function PayOnline({
                 </DialogDescription>
               </div>
               <dl className="flex flex-col divide-y divide-dashed divide-border rounded-lg border border-border px-3 text-sm">
-                <Row k={t("rowPackage")} v={`${pkgLabel(success.term)} · ${PLAN_MONTHS[success.term]}`} />
+                <Row k={t("rowPackage")} v={pkgLabel(success.term)} />
                 <Row k={t("rowPaid")} v={inr(success.amount)} strong />
                 <Row k={t("rowReceipt")} v={success.receiptNumber} />
                 <Row k={t("rowStarts")} v={formatDate(success.periodStart)} />
