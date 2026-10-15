@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useRef } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
@@ -85,7 +86,7 @@ export function AdminSidebar({ openFeedbackCount = 0, openErrorCount = 0 }: { op
   const pathname = usePathname();
 
   return (
-    <nav className="flex flex-col gap-2 w-64 p-4 border-r border-border min-h-dvh bg-background hidden md:flex">
+    <nav className="sticky top-0 hidden h-dvh w-64 shrink-0 flex-col gap-2 overflow-y-auto border-r border-border bg-background p-4 md:flex">
       <div className="mb-4">
         <h2 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider">
           Platform Admin
@@ -125,3 +126,53 @@ export function AdminSidebar({ openFeedbackCount = 0, openErrorCount = 0 }: { op
     </nav>
   );
 }
+
+/**
+ * Phones and small tablets (< md) have no sidebar, so the admin gets a horizontally scrollable strip of
+ * the same sections under the header. The active section is scrolled into view.
+ */
+export function AdminMobileNav({ openFeedbackCount = 0, openErrorCount = 0 }: { openFeedbackCount?: number; openErrorCount?: number }) {
+  const pathname = usePathname();
+  const activeRef = useRef<HTMLAnchorElement | null>(null);
+
+  useEffect(() => {
+    activeRef.current?.scrollIntoView({ inline: "center", block: "nearest" });
+  }, [pathname]);
+
+  return (
+    <nav
+      aria-label="Admin sections"
+      className="sticky top-14 z-20 -mx-4 mt-3 flex gap-1.5 overflow-x-auto border-b border-border bg-background px-4 py-2 sm:-mx-6 sm:px-6 md:hidden"
+    >
+      {adminNavItems.map((item) => {
+        const Icon = item.icon;
+        const isActive = pathname === item.href || (item.href !== "/admin" && pathname?.startsWith(item.href));
+        const badge =
+          item.href === "/admin/feedback" ? openFeedbackCount : item.href === "/admin/errors" ? openErrorCount : 0;
+        return (
+          <Link
+            key={item.href}
+            href={item.href}
+            ref={isActive ? activeRef : undefined}
+            aria-current={isActive ? "page" : undefined}
+            className={cn(
+              "flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold transition-colors",
+              isActive
+                ? "border-primary/30 bg-primary/10 text-primary"
+                : "border-border bg-card text-muted-foreground hover:bg-muted/60",
+            )}
+          >
+            <Icon className="h-3.5 w-3.5" />
+            {item.title}
+            {badge > 0 ? (
+              <span className="flex h-4 min-w-4 items-center justify-center rounded-full bg-destructive/15 px-1 text-[10px] font-bold text-destructive">
+                {badge}
+              </span>
+            ) : null}
+          </Link>
+        );
+      })}
+    </nav>
+  );
+}
+

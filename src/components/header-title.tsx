@@ -40,6 +40,7 @@ const ADMIN_ROUTE_LABELS: Array<[string, string]> = [
   ["/admin/analytics", "Analytics"],
   ["/admin/announcements", "Announcements"],
   ["/admin/feedback", "Feedback"],
+  ["/admin/errors", "Errors"],
 ];
 
 // Where the back arrow goes when the page was opened directly (or came from a form). `labelKey` is a Nav.* translation

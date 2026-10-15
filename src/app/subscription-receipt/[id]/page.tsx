@@ -1,4 +1,7 @@
+import Link from "next/link";
+import { ArrowLeft } from "lucide-react";
 import { notFound, redirect } from "next/navigation";
+import { getCurrentProfile } from "@/lib/auth/get-profile";
 import { createClient } from "@/lib/supabase/server";
 import { formatCurrency, formatDate, numberToWords } from "@/lib/utils";
 import { PrintButton } from "@/app/dashboard/sales/[id]/invoice/print-button";
@@ -62,9 +65,21 @@ export default async function SubscriptionReceiptPage({ params }: { params: Prom
     customerGstin = store?.gstin ?? null;
   }
 
+  // This page opens outside the dashboard shell (new tab or an email link), so it carries its own way back.
+  const viewer = await getCurrentProfile(true);
+  const isAdmin = viewer?.role === "platform_admin";
+  const backHref = isAdmin ? "/admin/payments" : "/dashboard/settings?tab=subscription";
+
   return (
     <div className="min-h-dvh bg-gray-100 py-10 print:bg-white print:py-0 text-neutral-900">
-      <div className="mx-auto mb-3 flex max-w-[640px] justify-end px-4 print:hidden">
+      <div className="mx-auto mb-3 flex max-w-[640px] items-center justify-between px-4 print:hidden">
+        <Link
+          href={backHref}
+          className="inline-flex items-center gap-1.5 rounded-lg border border-neutral-300 bg-white px-3 py-1.5 text-xs font-semibold text-neutral-700 hover:bg-neutral-50"
+        >
+          <ArrowLeft className="size-3.5" />
+          {isAdmin ? "Back to Payments" : "Back to Plan & billing"}
+        </Link>
         <PrintButton />
       </div>
       <div className="relative mx-auto max-w-[640px] border border-gray-300 bg-white p-8 shadow-xl print:border-none print:shadow-none">

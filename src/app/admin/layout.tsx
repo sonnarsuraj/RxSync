@@ -3,7 +3,7 @@ import { getCurrentProfile } from "@/lib/auth/get-profile";
 import { getOpenFeedbackCount } from "@/lib/actions/feedback";
 import { AppHeader } from "@/components/app-header";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { AdminSidebar } from "./admin-sidebar";
+import { AdminMobileNav, AdminSidebar } from "./admin-sidebar";
 
 export default async function AdminLayout({
   children,
@@ -33,6 +33,7 @@ export default async function AdminLayout({
       <AdminSidebar openFeedbackCount={openFeedbackCount} openErrorCount={openErrorCount ?? 0} />
       <div className="flex-1 flex min-h-dvh flex-col min-w-0 px-4 py-4 sm:px-6">
         <AppHeader />
+        <AdminMobileNav openFeedbackCount={openFeedbackCount} openErrorCount={openErrorCount ?? 0} />
         <main className="flex-1 pb-6 mt-4">{children}</main>
       </div>
     </div>
