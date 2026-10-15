@@ -256,7 +256,7 @@ html:has([data-text-fixed]) {
   }
 
   .app-canvas {
-    @apply min-h-screen bg-background;
+    @apply min-h-dvh bg-background;
   }
 
   .shell-panel {
