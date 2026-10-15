@@ -147,7 +147,7 @@ export function BatchesDialog({
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
       {trigger ? <DialogTrigger render={trigger} /> : null}
-      <DialogContent className="flex flex-col max-h-[85vh] w-[95vw] sm:max-w-2xl p-0 gap-0 overflow-hidden">
+      <DialogContent className="flex flex-col max-h-[88dvh] w-[95vw] sm:max-w-2xl p-0 gap-0 overflow-hidden">
         <div className="flex flex-col gap-1.5 p-5 sm:p-6 pb-4 border-b border-border bg-card shrink-0 pr-12">
           <DialogHeader>
             <DialogTitle>{t("batchesTitle")}</DialogTitle>
@@ -155,7 +155,7 @@ export function BatchesDialog({
           </DialogHeader>
         </div>
 
-        <div className="flex-1 overflow-y-auto p-5 sm:p-6">
+        <div className="flex-1 overflow-y-auto p-4 sm:p-6">
           {loading ? (
             <div className="flex flex-col gap-2">
               <Skeleton className="h-8 w-full" />
@@ -163,100 +163,196 @@ export function BatchesDialog({
               <Skeleton className="h-8 w-full" />
             </div>
           ) : batches && batches.length > 0 ? (
-            <div className="overflow-x-auto rounded-lg border border-border">
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>{t("batchNo")}</TableHead>
-                    <TableHead>{t("expiryDate")}</TableHead>
-                    <TableHead>{t("quantity")}</TableHead>
-                    <TableHead>MRP</TableHead>
-                    {canEdit ? <TableHead className="w-[1%]"></TableHead> : null}
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {batches.map((batch) => {
-                    const isExpired = batch.expiry_date < todayStr;
-                    const isExpiringSoon = !isExpired && batch.expiry_date <= in30DaysStr;
-                    if (editingId === batch.id) {
-                      return (
-                        <TableRow key={batch.id}>
-                          <TableCell>
-                            <Input
-                              value={draft.batchNo}
-                              maxLength={50}
-                              aria-label={t("batchNo")}
-                              onChange={(e) => setDraft((d) => ({ ...d, batchNo: e.target.value }))}
-                              className="h-8 min-w-[5.625rem]"
-                            />
-                          </TableCell>
-                          <TableCell>
+            <>
+              {/* Mobile Card List (below sm) */}
+              <div className="flex flex-col gap-2.5 sm:hidden">
+                {batches.map((batch) => {
+                  const isExpired = batch.expiry_date < todayStr;
+                  const isExpiringSoon = !isExpired && batch.expiry_date <= in30DaysStr;
+                  if (editingId === batch.id) {
+                    return (
+                      <div key={batch.id} className="rounded-xl border border-primary/30 bg-card p-3.5 space-y-3 shadow-xs">
+                        <div className="flex items-center justify-between pb-1 border-b border-border/60">
+                          <span className="text-xs font-bold text-primary">{tc("editBatch")}</span>
+                          <span className="text-xs text-muted-foreground">{t("batchesInStock", { count: batch.quantity_on_hand })}</span>
+                        </div>
+                        <div className="flex flex-col gap-1.5">
+                          <label className="text-[0.6875rem] font-semibold text-muted-foreground">{t("batchNo")}</label>
+                          <Input
+                            value={draft.batchNo}
+                            maxLength={50}
+                            aria-label={t("batchNo")}
+                            onChange={(e) => setDraft((d) => ({ ...d, batchNo: e.target.value }))}
+                            className="h-9 text-sm"
+                          />
+                        </div>
+                        <div className="grid grid-cols-2 gap-2">
+                          <div className="flex flex-col gap-1.5">
+                            <label className="text-[0.6875rem] font-semibold text-muted-foreground">{t("expiryDate")}</label>
                             <Input
                               type="date"
                               value={draft.expiryDate}
                               aria-label={t("expiryDate")}
                               onChange={(e) => setDraft((d) => ({ ...d, expiryDate: e.target.value }))}
-                              className="h-8 min-w-[8.125rem]"
+                              className="h-9 text-xs"
                             />
-                          </TableCell>
-                          <TableCell>{batch.quantity_on_hand}</TableCell>
-                          <TableCell>
+                          </div>
+                          <div className="flex flex-col gap-1.5">
+                            <label className="text-[0.6875rem] font-semibold text-muted-foreground">MRP (₹)</label>
                             <Input
                               type="number"
                               min={0}
                               step="0.01"
+                              inputMode="decimal"
                               value={draft.mrp}
                               aria-label="MRP"
                               onChange={(e) => setDraft((d) => ({ ...d, mrp: e.target.value }))}
-                              className="h-8 w-[5.625rem]"
+                              className="h-9 text-sm font-semibold"
                             />
-                          </TableCell>
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-2 pt-1">
+                          <Button size="sm" className="flex-1 h-9 font-semibold" onClick={() => saveEdit(batch.id)} disabled={isSaving}>
+                            {tc("save")}
+                          </Button>
+                          <Button size="sm" variant="ghost" className="h-9 px-3" onClick={() => setEditingId(null)} disabled={isSaving}>
+                            {tc("back")}
+                          </Button>
+                        </div>
+                      </div>
+                    );
+                  }
+                  return (
+                    <div key={batch.id} className="rounded-xl border border-border bg-card p-3 shadow-xs flex items-center justify-between gap-3">
+                      <div className="flex flex-col gap-0.5 min-w-0">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span className="font-bold text-sm text-foreground truncate">{batch.batch_no}</span>
+                          {isExpired ? (
+                            <Badge variant="destructive" className="text-[0.625rem] px-1.5 py-0">{t("expired")}</Badge>
+                          ) : isExpiringSoon ? (
+                            <Badge variant="secondary" className="text-[0.625rem] px-1.5 py-0">{t("expiringSoon")}</Badge>
+                          ) : null}
+                        </div>
+                        <div className="text-xs text-muted-foreground flex items-center gap-3 mt-0.5 flex-wrap">
+                          <span>{t("expiryDate")}: {new Date(batch.expiry_date).toLocaleDateString()}</span>
+                          <span>{t("quantity")}: <strong className="text-foreground font-semibold">{batch.quantity_on_hand}</strong></span>
+                          <span>MRP: <strong className="text-foreground font-semibold">{batch.mrp ? `₹${Number(batch.mrp).toFixed(2)}` : "—"}</strong></span>
+                        </div>
+                      </div>
+                      {canEdit ? (
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          className="h-8 px-2.5 shrink-0 gap-1 text-xs"
+                          onClick={() => startEdit(batch)}
+                          disabled={editingId !== null}
+                        >
+                          <Pencil className="h-3.5 w-3.5" />
+                          <span>{tc("editBatch")}</span>
+                        </Button>
+                      ) : null}
+                    </div>
+                  );
+                })}
+              </div>
+
+              {/* Desktop Table View (sm and above) */}
+              <div className="hidden sm:block overflow-x-auto rounded-lg border border-border">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>{t("batchNo")}</TableHead>
+                      <TableHead>{t("expiryDate")}</TableHead>
+                      <TableHead>{t("quantity")}</TableHead>
+                      <TableHead>MRP</TableHead>
+                      {canEdit ? <TableHead className="w-[1%]"></TableHead> : null}
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {batches.map((batch) => {
+                      const isExpired = batch.expiry_date < todayStr;
+                      const isExpiringSoon = !isExpired && batch.expiry_date <= in30DaysStr;
+                      if (editingId === batch.id) {
+                        return (
+                          <TableRow key={batch.id}>
+                            <TableCell>
+                              <Input
+                                value={draft.batchNo}
+                                maxLength={50}
+                                aria-label={t("batchNo")}
+                                onChange={(e) => setDraft((d) => ({ ...d, batchNo: e.target.value }))}
+                                className="h-8 min-w-[5.625rem]"
+                              />
+                            </TableCell>
+                            <TableCell>
+                              <Input
+                                type="date"
+                                value={draft.expiryDate}
+                                aria-label={t("expiryDate")}
+                                onChange={(e) => setDraft((d) => ({ ...d, expiryDate: e.target.value }))}
+                                className="h-8 min-w-[8.125rem]"
+                              />
+                            </TableCell>
+                            <TableCell>{batch.quantity_on_hand}</TableCell>
+                            <TableCell>
+                              <Input
+                                type="number"
+                                min={0}
+                                step="0.01"
+                                inputMode="decimal"
+                                value={draft.mrp}
+                                aria-label="MRP"
+                                onChange={(e) => setDraft((d) => ({ ...d, mrp: e.target.value }))}
+                                className="h-8 w-[5.625rem]"
+                              />
+                            </TableCell>
+                            <TableCell>
+                              <div className="flex gap-1">
+                                <Button size="sm" onClick={() => saveEdit(batch.id)} disabled={isSaving}>
+                                  {tc("save")}
+                                </Button>
+                                <Button size="sm" variant="ghost" onClick={() => setEditingId(null)} disabled={isSaving}>
+                                  {tc("back")}
+                                </Button>
+                              </div>
+                            </TableCell>
+                          </TableRow>
+                        );
+                      }
+                      return (
+                        <TableRow key={batch.id}>
+                          <TableCell>{batch.batch_no}</TableCell>
                           <TableCell>
-                            <div className="flex gap-1">
-                              <Button size="sm" onClick={() => saveEdit(batch.id)} disabled={isSaving}>
-                                {tc("save")}
-                              </Button>
-                              <Button size="sm" variant="ghost" onClick={() => setEditingId(null)} disabled={isSaving}>
-                                {tc("back")}
-                              </Button>
-                            </div>
+                            {new Date(batch.expiry_date).toLocaleDateString()}{" "}
+                            {isExpired ? (
+                              <Badge variant="destructive">{t("expired")}</Badge>
+                            ) : isExpiringSoon ? (
+                              <Badge variant="secondary">{t("expiringSoon")}</Badge>
+                            ) : null}
                           </TableCell>
+                          <TableCell>{batch.quantity_on_hand}</TableCell>
+                          <TableCell>{batch.mrp ? Number(batch.mrp).toFixed(2) : "—"}</TableCell>
+                          {canEdit ? (
+                            <TableCell>
+                              <Button
+                                variant="ghost"
+                                size="icon"
+                                className="h-8 w-8"
+                                title={tc("editBatch")}
+                                onClick={() => startEdit(batch)}
+                                disabled={editingId !== null}
+                              >
+                                <Pencil className="h-3.5 w-3.5" />
+                              </Button>
+                            </TableCell>
+                          ) : null}
                         </TableRow>
                       );
-                    }
-                    return (
-                      <TableRow key={batch.id}>
-                        <TableCell>{batch.batch_no}</TableCell>
-                        <TableCell>
-                          {new Date(batch.expiry_date).toLocaleDateString()}{" "}
-                          {isExpired ? (
-                            <Badge variant="destructive">{t("expired")}</Badge>
-                          ) : isExpiringSoon ? (
-                            <Badge variant="secondary">{t("expiringSoon")}</Badge>
-                          ) : null}
-                        </TableCell>
-                        <TableCell>{batch.quantity_on_hand}</TableCell>
-                        <TableCell>{batch.mrp ? Number(batch.mrp).toFixed(2) : "—"}</TableCell>
-                        {canEdit ? (
-                          <TableCell>
-                            <Button
-                              variant="ghost"
-                              size="icon"
-                              className="h-8 w-8"
-                              title={tc("editBatch")}
-                              onClick={() => startEdit(batch)}
-                              disabled={editingId !== null}
-                            >
-                              <Pencil className="h-3.5 w-3.5" />
-                            </Button>
-                          </TableCell>
-                        ) : null}
-                      </TableRow>
-                    );
-                  })}
-                </TableBody>
-              </Table>
-            </div>
+                    })}
+                  </TableBody>
+                </Table>
+              </div>
+            </>
           ) : (
             <p className="text-sm text-muted-foreground">{t("noBatchesYet")}</p>
           )}

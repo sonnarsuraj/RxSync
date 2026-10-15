@@ -99,7 +99,7 @@ onboards store owners as tenants; shared Postgres schema, `store_id` + RLS isola
   way — that field was never part of the invoice's own subtotal/total math either (this
   system represents free-goods schemes via `free_quantity`, not a further price cut), so
   netting it out here would invent a discount that was never money-equivalent.
-- **Standardized Dialog/Modal Layout**: All form & data dialogs use responsive width (`w-[95vw] sm:max-w-xl md:max-w-2xl` or up to `lg:max-w-5xl` for multi-column/tables), a pinned header (`shrink-0 border-b bg-card`), scrollable body (`flex-1 overflow-y-auto p-5 sm:p-6`), and a sticky footer (`shrink-0 border-t bg-card`) so action buttons never scroll off screen.
+- **Standardized Dialog/Modal Layout**: All form & data dialogs use responsive width (`w-[95vw] sm:max-w-xl md:max-w-2xl` or up to `lg:max-w-5xl` for multi-column/tables), dynamic viewport height (`max-h-[88dvh]` / `max-h-[90dvh]` rather than static `vh` to prevent keyboard clipping), a pinned header (`shrink-0 border-b bg-card`), scrollable body (`flex-1 overflow-y-auto p-5 sm:p-6`), and a sticky footer (`shrink-0 border-t bg-card`) so action buttons never scroll off screen. Numeric inputs declare explicit `inputMode="decimal"` or `inputMode="numeric"` for mobile touch keyboards.
 - **Flexible Excel Import Date Normalization**: `normalizeDateValue` in `src/lib/import/medicine-import-fields.ts` handles 2-part month/year (`12/27`, `01-28`), 3-part Indian dates (`31/12/2027`), text months (`Dec 2027`), and native Excel date serials (`46751`), automatically computing end-of-month dates (`2027-12-31`). Global fallback expiry is optional when per-row expiry is mapped.
 - **Sale-side free items** ("buy 3 get 1 free" at the billing counter): `billing-client.tsx`
   has a per-line "Free" quantity input distinct from paid quantity; `create_sale` deducts
@@ -264,15 +264,16 @@ onboards store owners as tenants; shared Postgres schema, `store_id` + RLS isola
     from colliding on narrow screens; desktop invoice sheet has `overflow-x-auto` to protect iPad portrait view.
   - Still: a row of buttons must `flex-wrap` or use a grid (the invoice phone toolbar is `grid-cols-2`), and a wide
     table needs a stacked phone layout when its key figure would hide behind a sideways scroll (payment receipt voucher).
-  - **Child & Sub-child Page Navigation Standard (2026-10-15)**: Every sub-child/detail page
-    (`customers/[id]`, `suppliers/[id]`, `purchases/new`, `purchases/[id]/edit`, `inventory/stock-count`,
-    `inventory/labels`, `inventory/gst-check`, `sales/[id]/invoice`, `credit-notes/sale/[id]`, `credit-notes/purchase/[id]`)
-    must offer: (1) Sticky header-level back navigation via `HeaderTitle` (`ArrowLeft` button returning to direct parent);
-    (2) In-page breadcrumb back link via `PageIntro` (`backHref` + `backLabel` with min-h-[36px] touch target);
-    (3) Prominent Back-to-Bills / Back-to-Purchases button bars above invoice/credit note sheets on both mobile (<sm) and desktop (sm+).
-  - **Mobile Dialog Table Reflow**: Dialogs containing multi-column tables (e.g. `SubstituteFinderDialog`) must provide
-    a mobile card list view (`block sm:hidden`) alongside the desktop table (`hidden sm:block`) to prevent horizontal
-    squishing and unreadable columns on phones.
+  - **Child & Sub-child Page Navigation Standard (2026-10-15, revised)**: ONE back button per detail/form page: the arrow
+    in the sticky header (`HeaderTitle` + `getParentRoute` in `components/header-title.tsx`), never a second in-page "Back to..." link
+    (`PageIntro` has no back props any more; the invoice/credit-note sheets have none either). Arrow label and the sub-page titles
+    are translated (`Nav.backTo`, `Nav.paymentReceipt`...). Back uses real history when the previous screen was a normal in-app page
+    (the header stays mounted, so it remembers `prevPath`), and the fixed parent when the page was opened directly or after a form
+    (`/edit`, `/new`). Bills parent = `/dashboard/reports?tab=invoices` (the sidebar's Billing History), not Daily Collection.
+    New detail/form routes need an entry in `getParentRoute` and a title in `renderTitle`.
+  - **Mobile Dialog Table Reflow**: Dialogs containing multi-column tables or inline editors (e.g. `SubstituteFinderDialog`, `BatchesDialog`) must provide a mobile card list view (`block sm:hidden`) alongside the desktop table (`hidden sm:block`) to prevent horizontal squishing and unreadable columns on phones.
+  - **Horizontal Table Overflow Containment**: Every dashboard table (`customers`, `suppliers`, `purchases`, `ledger`, `daily-collection`, `expenses`) must be wrapped in `<div className="overflow-x-auto">` to prevent layout blowout on mobile and iPad viewports. On narrow screens, secondary non-critical columns can reflow into stacked metadata under primary titles.
+  - **Counter-First Workflow Shortcuts & Click-to-Call**: Customer detail page provides a 1-tap "Bill Customer" button passing `?customer=${id}` into `/dashboard/billing` with pre-selection. Supplier detail provides a "New Purchase" (`?supplierId=${id}`) shortcut. All customer and supplier phone numbers are wrapped in direct `tel:` links for instant dialer access on smartphones. Mobile POS floating bar shows live payment mode and provides a 1-tap jump to payment/customer selection.
 
 - Full generated Supabase TS types unavailable (needs Docker); use `.returns<T>()` per-query.
 - Never `git push` — Suraj pushes manually.

@@ -225,7 +225,7 @@ export function MedicineFormDialog({
     <>
     <Dialog open={open} onOpenChange={setOpen}>
       {trigger ? <DialogTrigger render={trigger} /> : null}
-      <DialogContent className="flex flex-col max-h-[92vh] w-[95vw] sm:max-w-2xl md:max-w-3xl p-0 gap-0 overflow-hidden border-border shadow-2xl rounded-2xl">
+      <DialogContent className="flex flex-col max-h-[92dvh] w-[95vw] sm:max-w-2xl md:max-w-3xl p-0 gap-0 overflow-hidden border-border shadow-2xl rounded-2xl">
         <form
           key={open ? `open-${medicine ? JSON.stringify(medicine) : "new"}` : "closed"}
           action={formAction}
@@ -440,6 +440,7 @@ export function MedicineFormDialog({
                     id="sellingPrice"
                     name="sellingPrice"
                     type="number"
+                    inputMode="decimal"
                     step="0.01"
                     min="0"
                     placeholder="0.00"
@@ -467,6 +468,7 @@ export function MedicineFormDialog({
                     id="packSize"
                     name="packSize"
                     type="number"
+                    inputMode="numeric"
                     step="1"
                     min="1"
                     value={packSizeVal}
@@ -497,6 +499,7 @@ export function MedicineFormDialog({
                     id="reorderLevel"
                     name="reorderLevel"
                     type="number"
+                    inputMode="numeric"
                     step="1"
                     min="0"
                     defaultValue={medicine?.reorder_level ?? 0}
@@ -513,6 +516,7 @@ export function MedicineFormDialog({
                     id="secondaryPackSize"
                     name="secondaryPackSize"
                     type="number"
+                    inputMode="numeric"
                     step="1"
                     min="0"
                     placeholder={t("secondaryPackSizePlaceholder")}

@@ -8,9 +8,9 @@ import { BillingClient } from "./billing-client";
 export default async function BillingPage({
   searchParams,
 }: {
-  searchParams: Promise<{ repeat?: string }>;
+  searchParams: Promise<{ repeat?: string; customer?: string }>;
 }) {
-  const { repeat } = await searchParams;
+  const { repeat, customer } = await searchParams;
   const t = await getTranslations("Billing");
   const profile = await getCurrentProfile();
   if (!profile?.store_id) redirect("/dashboard");
@@ -63,7 +63,14 @@ export default async function BillingPage({
   return (
     <div className="mx-auto flex w-full max-w-[1500px] flex-col gap-4">
       <PageIntro title={t("title")} description={t("subtitle")} />
-      <BillingClient storeId={profile.store_id} customers={customers ?? []} repeatSale={repeatSale} paymentQr={paymentQr} />
+      <BillingClient
+        storeId={profile.store_id}
+        customers={customers ?? []}
+        // Only a customer of THIS store: ?customer= is typed in the address bar, so never trust the raw id.
+        initialCustomerId={customer && (customers ?? []).some((c) => String(c.id) === customer) ? customer : null}
+        repeatSale={repeatSale}
+        paymentQr={paymentQr}
+      />
     </div>
   );
 }

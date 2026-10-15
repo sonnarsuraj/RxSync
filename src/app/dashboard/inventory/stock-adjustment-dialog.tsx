@@ -175,7 +175,7 @@ export function StockAdjustmentDialog({
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
       {trigger ? <DialogTrigger render={trigger} /> : null}
-      <DialogContent className="flex flex-col max-h-[90vh] w-[95vw] sm:max-w-xl p-0 gap-0 overflow-hidden">
+      <DialogContent className="flex flex-col max-h-[90dvh] w-[95vw] sm:max-w-xl p-0 gap-0 overflow-hidden">
         <form onSubmit={handleSubmit} className="flex flex-col flex-1 min-h-0 overflow-hidden">
           {/* Fixed Header */}
           <div className="flex flex-col gap-1.5 p-5 sm:p-6 pb-4 border-b border-border bg-card shrink-0 pr-12">
@@ -262,6 +262,7 @@ export function StockAdjustmentDialog({
                     type="number"
                     min="0"
                     step="0.01"
+                    inputMode="decimal"
                     value={mrp}
                     onChange={(e) => setMrp(e.target.value)}
                   />
@@ -273,6 +274,7 @@ export function StockAdjustmentDialog({
                     type="number"
                     min="0"
                     step="0.01"
+                    inputMode="decimal"
                     value={purchasePrice}
                     onChange={(e) => setPurchasePrice(e.target.value)}
                   />

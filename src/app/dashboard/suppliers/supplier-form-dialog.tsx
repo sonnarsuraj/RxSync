@@ -78,7 +78,7 @@ export function SupplierFormDialog({
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       {trigger ? <DialogTrigger render={trigger} /> : null}
-      <DialogContent className="flex flex-col max-h-[90vh] w-[95vw] sm:max-w-xl p-0 gap-0 overflow-hidden">
+      <DialogContent className="flex flex-col max-h-[90dvh] w-[95vw] sm:max-w-xl p-0 gap-0 overflow-hidden">
         <form
           key={open ? `open-${supplier ? JSON.stringify(supplier) : "new"}` : "closed"}
           action={formAction}

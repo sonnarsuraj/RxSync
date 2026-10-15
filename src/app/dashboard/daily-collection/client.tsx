@@ -329,7 +329,8 @@ export function DailyCollectionClient({
                 </p>
               )}
               {filteredCustomerActivity.length > 0 ? (
-                <Table>
+                <div className="overflow-x-auto">
+                  <Table>
                   <TableHeader>
                     <TableRow>
                       <TableHead>Date &amp; Time</TableHead>
@@ -420,7 +421,8 @@ export function DailyCollectionClient({
                     </TableRow>
                   </TableFooter>
                 </Table>
-              ) : (
+              </div>
+            ) : (
                 <div className="px-6 pb-6 text-sm text-muted-foreground">
                   {customerSearch.trim() ? "No activity matches your search." : "No customer activity for this period."}
                 </div>
@@ -469,7 +471,8 @@ export function DailyCollectionClient({
                 </p>
               )}
               {filteredSupplierPayments.length > 0 ? (
-                <Table>
+                <div className="overflow-x-auto">
+                  <Table>
                   <TableHeader>
                     <TableRow>
                       <TableHead>Date &amp; Time</TableHead>
@@ -509,7 +512,8 @@ export function DailyCollectionClient({
                     </TableRow>
                   </TableFooter>
                 </Table>
-              ) : (
+              </div>
+            ) : (
                 <div className="px-6 pb-6 text-sm text-muted-foreground">
                   {supplierSearch.trim() ? "No payments match your search." : "No supplier payments for this period."}
                 </div>
@@ -570,7 +574,8 @@ export function DailyCollectionClient({
                 </p>
               )}
               {filteredExpenses.length > 0 ? (
-                <Table>
+                <div className="overflow-x-auto">
+                  <Table>
                   <TableHeader>
                     <TableRow>
                       <TableHead>Date &amp; Time</TableHead>
@@ -608,7 +613,8 @@ export function DailyCollectionClient({
                     </TableRow>
                   </TableFooter>
                 </Table>
-              ) : (
+              </div>
+            ) : (
                 <div className="px-6 pb-6 text-sm text-muted-foreground">
                   {expenseSearch.trim() ? "No expenses match your search." : "No store expenses recorded for this period."}
                 </div>

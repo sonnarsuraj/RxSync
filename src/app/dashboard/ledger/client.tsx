@@ -179,45 +179,47 @@ export function LedgerClient({
                 </p>
               )}
               {filteredLedgerRows.length > 0 ? (
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>Date</TableHead>
-                      <TableHead>Name</TableHead>
-                      <TableHead>Type</TableHead>
-                      <TableHead>Note</TableHead>
-                      <TableHead className="text-right">Amount</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {filteredLedgerRows.map((row) => (
-                      <TableRow key={row.id}>
-                        <TableCell className="whitespace-nowrap text-muted-foreground">{formatDateTime(row.createdAt)}</TableCell>
-                        <TableCell className="font-medium">
-                          <Link href={partyHref(ledgerView, row.partyId)} className="hover:underline">{row.partyName}</Link>
-                        </TableCell>
-                        <TableCell className="capitalize">{row.type.replace("_", " ")}</TableCell>
-                        <TableCell className="max-w-[15rem] truncate text-muted-foreground">{row.note || "—"}</TableCell>
-                        <TableCell className={cn("text-right font-semibold", row.amount > 0 ? "text-warning" : "text-success")}>
-                          <Link href={partyHref(ledgerView, row.partyId)} className="hover:underline">
-                            {row.amount > 0 ? "+" : "−"}{formatCurrency(Math.abs(row.amount))}
-                          </Link>
+                <div className="overflow-x-auto">
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead>Date</TableHead>
+                        <TableHead>Name</TableHead>
+                        <TableHead>Type</TableHead>
+                        <TableHead>Note</TableHead>
+                        <TableHead className="text-right">Amount</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {filteredLedgerRows.map((row) => (
+                        <TableRow key={row.id}>
+                          <TableCell className="whitespace-nowrap text-muted-foreground">{formatDateTime(row.createdAt)}</TableCell>
+                          <TableCell className="font-medium">
+                            <Link href={partyHref(ledgerView, row.partyId)} className="hover:underline">{row.partyName}</Link>
+                          </TableCell>
+                          <TableCell className="capitalize">{row.type.replace("_", " ")}</TableCell>
+                          <TableCell className="max-w-[15rem] truncate text-muted-foreground">{row.note || "—"}</TableCell>
+                          <TableCell className={cn("text-right font-semibold", row.amount > 0 ? "text-warning" : "text-success")}>
+                            <Link href={partyHref(ledgerView, row.partyId)} className="hover:underline">
+                              {row.amount > 0 ? "+" : "−"}{formatCurrency(Math.abs(row.amount))}
+                            </Link>
+                          </TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                    <TableFooter>
+                      <TableRow className="font-semibold bg-muted/50 border-t-2 border-border">
+                        <TableCell colSpan={4} className="font-bold">Net Total</TableCell>
+                        <TableCell className={cn("text-right font-bold", filteredLedgerRows.reduce((s, r) => s + r.amount, 0) > 0 ? "text-warning" : "text-success")}>
+                          {(() => {
+                            const tot = filteredLedgerRows.reduce((s, r) => s + r.amount, 0);
+                            return `${tot > 0 ? "+" : "−"}${formatCurrency(Math.abs(tot))}`;
+                          })()}
                         </TableCell>
                       </TableRow>
-                    ))}
-                  </TableBody>
-                  <TableFooter>
-                    <TableRow className="font-semibold bg-muted/50 border-t-2 border-border">
-                      <TableCell colSpan={4} className="font-bold">Net Total</TableCell>
-                      <TableCell className={cn("text-right font-bold", filteredLedgerRows.reduce((s, r) => s + r.amount, 0) > 0 ? "text-warning" : "text-success")}>
-                        {(() => {
-                          const tot = filteredLedgerRows.reduce((s, r) => s + r.amount, 0);
-                          return `${tot > 0 ? "+" : "−"}${formatCurrency(Math.abs(tot))}`;
-                        })()}
-                      </TableCell>
-                    </TableRow>
-                  </TableFooter>
-                </Table>
+                    </TableFooter>
+                  </Table>
+                </div>
               ) : (
                 <div className="px-6 pb-6 text-sm text-muted-foreground">
                   {search.trim() ? "No ledger entries match your search." : "No ledger activity for this period."}
@@ -246,38 +248,40 @@ export function LedgerClient({
                 </p>
               )}
               {filteredPaymentRows.length > 0 ? (
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>Date</TableHead>
-                      <TableHead>Name</TableHead>
-                      <TableHead>Note</TableHead>
-                      <TableHead className="text-right">Amount</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {filteredPaymentRows.map((row) => (
-                      <TableRow key={row.id}>
-                        <TableCell className="whitespace-nowrap text-muted-foreground">{formatDateTime(row.createdAt)}</TableCell>
-                        <TableCell className="font-medium">
-                          <Link href={partyHref(paymentsView, row.partyId)} className="hover:underline">{row.partyName}</Link>
-                        </TableCell>
-                        <TableCell className="max-w-[15rem] truncate text-muted-foreground">{row.note || "—"}</TableCell>
-                        <TableCell className="text-right font-semibold">
-                          <Link href={partyHref(paymentsView, row.partyId)} className="hover:underline">{formatCurrency(Math.abs(row.amount))}</Link>
+                <div className="overflow-x-auto">
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead>Date</TableHead>
+                        <TableHead>Name</TableHead>
+                        <TableHead>Note</TableHead>
+                        <TableHead className="text-right">Amount</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {filteredPaymentRows.map((row) => (
+                        <TableRow key={row.id}>
+                          <TableCell className="whitespace-nowrap text-muted-foreground">{formatDateTime(row.createdAt)}</TableCell>
+                          <TableCell className="font-medium">
+                            <Link href={partyHref(paymentsView, row.partyId)} className="hover:underline">{row.partyName}</Link>
+                          </TableCell>
+                          <TableCell className="max-w-[15rem] truncate text-muted-foreground">{row.note || "—"}</TableCell>
+                          <TableCell className="text-right font-semibold">
+                            <Link href={partyHref(paymentsView, row.partyId)} className="hover:underline">{formatCurrency(Math.abs(row.amount))}</Link>
+                          </TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                    <TableFooter>
+                      <TableRow className="font-semibold bg-muted/50 border-t-2 border-border">
+                        <TableCell colSpan={3} className="font-bold">Total Payments</TableCell>
+                        <TableCell className="text-right font-bold">
+                          {formatCurrency(filteredPaymentRows.reduce((s, r) => s + Math.abs(r.amount), 0))}
                         </TableCell>
                       </TableRow>
-                    ))}
-                  </TableBody>
-                  <TableFooter>
-                    <TableRow className="font-semibold bg-muted/50 border-t-2 border-border">
-                      <TableCell colSpan={3} className="font-bold">Total Payments</TableCell>
-                      <TableCell className="text-right font-bold">
-                        {formatCurrency(filteredPaymentRows.reduce((s, r) => s + Math.abs(r.amount), 0))}
-                      </TableCell>
-                    </TableRow>
-                  </TableFooter>
-                </Table>
+                    </TableFooter>
+                  </Table>
+                </div>
               ) : (
                 <div className="px-6 pb-6 text-sm text-muted-foreground">
                   {search.trim() ? "No payments match your search." : "No payments recorded for this period."}

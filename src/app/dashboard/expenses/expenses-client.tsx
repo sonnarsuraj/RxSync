@@ -152,9 +152,9 @@ export function ExpensesClient({
             <thead className="border-b bg-muted/40 text-xs font-semibold uppercase text-muted-foreground">
               <tr>
                 <th className="px-4 py-3">Expense / Reason</th>
-                <th className="px-4 py-3">Category</th>
-                <th className="px-4 py-3">Paid Via</th>
-                <th className="px-4 py-3">Date & Time</th>
+                <th className="hidden sm:table-cell px-4 py-3">Category</th>
+                <th className="hidden sm:table-cell px-4 py-3">Paid Via</th>
+                <th className="hidden sm:table-cell px-4 py-3">Date & Time</th>
                 <th className="px-4 py-3 text-right">Amount</th>
                 {canManage && <th className="px-4 py-3 text-right">Actions</th>}
               </tr>
@@ -179,13 +179,25 @@ export function ExpensesClient({
                         {expense.note ? (
                           <div className="text-xs text-muted-foreground line-clamp-1">{expense.note}</div>
                         ) : null}
+                        <div className="mt-1 flex flex-wrap items-center gap-1.5 sm:hidden">
+                          <Badge variant="outline" className="text-[0.625rem] font-normal px-1.5 py-0">
+                            {catLabel.en}
+                          </Badge>
+                          <Badge
+                            variant={expense.payment_mode === "cash" ? "secondary" : "default"}
+                            className="capitalize text-[0.625rem] px-1.5 py-0"
+                          >
+                            {expense.payment_mode}
+                          </Badge>
+                          <span className="text-[0.6875rem] text-muted-foreground">{formatVoucherDate(expDate)}</span>
+                        </div>
                       </td>
-                      <td className="px-4 py-3">
+                      <td className="hidden sm:table-cell px-4 py-3">
                         <Badge variant="outline" className="text-xs font-normal">
                           {catLabel.en} <span className="text-[0.625rem] text-muted-foreground ml-1">({catLabel.mr})</span>
                         </Badge>
                       </td>
-                      <td className="px-4 py-3">
+                      <td className="hidden sm:table-cell px-4 py-3">
                         <Badge
                           variant={expense.payment_mode === "cash" ? "secondary" : "default"}
                           className="capitalize text-xs font-medium"
@@ -193,7 +205,7 @@ export function ExpensesClient({
                           {expense.payment_mode}
                         </Badge>
                       </td>
-                      <td className="px-4 py-3 text-xs text-muted-foreground whitespace-nowrap">
+                      <td className="hidden sm:table-cell px-4 py-3 text-xs text-muted-foreground whitespace-nowrap">
                         <div>{formatVoucherDate(expDate)}</div>
                         <div className="text-[0.6875rem] text-muted-foreground/70">{formatVoucherTime(expDate)}</div>
                       </td>

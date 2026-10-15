@@ -65,57 +65,70 @@ export function SuppliersClient({ suppliers, canEdit }: { suppliers: Supplier[];
           </p>
         )}
         {filteredSuppliers.length > 0 ? (
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>{t("name")}</TableHead>
-                <TableHead>{t("contactPerson")}</TableHead>
-                <TableHead>{t("phone")}</TableHead>
-                <TableHead>{t("gstNo")}</TableHead>
-                <TableHead className="text-right">{t("outstandingBalance")}</TableHead>
-                {canEdit ? <TableHead className="sm:sticky sm:right-0 bg-card" /> : null}
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {filteredSuppliers.map((supplier) => (
-                <TableRow key={supplier.id}>
-                  <TableCell className="font-medium">
-                    <Link href={`/dashboard/suppliers/${supplier.id}`} className="hover:underline">
-                      {supplier.name}
-                    </Link>
-                  </TableCell>
-                  <TableCell>{formatOptionalText(supplier.contact_person)}</TableCell>
-                  <TableCell>{formatOptionalText(supplier.phone)}</TableCell>
-                  <TableCell>{formatOptionalText(supplier.gst_no)}</TableCell>
-                  <TableCell
-                    className={cn(
-                      "text-right font-semibold",
-                      supplier.payable_balance > 0 ? "text-warning" : "text-muted-foreground",
-                    )}
-                  >
-                    {formatCurrency(supplier.payable_balance)}
-                  </TableCell>
-                  {canEdit ? (
-                    <TableCell className="sm:sticky sm:right-0 bg-card text-right">
-                      <div className="flex justify-end gap-2 items-center">
-                        <RecordSupplierPaymentDialog
-                          supplierId={supplier.id}
-                          currentBalance={supplier.payable_balance}
-                          trigger={
-                            <Button variant="outline" size="sm" className="h-8 gap-1.5 px-2 sm:px-3">
-                              <Banknote className="h-3.5 w-3.5" />
-                              <span>{t("recordPayment")}</span>
-                            </Button>
-                          }
-                        />
-                        <SupplierRowActions supplier={supplier} />
-                      </div>
-                    </TableCell>
-                  ) : null}
+          <div className="overflow-x-auto">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>{t("name")}</TableHead>
+                  <TableHead>{t("contactPerson")}</TableHead>
+                  <TableHead>{t("phone")}</TableHead>
+                  <TableHead>{t("gstNo")}</TableHead>
+                  <TableHead className="text-right">{t("outstandingBalance")}</TableHead>
+                  {canEdit ? <TableHead className="sm:sticky sm:right-0 bg-card" /> : null}
                 </TableRow>
-              ))}
-            </TableBody>
-          </Table>
+              </TableHeader>
+              <TableBody>
+                {filteredSuppliers.map((supplier) => (
+                  <TableRow key={supplier.id}>
+                    <TableCell className="font-medium">
+                      <Link href={`/dashboard/suppliers/${supplier.id}`} className="hover:underline">
+                        {supplier.name}
+                      </Link>
+                    </TableCell>
+                    <TableCell>{formatOptionalText(supplier.contact_person)}</TableCell>
+                    <TableCell>
+                      {supplier.phone ? (
+                        <a
+                          href={`tel:${supplier.phone}`}
+                          className="hover:text-primary hover:underline"
+                        >
+                          {supplier.phone}
+                        </a>
+                      ) : (
+                        <span className="text-muted-foreground">—</span>
+                      )}
+                    </TableCell>
+                    <TableCell>{formatOptionalText(supplier.gst_no)}</TableCell>
+                    <TableCell
+                      className={cn(
+                        "text-right font-semibold",
+                        supplier.payable_balance > 0 ? "text-warning" : "text-muted-foreground",
+                      )}
+                    >
+                      {formatCurrency(supplier.payable_balance)}
+                    </TableCell>
+                    {canEdit ? (
+                      <TableCell className="sm:sticky sm:right-0 bg-card text-right">
+                        <div className="flex justify-end gap-2 items-center">
+                          <RecordSupplierPaymentDialog
+                            supplierId={supplier.id}
+                            currentBalance={supplier.payable_balance}
+                            trigger={
+                              <Button variant="outline" size="sm" className="h-8 gap-1.5 px-2 sm:px-3">
+                                <Banknote className="h-3.5 w-3.5" />
+                                <span>{t("recordPayment")}</span>
+                              </Button>
+                            }
+                          />
+                          <SupplierRowActions supplier={supplier} />
+                        </div>
+                      </TableCell>
+                    ) : null}
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </div>
         ) : (
           <div className="flex flex-col items-center justify-center gap-4 px-4 py-16 text-center">
             <div className="flex h-20 w-20 items-center justify-center rounded-full bg-muted">

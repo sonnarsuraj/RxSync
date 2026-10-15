@@ -80,52 +80,54 @@ export function PurchasesClient({ purchases, canEdit }: { purchases: Purchase[];
           </p>
         )}
         {filteredPurchases.length > 0 ? (
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>{t("date")}</TableHead>
-                <TableHead>{t("supplier")}</TableHead>
-                <TableHead>{t("invoiceNumber")}</TableHead>
-                <TableHead>{t("total")}</TableHead>
-                {canEdit ? <TableHead className="sm:sticky sm:right-0 bg-card" /> : null}
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {pagedPurchases.map((purchase) => (
-                <TableRow key={purchase.id}>
-                  <TableCell>{formatDate(purchase.purchase_date)}</TableCell>
-                  <TableCell>
-                    {purchase.supplier_id && purchase.suppliers?.name ? (
-                      <Link
-                        href={`/dashboard/suppliers/${purchase.supplier_id}`}
-                        className="text-primary hover:underline"
-                      >
-                        {purchase.suppliers.name}
-                      </Link>
-                    ) : (
-                      formatOptionalText(purchase.suppliers?.name)
-                    )}
-                  </TableCell>
-                  <TableCell>
-                    <Link href={`/dashboard/purchases/${purchase.id}/edit`} className="hover:underline">
-                      {formatOptionalText(purchase.invoice_number)}
-                    </Link>
-                  </TableCell>
-                  <TableCell>{formatCurrency(purchase.total)}</TableCell>
-                  {canEdit ? (
-                    <TableCell className="sm:sticky sm:right-0 bg-card">
-                      <PurchaseRowActions
-                        purchaseId={purchase.id}
-                        supplierId={purchase.supplier_id ? Number(purchase.supplier_id) : null}
-                        invoiceNumber={purchase.invoice_number}
-                        purchaseDate={purchase.purchase_date}
-                      />
-                    </TableCell>
-                  ) : null}
+          <div className="overflow-x-auto">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>{t("date")}</TableHead>
+                  <TableHead>{t("supplier")}</TableHead>
+                  <TableHead>{t("invoiceNumber")}</TableHead>
+                  <TableHead>{t("total")}</TableHead>
+                  {canEdit ? <TableHead className="sm:sticky sm:right-0 bg-card" /> : null}
                 </TableRow>
-              ))}
-            </TableBody>
-          </Table>
+              </TableHeader>
+              <TableBody>
+                {pagedPurchases.map((purchase) => (
+                  <TableRow key={purchase.id}>
+                    <TableCell>{formatDate(purchase.purchase_date)}</TableCell>
+                    <TableCell>
+                      {purchase.supplier_id && purchase.suppliers?.name ? (
+                        <Link
+                          href={`/dashboard/suppliers/${purchase.supplier_id}`}
+                          className="text-primary hover:underline"
+                        >
+                          {purchase.suppliers.name}
+                        </Link>
+                      ) : (
+                        formatOptionalText(purchase.suppliers?.name)
+                      )}
+                    </TableCell>
+                    <TableCell>
+                      <Link href={`/dashboard/purchases/${purchase.id}/edit`} className="hover:underline">
+                        {formatOptionalText(purchase.invoice_number)}
+                      </Link>
+                    </TableCell>
+                    <TableCell>{formatCurrency(purchase.total)}</TableCell>
+                    {canEdit ? (
+                      <TableCell className="sm:sticky sm:right-0 bg-card">
+                        <PurchaseRowActions
+                          purchaseId={purchase.id}
+                          supplierId={purchase.supplier_id ? Number(purchase.supplier_id) : null}
+                          invoiceNumber={purchase.invoice_number}
+                          purchaseDate={purchase.purchase_date}
+                        />
+                      </TableCell>
+                    ) : null}
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </div>
         ) : (
           <div className="flex flex-col items-center justify-center gap-4 px-4 py-16 text-center">
             <div className="flex h-20 w-20 items-center justify-center rounded-full bg-muted">

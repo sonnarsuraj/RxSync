@@ -53,6 +53,14 @@ const NEW_CUSTOMER_VALUE = "__new__";
 // (possibly clamped, possibly externally-changed via a +1/-1 button) value
 // once it actually differs — so external changes still show up immediately,
 // but the user's own keystrokes are never overwritten out from under them.
+// Billing.* translation key for each payment mode, so the mobile bar says "Udhaar" like the buttons do, not the raw "credit".
+const PAYMENT_MODE_LABEL_KEY = {
+  cash: "paymentCash",
+  card: "paymentCard",
+  upi: "paymentUpi",
+  credit: "paymentCredit",
+} as const;
+
 // Puts the cursor back in the search box after an action. On a PHONE this is skipped: focusing pops the keyboard up
 // and scrolls the page, which is the "shake" after every dialog or sale. Tablets and desktops keep it, because a
 // barcode scanner gun types into the focused field.
@@ -1768,19 +1776,36 @@ export function BillingClient({
 
       {/* Floating Mobile Checkout Bar for fast mobile browser billing */}
       {cart.length > 0 ? (
-        <div className="sm:hidden fixed bottom-[calc(3.5rem+env(safe-area-inset-bottom))] left-0 right-0 z-40 flex items-center justify-between border-t border-border bg-card/95 backdrop-blur-md p-3 shadow-2xl">
-          <div className="flex flex-col">
-            <span className="text-[0.6875rem] text-muted-foreground">{t("total")} ({cart.length} items)</span>
-            <span className="text-lg font-bold font-heading text-emerald-700 dark:text-emerald-400">{formatCurrency(total)}</span>
+        <div className="sm:hidden fixed bottom-[calc(3.5rem+env(safe-area-inset-bottom))] left-0 right-0 z-40 flex items-center justify-between gap-2 border-t border-border bg-card/95 backdrop-blur-md px-3.5 py-2.5 shadow-2xl">
+          <div className="flex flex-col min-w-0">
+            <span className="text-[0.6875rem] text-muted-foreground flex items-center gap-1 truncate">
+              <span>{t("itemsCount", { count: cart.length })}</span>
+              <span>·</span>
+              <span className="uppercase font-bold text-primary">{t(PAYMENT_MODE_LABEL_KEY[paymentMode])}</span>
+            </span>
+            <span className="text-lg font-bold font-heading text-emerald-700 dark:text-emerald-400 truncate">{formatCurrency(total)}</span>
           </div>
-          <Button
-            type="button"
-            size="default"
-            disabled={isPending}
-            onClick={handleCheckout}
-            className="font-semibold px-6 cursor-pointer" loading={isPending}>
-            {isPending ? t("processing") : t("completeSale")}
-          </Button>
+          <div className="flex items-center gap-2 shrink-0">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                document.getElementById("customer-select-trigger")?.scrollIntoView({ behavior: "smooth" });
+              }}
+              className="h-9 px-2.5 text-xs font-semibold"
+            >
+              {t("modeAndParty")}
+            </Button>
+            <Button
+              type="button"
+              size="default"
+              disabled={isPending}
+              onClick={handleCheckout}
+              className="h-9 font-semibold px-4 cursor-pointer" loading={isPending}>
+              {isPending ? t("processing") : t("completeSale")}
+            </Button>
+          </div>
         </div>
       ) : null}
 

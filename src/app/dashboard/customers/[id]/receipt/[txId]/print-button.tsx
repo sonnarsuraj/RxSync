@@ -1,11 +1,9 @@
 "use client";
 
-import { Printer, MessageCircle, ArrowLeft } from "lucide-react";
-import Link from "next/link";
+import { Printer, MessageCircle } from "lucide-react";
 import { buildWhatsAppShareUrl } from "@/lib/whatsapp";
 
 export function ReceiptPrintActions({
-  customerId,
   customerName,
   customerPhone,
   voucherNo,
@@ -38,12 +36,6 @@ export function ReceiptPrintActions({
 
   return (
     <div className="flex flex-wrap items-center gap-3 print:hidden">
-      <Link
-        href={`/dashboard/customers/${customerId}`}
-        className="inline-flex items-center gap-2 rounded-lg border border-border bg-card px-4 py-2 text-sm font-medium text-foreground shadow-sm transition-colors hover:bg-muted"
-      >
-        <ArrowLeft className="h-4 w-4" /> Back to Customer
-      </Link>
       <button
         onClick={handlePrint}
         type="button"

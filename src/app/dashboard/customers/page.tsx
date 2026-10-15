@@ -125,52 +125,65 @@ export default async function CustomersPage({
         </CardHeader>
         <CardContent className="px-0">
           {customers && customers.length > 0 ? (
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>{t("name")}</TableHead>
-                  <TableHead>{t("phone")}</TableHead>
-                  <TableHead>{t("creditBalance")}</TableHead>
-                  <TableHead className="w-[9.375rem]"></TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {pagedCustomers.map((customer) => (
-                  <TableRow key={customer.id}>
-                    <TableCell className="font-medium">
-                      <Link
-                        href={`/dashboard/customers/${customer.id}`}
-                        className="-my-1.5 inline-block py-1.5 hover:text-primary hover:underline"
-                      >
-                        {customer.name}
-                      </Link>
-                    </TableCell>
-                    <TableCell>{formatOptionalText(customer.phone)}</TableCell>
-                    <TableCell>
-                      {customer.credit_balance > 0 ? (
-                        <Badge variant="warning">{formatCurrency(customer.credit_balance)}</Badge>
-                      ) : (
-                        <span className="text-muted-foreground">{formatCurrency(0)}</span>
-                      )}
-                    </TableCell>
-                    <TableCell className="text-right whitespace-nowrap">
-                      <RecordPaymentDialog
-                        customerId={customer.id}
-                        customerName={customer.name}
-                        customerPhone={customer.phone}
-                        currentBalance={customer.credit_balance}
-                        trigger={
-                          <Button variant="outline" size="sm" className="h-8 gap-2">
-                            <Banknote className="h-3.5 w-3.5" />
-                            {t("recordPayment")}
-                          </Button>
-                        }
-                      />
-                    </TableCell>
+            <div className="overflow-x-auto">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>{t("name")}</TableHead>
+                    <TableHead>{t("phone")}</TableHead>
+                    <TableHead>{t("creditBalance")}</TableHead>
+                    <TableHead className="w-[9.375rem]"></TableHead>
                   </TableRow>
-                ))}
-              </TableBody>
-            </Table>
+                </TableHeader>
+                <TableBody>
+                  {pagedCustomers.map((customer) => (
+                    <TableRow key={customer.id}>
+                      <TableCell className="font-medium">
+                        <Link
+                          href={`/dashboard/customers/${customer.id}`}
+                          className="-my-1.5 inline-block py-1.5 hover:text-primary hover:underline"
+                        >
+                          {customer.name}
+                        </Link>
+                      </TableCell>
+                      <TableCell>
+                        {customer.phone ? (
+                          <a
+                            href={`tel:${customer.phone}`}
+                            className="hover:text-primary hover:underline"
+                          >
+                            {customer.phone}
+                          </a>
+                        ) : (
+                          <span className="text-muted-foreground">—</span>
+                        )}
+                      </TableCell>
+                      <TableCell>
+                        {customer.credit_balance > 0 ? (
+                          <Badge variant="warning">{formatCurrency(customer.credit_balance)}</Badge>
+                        ) : (
+                          <span className="text-muted-foreground">{formatCurrency(0)}</span>
+                        )}
+                      </TableCell>
+                      <TableCell className="text-right whitespace-nowrap">
+                        <RecordPaymentDialog
+                          customerId={customer.id}
+                          customerName={customer.name}
+                          customerPhone={customer.phone}
+                          currentBalance={customer.credit_balance}
+                          trigger={
+                            <Button variant="outline" size="sm" className="h-8 gap-2">
+                              <Banknote className="h-3.5 w-3.5" />
+                              {t("recordPayment")}
+                            </Button>
+                          }
+                        />
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </div>
           ) : (
             <div className="flex flex-col items-center justify-center gap-4 px-4 py-16 text-center">
               <div className="flex h-20 w-20 items-center justify-center rounded-full bg-muted">
