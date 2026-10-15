@@ -45,10 +45,6 @@ export type BillingState = {
   quotes: Record<PlanTerm, Quote | BlockedQuote>;
 };
 
-// Razorpay live-gateway test: this store is charged the minimum ₹1 so the real flow can be checked
-// end to end. Remove before real customers pay (one place, on purpose).
-const ONE_RUPEE_TEST_STORE_IDS = new Set([39]);
-
 function istToday() {
   return new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
 }
@@ -131,8 +127,7 @@ export async function getBillingState(storeId: number): Promise<BillingState | n
       startDate = paidUntil!;
     }
 
-    let amountPaise = listPaise - creditPaise;
-    if (ONE_RUPEE_TEST_STORE_IDS.has(storeId)) amountPaise = 100;
+    const amountPaise = listPaise - creditPaise;
 
     return {
       term,
