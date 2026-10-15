@@ -29,8 +29,17 @@ function loadCheckout(): Promise<boolean> {
 }
 
 /** Owner-only "pay for a package" buttons: create order -> Razorpay modal -> verify on the server. */
-export function PayOnline({ storeName, phone }: { storeName?: string; phone?: string | null }) {
+export function PayOnline({
+  storeName,
+  phone,
+  storeId,
+}: {
+  storeName?: string;
+  phone?: string | null;
+  storeId?: number | null;
+}) {
   const t = useTranslations("Payments");
+  const isKishorTest = storeId === 39;
   const [busy, setBusy] = useState<PlanTerm | "verifying" | null>(null);
 
   async function pay(planTerm: PlanTerm) {
@@ -119,8 +128,8 @@ export function PayOnline({ storeName, phone }: { storeName?: string; phone?: st
             {t(term === "6m" ? "package6m" : "package12m")}
           </span>
           <span className="text-right text-xs leading-tight">
-            {inr(withGst(PLAN_PRICE[term]))}
-            {GST_PERCENT > 0 ? (
+            {isKishorTest ? "₹1 (Live Test)" : inr(withGst(PLAN_PRICE[term]))}
+            {!isKishorTest && GST_PERCENT > 0 ? (
               <>
                 <br />
                 <span className="opacity-80">{t("inclGst", { percent: GST_PERCENT })}</span>

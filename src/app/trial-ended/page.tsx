@@ -38,7 +38,7 @@ export default async function TrialEndedPage() {
           <p className="font-heading text-lg font-bold">{t("trialEndedTitle")}</p>
           <p className="text-sm text-muted-foreground">{t("trialEndedDescription")}</p>
         </div>
-        {profile.role === "owner" ? <PayOnline storeName={storeName} phone={profile.phone} /> : null}
+        {profile.role === "owner" ? <PayOnline storeName={storeName} phone={profile.phone} storeId={profile.store_id} /> : null}
         <a
           href={whatsappUrl}
           target="_blank"

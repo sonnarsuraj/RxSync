@@ -168,7 +168,7 @@ export async function SubscriptionCard({
         {canPay && (isTrial || planLabel !== "Pro" || status === "past_due" || subscription.renewalDue || subscription.inGrace) ? (
           <div className="flex flex-col gap-2 border-t border-border pt-3">
             <p className="text-xs font-semibold text-foreground">{tPay("payTitle")}</p>
-            <PayOnline storeName={storeName} />
+            <PayOnline storeName={storeName} storeId={storeId} />
           </div>
         ) : null}
 

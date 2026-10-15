@@ -36,7 +36,7 @@ export default async function AccountSuspendedPage({
           <p className="text-sm text-muted-foreground">{t(config.descriptionKey)}</p>
         </div>
         {config === REASON_CONFIG["past-due"] && profile.role === "owner" ? (
-          <PayOnline storeName={profile.store?.name} phone={profile.phone} />
+          <PayOnline storeName={profile.store?.name} phone={profile.phone} storeId={profile.store_id} />
         ) : null}
         <a
           href={`mailto:support.rxsync@gmail.com?subject=RxSync%20-%20${encodeURIComponent(config.subject)}`}

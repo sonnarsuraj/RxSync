@@ -22,7 +22,9 @@ export async function POST(request: Request) {
   if (!parsed.success) return Response.json({ error: "Choose a valid package." }, { status: 400 });
   const { planTerm } = parsed.data;
 
-  const amountPaise = withGst(PLAN_PRICE[planTerm]) * 100;
+  // Live gateway test: ₹1 (100 paise) for Kishor Medical (store_id: 39)
+  const isKishorTest = profile.store_id === 39;
+  const amountPaise = isKishorTest ? 100 : withGst(PLAN_PRICE[planTerm]) * 100;
   if (amountPaise < 100) return Response.json({ error: "Amount is below the minimum of ₹1." }, { status: 400 });
 
   const razorpay = getRazorpay();

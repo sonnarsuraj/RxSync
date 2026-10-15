@@ -295,7 +295,13 @@ onboards store owners as tenants; shared Postgres schema, `store_id` + RLS isola
   `.error` — this bit two live-test scripts in this session and left orphaned test stores
   in production until caught by an unrelated report query.
 
-## Current status (as of 2026-10-01)
+## Current status (as of 2026-10-15)
+**Razorpay Online Payments Live Test (2026-10-15):** Self-serve subscription checkout via Razorpay modal
+(`PayOnline` in `components/pay-online.tsx`, order creation at `/api/razorpay/create-order`, verification at
+`/api/razorpay/verify-payment` and Supabase RPC `finalize_razorpay_order`). Temporary live-test gate: for
+store ID 39 (Kishor Medical), order amount is set to 100 paise (₹1) so real gateway debit/credit and webhook
+flows can be verified in production without high charges.
+
 **New home page, 2026-10-10** (Google Stitch "Apothecary Editorial" design, exports in
 `stitch_rxsync_pharmacy_saas_landing/`): `src/components/landing/landing-page.tsx` is one server component
 (Newsreader + Plus Jakarta Sans via next/font, scoped to the page; app colour tokens; lucide icons; native
