@@ -223,6 +223,12 @@ export function BillingClient({
   const [searching, setSearching] = useState(false);
   const [hasSearched, setHasSearched] = useState(false);
   const [isFocused, setIsFocused] = useState(false);
+  // The delayed "close on blur" below: a quick tap back into the box must cancel it, or the stale timer closes the list.
+  const blurTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  function openResults() {
+    if (blurTimerRef.current) clearTimeout(blurTimerRef.current);
+    setIsFocused(true);
+  }
   // The medicine row being added: the add waits for a network call, so a second tap on a slow connection must not add twice.
   const [addingId, setAddingId] = useState<number | null>(null);
   const [highlightedIndex, setHighlightedIndex] = useState(0);
@@ -427,7 +433,9 @@ export function BillingClient({
       setHighlightedIndex(0);
       setSearching(false);
       setHasSearched(true);
-    }, 250);
+    // Typing waits 250ms (so a fast typist makes one request); simply opening the empty box searches at once, so
+    // "Loading..." shows immediately instead of a dead pause after the tap.
+    }, query.trim() ? 250 : 0);
 
     return () => {
       if (debounceRef.current) clearTimeout(debounceRef.current);
@@ -1113,8 +1121,14 @@ export function BillingClient({
               placeholder={t("searchPlaceholder")}
               value={query}
               onChange={(event) => handleQueryChange(event.target.value)}
-              onFocus={() => setIsFocused(true)}
-              onBlur={() => setTimeout(() => setIsFocused(false), 200)}
+              onFocus={openResults}
+              // A click re-opens the list even when the box already has focus (after adding a medicine it keeps focus
+              // but the list is closed, and a focus event never fires again).
+              onClick={openResults}
+              onBlur={() => {
+                if (blurTimerRef.current) clearTimeout(blurTimerRef.current);
+                blurTimerRef.current = setTimeout(() => setIsFocused(false), 200);
+              }}
               onKeyDown={(event) => {
                 if (event.key === "Enter" && !event.ctrlKey && !event.metaKey) {
                   event.preventDefault();
