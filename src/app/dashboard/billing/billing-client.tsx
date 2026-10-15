@@ -230,6 +230,8 @@ export function BillingClient({
   // How many of the first results are "most sold" picks (0 while typing a search).
   const [topCount, setTopCount] = useState(0);
   const topSellersRef = useRef<{ ids: number[]; at: number } | null>(null);
+  // The empty-box list (best sellers, then A to Z), loaded when the page opens so the dropdown never waits on the network.
+  const starterRef = useRef<{ data: SearchResult[]; topFirst: number; at: number } | null>(null);
   // The medicine typed in a search that found nothing, offered as a new medicine (opens the add form).
   const [addMedicineName, setAddMedicineName] = useState<string | null>(null);
   // The medicine row being added: the add waits for a network call, so a second tap on a slow connection must not add twice.
@@ -387,6 +389,12 @@ export function BillingClient({
     const cached = topSellersRef.current;
     if (cached && Date.now() - cached.at < 10 * 60_000) return cached.ids;
     if (!storeId) return [];
+    const rpc = await supabase.rpc("top_selling_medicine_ids", { p_store_id: storeId, p_days: 30, p_limit: 12 });
+    if (!rpc.error && Array.isArray(rpc.data)) {
+      const ids = (rpc.data as (number | string)[]).map(Number);
+      topSellersRef.current = { ids, at: Date.now() };
+      return ids;
+    }
     const cutoff = new Date(Date.now() - 30 * 86_400_000).toISOString();
     const { data, error } = await supabase
       .from("sale_items")
@@ -404,6 +412,50 @@ export function BillingClient({
     topSellersRef.current = { ids, at: Date.now() };
     return ids;
   }
+
+  const baseMedicineQuery = () => {
+    let qb = supabase
+      .from("medicines")
+      .select("id, name, generic_name, company, unit_label, selling_price, gst_percent, prescription_required, barcode, secondary_pack_size, secondary_unit_label, medicine_batches(id, batch_no, quantity_on_hand, expiry_date, mrp)")
+      .eq("is_active", true);
+    if (storeId) qb = qb.eq("store_id", storeId);
+    return qb;
+  };
+
+  // Empty box: this store's best sellers of the last 30 days first (most bills are a single tap), then A to Z.
+  async function loadStarterList() {
+    const topIds = await getTopSellerIds();
+    const [topRes, restRes] = await Promise.all([
+      topIds.length ? baseMedicineQuery().in("id", topIds) : Promise.resolve({ data: [], error: null }),
+      baseMedicineQuery().order("name", { ascending: true }).limit(20),
+    ]);
+    const error = topRes.error ?? restRes.error;
+    if (error) return { error, data: null as SearchResult[] | null, topFirst: 0 };
+    const byId = new Map(((topRes.data ?? []) as unknown as SearchResult[]).map((m) => [m.id, m]));
+    const top = topIds.map((id) => byId.get(id)).filter((m): m is SearchResult => !!m);
+    const topSet = new Set(top.map((m) => m.id));
+    const rest = ((restRes.data ?? []) as unknown as SearchResult[]).filter((m) => !topSet.has(m.id));
+    const data = [...top, ...rest].slice(0, 20);
+    const topFirst = Math.min(top.length, data.length);
+    starterRef.current = { data, topFirst, at: Date.now() };
+    return { error: null, data, topFirst };
+  }
+
+  // Preload right after the billing page opens, so the first tap on the search box shows the list instantly.
+  // Deferred to an idle moment so on a phone it never competes with the page's first paint; if the connection
+  // is down it just fails quietly and the normal on-tap load (or the last good list) is used.
+  useEffect(() => {
+    if (!storeId) return;
+    const run = () => void loadStarterList().catch(() => {});
+    const w = window as Window & { requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number; cancelIdleCallback?: (id: number) => void };
+    if (w.requestIdleCallback) {
+      const id = w.requestIdleCallback(run, { timeout: 1500 });
+      return () => w.cancelIdleCallback?.(id);
+    }
+    const id = window.setTimeout(run, 300);
+    return () => window.clearTimeout(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [storeId]);
 
   // Close the list when the user taps/clicks OUTSIDE the search box. This replaces a "close 200ms after blur" timer,
   // which raced with quick refocus taps and with taps on a result row.
@@ -429,21 +481,26 @@ export function BillingClient({
       return;
     }
 
+    // Empty box with a preloaded list: show it right now, then always refresh it quietly (stock changes with every sale).
+    const starter = !query.trim() ? starterRef.current : null;
+    if (starter) {
+      queueMicrotask(() => {
+        setResults(starter.data);
+        setTopCount(starter.topFirst);
+        setHighlightedIndex(0);
+        setSearching(false);
+        setHasSearched(true);
+      });
+    }
+
     debounceRef.current = setTimeout(async () => {
       const seq = ++searchSeqRef.current;
-      setSearching(true);
+      if (!starter) setSearching(true);
       // Commas/parens/wildcards would be parsed as PostgREST filter syntax inside .or(...)
       // — a scanned GS1 string like "(01)890…" would otherwise error the whole search.
       const searchTerm = query.trim().replace(/[,()%*\\]/g, " ").trim();
       
-      const baseQuery = () => {
-        let qb = supabase
-          .from("medicines")
-          .select("id, name, generic_name, company, unit_label, selling_price, gst_percent, prescription_required, barcode, secondary_pack_size, secondary_unit_label, medicine_batches(id, batch_no, quantity_on_hand, expiry_date, mrp)")
-          .eq("is_active", true);
-        if (storeId) qb = qb.eq("store_id", storeId);
-        return qb;
-      };
+      const baseQuery = baseMedicineQuery;
 
       let data: SearchResult[] | null = null;
       let error: { message?: string } | null = null;
@@ -455,21 +512,10 @@ export function BillingClient({
         data = res.data as unknown as SearchResult[] | null;
         error = res.error;
       } else {
-        // Empty box: this store's best sellers of the last 30 days first (most bills are a single tap), then A to Z.
-        const topIds = await getTopSellerIds();
-        const [topRes, restRes] = await Promise.all([
-          topIds.length ? baseQuery().in("id", topIds) : Promise.resolve({ data: [], error: null }),
-          baseQuery().order("name", { ascending: true }).limit(20),
-        ]);
-        error = topRes.error ?? restRes.error;
-        if (!error) {
-          const byId = new Map(((topRes.data ?? []) as unknown as SearchResult[]).map((m) => [m.id, m]));
-          const top = topIds.map((id) => byId.get(id)).filter((m): m is SearchResult => !!m);
-          const topSet = new Set(top.map((m) => m.id));
-          const rest = ((restRes.data ?? []) as unknown as SearchResult[]).filter((m) => !topSet.has(m.id));
-          data = [...top, ...rest].slice(0, 20);
-          topFirst = Math.min(top.length, data.length);
-        }
+        const starterRes = await loadStarterList();
+        error = starterRes.error;
+        data = starterRes.data;
+        topFirst = starterRes.topFirst;
       }
       if (seq !== searchSeqRef.current) return;
 
@@ -491,9 +537,8 @@ export function BillingClient({
       setHighlightedIndex(0);
       setSearching(false);
       setHasSearched(true);
-    // Typing waits 250ms (so a fast typist makes one request); simply opening the empty box searches at once, so
-    // "Loading..." shows immediately instead of a dead pause after the tap.
-    }, query.trim() ? 250 : 0);
+    // Typing waits 120ms (a fast typist still makes one request); opening the empty box searches at once.
+    }, query.trim() ? 120 : 0);
 
     return () => {
       if (debounceRef.current) clearTimeout(debounceRef.current);
