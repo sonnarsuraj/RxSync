@@ -1,4 +1,5 @@
 import "server-only";
+import { after } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { PLAN_MONTHS, isPlanTerm, minimumChargePaise } from "@/lib/plans";
 import { sendPaymentAlertEmail, sendSubscriptionActiveEmail } from "@/lib/subscription-email";
@@ -88,7 +89,7 @@ export async function activatePaidOrder(
     .is("confirmation_emailed_at", null)
     .select("id");
 
-  if (claimed && claimed.length > 0) {
+  const notify = async () => {
     let to: string | null = null;
     if (order.user_id) {
       const { data: user } = await admin.auth.admin.getUserById(order.user_id);
@@ -120,6 +121,15 @@ export async function activatePaidOrder(
       receiptNumber: result.receiptNumber,
       needsReview: result.needsReview,
     });
+  };
+
+  if (claimed && claimed.length > 0) {
+    // After the response when we are inside a request (webhook, verify, reconcile); inline otherwise.
+    try {
+      after(notify);
+    } catch {
+      await notify();
+    }
   }
 
   return result;

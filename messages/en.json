@@ -85,6 +85,7 @@
     "optUpgrade": "Upgrade to {package}",
     "optBadgeBest": "Best value",
     "unavailable12": "Not available while you are on the 12-month plan.",
+    "upgradeTooEarly": "You have more than 6 months paid ahead. You can upgrade when 6 months or less remain.",
     "noExpiry": "Your plan has no expiry date, so there is nothing to pay.",
     "locked": "This account is suspended. Please contact support to restore it.",
     "loading": "Checking your plan…",

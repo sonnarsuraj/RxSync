@@ -1,6 +1,6 @@
 import { AmountBelowMinimumError, activatePaidOrder } from "@/lib/razorpay-activate";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { sendRefundAlertEmail } from "@/lib/subscription-email";
+import { sendPaymentProblemEmail, sendRefundAlertEmail } from "@/lib/subscription-email";
 import { isValidWebhookSignature } from "@/lib/razorpay";
 
 // Safety net for the "paid, then closed the tab / lost network" case: Razorpay calls this after
@@ -67,11 +67,22 @@ export async function POST(request: Request) {
   try {
     await activatePaidOrder(payment.order_id, payment.id, payment.amount);
   } catch (error) {
-    if (error instanceof AmountBelowMinimumError) {
-      console.error("Razorpay webhook: payment below plan price, not activated", payment.order_id);
+    const message = error instanceof Error ? error.message : String(error);
+    // Retrying can never fix these: acknowledge so Razorpay stops, and tell a human to look at the money.
+    if (
+      error instanceof AmountBelowMinimumError ||
+      message.includes("amount mismatch") ||
+      message.includes("store no longer exists")
+    ) {
+      console.error("Razorpay webhook: payment cannot be activated:", message, payment.order_id);
+      await sendPaymentProblemEmail({
+        reason: error instanceof AmountBelowMinimumError ? "amount below the plan price" : message,
+        orderId: payment.order_id,
+        paymentId: payment.id,
+        amount: payment.amount / 100,
+      });
       return Response.json({ ok: true, ignored: true });
     }
-    const message = error instanceof Error ? error.message : String(error);
     // An order we didn't create (other Razorpay products on this account): acknowledge, don't retry.
     if (message.includes("unknown razorpay order")) return Response.json({ ok: true, ignored: true });
     console.error("Razorpay webhook finalize failed", error);

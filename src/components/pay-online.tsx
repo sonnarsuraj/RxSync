@@ -280,11 +280,12 @@ export function PayOnline({
         {(["12m", "6m"] as PlanTerm[]).map((term) => {
           const q = state.quotes[term];
           if (isBlocked(q)) {
-            return q.reason === "downgrade" ? (
+            if (q.reason === "no_expiry") return null;
+            return (
               <p key={term} className="rounded-lg border border-dashed border-border px-3 py-2 text-xs text-muted-foreground">
-                {pkgLabel(term)}: {t("unavailable12")}
+                {pkgLabel(term)}: {q.reason === "downgrade" ? t("unavailable12") : t("upgradeTooEarly")}
               </p>
-            ) : null;
+            );
           }
           const label =
             q.kind === "upgrade" ? t("optUpgrade", { package: pkgLabel(term) }) : q.kind === "renew" ? t("optRenew", { package: pkgLabel(term) }) : t("optNew", { package: pkgLabel(term) });

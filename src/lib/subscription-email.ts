@@ -221,3 +221,21 @@ export async function sendRefundAlertEmail(p: {
     console.error("sendRefundAlertEmail failed:", err);
   }
 }
+
+/** A captured payment that cannot be turned into a plan (store deleted, amount differs): needs a human. */
+export async function sendPaymentProblemEmail(p: { reason: string; orderId: string; paymentId: string; amount: number }) {
+  try {
+    const subject = `[Payment problem] ${rupees(p.amount)} · ${p.reason}`;
+    const text = `Razorpay captured ${rupees(p.amount)} (payment ${p.paymentId}, order ${p.orderId}) but it could not be activated: ${p.reason}. Check it in the Razorpay dashboard and refund or fix by hand.`;
+    await sendEmail({
+      to: [process.env.GMAIL_SMTP_USER || SUPPORT_EMAIL],
+      subject,
+      html: `<p style="font:14px/1.5 sans-serif">${esc(text)}</p>`,
+      text,
+      log: { kind: "payment_problem", storeId: null, trigger: "payment" },
+    });
+  } catch (err) {
+    console.error("sendPaymentProblemEmail failed:", err);
+  }
+}
+

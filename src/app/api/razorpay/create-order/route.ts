@@ -61,7 +61,9 @@ export async function POST(request: Request) {
         error:
           quote.reason === "downgrade"
             ? "You are already on the 12-month plan. Extend it with another 12 months instead."
-            : "Your plan has no expiry date, so there is nothing to pay.",
+            : quote.reason === "too_early"
+              ? "You still have more than 6 months paid ahead. You can upgrade when 6 months or less remain."
+              : "Your plan has no expiry date, so there is nothing to pay.",
         code: quote.reason,
       },
       { status: 409 },
