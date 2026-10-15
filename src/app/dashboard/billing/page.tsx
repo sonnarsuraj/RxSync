@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import { createClient } from "@/lib/supabase/server";
-import { getCurrentProfile } from "@/lib/auth/get-profile";
+import { getCurrentProfile, canEditInventory } from "@/lib/auth/get-profile";
 import { PageIntro } from "@/components/page-intro";
 import { BillingClient } from "./billing-client";
 
@@ -64,6 +64,7 @@ export default async function BillingPage({
     <div className="mx-auto flex w-full max-w-[1500px] flex-col gap-4">
       <PageIntro title={t("title")} description={t("subtitle")} />
       <BillingClient
+        canAddMedicine={canEditInventory(profile.role)}
         storeId={profile.store_id}
         customers={customers ?? []}
         // Only a customer of THIS store: ?customer= is typed in the address bar, so never trust the raw id.

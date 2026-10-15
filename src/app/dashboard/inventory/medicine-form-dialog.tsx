@@ -73,10 +73,13 @@ export function MedicineFormDialog({
   onOpenChange: setControlledOpen,
   onCreated,
   initialBarcode,
+  initialName,
 }: {
   medicine?: Medicine;
   /** Prefills (and auto-looks-up) the barcode when adding a new medicine, e.g. from an unrecognised scan. */
   initialBarcode?: string;
+  /** Prefills the name, e.g. when adding the medicine a billing search could not find. */
+  initialName?: string;
   trigger?: React.ReactElement;
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
@@ -139,7 +142,7 @@ export function MedicineFormDialog({
     // established elsewhere in this codebase for this exact pattern.
     queueMicrotask(() => {
       setBarcodeVal(medicine?.barcode ?? initialBarcode ?? "");
-      setNameVal(medicine?.name ?? "");
+      setNameVal(medicine?.name ?? initialName ?? "");
       setGenericNameVal(medicine?.generic_name ?? "");
       setCompanyVal(medicine?.company ?? "");
       setCategoryVal(medicine?.category ?? "");

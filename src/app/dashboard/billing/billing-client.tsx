@@ -1,9 +1,9 @@
 "use client";
 
-import { useEffect, useRef, useState, useTransition, type ComponentProps } from "react";
+import { Fragment, useEffect, useRef, useState, useTransition, type ComponentProps } from "react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { Keyboard, PauseCircle, Plus, ScanLine, Sparkles } from "lucide-react";
+import { ChevronDown, Keyboard, PauseCircle, Plus, ScanLine, Sparkles } from "lucide-react";
 import { toast } from "sonner";
 import { CustomerFormDialog } from "@/app/dashboard/customers/customer-form-dialog";
 import { SubstituteFinderDialog, type SubstituteMedicine } from "./substitute-finder-dialog";
@@ -189,12 +189,15 @@ export function BillingClient({
   storeId,
   customers,
   initialCustomerId = null,
+  canAddMedicine = false,
   repeatSale = null,
   paymentQr = null,
 }: {
   storeId: number;
   customers: Customer[];
   initialCustomerId?: string | null;
+  /** Owner / pharmacist only: the "not found" row offers to add the medicine. */
+  canAddMedicine?: boolean;
   repeatSale?: RepeatSale | null;
   paymentQr?: CheckoutPaymentQr | null;
 }) {
@@ -223,12 +226,12 @@ export function BillingClient({
   const [searching, setSearching] = useState(false);
   const [hasSearched, setHasSearched] = useState(false);
   const [isFocused, setIsFocused] = useState(false);
-  // The delayed "close on blur" below: a quick tap back into the box must cancel it, or the stale timer closes the list.
-  const blurTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  function openResults() {
-    if (blurTimerRef.current) clearTimeout(blurTimerRef.current);
-    setIsFocused(true);
-  }
+  const searchBoxRef = useRef<HTMLDivElement>(null);
+  // How many of the first results are "most sold" picks (0 while typing a search).
+  const [topCount, setTopCount] = useState(0);
+  const topSellersRef = useRef<{ ids: number[]; at: number } | null>(null);
+  // The medicine typed in a search that found nothing, offered as a new medicine (opens the add form).
+  const [addMedicineName, setAddMedicineName] = useState<string | null>(null);
   // The medicine row being added: the add waits for a network call, so a second tap on a slow connection must not add twice.
   const [addingId, setAddingId] = useState<number | null>(null);
   const [highlightedIndex, setHighlightedIndex] = useState(0);
@@ -379,6 +382,40 @@ export function BillingClient({
     await handleBarcodeScanned(code, "keyboard");
   }
 
+  // The medicine ids this store sold most (by bill lines) in the last 30 days, cached for 10 minutes.
+  async function getTopSellerIds(): Promise<number[]> {
+    const cached = topSellersRef.current;
+    if (cached && Date.now() - cached.at < 10 * 60_000) return cached.ids;
+    if (!storeId) return [];
+    const cutoff = new Date(Date.now() - 30 * 86_400_000).toISOString();
+    const { data, error } = await supabase
+      .from("sale_items")
+      .select("medicine_id, sales!inner(store_id, status, sale_date)")
+      .eq("sales.store_id", storeId)
+      .eq("sales.status", "completed")
+      .gte("sales.sale_date", cutoff)
+      .order("id", { ascending: false })
+      .limit(3000)
+      .returns<{ medicine_id: number }[]>();
+    if (error || !data) return cached?.ids ?? [];
+    const counts = new Map<number, number>();
+    for (const row of data) counts.set(row.medicine_id, (counts.get(row.medicine_id) ?? 0) + 1);
+    const ids = [...counts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 12).map(([id]) => id);
+    topSellersRef.current = { ids, at: Date.now() };
+    return ids;
+  }
+
+  // Close the list when the user taps/clicks OUTSIDE the search box. This replaces a "close 200ms after blur" timer,
+  // which raced with quick refocus taps and with taps on a result row.
+  useEffect(() => {
+    if (!isFocused) return;
+    const onPointerDown = (event: PointerEvent) => {
+      if (searchBoxRef.current && !searchBoxRef.current.contains(event.target as Node)) setIsFocused(false);
+    };
+    document.addEventListener("pointerdown", onPointerDown);
+    return () => document.removeEventListener("pointerdown", onPointerDown);
+  }, [isFocused]);
+
   useEffect(() => {
     if (debounceRef.current) clearTimeout(debounceRef.current);
     
@@ -399,30 +436,51 @@ export function BillingClient({
       // — a scanned GS1 string like "(01)890…" would otherwise error the whole search.
       const searchTerm = query.trim().replace(/[,()%*\\]/g, " ").trim();
       
-      let queryBuilder = supabase
-        .from("medicines")
-        .select("id, name, generic_name, company, unit_label, selling_price, gst_percent, prescription_required, barcode, secondary_pack_size, secondary_unit_label, medicine_batches(id, batch_no, quantity_on_hand, expiry_date, mrp)")
-        .eq("is_active", true);
+      const baseQuery = () => {
+        let qb = supabase
+          .from("medicines")
+          .select("id, name, generic_name, company, unit_label, selling_price, gst_percent, prescription_required, barcode, secondary_pack_size, secondary_unit_label, medicine_batches(id, batch_no, quantity_on_hand, expiry_date, mrp)")
+          .eq("is_active", true);
+        if (storeId) qb = qb.eq("store_id", storeId);
+        return qb;
+      };
 
-      if (storeId) {
-        queryBuilder = queryBuilder.eq("store_id", storeId);
-      }
-
+      let data: SearchResult[] | null = null;
+      let error: { message?: string } | null = null;
+      let topFirst = 0;
       if (searchTerm) {
-        queryBuilder = queryBuilder.or(`name.ilike.%${searchTerm}%,barcode.ilike.%${searchTerm}%,generic_name.ilike.%${searchTerm}%`).limit(10);
+        const res = await baseQuery()
+          .or(`name.ilike.%${searchTerm}%,barcode.ilike.%${searchTerm}%,generic_name.ilike.%${searchTerm}%`)
+          .limit(10);
+        data = res.data as unknown as SearchResult[] | null;
+        error = res.error;
       } else {
-        queryBuilder = queryBuilder.order("name", { ascending: true }).limit(20);
+        // Empty box: this store's best sellers of the last 30 days first (most bills are a single tap), then A to Z.
+        const topIds = await getTopSellerIds();
+        const [topRes, restRes] = await Promise.all([
+          topIds.length ? baseQuery().in("id", topIds) : Promise.resolve({ data: [], error: null }),
+          baseQuery().order("name", { ascending: true }).limit(20),
+        ]);
+        error = topRes.error ?? restRes.error;
+        if (!error) {
+          const byId = new Map(((topRes.data ?? []) as unknown as SearchResult[]).map((m) => [m.id, m]));
+          const top = topIds.map((id) => byId.get(id)).filter((m): m is SearchResult => !!m);
+          const topSet = new Set(top.map((m) => m.id));
+          const rest = ((restRes.data ?? []) as unknown as SearchResult[]).filter((m) => !topSet.has(m.id));
+          data = [...top, ...rest].slice(0, 20);
+          topFirst = Math.min(top.length, data.length);
+        }
       }
-
-      const { data, error } = await queryBuilder;
       if (seq !== searchSeqRef.current) return;
 
       if (error) {
         toast.error(t("searchFailed"));
         setResults([]);
+        setTopCount(0);
         pendingEnterRef.current = false;
       } else {
         setResults(data ?? []);
+        setTopCount(topFirst);
         // Enter was pressed while this search was still running: add what it found.
         if (pendingEnterRef.current) {
           pendingEnterRef.current = false;
@@ -1115,20 +1173,25 @@ export function BillingClient({
             so there was no usable way to add a medicine. The search box now always gets at
             least 16rem (or the full row) and the buttons drop below it when space is tight. */}
         <div className="flex flex-wrap items-center gap-2">
-          <div className="relative min-w-[min(100%,16rem)] flex-1 basis-64">
+          <div
+            ref={searchBoxRef}
+            className="relative min-w-[min(100%,16rem)] flex-1 basis-64"
+            onBlur={(event) => {
+              // Keyboard users tabbing to another control: close. (Taps outside are handled by the pointerdown listener.)
+              const next = event.relatedTarget as Node | null;
+              if (next && !searchBoxRef.current?.contains(next)) setIsFocused(false);
+            }}
+          >
             <Input
               id="search-input"
+              className="pr-10"
               placeholder={t("searchPlaceholder")}
               value={query}
               onChange={(event) => handleQueryChange(event.target.value)}
-              onFocus={openResults}
+              onFocus={() => setIsFocused(true)}
               // A click re-opens the list even when the box already has focus (after adding a medicine it keeps focus
               // but the list is closed, and a focus event never fires again).
-              onClick={openResults}
-              onBlur={() => {
-                if (blurTimerRef.current) clearTimeout(blurTimerRef.current);
-                blurTimerRef.current = setTimeout(() => setIsFocused(false), 200);
-              }}
+              onClick={() => setIsFocused(true)}
               onKeyDown={(event) => {
                 if (event.key === "Enter" && !event.ctrlKey && !event.metaKey) {
                   event.preventDefault();
@@ -1158,6 +1221,19 @@ export function BillingClient({
               }}
             />
 
+            {/* Browse: opens/closes the list with one clear tap, without raising the phone keyboard. */}
+            <button
+              type="button"
+              tabIndex={-1}
+              aria-label={t("browseMedicines")}
+              aria-expanded={isFocused}
+              onMouseDown={(event) => event.preventDefault()}
+              onClick={() => setIsFocused((open) => !open)}
+              className="absolute right-1 top-1/2 flex size-9 -translate-y-1/2 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted"
+            >
+              <ChevronDown className={cn("size-4 transition-transform", isFocused && "rotate-180")} />
+            </button>
+
             {isFocused && (searching || hasSearched) ? (
               <div className="absolute left-0 right-0 top-full z-50 mt-1 max-h-[min(18rem,45dvh)] touch-pan-y overflow-y-auto overscroll-contain rounded-md border border-border bg-popover p-1 shadow-md">
                 {searching ? (
@@ -1165,17 +1241,62 @@ export function BillingClient({
                     {tCommon("loading")}
                   </p>
                 ) : results.length === 0 ? (
-                  <p className="p-3 text-center text-sm text-muted-foreground">
-                    {t("noSearchResults")}
-                  </p>
+                  <div className="flex flex-col gap-1 p-2">
+                    <p className="p-2 text-center text-sm text-muted-foreground">
+                      {query.trim() ? `${t("noSearchResults")} ${t("noResultHint")}` : t("noSearchResults")}
+                    </p>
+                    {query.trim() ? (
+                      <>
+                        {canAddMedicine ? (
+                          <button
+                            type="button"
+                            onMouseDown={(event) => event.preventDefault()}
+                            onClick={() => {
+                              setAddMedicineName(query.trim());
+                              setIsFocused(false);
+                            }}
+                            className="flex min-h-11 w-full cursor-pointer items-center gap-2 rounded-md px-3 text-left text-sm font-medium text-primary transition-colors hover:bg-accent"
+                          >
+                            <Plus className="size-4 shrink-0" />
+                            <span className="min-w-0 break-words">{t("noResultAdd", { name: query.trim() })}</span>
+                          </button>
+                        ) : null}
+                        <button
+                          type="button"
+                          onMouseDown={(event) => event.preventDefault()}
+                          onClick={() => {
+                            setSubstituteInitialSalt(query.trim());
+                            setSubstituteOriginalName(query.trim());
+                            setSubstituteOpen(true);
+                            setIsFocused(false);
+                          }}
+                          className="flex min-h-11 w-full cursor-pointer items-center gap-2 rounded-md px-3 text-left text-sm font-medium text-emerald-700 transition-colors hover:bg-accent dark:text-emerald-400"
+                        >
+                          <Sparkles className="size-4 shrink-0" />
+                          <span>{t("noResultSubstitutes")}</span>
+                        </button>
+                      </>
+                    ) : null}
+                  </div>
                 ) : (
                   results.map((medicine, index) => {
                     const stockAvailable = getAvailableStock(medicine);
                     const isHighlighted = index === highlightedIndex;
+                    const sectionLabel =
+                      topCount > 0 && index === 0
+                        ? t("bestSellers")
+                        : topCount > 0 && index === topCount
+                          ? t("allMedicinesAZ")
+                          : null;
 
                     return (
+                      <Fragment key={medicine.id}>
+                        {sectionLabel ? (
+                          <p className="px-2 pb-0.5 pt-1.5 text-[0.6875rem] font-semibold uppercase tracking-wider text-muted-foreground">
+                            {sectionLabel}
+                          </p>
+                        ) : null}
                       <button
-                        key={medicine.id}
                         type="button"
                         // Keep the search box focused (no blur) while a row is pressed...
                         onMouseDown={(e) => e.preventDefault()}
@@ -1220,6 +1341,7 @@ export function BillingClient({
                           </p>
                         </div>
                       </button>
+                      </Fragment>
                     );
                   })
                 )}
@@ -1871,13 +1993,18 @@ export function BillingClient({
         }}
       />
       <MedicineFormDialog
-        open={addMedicineBarcode !== null}
+        open={addMedicineBarcode !== null || addMedicineName !== null}
         onOpenChange={(next) => {
-          if (!next) setAddMedicineBarcode(null);
+          if (!next) {
+            setAddMedicineBarcode(null);
+            setAddMedicineName(null);
+          }
         }}
         initialBarcode={addMedicineBarcode ?? undefined}
+        initialName={addMedicineName ?? undefined}
         onCreated={(created) => {
           setAddMedicineBarcode(null);
+          setAddMedicineName(null);
           toast.success(t("newMedicineAddStock", { name: created.name }));
         }}
       />

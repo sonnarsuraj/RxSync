@@ -2707,6 +2707,10 @@ fails OPEN if the new RPC/table is missing, so nothing breaks, limits just aren'
     days of completed bills that had a customer. Buckets: upcoming (<=3 days to go), dueNow (0-21 days late), lapsed (22-90), dropped after 90.
     One card per customer listing all due medicines, one-tap `wa.me` message (EN/HI/MR text), "reminded" chip kept in localStorage per device
     for 7 days, customers without a phone get an "Add phone number" link. No new DB objects, no WhatsApp API, mobile-first single-column cards.
+  * **Billing medicine search (2026-10-15)**: rows add on click (not pointer-down, which fired mid-scroll on phones); the list opens on
+    click/focus/the chevron button and closes on an outside pointer-down (no blur timer); an empty box lists the store's best sellers
+    of the last 30 days first (`getTopSellerIds`, cached 10 min) then A to Z; a search with no hit offers "Add as new medicine"
+    (owner/pharmacist only, `canAddMedicine`, prefilled via `MedicineFormDialog.initialName`) and "Find substitutes".
   * **Catalog loaded live 2026-10-15**: 243,578 GitHub rows (`github:junioralive/Indian-Medicine-Dataset`) + 2,439 Jan Aushadhi rows
     (`pmbi:janaushadhi`). Suggestions from the PMBI list show a "Generic" tag and don't copy "PMBI" in as the company.
   * **Jan Aushadhi loader** `scripts/load-janaushadhi.cjs "<Product List csv from janaushadhi.gov.in>" [--apply]`: 2,439 official PMBI
