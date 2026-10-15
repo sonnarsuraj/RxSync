@@ -122,7 +122,7 @@ function downloadRows(filename: string, headers: string[], rows: (string | numbe
   // the CSV in Excel. A leading ' makes it plain text. Real numbers (even negative) are left alone.
   const safe = (cell: string | number) => {
     if (typeof cell === "number") return String(cell);
-    return /^[=+\-@	]/.test(cell) && Number.isNaN(Number(cell)) ? `'${cell}` : cell;
+    return /^[=+\-@\t\r]/.test(cell) && Number.isNaN(Number(cell)) ? `'${cell}` : cell;
   };
   const lines = [headers, ...rows].map((row) =>
     row.map((cell) => `"${safe(cell).replace(/"/g, '""')}"`).join(","),
