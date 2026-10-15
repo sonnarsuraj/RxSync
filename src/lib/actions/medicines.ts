@@ -525,8 +525,23 @@ export async function searchMasterCatalog(query: string): Promise<MasterCatalogS
       .select(refCols)
       .ilike("name", `${term}%`)
       .order("name")
-      .limit(room);
+      .limit(400);
     let refData = prefixRows ?? [];
+    // While the user is still typing the brand name (no space yet), alphabetical order buries the brands people
+    // actually mean. There is no sales data, so a brand with many variants (strengths, forms) stands in for
+    // "well known": show one row per brand, biggest brand families first. Once they type past the first word
+    // ("augmentin 6") the list is plain alphabetical so every variant is reachable.
+    if (!/\s/.test(term) && refData.length > 1) {
+      const families = new Map<string, typeof refData>();
+      for (const row of refData) {
+        const family = row.name.toLowerCase().split(/[\s\d/(,-]/)[0] || row.name.toLowerCase();
+        families.set(family, [...(families.get(family) ?? []), row]);
+      }
+      refData = [...families.values()]
+        .sort((a, b) => b.length - a.length || a[0].name.localeCompare(b[0].name))
+        .map((rows) => rows.reduce((best, r) => (r.name.length < best.name.length ? r : best)));
+    }
+    refData = refData.slice(0, room);
     if (refData.length < room) {
       const { data: containsRows } = await supabase
         .from("drug_reference_catalog")
