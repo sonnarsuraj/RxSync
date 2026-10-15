@@ -32,6 +32,10 @@ Suraj: "i dnt have gst no yet". An unregistered business must not charge GST, so
 
 Sentry was removed for slowing builds, so crashes are now recorded in our own `error_logs` table (one row per distinct bug with a counter) and shown in `/admin/errors`; server errors only in production. The floating assistant button is hidden on touch devices (`pointer: coarse`, so iPads count) because it covered primary buttons; a small header icon opens it instead.
 
+### 2026-10-15 — Package prices lowered to ₹3,999 (6 months) / ₹5,999 (12 months)
+
+Suraj's call, from ₹5,299 / ₹9,999. GST is still off (`GST_PERCENT = 0`), so these flat amounts are what customers pay, including through Razorpay. Only `PLAN_PRICE` in `src/lib/plans.ts` changed: landing cards, FAQ, renewal emails, admin dialog, payments page, MRR estimates and the Razorpay order amount all derive from it. The yearly saving is now ₹1,999 vs two 6-month plans, and the 12-month plan works out to ₹500/month (6-month ₹667). Payments already recorded keep the amount actually paid; Razorpay orders created at the old price still verify against their stored amount.
+
 ### 2026-10-13 — Package prices raised to ₹5,299 (6 months) / ₹9,999 (12 months)
 
 Changed from ₹2,999 / ₹4,999 (still before 18% GST; GST-inclusive ₹6,253 / ₹11,799). Only `PLAN_PRICE` in `src/lib/plans.ts` holds the numbers; the landing pricing cards (en/hi/mr), the FAQ page (now built from the constants instead of hardcoded text), the admin record-payment dialog, renewal emails, the admin WhatsApp renewal text and MRR estimates all derive from it. Derived figures moved with it: 12 months now saves ₹599 over two 6-month packs (was ₹999), about ₹833 a month on the 12-month plan, ₹883 on the 6-month. Payments already recorded keep the amount that was actually collected.

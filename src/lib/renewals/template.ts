@@ -27,7 +27,7 @@ type Copy = {
   planTrial: string;
   planPro: string;
   perMonth: string;
-  /** "₹9,999 for 12 months" */
+  /** "₹5,999 for 12 months" */
   forMonths: (months: number, price: string) => string;
   accessUntil: (date: string) => string;
   accessPaused: string;

@@ -2648,7 +2648,7 @@ keeping in mind if that earlier finding is ever cited again.
 **6-month / 12-month packages + device limits, 2026-10-12** — migration
 `20261012120000_plan_terms_and_device_sessions.sql` (**must be applied before deploy; app code
 fails OPEN if the new RPC/table is missing, so nothing breaks, limits just aren't enforced**).
-- Packages (`src/lib/plans.ts` is the single source: `PLAN_PRICE` ₹5,299 / ₹9,999 since 2026-10-13 (was ₹2,999 / ₹4,999), `getPlanLimits`):
+- Packages (`src/lib/plans.ts` is the single source: `PLAN_PRICE` ₹3,999 (6 mo) / ₹5,999 (12 mo) since 2026-10-15 (was ₹5,299 / ₹9,999 on 2026-10-13, ₹2,999 / ₹4,999 before), `getPlanLimits`):
   `stores.plan_term` ('6m'|'12m'|NULL, admin-only via the store trigger). **Only an `active` +
   `pro` + `6m` store is restricted**; trial, Free, manual grants and every pre-package store
   (NULL) keep full access. Both packages have every feature — they differ ONLY in (a) owner
@@ -2673,7 +2673,7 @@ fails OPEN if the new RPC/table is missing, so nothing breaks, limits just aren'
   button (`admin_revoke_session` RPC, migration 20261012140000) and warns when a 6m store still
   has staff logins; moving a store to Free clears `plan_term` (bulk + quick); payments page
   shows the package and the WhatsApp renewal text names it + its price; renewal REMINDER EMAILS
-  quote the real package price ("₹9,999 for 12 months"; trial stores see both) instead of a
+  quote the real package price ("₹5,999 for 12 months"; trial stores see both) instead of a
   misleading per-month figure; `MRR_PER_PRO` (₹833, derived from the 12-month price) replaces the old ₹1,999 everywhere.
   Migration 20261012130000 adds `revoke_my_other_sessions` (called after a password reset).
 - Owner feedback pass 2026-10-13: (1) tax invoice has an A4 / A5 toggle (`invoice/paper-size-toggle.tsx`; `?paper=a5`, remembered in cookie `rx_invoice_paper`): A5 = `@page A5 landscape` 5mm margin, sheet scaled 0.8 (`.a5-print-sheet` in globals.css), item area no longer forced to 400px tall, rows never split, ~9 rows per A5 page; A4 unchanged (still a 400px-min body, so a 1-item bill covers ~60% of the sheet). Credit notes / receipts / WhatsApp PDF are NOT affected. (2) Billing search box was squeezed to ~2 chars on tablets (sidebar open) - the row now wraps with a 16rem minimum, and the cart uses the card layout below `lg` instead of `sm`. (3) The floating assistant button covered bottom-right actions (Save purchase): dashboard `<main>` now has `pb-28`. Follow-ups: the WhatsApp PDF iframe now loads the invoice with `?paper=a4` so it never follows the cookie; the printable sheet has `print:block` so printing from a phone-width screen is no longer blank; the purchase form's item table is `lg:` and up (cards below, it was clipped on tablets).
