@@ -40,4 +40,5 @@ as $$
   limit least(greatest(p_limit, 1), 50);
 $$;
 
+revoke all on function public.top_selling_medicine_ids(bigint, integer, integer) from public, anon;
 grant execute on function public.top_selling_medicine_ids(bigint, integer, integer) to authenticated;
