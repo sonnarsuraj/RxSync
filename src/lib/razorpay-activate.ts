@@ -1,7 +1,15 @@
 import "server-only";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { PLAN_MONTHS, isPlanTerm } from "@/lib/plans";
+import { PLAN_MONTHS, isPlanTerm, minimumChargePaise } from "@/lib/plans";
 import { sendPaymentAlertEmail, sendSubscriptionActiveEmail } from "@/lib/subscription-email";
+
+/** The paid amount is below what this package can ever cost: never activate, never retry. */
+export class AmountBelowMinimumError extends Error {
+  constructor() {
+    super("amount below minimum");
+    this.name = "AmountBelowMinimumError";
+  }
+}
 
 export type ActivationResult = {
   receiptId: number;
@@ -28,6 +36,15 @@ export async function activatePaidOrder(
   locale?: "en" | "hi" | "mr",
 ): Promise<ActivationResult> {
   const admin = createAdminClient();
+
+  const { data: ordered } = await admin
+    .from("razorpay_orders")
+    .select("plan_term")
+    .eq("razorpay_order_id", orderId)
+    .maybeSingle();
+  if (ordered && isPlanTerm(ordered.plan_term) && amountPaise < minimumChargePaise(ordered.plan_term)) {
+    throw new AmountBelowMinimumError();
+  }
 
   const { data: receiptId, error } = await admin.rpc("finalize_razorpay_order", {
     p_order_id: orderId,

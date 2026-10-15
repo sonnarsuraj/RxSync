@@ -3,7 +3,7 @@ import { cookies } from "next/headers";
 import { getCurrentProfile } from "@/lib/auth/get-profile";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getRazorpay, isValidPaymentSignature } from "@/lib/razorpay";
-import { activatePaidOrder } from "@/lib/razorpay-activate";
+import { AmountBelowMinimumError, activatePaidOrder } from "@/lib/razorpay-activate";
 import { isSupportedLocale } from "@/i18n/config";
 
 const bodySchema = z.object({
@@ -64,6 +64,12 @@ export async function POST(request: Request) {
     const result = await activatePaidOrder(orderId, paymentId, order.amount_paise, locale);
     return Response.json({ success: true, ...result });
   } catch (error) {
+    if (error instanceof AmountBelowMinimumError) {
+      return Response.json(
+        { error: "This payment is below the plan price, so the plan was not activated. Please contact support.", code: "invalid" },
+        { status: 400 },
+      );
+    }
     console.error("activatePaidOrder failed", error);
     return Response.json({ error: "Payment received but could not be activated yet.", code: "pending" }, { status: 500 });
   }

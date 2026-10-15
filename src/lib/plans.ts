@@ -27,6 +27,14 @@ export const GST_PERCENT = 0;
 /** Package price plus GST, rounded to the nearest rupee: what the customer actually pays. */
 export const withGst = (amount: number) => Math.round(amount * (1 + GST_PERCENT / 100));
 
+/**
+ * The least (in paise) a paid package may ever be activated for: its full price, or for the 12-month
+ * package the full price minus the credit of a whole 6-month package (the biggest legitimate upgrade
+ * credit). Enforced when a payment is activated, so no order, whatever created it, can buy a plan for ₹1.
+ */
+export const minimumChargePaise = (term: PlanTerm) =>
+  withGst(PLAN_PRICE[term]) * 100 - (term === "12m" ? withGst(PLAN_PRICE["6m"]) * 100 : 0);
+
 /** What the owner saves by taking the year instead of two 6-month packs. */
 export const YEARLY_SAVING = PLAN_PRICE["6m"] * 2 - PLAN_PRICE["12m"];
 

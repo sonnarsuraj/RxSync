@@ -121,7 +121,7 @@ export async function getBillingState(storeId: number): Promise<BillingState | n
       const paidPaise = lastPayment ? Math.round(Number(lastPayment.amount) * 100) : 0;
       creditPaise = Math.round((paidPaise * creditDays) / periodDays);
       // Never charge below Razorpay's ₹1 minimum, and never credit more than the new price.
-      creditPaise = Math.min(creditPaise, Math.max(listPaise - 100, 0));
+      creditPaise = Math.min(creditPaise, withGst(PLAN_PRICE["6m"]) * 100, Math.max(listPaise - 100, 0));
     } else if (activePaid && currentTerm === term) {
       kind = "renew";
       startDate = paidUntil!;

@@ -1,4 +1,4 @@
-import { activatePaidOrder } from "@/lib/razorpay-activate";
+import { AmountBelowMinimumError, activatePaidOrder } from "@/lib/razorpay-activate";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { sendRefundAlertEmail } from "@/lib/subscription-email";
 import { isValidWebhookSignature } from "@/lib/razorpay";
@@ -67,6 +67,10 @@ export async function POST(request: Request) {
   try {
     await activatePaidOrder(payment.order_id, payment.id, payment.amount);
   } catch (error) {
+    if (error instanceof AmountBelowMinimumError) {
+      console.error("Razorpay webhook: payment below plan price, not activated", payment.order_id);
+      return Response.json({ ok: true, ignored: true });
+    }
     const message = error instanceof Error ? error.message : String(error);
     // An order we didn't create (other Razorpay products on this account): acknowledge, don't retry.
     if (message.includes("unknown razorpay order")) return Response.json({ ok: true, ignored: true });
