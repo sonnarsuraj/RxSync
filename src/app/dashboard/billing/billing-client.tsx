@@ -53,6 +53,14 @@ const NEW_CUSTOMER_VALUE = "__new__";
 // (possibly clamped, possibly externally-changed via a +1/-1 button) value
 // once it actually differs — so external changes still show up immediately,
 // but the user's own keystrokes are never overwritten out from under them.
+// Puts the cursor back in the search box after an action. On a PHONE this is skipped: focusing pops the keyboard up
+// and scrolls the page, which is the "shake" after every dialog or sale. Tablets and desktops keep it, because a
+// barcode scanner gun types into the focused field.
+function focusSearchInput() {
+  if (typeof window !== "undefined" && window.matchMedia("(pointer: coarse) and (max-width: 767px)").matches) return;
+  document.getElementById("search-input")?.focus({ preventScroll: true });
+}
+
 function CartNumberInput({
   value,
   onCommit,
@@ -172,11 +180,13 @@ type RepeatSale = {
 export function BillingClient({
   storeId,
   customers,
+  initialCustomerId = null,
   repeatSale = null,
   paymentQr = null,
 }: {
   storeId: number;
   customers: Customer[];
+  initialCustomerId?: string | null;
   repeatSale?: RepeatSale | null;
   paymentQr?: CheckoutPaymentQr | null;
 }) {
@@ -205,6 +215,8 @@ export function BillingClient({
   const [searching, setSearching] = useState(false);
   const [hasSearched, setHasSearched] = useState(false);
   const [isFocused, setIsFocused] = useState(false);
+  // The medicine row being added: the add waits for a network call, so a second tap on a slow connection must not add twice.
+  const [addingId, setAddingId] = useState<number | null>(null);
   const [highlightedIndex, setHighlightedIndex] = useState(0);
   // Starts empty on every render path (server AND the client's first
   // render) — reading sessionStorage inside the initializer made the
@@ -271,7 +283,7 @@ export function BillingClient({
   // customer specifically wants the longer-dated one. Populated lazily, keyed
   // by medicineId, the first time that row's batch selector is opened.
   const [batchOptionsByMedicine, setBatchOptionsByMedicine] = useState<Record<number, BatchOption[]>>({});
-  const [customerId, setCustomerId] = useState<string>("");
+  const [customerId, setCustomerId] = useState<string>(initialCustomerId ? String(initialCustomerId) : "");
   const [customerList, setCustomerList] = useState(customers);
   const [addCustomerOpen, setAddCustomerOpen] = useState(false);
   const [substituteOpen, setSubstituteOpen] = useState(false);
@@ -806,7 +818,7 @@ export function BillingClient({
     setHeldBills((prev) => [snapshotCurrentBill(), ...prev]);
     resetBillForm();
     toast.success(tc("billHeld"));
-    setTimeout(() => document.getElementById("search-input")?.focus(), 50);
+    setTimeout(focusSearchInput, 50);
   }
 
   function resumeHeldBill(id: string) {
@@ -1030,7 +1042,7 @@ export function BillingClient({
 
       // Auto-focus search input immediately for the next customer
       setTimeout(() => {
-        document.getElementById("search-input")?.focus();
+        focusSearchInput();
       }, 150);
     });
   }
@@ -1125,7 +1137,7 @@ export function BillingClient({
             />
 
             {isFocused && (searching || hasSearched) ? (
-              <div className="absolute left-0 right-0 top-full z-50 mt-1 max-h-72 overflow-y-auto rounded-md border border-border bg-popover p-1 shadow-md">
+              <div className="absolute left-0 right-0 top-full z-50 mt-1 max-h-[min(18rem,45dvh)] touch-pan-y overflow-y-auto overscroll-contain rounded-md border border-border bg-popover p-1 shadow-md">
                 {searching ? (
                   <p className="p-3 text-center text-sm text-muted-foreground">
                     {tCommon("loading")}
@@ -1143,14 +1155,25 @@ export function BillingClient({
                       <button
                         key={medicine.id}
                         type="button"
-                        onPointerDown={(e) => {
-                          e.preventDefault();
-                          addMedicineToCart(medicine);
+                        // Keep the search box focused (no blur) while a row is pressed...
+                        onMouseDown={(e) => e.preventDefault()}
+                        // ...and add on CLICK, not pointer-down: a finger that lands on a row to scroll the list
+                        // is not a tap, and pointer-down added the medicine (and closed the list) mid-scroll.
+                        onClick={async () => {
+                          if (addingId !== null) return;
+                          setAddingId(medicine.id);
+                          try {
+                            await addMedicineToCart(medicine);
+                          } finally {
+                            setAddingId(null);
+                          }
                         }}
                         onMouseEnter={() => setHighlightedIndex(index)}
+                        aria-busy={addingId === medicine.id}
                         className={cn(
-                          "flex w-full items-center justify-between rounded-md p-2 text-left text-sm transition-colors cursor-pointer",
-                          isHighlighted ? "bg-accent text-accent-foreground" : "hover:bg-accent hover:text-accent-foreground"
+                          "flex min-h-12 w-full items-center justify-between gap-3 rounded-md p-2.5 text-left text-sm transition-colors cursor-pointer",
+                          isHighlighted ? "bg-accent text-accent-foreground" : "hover:bg-accent hover:text-accent-foreground",
+                          addingId === medicine.id ? "opacity-60" : "",
                         )}
                       >
                         <div>
@@ -1795,13 +1818,13 @@ export function BillingClient({
         storeId={storeId}
         onClose={() => {
           setUnknownBarcode(null);
-          setTimeout(() => document.getElementById("search-input")?.focus(), 0);
+          setTimeout(focusSearchInput, 0);
         }}
         onLinked={(linked) => {
           setUnknownBarcode(null);
           // Re-run the scan: it now resolves, so the pack is billed right away.
           void handleBarcodeScanned(linked, "keyboard");
-          setTimeout(() => document.getElementById("search-input")?.focus(), 0);
+          setTimeout(focusSearchInput, 0);
         }}
         onAddNew={(unlinked) => {
           setUnknownBarcode(null);
