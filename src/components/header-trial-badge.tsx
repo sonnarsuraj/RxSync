@@ -13,6 +13,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
+import { PayOnline } from "@/components/pay-online";
 import { type SubscriptionDisplay } from "@/lib/subscription-status";
 import { formatDate } from "@/lib/utils";
 import { buildWhatsAppShareUrl, SUPPORT_WHATSAPP_NUMBER } from "@/lib/whatsapp";
@@ -21,10 +22,13 @@ interface HeaderTrialBadgeProps {
   subscription: SubscriptionDisplay;
   storeName?: string;
   storeId?: number | null;
+  /** The owner can pay online from this dialog. */
+  canPay?: boolean;
 }
 
-export function HeaderTrialBadge({ subscription, storeName = "Pharmacy Store", storeId }: HeaderTrialBadgeProps) {
+export function HeaderTrialBadge({ subscription, storeName = "Pharmacy Store", storeId, canPay = false }: HeaderTrialBadgeProps) {
   const t = useTranslations("Common");
+  const tPay = useTranslations("Payments");
   const router = useRouter();
   const [open, setOpen] = useState(false);
 
@@ -82,7 +86,11 @@ export function HeaderTrialBadge({ subscription, storeName = "Pharmacy Store", s
             ? t("trialEndsToday")
             : t("trialShortLeft", { count: daysRemaining })}
         </span>
-        <Sparkles className="h-3 w-3 opacity-60 group-hover:opacity-100 transition-opacity" />
+        {canPay && isUrgent ? (
+          <span className="hidden rounded-full bg-destructive px-2 py-0.5 text-[10px] font-bold text-white sm:inline">{tPay("upgradeNow")}</span>
+        ) : (
+          <Sparkles className="h-3 w-3 opacity-60 group-hover:opacity-100 transition-opacity" />
+        )}
       </button>
 
       <Dialog open={open} onOpenChange={setOpen}>
@@ -137,6 +145,8 @@ export function HeaderTrialBadge({ subscription, storeName = "Pharmacy Store", s
                 </ul>
               </div>
             </div>
+
+            {canPay ? <PayOnline storeName={storeName} storeId={storeId} /> : null}
 
             <div className="grid grid-cols-1 gap-2.5">
               <a

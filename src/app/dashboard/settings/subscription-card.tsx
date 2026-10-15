@@ -35,10 +35,10 @@ export async function SubscriptionCard({
   const { data: payments } = storeId
     ? await supabase
         .from("subscription_payments")
-        .select("id, receipt_number, amount, paid_on, period_start, period_end, voided_at")
+        .select("id, receipt_number, amount, method, paid_on, period_start, period_end, voided_at")
         .eq("store_id", storeId)
         .order("paid_on", { ascending: false })
-        .limit(5)
+        .limit(36)
     : { data: [] };
 
   // Same manual upgrade path as the trial badge dialog and the trial-ended
@@ -165,30 +165,60 @@ export async function SubscriptionCard({
           </div>
         )}
 
-        {canPay && (isTrial || planLabel !== "Pro" || status === "past_due" || subscription.renewalDue || subscription.inGrace) ? (
+        {canPay ? (
           <div className="flex flex-col gap-2 border-t border-border pt-3">
-            <p className="text-xs font-semibold text-foreground">{tPay("payTitle")}</p>
+            <p className="text-xs font-semibold text-foreground">
+              {isTrial || planLabel !== "Pro" || status === "past_due" ? tPay("payTitle") : tPay("manageTitle")}
+            </p>
             <PayOnline storeName={storeName} storeId={storeId} />
+            <p className="text-center text-[11px] text-muted-foreground">{tPay("payOtherWays")}</p>
           </div>
         ) : null}
 
-        {payments && payments.length > 0 ? (
-          <div className="flex flex-col gap-1.5 border-t border-border pt-3">
-            <p className="text-xs font-semibold text-foreground">{tCommon("paymentHistory")}</p>
-            {payments.map((p) => (
-              <a
-                key={p.id}
-                href={`/subscription-receipt/${p.id}`}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="flex items-center justify-between gap-3 rounded-md px-2 py-1.5 text-xs hover:bg-muted/60"
-              >
-                <span className={p.voided_at ? "text-muted-foreground line-through" : ""}>
-                  {p.receipt_number} · {formatDate(p.period_start)} – {formatDate(p.period_end)}
-                </span>
-                <span className="font-semibold">{formatCurrency(Number(p.amount))}</span>
-              </a>
-            ))}
+        {canPay || (payments && payments.length > 0) ? (
+          <div className="flex flex-col gap-2 border-t border-border pt-3">
+            <p className="text-xs font-semibold text-foreground">{tPay("historyTitle")}</p>
+            {payments && payments.length > 0 ? (
+              <div className="overflow-hidden rounded-lg border border-border">
+                {payments.map((p) => {
+                  const days = Math.round((new Date(p.period_end).getTime() - new Date(p.period_start).getTime()) / 86_400_000);
+                  const pkg = days > 270 ? tPay("package12m") : tPay("package6m");
+                  return (
+                    <div
+                      key={p.id}
+                      className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-b border-border/60 px-3 py-2.5 text-xs last:border-b-0"
+                    >
+                      <div className="min-w-0">
+                        <p className={`font-semibold ${p.voided_at ? "text-muted-foreground line-through" : "text-foreground"}`}>
+                          {pkg} · {p.receipt_number}
+                        </p>
+                        <p className="text-muted-foreground">
+                          {formatDate(p.paid_on)} · {formatDate(p.period_start)} – {formatDate(p.period_end)}
+                        </p>
+                      </div>
+                      <div className="flex items-center gap-2.5">
+                        <Badge variant={p.voided_at ? "destructive" : "success"}>
+                          {p.voided_at ? tPay("statusVoid") : tPay("statusPaid")}
+                        </Badge>
+                        <span className="font-semibold tabular-nums">{formatCurrency(Number(p.amount))}</span>
+                        <a
+                          href={`/subscription-receipt/${p.id}`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="rounded-md border border-border px-2 py-1 font-medium text-primary hover:bg-muted"
+                        >
+                          {tPay("download")}
+                        </a>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            ) : (
+              <p className="rounded-lg border border-dashed border-border px-3 py-3 text-center text-xs text-muted-foreground">
+                {tPay("historyEmpty")}
+              </p>
+            )}
           </div>
         ) : null}
       </CardContent>

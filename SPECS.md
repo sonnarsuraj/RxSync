@@ -32,6 +32,10 @@ Suraj: "i dnt have gst no yet". An unregistered business must not charge GST, so
 
 Sentry was removed for slowing builds, so crashes are now recorded in our own `error_logs` table (one row per distinct bug with a counter) and shown in `/admin/errors`; server errors only in production. The floating assistant button is hidden on touch devices (`pointer: coarse`, so iPads count) because it covered primary buttons; a small header icon opens it instead.
 
+### 2026-10-15 — Razorpay: upgrade with credit, idempotent activation, billing history
+
+A live test showed money taken but the plan still Free (the guard trigger blocked the DEFINER function). Fixed, and the flow was rebuilt around one server-side quote: upgrading 6->12 months charges the 12-month price minus the unused value of the 6-month period and starts the 12 months today (stacking would make the customer pay for 18 months); 12->6 is refused because it would take staff logins away; same-package renewals stack after the current end date. Activation is idempotent and shared by verify, webhook and a reconcile check so a closed tab or a dropped connection self-heals; the confirmation email is claimed once in the database.
+
 ### 2026-10-15 — Package prices lowered to ₹3,999 (6 months) / ₹5,999 (12 months)
 
 Suraj's call, from ₹5,299 / ₹9,999. GST is still off (`GST_PERCENT = 0`), so these flat amounts are what customers pay, including through Razorpay. Only `PLAN_PRICE` in `src/lib/plans.ts` changed: landing cards, FAQ, renewal emails, admin dialog, payments page, MRR estimates and the Razorpay order amount all derive from it. The yearly saving is now ₹1,999 vs two 6-month plans, and the 12-month plan works out to ₹500/month (6-month ₹667). Payments already recorded keep the amount actually paid; Razorpay orders created at the old price still verify against their stored amount.

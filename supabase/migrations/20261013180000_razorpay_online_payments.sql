@@ -36,7 +36,9 @@ create or replace function public.finalize_razorpay_order(
 )
 returns bigint
 language plpgsql
-security definer
+-- SECURITY INVOKER on purpose: it is only callable by service_role, and the stores guard trigger lets
+-- service_role (current_user) change plan/paid_until but blocks the function owner. As DEFINER it failed.
+security invoker
 set search_path = ''
 as $$
 declare

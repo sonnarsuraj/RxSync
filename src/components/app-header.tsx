@@ -39,6 +39,7 @@ export async function AppHeader({ subtitle, assistant = false }: { subtitle?: st
             subscription={subscription}
             storeName={storeName}
             storeId={profile?.store_id}
+            canPay={profile?.role === "owner"}
           />
         )}
         {assistant ? <AssistantTrigger /> : null}
