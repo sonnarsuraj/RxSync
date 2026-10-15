@@ -33,6 +33,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { createPurchase, updatePurchase } from "@/lib/actions/purchases";
+import { updateMedicineGstRates } from "@/lib/actions/medicines";
 import { cn, formatCurrency } from "@/lib/utils";
 
 const NEW_MEDICINE_VALUE = "__new__";
@@ -299,6 +300,9 @@ export function NewPurchaseForm({
   const [amountPaidTouched, setAmountPaidTouched] = useState(!!editingPurchase);
   const [isPending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
+  // Lines where the owner ticked "also set this medicine's GST": a GST % on a purchase line only changes that
+  // purchase's tax maths, while sales bills use the rate saved on the medicine itself.
+  const [syncGstKeys, setSyncGstKeys] = useState<Set<string>>(() => new Set());
   const [medicineList, setMedicineList] = useState(medicines);
   const [addMedicineForKey, setAddMedicineForKey] = useState<string | null>(null);
   // Set while the "add new medicine" dialog was opened from an unrecognised scan: the
@@ -435,6 +439,29 @@ export function NewPurchaseForm({
   const effectiveAmountPaid = amountPaidTouched ? Number(amountPaid) || 0 : total;
   const outstanding = Math.max(0, total - effectiveAmountPaid);
 
+  function renderGstSyncHint(item: LineItem) {
+    const med = medicineList.find((m) => String(m.id) === item.medicineId);
+    if (!med || item.gstPercent === "" || Number(med.gst_percent) === Number(item.gstPercent)) return null;
+    return (
+      <label className="mt-1 flex cursor-pointer items-start gap-1 text-[0.625rem] leading-tight text-muted-foreground">
+        <input
+          type="checkbox"
+          className="mt-0.5 size-3 accent-primary"
+          checked={syncGstKeys.has(item.key)}
+          onChange={(event) =>
+            setSyncGstKeys((prev) => {
+              const next = new Set(prev);
+              if (event.target.checked) next.add(item.key);
+              else next.delete(item.key);
+              return next;
+            })
+          }
+        />
+        <span>{t("updateMedicineGst", { rate: Number(item.gstPercent) })}</span>
+      </label>
+    );
+  }
+
   function handleSubmit(event: React.FormEvent) {
     event.preventDefault();
     setError(null);
@@ -523,6 +550,19 @@ export function NewPurchaseForm({
           toast.error(t("errorSaveFailed"));
         }
         return;
+      }
+
+      // Ticked lines: also save the new rate on the medicine so future sales bills use it. Best effort,
+      // the purchase itself is already saved.
+      const gstByRate = new Map<number, number[]>();
+      for (const line of items) {
+        if (!syncGstKeys.has(line.key) || !line.medicineId || line.gstPercent === "") continue;
+        const rate = Number(line.gstPercent);
+        gstByRate.set(rate, [...(gstByRate.get(rate) ?? []), Number(line.medicineId)]);
+      }
+      for (const [rate, ids] of gstByRate) {
+        const sync = await updateMedicineGstRates(ids, rate);
+        if (sync.error) toast.error(t("syncGstFailed"));
       }
 
       toast.success(editingPurchase ? t("purchaseUpdated") : t("purchaseSaved"));
@@ -766,6 +806,7 @@ export function NewPurchaseForm({
                             ))}
                           </SelectContent>
                         </Select>
+                        {renderGstSyncHint(item)}
                       </TableCell>
                       <TableCell className="p-2">
                         <Input
@@ -973,6 +1014,7 @@ export function NewPurchaseForm({
                     ))}
                   </SelectContent>
                 </Select>
+                {renderGstSyncHint(item)}
               </div>
 
               <div className="flex flex-col gap-1">

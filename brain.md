@@ -2679,6 +2679,23 @@ fails OPEN if the new RPC/table is missing, so nothing breaks, limits just aren'
   * **Stock count** `/dashboard/inventory/stock-count` (scan/search -> count per batch -> review -> `adjustStock` reason
     "correction"; draft kept in localStorage). **Barcode labels** `/dashboard/inventory/labels` (jsbarcode, 3 A4 sticker presets,
     "create barcode" assigns an in-store EAN-13 starting with 2 via `internalBarcodeFor` + `linkBarcodeToMedicine`).
+  * **GST check** `/dashboard/inventory/gst-check` (owner/pharmacist): lists medicines whose stored `gst_percent` disagrees with
+    HSN 3003/3004 (=> 5%, `lib/gst-suggest.ts`) or are 0% with no reason; bulk `updateMedicineGstRates` (0/5/18, audited,
+    future bills only). Inventory shows a banner when 0% medicine-HSN items exist. Bills use the rate stored on the medicine,
+    so a bulk import with no GST column used to save 0% silently. Import now resolves GST per row (`buildRowInput`): file value,
+    else 5% for a 3003/3004 HSN, else the row is invalid ("GST needed", `needsGstChoice`) until the owner picks a fixed rate;
+    rows left at 0% get a warning. Medicine form warns on 0% with a medicine HSN.
+  * **Drug catalog loader** `scripts/load-drug-catalog.cjs <csv> [--apply]` fills `drug_reference_catalog` (the shared lookup behind the
+    Add Medicine suggestions, never store stock) from the junioralive GitHub CSV: 243,578 allopathy rows, HSN 3004 / 5%, tagged
+    `source = 'github:junioralive/Indian-Medicine-Dataset'` (undo = delete by that source). Dry run by default; the live load is
+    run by Suraj. Provenance of that dataset is unverified (see the 2026-08-31 note). `searchMasterCatalog` lists prefix matches first.
+    **Purchase GST sync**: a purchase line whose GST differs from the medicine's saved rate shows "Also set this medicine to X%"; ticked
+    lines call `updateMedicineGstRates` after the purchase saves (a line's GST alone only changes that purchase's maths).
+  * **Catalog loaded live 2026-10-15**: 243,578 GitHub rows (`github:junioralive/Indian-Medicine-Dataset`) + 2,439 Jan Aushadhi rows
+    (`pmbi:janaushadhi`). Suggestions from the PMBI list show a "Generic" tag and don't copy "PMBI" in as the company.
+  * **Jan Aushadhi loader** `scripts/load-janaushadhi.cjs "<Product List csv from janaushadhi.gov.in>" [--apply]`: 2,439 official PMBI
+    products, `source = 'pmbi:janaushadhi'`, company "PMBI (Jan Aushadhi)". HSN 3004 / 5% only for therapeutic groups (1,929 rows);
+    surgical items, nutraceuticals, supplements, derma-care, sanitiser etc. get no HSN/GST (owner decides). Dry run by default.
   * **Owner data export** `/dashboard/settings/export` (owner only, 3/hour, drops billing columns) sharing
     `lib/store-export.ts` with the admin export. **PWA**: `src/app/manifest.ts` + `public/icons/pwa-*.png`, no service worker
     (not offline). `/manifest.webmanifest` is public in `proxy.ts`.
@@ -2707,7 +2724,7 @@ fails OPEN if the new RPC/table is missing, so nothing breaks, limits just aren'
   closed-tab safety net and calls the same RPC. Env: `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET`. Helpers: `lib/razorpay.ts`.
   Refunds are not automated (do in Razorpay dashboard, then void the payment in /admin/payments).
 - **GST is currently OFF for subscriptions (2026-10-13): `GST_PERCENT = 0` in `lib/plans.ts`** because RxSync has no GST registration yet (an unregistered business must not charge GST). Customers pay the flat ₹5,299 / ₹9,999; landing/FAQ/renewal emails/admin dialog/Razorpay checkout all follow it (GST wording hidden when 0). On registering: set it to 18 and re-read the landing price copy (`per`/`tax`/`gstNote` in `landing-copy.ts` now say "no GST"). The paragraph below describes the 18% design and is dormant until then.
-- **GST: package prices are BEFORE 18% GST** (`PLAN_PRICE` ₹5,299 / ₹9,999; `GST_PERCENT`, `withGst()` in `lib/plans.ts`). Shown as "+ GST" on the landing cards (price line "₹5,299 + GST", then a bold "For 6 months · ₹6,253 with 18% GST" line — `tax` field of each plan card in `landing-copy.ts` — and a footnote spelling out what each price becomes with GST; never write "GST for 6 months", it reads as if the tax itself were periodic), FAQ, renewal emails and the admin WhatsApp renewal text; the admin record-payment dialog pre-fills the amount WITH GST (₹6,253 / ₹11,799). **Prices live ONLY in `lib/plans.ts`** — landing cards/FAQ, `faq/page.tsx`, admin dialog, renewal emails and MRR all derive from it, so a price change is a one-line edit there plus the docs; never hardcode a price in copy. Admin MRR/revenue figures sum recorded payments, so they include GST; `MRR_PER_PRO` is the pre-GST figure.
+- **(SUPERSEDED 2026-10-13 by the "GST is currently OFF" line above — kept as the recipe for when GST is switched back on.) GST: package prices are BEFORE 18% GST** (`PLAN_PRICE` ₹5,299 / ₹9,999; `GST_PERCENT`, `withGst()` in `lib/plans.ts`). Shown as "+ GST" on the landing cards (price line "₹5,299 + GST", then a bold "For 6 months · ₹6,253 with 18% GST" line — `tax` field of each plan card in `landing-copy.ts` — and a footnote spelling out what each price becomes with GST; never write "GST for 6 months", it reads as if the tax itself were periodic), FAQ, renewal emails and the admin WhatsApp renewal text; the admin record-payment dialog pre-fills the amount WITH GST (₹6,253 / ₹11,799). **Prices live ONLY in `lib/plans.ts`** — landing cards/FAQ, `faq/page.tsx`, admin dialog, renewal emails and MRR all derive from it, so a price change is a one-line edit there plus the docs; never hardcode a price in copy. Admin MRR/revenue figures sum recorded payments, so they include GST; `MRR_PER_PRO` is the pre-GST figure.
 - Landing: pricing = trial + 6-month + 12-month ("Better value", shows the saving vs two 6-month plans) cards; two new FAQ
   items; standalone `/faq` updated; `Common.proFeatureAudit` now says staff logins are 12-month.
 

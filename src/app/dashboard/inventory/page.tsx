@@ -38,6 +38,7 @@ export default async function InventoryPage({
   const tc = await getTranslations("Corrections");
   const tCount = await getTranslations("StockCount");
   const tLabels = await getTranslations("Labels");
+  const tGst = await getTranslations("GstCheck");
   const profile = await getCurrentProfile();
   const canEdit = profile ? canEditInventory(profile.role) : false;
   const bulkEnabled = canEdit && !showInactive;
@@ -64,6 +65,20 @@ export default async function InventoryPage({
   }
 
   const { data: medicines } = await query;
+
+  // Medicines saved at 0% GST although their HSN says "medicine" (3003/3004): almost always a bulk import
+  // from a file with no GST column. Bills use the rate stored on the medicine, so this means no GST on bills.
+  let gstReviewCount = 0;
+  if (canEdit && !q && !showInactive && profile?.store_id) {
+    const { count } = await supabase
+      .from("medicines")
+      .select("id", { count: "exact", head: true })
+      .eq("is_active", true)
+      .eq("store_id", profile.store_id)
+      .eq("gst_percent", 0)
+      .or("hsn_code.like.3003*,hsn_code.like.3004*");
+    gstReviewCount = count ?? 0;
+  }
 
   const totalMedicines = medicines?.length ?? 0;
   const lowStockCount =
@@ -98,6 +113,19 @@ export default async function InventoryPage({
           ) : null
         }
       />
+
+      {gstReviewCount > 0 ? (
+        <Link
+          href="/dashboard/inventory/gst-check"
+          className="flex items-start justify-between gap-3 rounded-xl border border-warning/30 bg-warning/10 p-3 text-sm transition-colors hover:bg-warning/15"
+        >
+          <span>
+            <span className="block font-semibold">{tGst("bannerTitle", { count: gstReviewCount })}</span>
+            <span className="block text-xs text-muted-foreground">{tGst("bannerText")}</span>
+          </span>
+          <span className="shrink-0 text-xs font-semibold text-primary">{tGst("bannerAction")} →</span>
+        </Link>
+      ) : null}
 
       {!q && !showInactive ? (
         <div className="grid grid-cols-3 gap-2 sm:gap-3">

@@ -35,6 +35,7 @@ import {
 } from "@/lib/actions/medicines";
 import { lookupBarcode } from "@/lib/barcode-lookup";
 import { canonicalBarcode } from "@/lib/barcode-match";
+import { suggestGstRate } from "@/lib/gst-suggest";
 
 export const GST_SLABS = ["0", "5", "18"] as const;
 
@@ -178,7 +179,7 @@ export function MedicineFormDialog({
   const handleSelectSuggestion = (s: MasterCatalogSuggestion) => {
     setNameVal(s.name);
     if (s.genericName) setGenericNameVal(s.genericName);
-    if (s.company) setCompanyVal(s.company);
+    if (s.company && !s.isGeneric) setCompanyVal(s.company);
     if (s.category) setCategoryVal(s.category);
     if (s.hsnCode) setHsnCodeVal(s.hsnCode);
     if (s.gstPercent !== null && s.gstPercent !== undefined) setGstPercentVal(String(s.gstPercent));
@@ -283,7 +284,12 @@ export function MedicineFormDialog({
                         className="flex w-full flex-col gap-0.5 rounded-lg px-3 py-2 text-left text-xs transition-colors hover:bg-accent cursor-pointer"
                       >
                         <div className="flex items-center justify-between">
-                          <span className="font-semibold text-foreground">{s.name}</span>
+                          <span className="font-semibold text-foreground">
+                            {s.name}
+                            {s.isGeneric ? (
+                              <span className="ml-1.5 rounded bg-muted px-1.5 py-0.5 text-[0.625rem] font-semibold text-muted-foreground">{t("genericTag")}</span>
+                            ) : null}
+                          </span>
                           {s.gstPercent !== null ? (
                             <span className="text-[0.625rem] font-semibold text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/40 px-1.5 py-0.5 rounded">GST {s.gstPercent}%</span>
                           ) : null}
@@ -422,6 +428,9 @@ export function MedicineFormDialog({
                       ))}
                     </SelectContent>
                   </Select>
+                  {gstPercentVal === "0" && suggestGstRate(hsnCodeVal) ? (
+                    <p className="text-[11px] font-medium text-warning">{t("gstZeroHint")}</p>
+                  ) : null}
                 </div>
                 <div className="flex flex-col gap-1.5">
                   <Label htmlFor="sellingPrice" className="text-xs font-semibold text-foreground">

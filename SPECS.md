@@ -12,6 +12,18 @@ Full original functional/nonfunctional requirements and AI-assisted build plan: 
 
 Newest first. Each entry: date, decision, why.
 
+### 2026-10-15 — Drug catalog loader + purchase-line GST sync
+
+Both lists were then loaded live on 2026-10-15 at Suraj's request (reversible by source tag). Shared drug catalog gets a dry-run-by-default loader for the junioralive GitHub dataset (rows tagged by source so the load is reversible; dataset provenance still unverified, accepted by Suraj). Purchase lines can now also update the medicine's saved GST, since the line value alone never reached sales bills. ABDM Drug Registry API access requested via sandbox ticket (no answer yet).
+
+### 2026-10-15 — Medicine import resolves GST per row; GST check screen added
+
+Test stores showed 0% GST on bills because a bulk import with no GST column silently saved every medicine at 0% (bills use the medicine's stored rate; billing code was unchanged). Import now decides GST per row (file value, else 5% for HSN 3003/3004, else the owner must choose; no blind default); `/dashboard/inventory/gst-check` finds and bulk-fixes mismatches (HSN 3003/3004 => 5%, per the 22 Sep 2025 GST cut). Past bills are never altered.
+
+### 2026-10-13 — Subscription GST switched off until RxSync has a GST registration
+
+Suraj: "i dnt have gst no yet". An unregistered business must not charge GST, so `GST_PERCENT` in `src/lib/plans.ts` is 0 and customers pay the flat package price (₹5,299 / ₹9,999). Checkout (Razorpay), the admin payment dialog, receipts, renewal emails and the FAQ follow the constant; the landing pricing text now says "These are the final prices. No GST is charged for now." (fixed wording, not conditional). This supersedes the 2026-10-12 "prices are before GST" entry below. To switch it back on after registering: set `GST_PERCENT = 18`, set `COMPANY_GSTIN` (receipts become tax invoices), and rewrite the landing/FAQ GST wording.
+
 ### 2026-10-13 — Own error log instead of a vendor SDK; touch devices get a header assistant button
 
 Sentry was removed for slowing builds, so crashes are now recorded in our own `error_logs` table (one row per distinct bug with a counter) and shown in `/admin/errors`; server errors only in production. The floating assistant button is hidden on touch devices (`pointer: coarse`, so iPads count) because it covered primary buttons; a small header icon opens it instead.

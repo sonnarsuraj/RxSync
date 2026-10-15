@@ -5,6 +5,7 @@ import { createClient } from "@/lib/supabase/server";
 import { medicineSchema, firstZodErrorCode, type MedicineInput } from "@/lib/validators";
 import { normalizeText } from "@/lib/import/medicine-import-fields";
 import { requireInventoryEditor } from "@/lib/auth/get-profile";
+import { logAuditEvent } from "@/lib/audit";
 
 /**
  * Both `medicines_store_barcode_key` and `medicines_store_name_key` raise the
@@ -467,6 +468,8 @@ export type MasterCatalogSuggestion = {
   packSize: number;
   unitLabel: string;
   barcode?: string | null;
+  // From the Jan Aushadhi (PMBI) generic list: a generic product, not a brand, so the form doesn't copy "PMBI" in as the company.
+  isGeneric?: boolean;
 };
 
 export async function searchMasterCatalog(query: string): Promise<MasterCatalogSuggestion[]> {
@@ -512,13 +515,30 @@ export async function searchMasterCatalog(query: string): Promise<MasterCatalogS
   // claimed). Starts empty; ready for a real, verified data source when one exists
   // (see brain.md — no free, comprehensive, legally-clean bulk source was found).
   if (suggestions.length < 10) {
-    const { data: refData } = await supabase
+    // With a large catalog an unordered %q% search returns arbitrary rows, so names that START with the
+    // typed text come first, then names that merely contain it. Wildcards in q are neutralised.
+    const term = q.replace(/[%_\\]/g, " ").trim();
+    const refCols = "name, generic_name, company, category, hsn_code, gst_percent, pack_size, unit_label, source";
+    const room = 10 - suggestions.length;
+    const { data: prefixRows } = await supabase
       .from("drug_reference_catalog")
-      .select("name, generic_name, company, category, hsn_code, gst_percent, pack_size, unit_label")
-      .ilike("name", `%${q}%`)
-      .limit(10 - suggestions.length);
+      .select(refCols)
+      .ilike("name", `${term}%`)
+      .order("name")
+      .limit(room);
+    let refData = prefixRows ?? [];
+    if (refData.length < room) {
+      const { data: containsRows } = await supabase
+        .from("drug_reference_catalog")
+        .select(refCols)
+        .ilike("name", `%${term}%`)
+        .order("name")
+        .limit(room * 3);
+      refData = [...refData, ...(containsRows ?? [])];
+    }
 
-    for (const item of refData ?? []) {
+    for (const item of refData) {
+      if (suggestions.length >= 10) break;
       const key = item.name.toLowerCase().trim();
       if (seen.has(key)) continue;
       seen.add(key);
@@ -532,6 +552,7 @@ export async function searchMasterCatalog(query: string): Promise<MasterCatalogS
         packSize: item.pack_size ?? 1,
         unitLabel: item.unit_label || "unit",
         barcode: null,
+        isGeneric: typeof item.source === "string" && item.source.startsWith("pmbi:"),
       });
     }
   }
@@ -579,4 +600,45 @@ export async function searchMasterCatalog(query: string): Promise<MasterCatalogS
   }
 
   return suggestions;
+}
+
+/**
+ * Sets the GST rate on many medicines at once (Inventory -> GST check). Affects bills made from now
+ * on only: every existing bill keeps the rate it was issued with. Owner/pharmacist only, scoped to
+ * the caller's own store, and recorded in the audit log because it changes tax on future bills.
+ */
+export async function updateMedicineGstRates(
+  medicineIds: number[],
+  rate: number,
+): Promise<{ error?: "notAllowed" | "invalidInput" | "saveFailed"; updated?: number }> {
+  const profile = await requireInventoryEditor();
+  if (!profile?.store_id) return { error: "notAllowed" };
+
+  const ids = [...new Set(medicineIds)].filter((id) => Number.isInteger(id) && id > 0);
+  if (ids.length === 0 || ids.length > 1000 || ![0, 5, 18].includes(rate)) return { error: "invalidInput" };
+
+  const supabase = await createClient();
+  let updated = 0;
+  // Chunked so the id list never makes the request URL too long.
+  for (let i = 0; i < ids.length; i += 200) {
+    const { data, error } = await supabase
+      .from("medicines")
+      .update({ gst_percent: rate })
+      .in("id", ids.slice(i, i + 200))
+      .eq("store_id", profile.store_id)
+      .select("id");
+    if (error) return { error: "saveFailed", updated };
+    updated += data?.length ?? 0;
+  }
+
+  await logAuditEvent({
+    actorId: profile.id,
+    storeId: profile.store_id,
+    action: "inventory.gst_rates_updated",
+    details: { rate, medicines: updated },
+  });
+
+  revalidatePath("/dashboard/inventory");
+  revalidatePath("/dashboard/billing");
+  return { updated };
 }

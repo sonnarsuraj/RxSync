@@ -1,3 +1,4 @@
+import { suggestGstRate } from "@/lib/gst-suggest";
 /**
  * Column-matching + row-shaping logic for the bulk medicine importer.
  * Plain, deterministic heuristic scoring (no AI/LLM) so mapping behavior is
@@ -76,7 +77,9 @@ export const MEDICINE_IMPORT_FIELDS: MedicineImportFieldSpec[] = [
     mustMap: false,
     kind: "gst",
     aliases: ["gst percent", "gst", "tax percent", "tax"],
-    defaultValue: "0",
+    // No defaultValue on purpose: a silent default (it used to be 0%) saved 155+ medicines with no GST.
+    // buildRowInput resolves the rate per row (file value, else 5% from a medicine HSN) and otherwise
+    // leaves it unset so the dialog asks the owner.
   },
   {
     key: "sellingPrice",
@@ -625,6 +628,13 @@ export function buildRowInput(
     if (value !== undefined) input[field.key] = value;
   }
 
+  // GST per row, never a blind default: the file's value wins; otherwise a medicine HSN (3003/3004) is 5%
+  // by law; otherwise leave it unset so the owner is asked (see needsGstChoice).
+  if (input.gstPercent === undefined) {
+    const suggestion = suggestGstRate(typeof input.hsnCode === "string" ? input.hsnCode : null);
+    if (suggestion) input.gstPercent = suggestion.rate;
+  }
+
   // A file with only an MRP column and no separate selling-price column is the
   // common case (most pharmacies sell at MRP) — without this, sellingPrice
   // would fall back to its 0 default and the medicine's catalog price would be
@@ -634,4 +644,9 @@ export function buildRowInput(
   }
 
   return input;
+}
+
+/** True when no GST rate could be determined for this row (no value in the file, no medicine HSN). */
+export function needsGstChoice(input: Record<string, unknown>): boolean {
+  return input.gstPercent === undefined || input.gstPercent === null;
 }

@@ -41,6 +41,7 @@ import {
   MEDICINE_IMPORT_FIELDS,
   autoMapColumns,
   buildRowInput,
+  needsGstChoice,
   normalizeText,
   MATCH_HIGH_CONFIDENCE_THRESHOLD,
   type MedicineFieldMappings,
@@ -257,7 +258,7 @@ export function ImportMedicinesDialog({
       setMappings((m) => ({ ...m, [fieldKey]: { mode: "unmapped" } }));
     } else if (value === FIXED) {
       const field = MEDICINE_IMPORT_FIELDS.find((f) => f.key === fieldKey);
-      setMappings((m) => ({ ...m, [fieldKey]: { mode: "fixed", value: field?.defaultValue ?? "" } }));
+      setMappings((m) => ({ ...m, [fieldKey]: { mode: "fixed", value: field?.defaultValue ?? (fieldKey === "gstPercent" ? "5" : "") } }));
     } else {
       setMappings((m) => ({ ...m, [fieldKey]: { mode: "column", header: value } }));
     }
@@ -292,6 +293,17 @@ export function ImportMedicinesDialog({
     return sheet.rows.slice(0, PREVIEW_ROW_COUNT).map((row) => buildRowInput(row, mappings));
   }, [sheet, mappings]);
 
+  // How many rows will end up at 0% GST under the current mapping (a real nil-rated drug is fine; a whole
+  // file of them almost always means a missing GST column), and the rate used when GST isn't a column.
+  const gstUnsetCount = useMemo(
+    () => (sheet ? sheet.rows.filter((row) => needsGstChoice(buildRowInput(row, mappings))).length : 0),
+    [sheet, mappings],
+  );
+  const zeroGstCount = useMemo(
+    () => (sheet ? sheet.rows.filter((row) => buildRowInput(row, mappings).gstPercent === 0).length : 0),
+    [sheet, mappings],
+  );
+
   const mappedFields = useMemo(
     () => MEDICINE_IMPORT_FIELDS.filter((f) => mappings[f.key] && mappings[f.key]!.mode !== "unmapped"),
     [mappings],
@@ -306,6 +318,9 @@ export function ImportMedicinesDialog({
       const nameValue = typeof input.name === "string" ? input.name.trim() : "";
       if (!nameValue) {
         return { rowNumber, status: "invalid", reasonKey: "errorImportMissingName", input };
+      }
+      if (needsGstChoice(input)) {
+        return { rowNumber, status: "invalid", reasonKey: "errorImportGstNeeded", input };
       }
       const parsed = medicineSchema.safeParse(input);
       if (!parsed.success) {
@@ -458,6 +473,17 @@ export function ImportMedicinesDialog({
                   );
                 })}
               </div>
+
+              {gstUnsetCount > 0 ? (
+                <div className="rounded-lg border border-warning/30 bg-warning/5 p-3 text-xs font-medium text-warning">
+                  {t("importGstNote", { count: gstUnsetCount })}
+                </div>
+              ) : null}
+              {zeroGstCount > 0 ? (
+                <div className="rounded-lg border border-warning/30 bg-warning/5 p-3 text-xs font-medium text-warning">
+                  {t("importGstZeroWarning", { count: zeroGstCount })}
+                </div>
+              ) : null}
 
               {unmatchedHeaders.length > 0 ? (
                 <div className="flex flex-col gap-1.5 rounded-lg border border-warning/30 bg-warning/5 p-3">
@@ -743,7 +769,7 @@ function FixedValueControl({
 }) {
   if (field.kind === "gst") {
     return (
-      <Select value={value || "0"} onValueChange={(v) => onChange(v ?? "0")}>
+      <Select value={value || "5"} onValueChange={(v) => onChange(v ?? "5")}>
         <SelectTrigger className="w-full sm:w-56">
           <SelectValue>{(v: string | null) => (v ? t(`gstOption${v}`) : t("gstPercent"))}</SelectValue>
         </SelectTrigger>
