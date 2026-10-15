@@ -31,7 +31,7 @@ const checkoutSchema = z.object({
 });
 
 export type CheckoutInput = z.infer<typeof checkoutSchema>;
-export type CheckoutResult = { error?: string; saleId?: number; actualTotal?: number };
+export type CheckoutResult = { error?: string; saleId?: number; saleNumber?: string; actualTotal?: number };
 
 export async function checkout(input: CheckoutInput): Promise<CheckoutResult> {
   const parsed = checkoutSchema.safeParse(input);
@@ -99,12 +99,12 @@ export async function checkout(input: CheckoutInput): Promise<CheckoutResult> {
       .eq("store_id", Number(storeId));
   }
 
-  const { data: saleRow } = await supabase.from("sales").select("total").eq("id", saleId).single();
+  const { data: saleRow } = await supabase.from("sales").select("total, sale_number").eq("id", saleId).single();
 
   revalidatePath("/dashboard/inventory");
   revalidatePath("/dashboard/customers");
   revalidatePath("/dashboard/reports");
-  return { saleId, actualTotal: saleRow?.total };
+  return { saleId, saleNumber: saleRow?.sale_number ?? undefined, actualTotal: saleRow?.total };
 }
 
 const updateSalePaymentSchema = z.object({

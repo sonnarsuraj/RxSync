@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Printer, MessageCircle, Loader2, MoreVertical, Download } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -32,6 +32,8 @@ export function InvoiceShareDialog({
   label,
   size = "default",
   className,
+  open: controlledOpen,
+  onOpenChange: controlledOnOpenChange,
 }: {
   saleId: number;
   billNo: string;
@@ -47,8 +49,18 @@ export function InvoiceShareDialog({
   label?: string;
   size?: "default" | "sm";
   className?: string;
+  /** Pass both to open it from outside (no trigger button), e.g. from a toast. A phone needs the share steps here
+   * (fresh taps), which a blank tab opened ahead of the PDF cannot give. Use together with `label`. */
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
 }) {
-  const [open, setOpen] = useState(false);
+  const isControlled = controlledOpen !== undefined;
+  const [internalOpen, setInternalOpen] = useState(false);
+  const open = isControlled ? controlledOpen : internalOpen;
+  const setOpen = (value: boolean) => {
+    if (isControlled) controlledOnOpenChange?.(value);
+    else setInternalOpen(value);
+  };
   const [step, setStep] = useState<Step>("choice");
   const [phone, setPhone] = useState(customerPhone ?? "");
   const [message, setMessage] = useState("");
@@ -56,16 +68,6 @@ export function InvoiceShareDialog({
   const [canShareFile, setCanShareFile] = useState(false);
 
   const invoiceUrl = `/dashboard/sales/${saleId}/invoice`;
-
-  const handleOpenChange = (next: boolean) => {
-    setOpen(next);
-    if (next) {
-      setStep("choice");
-      setPhone(customerPhone ?? "");
-      setPdfBlob(null);
-      if (label) void handleGeneratePdf();
-    }
-  };
 
   const handlePrint = () => {
     window.open(invoiceUrl, "_blank", "noopener,noreferrer");
@@ -104,6 +106,27 @@ Thank you for shopping with us!`,
     }
   };
 
+  const handleOpenChange = (next: boolean) => {
+    setOpen(next);
+    if (next) {
+      setStep("choice");
+      setPhone(customerPhone ?? "");
+      setPdfBlob(null);
+      if (label) void handleGeneratePdf();
+    }
+  };
+
+  // Opened from outside: run the same start-up the trigger button does.
+  useEffect(() => {
+    if (!isControlled || !controlledOpen) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setStep("choice");
+    setPhone(customerPhone ?? "");
+    setPdfBlob(null);
+    if (label) void handleGeneratePdf();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [controlledOpen]);
+
   // Fresh tap = fresh user activation, so the OS share sheet opens and
   // WhatsApp attaches the actual PDF file.
   const handleShareFile = async () => {
@@ -138,6 +161,7 @@ Thank you for shopping with us!`,
 
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
+      {isControlled ? null : (
       <DialogTrigger
         render={
           label ? (
@@ -167,6 +191,7 @@ Thank you for shopping with us!`,
           <MoreVertical className="h-4 w-4" />
         )}
       </DialogTrigger>
+      )}
       <DialogContent className="sm:max-w-lg">
         {step === "choice" && (
           <>

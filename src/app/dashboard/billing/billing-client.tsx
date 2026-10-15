@@ -12,10 +12,10 @@ import { HeldBillsMenu } from "./held-bills-menu";
 import { BarcodeScannerDialog, type ScanOutcome } from "@/components/barcode-scanner-dialog";
 import { MedicineFormDialog } from "@/app/dashboard/inventory/medicine-form-dialog";
 import { LinkBarcodeDialog } from "./link-barcode-dialog";
+import { InvoiceShareDialog } from "@/components/invoice-share-dialog";
 import { looksLikeBarcode, parseScan } from "@/lib/barcode-match";
 import { scanFeedback } from "@/lib/scan-feedback";
 import { useIsMobileDevice } from "@/hooks/use-is-mobile-device";
-import { buildWhatsAppShareUrl } from "@/lib/whatsapp";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -39,7 +39,6 @@ import {
 import { Textarea } from "@/components/ui/textarea";
 import { checkout } from "@/lib/actions/billing";
 import { CheckoutQrDialog, type CheckoutPaymentQr } from "./checkout-qr-dialog";
-import { createInvoiceShareLink } from "@/lib/invoice-pdf";
 import { createClient } from "@/lib/supabase/client";
 import { cn, formatCurrency, formatStockWithPacks, round2 } from "@/lib/utils";
 
@@ -193,6 +192,15 @@ export function BillingClient({
   // A scanned barcode with no matching medicine: opens the "link it to a medicine" dialog.
   const [unknownBarcode, setUnknownBarcode] = useState<string | null>(null);
   const [addMedicineBarcode, setAddMedicineBarcode] = useState<string | null>(null);
+  // The bill just completed for a customer with a phone: drives the "WhatsApp Bill" share dialog.
+  const [shareSale, setShareSale] = useState<{
+    saleId: number;
+    billNo: string;
+    customerName: string;
+    customerPhone: string | null;
+    total: number;
+    saleDateLabel: string;
+  } | null>(null);
   const [results, setResults] = useState<SearchResult[]>([]);
   const [searching, setSearching] = useState(false);
   const [hasSearched, setHasSearched] = useState(false);
@@ -981,31 +989,18 @@ export function BillingClient({
         toast.success(t("saleCompleted"), {
           action: {
             label: "WhatsApp Bill",
-            // The old message linked to /dashboard/... which a customer can't
-            // open (login required). Make the real PDF and send a 7-day link
-            // to it. The tab opens right away (popup blockers) and is pointed
-            // at WhatsApp once the PDF is uploaded.
-            onClick: () => {
-              const win = window.open("", "_blank");
-              void createInvoiceShareLink(saleId)
-                .then(({ url }) => {
-                  const msg = `Hello ${selCustomer.name},
-Thank you for your purchase!
-Invoice total: ₹${Number(billTotal).toFixed(2)}
-
-View / download your invoice (PDF): ${url}
-
-Thank you!`;
-                  const wa = buildWhatsAppShareUrl(selCustomer.phone!, msg);
-                  if (win) win.location.href = wa;
-                  else window.open(wa, "_blank");
-                })
-                .catch((e) => {
-                  console.error("WhatsApp bill PDF failed:", e);
-                  win?.close();
-                  toast.error("Couldn't prepare the invoice PDF. Open the invoice and use Share instead.");
-                });
-            },
+            // Opens the invoice share dialog instead of a blank tab. The old code opened an empty tab, waited for
+            // the PDF, then redirected it to WhatsApp: on phones that tab stayed blank (the browser won't hand a
+            // background tab over to the WhatsApp app). The dialog makes the PDF, then WhatsApp opens from a fresh tap.
+            onClick: () =>
+              setShareSale({
+                saleId,
+                billNo: result.saleNumber ?? String(saleId),
+                customerName: selCustomer.name,
+                customerPhone: selCustomer.phone ?? null,
+                total: Number(billTotal),
+                saleDateLabel: new Date().toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" }),
+              }),
           },
           cancel: {
             label: "Print Receipt",
@@ -1824,6 +1819,17 @@ Thank you!`;
           toast.success(t("newMedicineAddStock", { name: created.name }));
         }}
       />
+      {shareSale ? (
+        <InvoiceShareDialog
+          key={shareSale.saleId}
+          open
+          onOpenChange={(next) => {
+            if (!next) setShareSale(null);
+          }}
+          label="WhatsApp"
+          {...shareSale}
+        />
+      ) : null}
     </div>
   );
 }
