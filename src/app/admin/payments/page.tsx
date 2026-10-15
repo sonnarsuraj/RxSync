@@ -11,6 +11,9 @@ import { VoidPaymentButton } from "./void-payment-button";
 import { buildWhatsAppShareUrl } from "@/lib/whatsapp";
 import { PLAN_PRICE, inr, isPlanTerm } from "@/lib/plans";
 
+// Always live: payments, renewals and checkout attempts are read from the database on every request.
+export const dynamic = "force-dynamic";
+
 /** WhatsApp renewal nudge that names the store's package and its price when one is on record. */
 function renewalMessage(storeName: string, paidUntil: string, planTerm: unknown) {
   const term = isPlanTerm(planTerm) ? planTerm : null;
@@ -37,7 +40,7 @@ export default async function AdminPaymentsPage() {
   lastMonthDate.setMonth(lastMonthDate.getMonth() - 1);
   const lastMonthStart = lastMonthDate.toISOString().slice(0, 7) + "-01";
 
-  const [{ data: payments }, { data: stores }, { data: needsReview }] = await Promise.all([
+  const [{ data: payments }, { data: stores }, { data: needsReview }, { data: attempts }] = await Promise.all([
     supabase
       .from("subscription_payments")
       .select("id, store_id, store_name, receipt_number, amount, method, paid_on, period_start, period_end, reference, voided_at")
@@ -56,7 +59,17 @@ export default async function AdminPaymentsPage() {
       .eq("status", "needs_review")
       .order("paid_at", { ascending: false })
       .limit(20),
+    supabase
+      .from("razorpay_orders")
+      .select("id, store_id, plan_term, kind, amount_paise, status, razorpay_payment_id, created_at, paid_at")
+      .order("created_at", { ascending: false })
+      .limit(25),
   ]);
+  const attemptStoreIds = [...new Set((attempts ?? []).map((a) => a.store_id).filter((id): id is number => id !== null))];
+  const { data: attemptStores } = attemptStoreIds.length
+    ? await supabase.from("stores").select("id, name").in("id", attemptStoreIds)
+    : { data: [] as { id: number; name: string }[] };
+  const attemptStoreName = new Map((attemptStores ?? []).map((st) => [st.id, st.name]));
 
   const valid = (payments ?? []).filter((p) => !p.voided_at);
   const sum = (rows: typeof valid) => rows.reduce((s, p) => s + Number(p.amount), 0);
@@ -141,6 +154,67 @@ export default async function AdminPaymentsPage() {
           </CardContent>
         </Card>
       ) : null}
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base">Online checkout attempts</CardTitle>
+          <p className="text-xs text-muted-foreground">
+            Every time an owner opened Razorpay checkout (newest first). &quot;Not paid&quot; means they started and did not
+            finish; a paid one appears in All payments below.
+          </p>
+        </CardHeader>
+        <CardContent className="px-0">
+          {attempts && attempts.length > 0 ? (
+            <div className="overflow-x-auto">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Started</TableHead>
+                    <TableHead>Store</TableHead>
+                    <TableHead>Plan</TableHead>
+                    <TableHead>Status</TableHead>
+                    <TableHead className="text-right">Amount</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {attempts.map((a) => (
+                    <TableRow key={a.id}>
+                      <TableCell className="whitespace-nowrap text-xs">
+                        {new Date(a.created_at).toLocaleString("en-IN", { timeZone: "Asia/Kolkata", dateStyle: "medium", timeStyle: "short" })}
+                      </TableCell>
+                      <TableCell>
+                        {a.store_id !== null ? (
+                          <Link href={`/admin/stores/${a.store_id}`} className="hover:underline">
+                            {attemptStoreName.get(a.store_id) ?? `Store #${a.store_id}`}
+                          </Link>
+                        ) : (
+                          "(deleted)"
+                        )}
+                      </TableCell>
+                      <TableCell className="whitespace-nowrap text-xs">
+                        {a.plan_term === "6m" ? "6 months" : "12 months"}
+                        {a.kind === "upgrade" ? <span className="ml-1 text-muted-foreground">(upgrade)</span> : null}
+                      </TableCell>
+                      <TableCell>
+                        {a.status === "paid" ? (
+                          <Badge variant="success">Paid</Badge>
+                        ) : a.status === "needs_review" ? (
+                          <Badge variant="warning">Paid, needs review</Badge>
+                        ) : (
+                          <Badge variant="secondary">Not paid</Badge>
+                        )}
+                      </TableCell>
+                      <TableCell className="text-right font-semibold">{formatCurrency(a.amount_paise / 100)}</TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </div>
+          ) : (
+            <p className="px-6 pb-6 text-sm text-muted-foreground">No online checkout has been started yet.</p>
+          )}
+        </CardContent>
+      </Card>
 
       <Card>
         <CardHeader>
