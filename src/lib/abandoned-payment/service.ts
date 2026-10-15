@@ -67,7 +67,7 @@ export async function runAbandonedPaymentNudges(options: { deadline: number; now
   if (byStore.size === 0) return result;
 
   const storeIds = [...byStore.keys()];
-  const [{ data: stores }, { data: prefs }, { data: recent }] = await Promise.all([
+  const [{ data: stores }, { data: prefs }, { data: recent }, { data: fresh }] = await Promise.all([
     admin.from("stores").select("id, name").in("id", storeIds).returns<{ id: number; name: string }[]>(),
     admin
       .from("store_email_settings")
@@ -80,10 +80,17 @@ export async function runAbandonedPaymentNudges(options: { deadline: number; now
       .in("store_id", storeIds)
       .gte("nudged_at", new Date(now - STORE_COOLDOWN_MS).toISOString())
       .returns<{ store_id: number }[]>(),
+    admin
+      .from("razorpay_orders")
+      .select("store_id")
+      .in("store_id", storeIds)
+      .gt("created_at", new Date(now - MIN_AGE_MS).toISOString())
+      .returns<{ store_id: number }[]>(),
   ]);
   const storeBy = new Map((stores ?? []).map((s) => [s.id, s]));
   const prefBy = new Map((prefs ?? []).map((p) => [p.store_id, p]));
-  const coolingDown = new Set((recent ?? []).map((r) => r.store_id));
+  // Cooling down = nudged this week, or has a newer attempt (they are still deciding / just tried again).
+  const coolingDown = new Set([...(recent ?? []), ...(fresh ?? [])].map((r) => r.store_id));
   const today = new Date(now).toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
 
   let available = (await getGmailBudget()).available;
@@ -111,6 +118,11 @@ export async function runAbandonedPaymentNudges(options: { deadline: number; now
     const term = isPlanTerm(order.plan_term) ? order.plan_term : "12m";
     const quote = state?.quotes[term];
     if (!state || state.locked || !quote || isBlocked(quote)) {
+      result.skipped++;
+      continue;
+    }
+    // Already paid up with plenty of time left and this was only an early renewal attempt: say nothing.
+    if (quote.kind === "renew" && (state.daysLeft ?? 0) > 30) {
       result.skipped++;
       continue;
     }
