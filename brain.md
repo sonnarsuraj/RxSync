@@ -302,6 +302,10 @@ onboards store owners as tenants; shared Postgres schema, `store_id` + RLS isola
 store ID 39 (Kishor Medical), order amount is set to 100 paise (₹1) so real gateway debit/credit and webhook
 flows can be verified in production without high charges.
 
+**Browser Favicon Upgrade (2026-10-15):** The official browser tab favicon (`src/app/icon.svg` & `public/icon.svg`)
+was upgraded to the Cyber-Neon Glow RxSync design, featuring an obsidian-green squircle, glowing gradient
+Rx hero display, and letter-spaced SYNC with cloud sync nodes.
+
 **New home page, 2026-10-10** (Google Stitch "Apothecary Editorial" design, exports in
 `stitch_rxsync_pharmacy_saas_landing/`): `src/components/landing/landing-page.tsx` is one server component
 (Newsreader + Plus Jakarta Sans via next/font, scoped to the page; app colour tokens; lucide icons; native
