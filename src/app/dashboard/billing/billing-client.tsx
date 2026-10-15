@@ -1252,15 +1252,24 @@ export function BillingClient({
                             type="button"
                             onMouseDown={(event) => event.preventDefault()}
                             onClick={() => {
-                              setAddMedicineName(query.trim());
+                              const typed = query.trim();
+                              // Digits that look like a barcode are a barcode, not a medicine name: the add form's
+                              // barcode field looks the product up for us.
+                              if (looksLikeBarcode(typed)) setAddMedicineBarcode(typed);
+                              else setAddMedicineName(typed);
                               setIsFocused(false);
                             }}
                             className="flex min-h-11 w-full cursor-pointer items-center gap-2 rounded-md px-3 text-left text-sm font-medium text-primary transition-colors hover:bg-accent"
                           >
                             <Plus className="size-4 shrink-0" />
-                            <span className="min-w-0 break-words">{t("noResultAdd", { name: query.trim() })}</span>
+                            <span className="min-w-0 break-words">
+                              {looksLikeBarcode(query.trim())
+                                ? t("noResultAddBarcode", { code: query.trim() })
+                                : t("noResultAdd", { name: query.trim() })}
+                            </span>
                           </button>
                         ) : null}
+                        {looksLikeBarcode(query.trim()) ? null : (
                         <button
                           type="button"
                           onMouseDown={(event) => event.preventDefault()}
@@ -1275,6 +1284,7 @@ export function BillingClient({
                           <Sparkles className="size-4 shrink-0" />
                           <span>{t("noResultSubstitutes")}</span>
                         </button>
+                        )}
                       </>
                     ) : null}
                   </div>

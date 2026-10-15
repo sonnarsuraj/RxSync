@@ -1070,6 +1070,7 @@
     "allMedicinesAZ": "सभी दवाइयाँ (A से Z)",
     "noResultHint": "आपके स्टॉक में नहीं मिली।",
     "noResultAdd": "“{name}” को नई दवा के रूप में जोड़ें",
+    "noResultAddBarcode": "बारकोड {code} वाली दवा जोड़ें",
     "noResultSubstitutes": "विकल्प खोजें",
     "itemsCount": "{count, plural, one {# आइटम} other {# आइटम}}",
     "modeAndParty": "ग्राहक और भुगतान",

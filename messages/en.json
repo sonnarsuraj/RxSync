@@ -1074,6 +1074,7 @@
     "allMedicinesAZ": "All medicines (A to Z)",
     "noResultHint": "Not found in your stock.",
     "noResultAdd": "Add “{name}” as a new medicine",
+    "noResultAddBarcode": "Add a medicine with barcode {code}",
     "noResultSubstitutes": "Find substitutes",
     "itemsCount": "{count, plural, one {# item} other {# items}}",
     "modeAndParty": "Customer & payment",
