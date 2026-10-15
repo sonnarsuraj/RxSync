@@ -23,6 +23,7 @@ import {
   BookOpen,
   Banknote,
   ReceiptText,
+  BellRing,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import {
@@ -66,6 +67,7 @@ const navSections: NavSection[] = [
     categoryKey: "categoryContacts",
     items: [
       { href: "/dashboard/customers", key: "customers", icon: Users },
+      { href: "/dashboard/refills", key: "refills", icon: BellRing },
       { href: "/dashboard/suppliers", key: "suppliers", icon: Truck },
     ],
   },
@@ -347,7 +349,7 @@ export function DashboardNav({
       {/* Desktop Sidebar */}
       <nav
         className={cn(
-          "hidden sm:flex h-screen shrink-0 sticky top-0 flex-col overflow-y-auto border-r border-sidebar-border bg-sidebar py-4 text-sidebar-foreground transition-all duration-300",
+          "hidden sm:flex h-dvh shrink-0 sticky top-0 flex-col overflow-y-auto border-r border-sidebar-border bg-sidebar py-4 text-sidebar-foreground transition-all duration-300",
           isCollapsed ? "w-16 px-2 text-center" : "w-56 px-3"
         )}
       >

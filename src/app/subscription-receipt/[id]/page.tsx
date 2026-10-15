@@ -63,7 +63,7 @@ export default async function SubscriptionReceiptPage({ params }: { params: Prom
   }
 
   return (
-    <div className="min-h-screen bg-gray-100 py-10 print:bg-white print:py-0 text-neutral-900">
+    <div className="min-h-dvh bg-gray-100 py-10 print:bg-white print:py-0 text-neutral-900">
       <div className="mx-auto mb-3 flex max-w-[640px] justify-end px-4 print:hidden">
         <PrintButton />
       </div>

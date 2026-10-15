@@ -85,7 +85,7 @@ export function AdminSidebar({ openFeedbackCount = 0, openErrorCount = 0 }: { op
   const pathname = usePathname();
 
   return (
-    <nav className="flex flex-col gap-2 w-64 p-4 border-r border-border min-h-screen bg-background hidden md:flex">
+    <nav className="flex flex-col gap-2 w-64 p-4 border-r border-border min-h-dvh bg-background hidden md:flex">
       <div className="mb-4">
         <h2 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider">
           Platform Admin

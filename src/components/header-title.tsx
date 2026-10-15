@@ -10,6 +10,7 @@ const ROUTE_KEYS: Array<[string, string]> = [
   ["/dashboard/gross-profit", "grossProfit"],
   ["/dashboard/expenses", "expenses"],
   ["/dashboard/outstanding", "outstanding"],
+  ["/dashboard/refills", "refills"],
   ["/dashboard/ledger", "ledger"],
   ["/dashboard/activity", "activityLog"],
   ["/dashboard/feedback", "feedback"],

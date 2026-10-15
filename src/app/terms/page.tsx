@@ -5,7 +5,7 @@ export const metadata = { title: "Terms of Service — RxSync" };
 
 export default function TermsPage() {
   return (
-    <div className="mx-auto flex min-h-screen max-w-[720px] flex-col gap-6 px-4 py-12 text-sm leading-relaxed text-foreground">
+    <div className="mx-auto flex min-h-dvh max-w-[720px] flex-col gap-6 px-4 py-12 text-sm leading-relaxed text-foreground">
       <Link href="/" className="text-sm font-medium text-muted-foreground hover:text-foreground">
         ← RxSync
       </Link>

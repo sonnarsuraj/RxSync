@@ -16,7 +16,7 @@ import { Button } from "@/components/ui/button";
 
 export default function NotFound() {
   return (
-    <div className="relative flex min-h-screen flex-col items-center justify-center overflow-hidden bg-background px-4 py-12 text-foreground">
+    <div className="relative flex min-h-dvh flex-col items-center justify-center overflow-hidden bg-background px-4 py-12 text-foreground">
       {/* Background Animated Glowing Orbs */}
       <div
         className="pointer-events-none absolute -top-24 left-1/2 -z-10 h-[450px] w-[450px] -translate-x-1/2 rounded-full bg-gradient-to-tr from-primary/20 via-warning/15 to-accent/30 blur-3xl opacity-70 animate-pulse"

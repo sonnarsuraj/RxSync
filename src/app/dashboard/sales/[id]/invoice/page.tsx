@@ -483,7 +483,7 @@ export default async function InvoicePage(props: {
         }
       `}} />
       {/* --- MOBILE VIEW (Native card layout for smartphones < sm) --- */}
-      <div className="block sm:hidden print:hidden p-4 space-y-4 bg-background min-h-screen text-foreground">
+      <div className="block sm:hidden print:hidden p-4 space-y-4 bg-background min-h-dvh text-foreground">
         {/* Top Control Bar Card */}
         <div className="flex flex-col gap-3.5 rounded-xl border border-border bg-card p-4 shadow-xs text-card-foreground">
           <div className="flex items-start justify-between gap-3">
@@ -754,7 +754,7 @@ export default async function InvoicePage(props: {
       </div>
 
       {/* --- DESKTOP & PRINT VIEW (Full A4 Paper Document Sheet) --- */}
-      <div className="hidden sm:block print:block min-h-screen py-6 print:py-0 print:bg-white overflow-x-auto print:overflow-visible font-sans text-foreground selection:bg-primary/20">
+      <div className="hidden sm:block print:block min-h-dvh py-6 print:py-0 print:bg-white overflow-x-auto print:overflow-visible font-sans text-foreground selection:bg-primary/20">
 
         {/* Top Control Bar (Desktop) */}
         <div

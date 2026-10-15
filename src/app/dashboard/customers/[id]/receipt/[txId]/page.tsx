@@ -108,7 +108,7 @@ export default async function ReceiptVoucherPage(props: {
   const amountWords = numberToWords(receivedAmount);
 
   return (
-    <div className="min-h-screen bg-muted/40 p-4 sm:p-8 print:bg-white print:p-0">
+    <div className="min-h-dvh bg-muted/40 p-4 sm:p-8 print:bg-white print:p-0">
       {/* Action Toolbar (Hidden in Print) */}
       <div className="mx-auto mb-6 flex max-w-3xl items-center justify-between">
         <ReceiptPrintActions

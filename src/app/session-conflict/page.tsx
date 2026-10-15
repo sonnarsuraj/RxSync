@@ -106,7 +106,7 @@ function Shell({
   children: React.ReactNode;
 }) {
   return (
-    <div className="flex min-h-screen flex-col items-center justify-center gap-6 bg-background px-4 py-10 text-center">
+    <div className="flex min-h-dvh flex-col items-center justify-center gap-6 bg-background px-4 py-10 text-center">
       <div className="flex w-full max-w-[440px] flex-col items-center gap-4 rounded-xl border border-border bg-card p-8 shadow-[0_2px_8px_rgba(51,41,28,0.05)]">
         <div
           className={`flex h-12 w-12 items-center justify-center rounded-full ${

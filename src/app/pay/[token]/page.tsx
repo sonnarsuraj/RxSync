@@ -26,7 +26,7 @@ const rupees = (n: number) => `₹${n.toLocaleString("en-IN", { minimumFractionD
 
 function Shell({ children }: { children: React.ReactNode }) {
   return (
-    <main className="min-h-screen bg-background px-4 py-8 text-foreground">
+    <main className="min-h-dvh bg-background px-4 py-8 text-foreground">
       <div className="mx-auto flex w-full max-w-md flex-col gap-5">{children}</div>
     </main>
   );

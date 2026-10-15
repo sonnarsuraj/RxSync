@@ -168,7 +168,7 @@ export default async function DashboardLayout({
   return (
     <TextSizeProvider initial={textSize}>
     {!isAdmin ? <SessionHeartbeat sessionId={authSessionId} /> : null}
-    <div className="flex min-h-screen bg-background pb-[calc(4rem+env(safe-area-inset-bottom))] sm:pb-0">
+    <div className="flex min-h-dvh bg-background pb-[calc(4rem+env(safe-area-inset-bottom))] sm:pb-0">
       <div className="print:hidden z-50">
         <DashboardNav
           storeName={store?.name}

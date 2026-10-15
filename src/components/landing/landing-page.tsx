@@ -149,7 +149,7 @@ export async function LandingPage() {
     { href: "#faq", label: c.nav.faq },
   ];
   return (
-    <div className={cn(sans.className, "min-h-screen bg-background text-foreground antialiased selection:bg-primary/20")}>
+    <div className={cn(sans.className, "min-h-dvh bg-background text-foreground antialiased selection:bg-primary/20")}>
       {/* Header */}
       <header className="fixed inset-x-0 top-0 z-50 border-b border-border bg-card/90 backdrop-blur-md">
         <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-3 px-4 sm:h-20 sm:px-8">

@@ -178,7 +178,7 @@ export default function LogoShowcasePage() {
   };
 
   return (
-    <div className="min-h-screen bg-[#f8faf9] text-[#1c3826] py-10 px-4 sm:px-8">
+    <div className="min-h-dvh bg-[#f8faf9] text-[#1c3826] py-10 px-4 sm:px-8">
       <div className="max-w-6xl mx-auto flex flex-col items-center">
         <header className="text-center mb-10">
           <h1 className="text-3xl sm:text-4xl font-black text-[#3b6648] tracking-tight mb-2">

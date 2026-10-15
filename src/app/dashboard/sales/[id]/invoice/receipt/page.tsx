@@ -178,7 +178,7 @@ export default async function ThermalReceiptPage(props: { params: Promise<{ id: 
       `,
         }}
       />
-      <div className="min-h-screen bg-muted/40 p-4 print:bg-white print:p-0 flex flex-col items-center">
+      <div className="min-h-dvh bg-muted/40 p-4 print:bg-white print:p-0 flex flex-col items-center">
         <div className="mb-4 flex w-full max-w-[340px] items-center justify-between print:hidden">
           <ReceiptPrintButton saleId={sale.id} />
         </div>
