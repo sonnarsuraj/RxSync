@@ -12,6 +12,10 @@ Full original functional/nonfunctional requirements and AI-assisted build plan: 
 
 Newest first. Each entry: date, decision, why.
 
+### 2026-10-15 — Refill reminders screen
+
+Marg advertises auto prescription/refill reminders; RxSync already had WhatsApp bill and udhaar sharing but nothing for refills. Added `/dashboard/refills`: derived from existing bills (no new data entry, no tables, no WhatsApp Business API), the pharmacist sends a one-tap wa.me reminder. Cycle rule = median gap between a customer's purchases of the same medicine, 14-100 days, so it finds real repeat buying instead of guessing from medicine names.
+
 ### 2026-10-15 — Drug catalog loader + purchase-line GST sync
 
 Both lists were then loaded live on 2026-10-15 at Suraj's request (reversible by source tag). Shared drug catalog gets a dry-run-by-default loader for the junioralive GitHub dataset (rows tagged by source so the load is reversible; dataset provenance still unverified, accepted by Suraj). Purchase lines can now also update the medicine's saved GST, since the line value alone never reached sales bills. ABDM Drug Registry API access requested via sandbox ticket (no answer yet).

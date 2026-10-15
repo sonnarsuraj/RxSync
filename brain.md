@@ -2691,6 +2691,11 @@ fails OPEN if the new RPC/table is missing, so nothing breaks, limits just aren'
     run by Suraj. Provenance of that dataset is unverified (see the 2026-08-31 note). `searchMasterCatalog` lists prefix matches first.
     **Purchase GST sync**: a purchase line whose GST differs from the medicine's saved rate shows "Also set this medicine to X%"; ticked
     lines call `updateMedicineGstRates` after the purchase saves (a line's GST alone only changes that purchase's maths).
+  * **Refill reminders** `/dashboard/refills` (nav: Contacts > Refill reminders): `lib/refill.ts` (`buildRefillList`, pure) finds customers who buy
+    the same medicine on a cycle (median gap 14-100 days between distinct bill days, IST days, same-day bills count once) from the last 180
+    days of completed bills that had a customer. Buckets: upcoming (<=3 days to go), dueNow (0-21 days late), lapsed (22-90), dropped after 90.
+    One card per customer listing all due medicines, one-tap `wa.me` message (EN/HI/MR text), "reminded" chip kept in localStorage per device
+    for 7 days, customers without a phone get an "Add phone number" link. No new DB objects, no WhatsApp API, mobile-first single-column cards.
   * **Catalog loaded live 2026-10-15**: 243,578 GitHub rows (`github:junioralive/Indian-Medicine-Dataset`) + 2,439 Jan Aushadhi rows
     (`pmbi:janaushadhi`). Suggestions from the PMBI list show a "Generic" tag and don't copy "PMBI" in as the company.
   * **Jan Aushadhi loader** `scripts/load-janaushadhi.cjs "<Product List csv from janaushadhi.gov.in>" [--apply]`: 2,439 official PMBI
