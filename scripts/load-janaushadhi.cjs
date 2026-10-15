@@ -112,8 +112,9 @@ function toRow(cols) {
 
   const seen = new Set();
   const rows = [];
-  let dupes = 0;
+  let dupes = 0, malformed = 0;
   for (const cols of all) {
+    if (cols.length > header.length) { malformed++; continue; } // unquoted comma shifted the columns
     const r = toRow(cols);
     if (!r) continue;
     const key = `${r.name.toLowerCase()}|${r.source_ref}`;
@@ -122,7 +123,7 @@ function toRow(cols) {
     rows.push(r);
   }
   const withGst = rows.filter((r) => r.hsn_code).length;
-  console.log("to insert:", rows.length, "| with HSN 3004 / 5%:", withGst, "| left for the owner to decide:", rows.length - withGst, "| duplicates skipped:", dupes);
+  console.log("to insert:", rows.length, "| with HSN 3004 / 5%:", withGst, "| left for the owner to decide:", rows.length - withGst, "| duplicates skipped:", dupes, "| malformed rows skipped:", malformed);
   const byGroup = {};
   for (const r of rows) byGroup[r.category || "?"] = (byGroup[r.category || "?"] || 0) + 1;
   console.log("by group:", JSON.stringify(byGroup));

@@ -514,10 +514,11 @@ export async function searchMasterCatalog(query: string): Promise<MasterCatalogS
   // one limited to the calling store's own entries despite what the old comment
   // claimed). Starts empty; ready for a real, verified data source when one exists
   // (see brain.md — no free, comprehensive, legally-clean bulk source was found).
-  if (suggestions.length < 10) {
+  // A term made only of wildcard characters sanitises to "", which would match the whole catalog.
+  const term = q.replace(/[%_\\]/g, " ").trim();
+  if (suggestions.length < 10 && term.length > 0) {
     // With a large catalog an unordered %q% search returns arbitrary rows, so names that START with the
     // typed text come first, then names that merely contain it. Wildcards in q are neutralised.
-    const term = q.replace(/[%_\\]/g, " ").trim();
     const refCols = "name, generic_name, company, category, hsn_code, gst_percent, pack_size, unit_label, source";
     const room = 10 - suggestions.length;
     const { data: prefixRows } = await supabase
@@ -537,9 +538,16 @@ export async function searchMasterCatalog(query: string): Promise<MasterCatalogS
         const family = row.name.toLowerCase().split(/[\s\d/(,-]/)[0] || row.name.toLowerCase();
         families.set(family, [...(families.get(family) ?? []), row]);
       }
-      refData = [...families.values()]
-        .sort((a, b) => b.length - a.length || a[0].name.localeCompare(b[0].name))
-        .map((rows) => rows.reduce((best, r) => (r.name.length < best.name.length ? r : best)));
+      const typedBrand = families.get(term.toLowerCase());
+      if (families.size > 1 || typedBrand) {
+        const others = [...families.entries()]
+          .filter(([key]) => key !== term.toLowerCase())
+          .map(([, rows]) => rows)
+          .sort((a, b) => b.length - a.length || a[0].name.localeCompare(b[0].name))
+          .map((rows) => rows.reduce((best, r) => (r.name.length < best.name.length ? r : best)));
+        // The brand typed in full ("augmentin") lists all its own variants first, then other brands.
+        refData = [...(typedBrand ? [...typedBrand].sort((a, b) => a.name.length - b.name.length) : []), ...others];
+      }
     }
     refData = refData.slice(0, room);
     if (refData.length < room) {

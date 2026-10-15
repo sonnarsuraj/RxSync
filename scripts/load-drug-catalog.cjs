@@ -89,9 +89,11 @@ function toRow(cols) {
 
   const seen = new Set();
   const rows = [];
-  let skipped = 0, dupes = 0;
+  let skipped = 0, dupes = 0, malformed = 0;
   const types = {};
   for (const cols of all) {
+    // More fields than the header means an unquoted comma shifted the columns: skip it rather than load garbage.
+    if (cols.length > header.length) { malformed++; continue; }
     const r = toRow(cols);
     if (!r) { skipped++; continue; }
     const key = `${r.name.toLowerCase()}|${(r.company || "").toLowerCase()}`;
@@ -100,7 +102,7 @@ function toRow(cols) {
     types[r.category || "?"] = (types[r.category || "?"] || 0) + 1;
     rows.push(r);
   }
-  console.log("to insert:", rows.length, "| discontinued/blank skipped:", skipped, "| duplicate name+company skipped:", dupes);
+  console.log("to insert:", rows.length, "| discontinued/blank skipped:", skipped, "| duplicate name+company skipped:", dupes, "| malformed (extra columns) skipped:", malformed);
   console.log("by type:", JSON.stringify(types));
   console.log("sample:", JSON.stringify(rows.slice(0, 3), null, 1));
   if (!apply) { console.log("DRY RUN - nothing written. Add --apply to insert."); return; }

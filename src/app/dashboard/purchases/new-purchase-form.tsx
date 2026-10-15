@@ -441,7 +441,8 @@ export function NewPurchaseForm({
 
   function renderGstSyncHint(item: LineItem) {
     const med = medicineList.find((m) => String(m.id) === item.medicineId);
-    if (!med || item.gstPercent === "" || Number(med.gst_percent) === Number(item.gstPercent)) return null;
+    // Not when editing an old purchase: its lines keep the rate of the day, which legitimately differs from today's.
+    if (editingPurchase || !med || item.gstPercent === "" || Number(med.gst_percent) === Number(item.gstPercent)) return null;
     return (
       <label className="mt-1 flex cursor-pointer items-start gap-1 text-[0.625rem] leading-tight text-muted-foreground">
         <input

@@ -7,9 +7,10 @@ import { RefillsClient } from "./refills-client";
 
 // Six months of bills is enough to see a monthly or bi-monthly rhythm; older history just adds weight.
 const LOOKBACK_DAYS = 180;
-// PostgREST returns at most 1000 rows a request, so read in pages, with a hard stop for very large stores.
+// PostgREST returns at most 1000 rows a request, so read in pages. Newest first with a hard stop, so a very busy
+// store loses its OLDEST lines (a cycle needs two purchases) and never the latest purchase date.
 const PAGE = 1000;
-const MAX_PAGES = 12;
+const MAX_PAGES = 25;
 
 type Row = {
   medicine_id: number;
@@ -44,7 +45,7 @@ export default async function RefillsPage() {
         .eq("sales.status", "completed")
         .gte("sales.sale_date", cutoff)
         .not("sales.customer_id", "is", null)
-        .order("id", { ascending: true })
+        .order("id", { ascending: false })
         .range(page * PAGE, page * PAGE + PAGE - 1)
         .returns<Row[]>();
       const rows = data ?? [];
