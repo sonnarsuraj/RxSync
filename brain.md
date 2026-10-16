@@ -52,6 +52,7 @@ onboards store owners as tenants; shared Postgres schema, `store_id` + RLS isola
   1-click WhatsApp invoice & balance sharing, IST midnight boundary fix (`src/lib/date-utils.ts`), hardened sales schema queries (`sale_number` & `payment_mode`),
   and hybrid offline pre-routing (0ms Server Actions for stock, balance, expiring, invoices, supplier payables, and top 30-day selling medicines).
 - Cream/sage design system (tokens in `src/app/globals.css`) — never drift to shadcn defaults
+- Brand & Logo standardization: `src/components/brand-logo.tsx` (`<BrandLogo />`) is the single source of truth for the brand lockup across desktop/mobile sidebars, admin navigation, auth/onboarding shells, public landing headers/footers, and payment portals. It pairs the official squircle icon (`/icon.png`) with clean vector `RxSync` typography (`Rx` in deep forest `#14532d` / `dark:text-emerald-400`, `Sync` in vibrant lime `#84cc16`), eliminating empty header spaces and avoiding raster dark-mode inversion bugs. Browser tab favicon is strictly served via `src/app/icon.png` / `public/icon.png` / `public/favicon.ico` (cache-busted `?v=3`).
 - Supabase project ref `epjayksrocvcafntrqdj`; migrations in `supabase/migrations/`
 - Customer-facing contact email is **`support.rxsync@gmail.com`** (dedicated account,
   not Suraj's personal one) — used in every `mailto:` link across the app (trial-ended,

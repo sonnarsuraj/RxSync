@@ -2,8 +2,10 @@
 
 import { useEffect, useState } from "react";
 import Link, { useLinkStatus } from "next/link";
+import Image from "next/image";
 import { usePathname } from "next/navigation";
 import { useTranslations } from "next-intl";
+import { BrandLogo } from "@/components/brand-logo";
 import {
   LayoutDashboard,
   Package,
@@ -212,10 +214,11 @@ export function DashboardNav({
             <span className="text-[0.625rem] font-medium">{tCommon("more")}</span>
           </SheetTrigger>
           <SheetContent side="bottom" className="rounded-t-2xl border-border bg-card px-4 pb-[calc(2rem+env(safe-area-inset-bottom))] pt-6 h-auto border-t">
-            <div className="mb-3 px-2">
-              <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+            <div className="mb-3 px-2 flex items-center justify-between gap-2">
+              <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground truncate">
                 {storeName || t("mobileEyebrow")}
               </p>
+              <BrandLogo size="sm" iconSize={20} />
             </div>
             <nav className="flex flex-col gap-3 max-h-[70vh] overflow-y-auto">
               {navSections.map((sec) => (
@@ -356,17 +359,17 @@ export function DashboardNav({
         <div className="relative flex items-center gap-2.5 px-2 pb-3">
           {!isCollapsed ? (
             <div className="min-w-0 flex-1">
-              <p className="font-heading text-xl font-black leading-tight tracking-tight text-[#14532d]">
-                Rx<span className="text-[#84cc16]">Sync</span>
-              </p>
+              <div className="flex items-center gap-2">
+                <BrandLogo size="md" iconSize={26} />
+              </div>
               {storeName ? (
-                <p className="truncate text-[0.65625rem] text-muted-foreground mt-0.5">{storeName}</p>
+                <p className="truncate text-[0.65625rem] text-muted-foreground mt-1">{storeName}</p>
               ) : null}
             </div>
           ) : (
-            <p className="font-heading text-base font-black leading-tight tracking-tight text-[#14532d] mx-auto">
-              Rx<span className="text-[#84cc16]">S</span>
-            </p>
+            <div className="mx-auto flex items-center justify-center py-0.5" title="RxSync">
+              <Image src="/icon.png" alt="RxSync" width={24} height={24} className="size-6 rounded-md object-contain shrink-0" />
+            </div>
           )}
 
           <button

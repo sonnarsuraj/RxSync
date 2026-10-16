@@ -3,6 +3,7 @@ import QRCode from "qrcode";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { readPayToken } from "@/lib/pay-link";
 import { upiPayloadForBill } from "@/lib/upi";
+import { BrandLogo } from "@/components/brand-logo";
 
 // Public "pay your dues" page a store sends to an udhaar customer on WhatsApp.
 // No login: the signed token (lib/pay-link.ts) names the store + customer.
@@ -182,7 +183,10 @@ export default async function PayPage(props: { params: Promise<{ token: string }
         </div>
       ) : null}
 
-      <p className="text-center text-[11px] text-muted-foreground">Powered by RxSync</p>
+      <div className="flex items-center justify-center gap-1 text-center text-[11px] text-muted-foreground">
+        <span>Powered by</span>
+        <BrandLogo size="sm" iconSize={16} />
+      </div>
     </Shell>
   );
 }

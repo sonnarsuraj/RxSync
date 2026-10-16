@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
-import Image from "next/image";
+import { BrandLogo } from "@/components/brand-logo";
 import {
   Menu,
   Zap,
@@ -74,10 +74,8 @@ export function MobileNav({ nav, contactHref, whatsappNumber, labels }: MobileNa
           <SheetHeader className="p-0">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2.5">
-                <Image src="/icon.svg" alt="" width={28} height={28} className="size-7" />
-                <SheetTitle className="text-xl font-bold tracking-tight text-foreground">
-                  RxSync
-                </SheetTitle>
+                <BrandLogo size="md" priority />
+                <SheetTitle className="sr-only">RxSync</SheetTitle>
               </div>
             </div>
             <p className="mt-1 text-xs text-muted-foreground">{labels.tagline}</p>
