@@ -17,7 +17,7 @@ export default async function SignupPage() {
       {/* Top Floating Navbar */}
       <header className="w-full max-w-5xl flex items-center justify-between z-20 pb-4 border-b border-border/40">
         <Link href="/" className="flex items-center gap-2.5 group">
-          <BrandLogo variant="header" width={135} priority />
+          <BrandLogo variant="header" height={32} priority />
           <span className="hidden sm:inline-flex items-center gap-1 rounded-full bg-emerald-500/10 px-2.5 py-0.5 text-[10px] font-extrabold text-emerald-700 dark:text-emerald-400 border border-emerald-500/20">
             <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
             {t("signupTrialBadge")}

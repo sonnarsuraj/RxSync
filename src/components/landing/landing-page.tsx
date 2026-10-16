@@ -155,7 +155,7 @@ export async function LandingPage() {
       <header className="fixed inset-x-0 top-0 z-50 border-b border-border bg-card/90 backdrop-blur-md">
         <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-3 px-4 sm:h-20 sm:px-8">
           <Link href="/" className="flex items-center gap-2.5" aria-label="RxSync home">
-            <BrandLogo variant="header" width={140} priority />
+            <BrandLogo variant="header" height={34} priority />
           </Link>
           <nav className="hidden items-center gap-1 lg:flex" aria-label="Page sections">
             {NAV.map((item) => (
@@ -847,7 +847,7 @@ export async function LandingPage() {
           <div className="grid grid-cols-1 gap-8 md:grid-cols-2 lg:grid-cols-12 lg:gap-6">
             <div className="flex flex-col gap-3 lg:col-span-5">
               <div className="flex items-center gap-2.5">
-                <BrandLogo variant="header" width={140} />
+                <BrandLogo variant="header" height={34} />
               </div>
               <p className="max-w-sm text-sm text-muted-foreground">
                 {c.footer.tagline}

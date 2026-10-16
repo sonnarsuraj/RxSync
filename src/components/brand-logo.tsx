@@ -28,37 +28,51 @@ export function BrandLogo({
   alt = "RxSync — Next-Gen Pharmacy POS",
 }: BrandLogoProps) {
   if (variant === "icon") {
+    const iconSize = height ?? width ?? 32;
     return (
       <Image
         src="/icon.png"
         alt="RxSync"
-        width={width ?? 32}
-        height={height ?? 32}
+        width={iconSize}
+        height={iconSize}
         priority={priority}
+        style={{ width: `${iconSize}px`, height: `${iconSize}px` }}
         className={cn("rounded-lg shadow-sm shrink-0 object-contain", className)}
       />
     );
   }
 
-  const defaultWidth = variant === "header" ? 140 : 200;
-  // Aspect ratio is 1024 : 969 (~0.946)
-  const defaultHeight = Math.round(((height ?? defaultWidth) * 969) / 1024);
+  // "header" uses the horizontal brand lockup (545 × 160 px, ~3.406 aspect ratio)
+  // "full" uses the stacked square master lockup (1024 × 969 px, ~1.057 aspect ratio)
+  const isHeader = variant === "header";
+  const aspectRatio = isHeader ? 545 / 160 : 1024 / 969;
 
-  const lightSrc =
-    variant === "header"
-      ? "/images/rxsync-logo-light-header.png"
-      : "/images/rxsync-logo-light.png";
+  let targetHeight: number;
+  let targetWidth: number;
 
-  const darkSrc =
-    variant === "header"
-      ? "/images/rxsync-logo-dark-header.png"
-      : "/images/rxsync-logo-dark.png";
+  if (isHeader) {
+    // Navbars are bounded vertically: default to standard 34px height (116px width)
+    targetHeight = height ?? (width ? Math.round(width / aspectRatio) : 34);
+    targetWidth = width ?? Math.round(targetHeight * aspectRatio);
+  } else {
+    // Stacked full logo: default to restrained 56px height
+    targetHeight = height ?? (width ? Math.round(width / aspectRatio) : 56);
+    targetWidth = width ?? Math.round(targetHeight * aspectRatio);
+  }
 
-  const targetWidth = width ?? defaultWidth;
-  const targetHeight = height ?? defaultHeight;
+  const lightSrc = isHeader
+    ? "/images/rxsync-logo-light-header.png"
+    : "/images/rxsync-logo-light.png";
+
+  const darkSrc = isHeader
+    ? "/images/rxsync-logo-dark-header.png"
+    : "/images/rxsync-logo-dark.png";
 
   return (
-    <span className={cn("inline-flex items-center shrink-0", className)}>
+    <span
+      className={cn("inline-flex items-center shrink-0", className)}
+      style={{ height: `${targetHeight}px`, width: `${targetWidth}px` }}
+    >
       {/* Light Mode Logo — visible when device/app is light */}
       <Image
         src={lightSrc}
@@ -66,8 +80,8 @@ export function BrandLogo({
         width={targetWidth}
         height={targetHeight}
         priority={priority}
-        style={{ width: `${targetWidth}px`, height: "auto" }}
-        className="brand-logo-light object-contain"
+        style={{ width: `${targetWidth}px`, height: `${targetHeight}px` }}
+        className="brand-logo-light object-contain max-h-full max-w-full"
       />
       {/* Dark Mode Logo — visible when mobile/tablet/desktop or app is in dark mode */}
       <Image
@@ -76,8 +90,8 @@ export function BrandLogo({
         width={targetWidth}
         height={targetHeight}
         priority={priority}
-        style={{ width: `${targetWidth}px`, height: "auto" }}
-        className="brand-logo-dark object-contain"
+        style={{ width: `${targetWidth}px`, height: `${targetHeight}px` }}
+        className="brand-logo-dark object-contain max-h-full max-w-full"
       />
     </span>
   );

@@ -5406,7 +5406,7 @@ Root
     │                            preferences-form.tsx, store-form.tsx, email-reports-form.tsx
     │
     ├── components/
-    │   ├── brand-logo.tsx (adaptive light/dark BrandLogo with print overrides),
+    │   ├── brand-logo.tsx (adaptive light/dark BrandLogo: horizontal widescreen lockup for navbars/headers with bounded height, squircle icon, stacked master for hero, plus print overrides),
     │   ├── app-header.tsx, chat-widget.tsx (floating AI assistant, dashboard-only),
     │   │   google-signin-button.tsx (GoogleSignInSection — shared "Continue with Google"
     │   │   button+divider, used by both login-form.tsx and signup-form.tsx; see

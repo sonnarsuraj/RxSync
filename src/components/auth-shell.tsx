@@ -22,7 +22,7 @@ export async function AuthShell({
 
       <header className="w-full max-w-5xl flex items-center justify-between z-20 pb-4 border-b border-border/40">
         <Link href="/" className="inline-flex items-center">
-          <BrandLogo variant="header" width={135} priority />
+          <BrandLogo variant="header" height={32} priority />
         </Link>
         <LanguageSwitcher compact />
       </header>

@@ -187,7 +187,7 @@ export default async function PayPage(props: { params: Promise<{ token: string }
 
       <div className="flex items-center justify-center gap-1.5 text-center text-[11px] text-muted-foreground">
         <span>Powered by</span>
-        <BrandLogo variant="header" width={85} />
+        <BrandLogo variant="header" height={18} />
       </div>
     </Shell>
   );

@@ -42,7 +42,7 @@ export default async function OnboardingPage() {
       <div className="pointer-events-none absolute bottom-0 right-0 h-80 w-80 rounded-full bg-primary/5 blur-3xl" />
 
       <header className="w-full max-w-5xl flex items-center justify-between z-20 pb-4 border-b border-border/40">
-        <BrandLogo variant="header" width={135} priority />
+        <BrandLogo variant="header" height={32} priority />
         <LanguageSwitcher compact />
       </header>
 
