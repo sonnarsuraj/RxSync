@@ -2,7 +2,6 @@ import { getTranslations } from "next-intl/server";
 import Link from "next/link";
 import { ShieldCheck, Zap, ArrowLeft, CheckCircle2, Store } from "lucide-react";
 import { LanguageSwitcher } from "@/components/language-switcher";
-import { BrandLogo } from "@/components/brand-logo";
 import { LoginForm } from "./login-form";
 
 export default async function LoginPage({
@@ -21,8 +20,10 @@ export default async function LoginPage({
 
       {/* Top Floating Navbar */}
       <header className="w-full max-w-5xl flex items-center justify-between z-20 pb-4 border-b border-border/40">
-        <Link href="/" className="flex items-center gap-2.5 group">
-          <BrandLogo variant="header" height={32} priority />
+        <Link href="/" className="flex items-center gap-2 group">
+          <p className="font-heading text-xl sm:text-2xl font-black tracking-tight text-foreground">
+            Rx<span className="text-[#84cc16]">Sync</span>
+          </p>
           <span className="hidden sm:inline-flex items-center gap-1 rounded-full bg-emerald-500/10 px-2.5 py-0.5 text-[10px] font-extrabold text-emerald-700 dark:text-emerald-400 border border-emerald-500/20">
             <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
             POS ERP

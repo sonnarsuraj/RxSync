@@ -3,7 +3,6 @@ import QRCode from "qrcode";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { readPayToken } from "@/lib/pay-link";
 import { upiPayloadForBill } from "@/lib/upi";
-import { BrandLogo } from "@/components/brand-logo";
 
 // Public "pay your dues" page a store sends to an udhaar customer on WhatsApp.
 // No login: the signed token (lib/pay-link.ts) names the store + customer.
@@ -112,10 +111,8 @@ export default async function PayPage(props: { params: Promise<{ token: string }
       <div className="flex items-center gap-3">
         {store.logo_image ? (
           // eslint-disable-next-line @next/next/no-img-element
-          <img src={store.logo_image} alt="" className="h-12 max-w-[96px] object-contain rounded-lg border border-border/60 p-0.5" />
-        ) : (
-          <BrandLogo variant="icon" width={40} height={40} />
-        )}
+          <img src={store.logo_image} alt="" className="h-12 max-w-[96px] object-contain" />
+        ) : null}
         <div>
           <p className="font-heading text-lg font-bold leading-tight">{store.name}</p>
           {store.phone ? <p className="text-xs text-muted-foreground">{store.phone}</p> : null}
@@ -185,10 +182,7 @@ export default async function PayPage(props: { params: Promise<{ token: string }
         </div>
       ) : null}
 
-      <div className="flex items-center justify-center gap-1.5 text-center text-[11px] text-muted-foreground">
-        <span>Powered by</span>
-        <BrandLogo variant="header" height={18} />
-      </div>
+      <p className="text-center text-[11px] text-muted-foreground">Powered by RxSync</p>
     </Shell>
   );
 }

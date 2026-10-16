@@ -33,7 +33,6 @@ const ADMIN_ROUTE_LABELS: Array<[string, string]> = [
   ["/admin/stores", "Stores"],
   ["/admin/payments", "Payments"],
   ["/admin/health", "Store Health"],
-  ["/admin/brand-assets", "Brand Assets"],
   ["/admin/system", "Platform Limits"],
   ["/admin/emails", "Email Management"],
   ["/admin/audit-logs", "Audit Logs"],

@@ -7,7 +7,6 @@ import { signOut } from "@/lib/actions/auth";
 import { Button } from "@/components/ui/button";
 import { PayOnline } from "@/components/pay-online";
 import { buildWhatsAppShareUrl, SUPPORT_WHATSAPP_NUMBER } from "@/lib/whatsapp";
-import { BrandLogo } from "@/components/brand-logo";
 
 export default async function TrialEndedPage() {
   const t = await getTranslations("Auth");
@@ -31,7 +30,6 @@ export default async function TrialEndedPage() {
 
   return (
     <div className="flex min-h-dvh flex-col items-center justify-center gap-6 bg-background px-4 py-10 text-center">
-      <BrandLogo variant="header" height={36} priority />
       <div className="flex w-full max-w-[420px] flex-col items-center gap-4 rounded-xl border border-border bg-card p-8 shadow-[0_2px_8px_rgba(51,41,28,0.05)]">
         <div className="flex h-12 w-12 items-center justify-center rounded-full bg-warning/15 text-warning">
           <Clock className="h-6 w-6" />

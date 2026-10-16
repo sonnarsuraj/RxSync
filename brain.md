@@ -304,19 +304,7 @@ onboards store owners as tenants; shared Postgres schema, `store_id` + RLS isola
 store ID 39 (Kishor Medical), order amount is set to 100 paise (₹1) so real gateway debit/credit and webhook
 flows can be verified in production without high charges.
 
-**Brand Identity & Multi-Device Responsive Logo (2026-10-16):**
-- **Short Icon (`/icon.png`, `/favicon.ico`, `/icons/apple-touch-icon.png`, `/icons/pwa-*.png`, `/brand-icon.png`):** Official squircle icon with deep obsidian backdrop, glossy green capsule leg, and crisp Rx monogram. Used for browser tab favicons (multi-size ICO), Apple touch icon, PWA manifests, collapsed dashboard sidebar (`dashboard-nav.tsx`), and compact mobile touch targets.
-- **Main Brand Logo & Multi-Device Adaptive Switching (`BrandLogo`, `src/components/brand-logo.tsx`):**
-  - **Light Mode (`/images/rxsync-logo-light.png`, `/images/rxsync-logo-light-header.png`):** Crisp brand lockup with black/green "RxSync" (508×140px horizontal lockup with Graphic R + xSync). Fixed an issue where the light header file was accidentally overwritten with the dark canvas variant during build; restored genuine light lockup with high contrast against the `#f7f1e6` cream background.
-  - **Dark Mode (`/images/rxsync-logo-dark.png`, `/images/rxsync-logo-dark-header.png`):** High-contrast brand lockup with luminescent white "R"/"Rx", green "Sync", and crisp white subtitle.
-  - **Mobile Phone, iPad, Tablet, and Desktop Dark Mode Switching:** Integrated via CSS `@media (prefers-color-scheme: dark)` rules (`.brand-logo-dark` / `.brand-logo-light` in `src/app/globals.css`). Automatically detects device/phone/OS dark mode with 0ms zero-flash rendering on initial paint across iOS Safari, iPadOS, Android Chrome, and desktop browsers, while also obeying explicit in-app theme overrides (`html.dark` / `html.light`). Added an inline `<head>` theme script in `src/app/layout.tsx` to instantly assign `dark` or `light` class before initial paint to prevent theme/logo mismatch during SSR. `ThemeProvider` (`src/components/theme-provider.tsx`) defaults to `"system"` and dynamically listens to live `prefers-color-scheme` change events.
-  - **Full Application Coverage (Dashboard Till Invoice):**
-    - Landing page header & footer (`landing-page.tsx`), mobile drawer menu (`mobile-nav.tsx`)
-    - Auth & onboarding: `auth-shell.tsx`, `login/page.tsx`, `signup/page.tsx`, `onboarding/page.tsx`, `trial-ended/page.tsx`, `session-conflict/page.tsx`
-    - Dashboard navigation: sidebar header & collapsed icon (`dashboard-nav.tsx`), mobile "More" drawer header
-    - Admin Console: platform admin desktop sidebar header (`admin-sidebar.tsx`) & dedicated admin Brand Assets Vault tab (`/admin/brand-assets`, `admin/brand-assets/page.tsx` + `brand-assets-client.tsx`) storing all 11 master/optimized logo, header, icon, and PWA files with live canvas switcher (dark/light/grid), path copier, and 1-click downloads.
-    - Invoices & Receipts: A4/A5 printout header with high-res RxSync brand logo fallback (`invoice/page.tsx`), invoice footer with verified RxSync brand mark, thermal receipt header & footer (`invoice/receipt/page.tsx`)
-    - Customer UPI Payment Portal: store brand header with short icon fallback & footer brand badge (`pay/[token]/page.tsx`)
+**Browser Tab Favicon Upgrade (2026-10-16):** The official browser tab favicon is upgraded to the high-DPI squircle icon (`/icon.png?v=3`, `/favicon.ico?v=3`, `/apple-touch-icon.png?v=3`), featuring the deep obsidian squircle with glossy green capsule leg and crisp Rx monogram. All in-app brand logos and navigation headers remain on their original clean styling across landing, dashboard, admin, auth, and invoice surfaces.
 
 
 **New home page, 2026-10-10** (Google Stitch "Apothecary Editorial" design, exports in
