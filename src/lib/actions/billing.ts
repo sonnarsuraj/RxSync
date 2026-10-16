@@ -28,6 +28,9 @@ const checkoutSchema = z.object({
   doctorRegNo: z.string().trim().max(100).optional(),
   // UPI transaction ID (UTR) / card approval code typed at the counter.
   paymentReference: z.string().trim().max(40).optional(),
+  // One id per distinct bill attempt (see billing-client): a retry after a dropped connection
+  // reuses it, so a sale that actually saved is returned instead of being created twice.
+  requestId: z.string().uuid().optional(),
 });
 
 export type CheckoutInput = z.infer<typeof checkoutSchema>;
@@ -54,6 +57,18 @@ export async function checkout(input: CheckoutInput): Promise<CheckoutResult> {
     .single();
   const storeId = profile?.store_id;
   if (profileErr || !storeId) return { error: "saleFailed" };
+
+  if (d.requestId) {
+    const { data: existing } = await supabase
+      .from("sales")
+      .select("id, total, sale_number")
+      .eq("store_id", Number(storeId))
+      .eq("client_request_id", d.requestId)
+      .maybeSingle();
+    if (existing) {
+      return { saleId: existing.id, saleNumber: existing.sale_number ?? undefined, actualTotal: existing.total };
+    }
+  }
 
   const { data, error } = await supabase.rpc("create_sale", {
     p_store_id: Number(storeId),
@@ -89,14 +104,15 @@ export async function checkout(input: CheckoutInput): Promise<CheckoutResult> {
 
   const saleId = data as number;
 
-  // create_sale doesn't take a reference; set it right after, scoped to the
+  // create_sale doesn't take a reference or request id; set them right after, scoped to the
   // caller's own store (the store id came from their profile above).
+  const extra: { payment_reference?: string; client_request_id?: string } = {};
   if (d.paymentReference && (d.paymentMode === "upi" || d.paymentMode === "card")) {
-    await createAdminClient()
-      .from("sales")
-      .update({ payment_reference: d.paymentReference })
-      .eq("id", saleId)
-      .eq("store_id", Number(storeId));
+    extra.payment_reference = d.paymentReference;
+  }
+  if (d.requestId) extra.client_request_id = d.requestId;
+  if (Object.keys(extra).length > 0) {
+    await createAdminClient().from("sales").update(extra).eq("id", saleId).eq("store_id", Number(storeId));
   }
 
   const { data: saleRow } = await supabase.from("sales").select("total, sale_number").eq("id", saleId).single();

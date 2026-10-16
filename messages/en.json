@@ -1154,6 +1154,8 @@
     "completeSale": "Complete sale",
     "saleCompleted": "Sale completed.",
     "saleFailed": "Could not complete the sale. Please try again.",
+    "connectionLostBanner": "No internet connection. Your bill is kept on screen; you can complete the sale once you are back online.",
+    "connectionLostBillSafe": "The connection dropped, so we could not confirm the sale. Your bill is safe. Tap Complete sale again — it will not be billed twice.",
     "insufficientStock": "Not enough stock for one of the items. Please adjust the quantity.",
     "prescriptionNote": "Prescription note",
     "prescriptionNotePlaceholder": "Doctor/prescription details for the flagged item(s)",

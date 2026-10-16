@@ -319,6 +319,21 @@ export function BillingClient({
   const [amountPaidTouched, setAmountPaidTouched] = useState(false);
   const [prescriptionNote, setPrescriptionNote] = useState("");
   const [isPending, startTransition] = useTransition();
+  // Same bill content => same request id, so a retry after a dropped connection can never create a
+  // second sale; any edit to the bill changes the fingerprint and therefore gets a fresh id.
+  const checkoutAttemptRef = useRef<{ fingerprint: string; id: string } | null>(null);
+  const [online, setOnline] = useState(true);
+  useEffect(() => {
+    setOnline(navigator.onLine);
+    const on = () => setOnline(true);
+    const off = () => setOnline(false);
+    window.addEventListener("online", on);
+    window.addEventListener("offline", off);
+    return () => {
+      window.removeEventListener("online", on);
+      window.removeEventListener("offline", off);
+    };
+  }, []);
   const [paymentReference, setPaymentReference] = useState("");
   const [qrOpen, setQrOpen] = useState(false);
 
@@ -1072,7 +1087,7 @@ export function BillingClient({
       // ₹1,987.20" on a ₹1,589.76 bill (INV-20260929-0001). UPI/card can't
       // overpay either.
       const paid = paymentMode === "credit" ? 0 : Math.min(effectiveAmountPaid, total);
-      const result = await checkout({
+      const payload = {
         customerId: customerId ? Number(customerId) : null,
         items: cart.map((item) => ({
           medicineId: item.medicineId,
@@ -1089,7 +1104,29 @@ export function BillingClient({
         doctorName: doctorName.trim() || undefined,
         doctorRegNo: doctorRegNo.trim() || undefined,
         paymentReference: paymentMode === "upi" || paymentMode === "card" ? paymentReference.trim() || undefined : undefined,
-      });
+      };
+      const fingerprint = JSON.stringify(payload);
+      if (checkoutAttemptRef.current?.fingerprint !== fingerprint) {
+        checkoutAttemptRef.current = { fingerprint, id: crypto.randomUUID() };
+      }
+      const requestId = checkoutAttemptRef.current.id;
+
+      // A thrown error means the request itself failed (connection dropped), not that the sale was
+      // refused. Retry a couple of times with the same request id (safe: the server returns the
+      // already-saved sale instead of duplicating it); the cart stays untouched either way.
+      let result: Awaited<ReturnType<typeof checkout>> | null = null;
+      for (let attempt = 0; attempt < 3 && !result; attempt++) {
+        try {
+          result = await checkout({ ...payload, requestId });
+        } catch {
+          if (attempt < 2) await new Promise((resolve) => setTimeout(resolve, 1500 * (attempt + 1)));
+        }
+      }
+      if (!result) {
+        toast.error(t("connectionLostBillSafe"), { duration: 10000 });
+        return;
+      }
+      checkoutAttemptRef.current = null;
 
       if (result.error) {
         const errorKeys: Record<string, string> = {
@@ -1212,6 +1249,11 @@ export function BillingClient({
   return (
     // pb-36 on phones: room for the sticky checkout bar (bottom-14) plus the bottom nav.
     <div className="grid grid-cols-1 gap-6 xl:grid-cols-[1.65fr_0.95fr] pb-36 sm:pb-0">
+      {!online ? (
+        <div role="status" className="col-span-full rounded-lg border border-warning/40 bg-warning/10 px-4 py-2.5 text-sm font-medium text-warning">
+          {t("connectionLostBanner")}
+        </div>
+      ) : null}
       <div className="rounded-lg border border-border bg-card text-card-foreground flex flex-col gap-4 p-4 sm:p-5">
         {/* Wrapping row, not a fixed side-by-side one: on a tablet with the sidebar open the
             buttons took nearly all the width and squeezed the search box to ~2 characters,
