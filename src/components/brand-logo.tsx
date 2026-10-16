@@ -7,6 +7,7 @@ export interface BrandLogoProps {
   showIcon?: boolean;
   iconSize?: number;
   priority?: boolean;
+  iconOnly?: boolean;
 }
 
 /**
@@ -20,6 +21,7 @@ export function BrandLogo({
   showIcon = true,
   iconSize,
   priority = false,
+  iconOnly = false,
 }: BrandLogoProps) {
   const iconPx = iconSize ?? (size === "sm" ? 22 : size === "lg" ? 30 : 26);
   const textClass =
@@ -33,7 +35,7 @@ export function BrandLogo({
     <span className={cn("inline-flex items-center gap-2 shrink-0 select-none", className)}>
       {showIcon ? (
         <Image
-          src="/icon.png"
+          src="/icons/pwa-192.png"
           alt="RxSync"
           width={iconPx}
           height={iconPx}
@@ -42,9 +44,9 @@ export function BrandLogo({
           className="rounded-md object-contain shrink-0 shadow-2xs"
         />
       ) : null}
-      <span className={cn("font-heading tracking-tight leading-none text-[#14532d] dark:text-emerald-400", textClass)}>
+      {iconOnly ? null : <span className={cn("font-heading tracking-tight leading-none text-[#14532d] dark:text-emerald-400", textClass)}>
         Rx<span className="text-[#84cc16]">Sync</span>
-      </span>
+      </span>}
     </span>
   );
 }

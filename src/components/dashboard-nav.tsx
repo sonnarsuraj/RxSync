@@ -2,7 +2,6 @@
 
 import { useEffect, useState } from "react";
 import Link, { useLinkStatus } from "next/link";
-import Image from "next/image";
 import { usePathname } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { BrandLogo } from "@/components/brand-logo";
@@ -359,16 +358,14 @@ export function DashboardNav({
         <div className="relative flex items-center gap-2.5 px-2 pb-3">
           {!isCollapsed ? (
             <div className="min-w-0 flex-1">
-              <div className="flex items-center gap-2">
-                <BrandLogo size="md" iconSize={26} />
-              </div>
+              <BrandLogo size="md" iconSize={26} />
               {storeName ? (
                 <p className="truncate text-[0.65625rem] text-muted-foreground mt-1">{storeName}</p>
               ) : null}
             </div>
           ) : (
             <div className="mx-auto flex items-center justify-center py-0.5" title="RxSync">
-              <Image src="/icon.png" alt="RxSync" width={24} height={24} className="size-6 rounded-md object-contain shrink-0" />
+              <BrandLogo size="sm" iconSize={24} iconOnly />
             </div>
           )}
 

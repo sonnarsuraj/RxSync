@@ -583,7 +583,7 @@ const en: LandingCopy = {
     cta: "Start your free trial →",
     email: "Email us",
     whatsapp: "Talk on WhatsApp",
-    photoAlt: "Pharmacist couple standing proudly behind their organised pharmacy counter",
+    photoAlt: "Pharmacist working at the modern pharmacy billing counter with an organized store",
   },
   footer: {
     tagline: "Run your medical store from one screen. Billing, stock, expiry, Udhaar and GST for Indian pharmacies.",
@@ -993,7 +993,7 @@ const hi: LandingCopy = {
     cta: "मुफ़्त ट्रायल शुरू करें →",
     email: "हमें ईमेल करें",
     whatsapp: "WhatsApp पर बात करें",
-    photoAlt: "फ़ार्मासिस्ट दंपति अपने सजे हुए फ़ार्मेसी काउंटर के पीछे गर्व से खड़े हैं",
+    photoAlt: "आधुनिक फ़ार्मेसी काउंटर पर काम करती फ़ार्मासिस्ट और व्यवस्थित स्टोर",
   },
   footer: {
     tagline: "अपना मेडिकल स्टोर एक ही स्क्रीन से चलाएँ। भारतीय फ़ार्मेसी के लिए बिलिंग, स्टॉक, एक्सपायरी, उधार और GST।",
@@ -1403,7 +1403,7 @@ const mr: LandingCopy = {
     cta: "मोफत ट्रायल सुरू करा →",
     email: "आम्हाला ईमेल करा",
     whatsapp: "WhatsApp वर बोला",
-    photoAlt: "फार्मासिस्ट जोडपे त्यांच्या मांडलेल्या फार्मसी काउंटरमागे अभिमानाने उभे आहे",
+    photoAlt: "आधुनिक फार्मसी काउंटरवर काम करणारी फार्मासिस्ट आणि व्यवस्थित स्टोअर",
   },
   footer: {
     tagline: "तुमचे मेडिकल स्टोअर एकाच स्क्रीनवरून चालवा. भारतीय फार्मसीसाठी बिलिंग, स्टॉक, एक्स्पायरी, उधारी आणि GST.",

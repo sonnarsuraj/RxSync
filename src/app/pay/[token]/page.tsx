@@ -18,9 +18,9 @@ export const metadata: Metadata = {
 
 type Lang = "en" | "hi" | "mr";
 const COPY: Record<Lang, Record<string, string>> = {
-  en: { retry: "We couldn't load this page right now. Please refresh in a moment.", due: "Amount due", noDues: "No dues. Thank you!", scan: "Scan with any UPI app", open: "Pay with UPI app", afterPay: "After paying, please tell the store so they can record it.", enterAmount: "Enter the amount in your UPI app.", recent: "Recent bills on credit", bill: "Bill", date: "Date", amount: "Amount", pending: "Pending", expired: "This payment link has expired or is not valid. Please ask the store for a new one.", contact: "Please contact the store to pay", for: "for" },
-  hi: { retry: "यह पेज अभी लोड नहीं हो सका। कृपया थोड़ी देर में रीफ़्रेश करें।", due: "बाकी राशि", noDues: "कोई बकाया नहीं। धन्यवाद!", scan: "किसी भी UPI ऐप से स्कैन करें", open: "UPI ऐप से भुगतान करें", afterPay: "भुगतान के बाद दुकान को बता दें, ताकि वे इसे दर्ज कर सकें।", enterAmount: "अपने UPI ऐप में राशि डालें।", recent: "उधार पर हाल के बिल", bill: "बिल", date: "तारीख़", amount: "राशि", pending: "बाकी", expired: "यह भुगतान लिंक पुराना हो गया है या सही नहीं है। कृपया दुकान से नया लिंक माँगें।", contact: "भुगतान के लिए कृपया दुकान से संपर्क करें", for: "" },
-  mr: { retry: "हे पेज आत्ता लोड होऊ शकलं नाही. कृपया थोड्या वेळाने रिफ्रेश करा.", due: "बाकी रक्कम", noDues: "कोणतीही बाकी नाही. धन्यवाद!", scan: "कोणत्याही UPI ॲपने स्कॅन करा", open: "UPI ॲपने पैसे भरा", afterPay: "पैसे भरल्यानंतर दुकानाला कळवा, म्हणजे ते नोंद करतील.", enterAmount: "तुमच्या UPI ॲपमध्ये रक्कम टाका.", recent: "उधारीवरची अलीकडची बिलं", bill: "बिल", date: "तारीख", amount: "रक्कम", pending: "बाकी", expired: "ही पेमेंट लिंक जुनी झाली आहे किंवा योग्य नाही. कृपया दुकानाकडून नवीन लिंक मागा.", contact: "पैसे भरण्यासाठी कृपया दुकानाशी संपर्क करा", for: "" },
+  en: { retry: "We couldn't load this page right now. Please refresh in a moment.", due: "Amount due", noDues: "No dues. Thank you!", scan: "Scan with any UPI app", open: "Pay with UPI app", afterPay: "After paying, please tell the store so they can record it.", enterAmount: "Enter the amount in your UPI app.", recent: "Recent bills on credit", bill: "Bill", date: "Date", amount: "Amount", pending: "Pending", expired: "This payment link has expired or is not valid. Please ask the store for a new one.", contact: "Please contact the store to pay", for: "for", poweredBy: "Powered by" },
+  hi: { retry: "यह पेज अभी लोड नहीं हो सका। कृपया थोड़ी देर में रीफ़्रेश करें।", due: "बाकी राशि", noDues: "कोई बकाया नहीं। धन्यवाद!", scan: "किसी भी UPI ऐप से स्कैन करें", open: "UPI ऐप से भुगतान करें", afterPay: "भुगतान के बाद दुकान को बता दें, ताकि वे इसे दर्ज कर सकें।", enterAmount: "अपने UPI ऐप में राशि डालें।", recent: "उधार पर हाल के बिल", bill: "बिल", date: "तारीख़", amount: "राशि", pending: "बाकी", expired: "यह भुगतान लिंक पुराना हो गया है या सही नहीं है। कृपया दुकान से नया लिंक माँगें।", contact: "भुगतान के लिए कृपया दुकान से संपर्क करें", for: "", poweredBy: "संचालित" },
+  mr: { retry: "हे पेज आत्ता लोड होऊ शकलं नाही. कृपया थोड्या वेळाने रिफ्रेश करा.", due: "बाकी रक्कम", noDues: "कोणतीही बाकी नाही. धन्यवाद!", scan: "कोणत्याही UPI ॲपने स्कॅन करा", open: "UPI ॲपने पैसे भरा", afterPay: "पैसे भरल्यानंतर दुकानाला कळवा, म्हणजे ते नोंद करतील.", enterAmount: "तुमच्या UPI ॲपमध्ये रक्कम टाका.", recent: "उधारीवरची अलीकडची बिलं", bill: "बिल", date: "तारीख", amount: "रक्कम", pending: "बाकी", expired: "ही पेमेंट लिंक जुनी झाली आहे किंवा योग्य नाही. कृपया दुकानाकडून नवीन लिंक मागा.", contact: "पैसे भरण्यासाठी कृपया दुकानाशी संपर्क करा", for: "", poweredBy: "द्वारे संचालित" },
 };
 
 const rupees = (n: number) => `₹${n.toLocaleString("en-IN", { minimumFractionDigits: n % 1 ? 2 : 0, maximumFractionDigits: 2 })}`;
@@ -184,7 +184,7 @@ export default async function PayPage(props: { params: Promise<{ token: string }
       ) : null}
 
       <div className="flex items-center justify-center gap-1 text-center text-[11px] text-muted-foreground">
-        <span>Powered by</span>
+        <span>{t.poweredBy}</span>
         <BrandLogo size="sm" iconSize={16} />
       </div>
     </Shell>

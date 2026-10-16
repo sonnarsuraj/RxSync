@@ -5267,7 +5267,6 @@ Root
 ├── SPECS.md                Full decision log/history — open only when you need rationale
 ├── AppPrompt                Original full spec/requirements doc (source of truth for scope)
 ├── NEXTJS_NOTES.md, README.md, RxSync.code-workspace
-├── check.js, patch.py, patch2.py   ad hoc one-off scripts (not part of the app)
 ├── components.json, eslint.config.mjs, next.config.ts, postcss.config.mjs, tsconfig.json
 ├── package.json / package-lock.json, skills-lock.json, .env.example
 │

@@ -1,7 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 140" width="100%" height="100%">
-  <rect width="500" height="140" fill="#f8fafc" rx="16"/>
-  <!-- Pure Typography Wordmark: RxSync -->
-  <text x="40" y="80" font-family="system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-weight="900" font-size="76" fill="#1e3b26" letter-spacing="-2">Rx<tspan fill="#2563eb">Sync</tspan></text>
-  <!-- Subtext Tagline -->
-  <text x="42" y="112" font-family="system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-weight="700" font-size="15" fill="#64748b" letter-spacing="4">EST. PHARMACY SAAS</text>
-</svg>
