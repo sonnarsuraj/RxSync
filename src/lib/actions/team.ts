@@ -82,8 +82,18 @@ export async function addTeamMember(
   });
 
   if (profileError) {
+    // Don't leave a login with no profile behind: it would block re-using that email.
+    await admin.auth.admin.deleteUser(newUser.user.id);
     return { error: "Failed to link staff member to store profile.", fields: rawFields };
   }
+
+  await logAuditEvent({
+    actorId: caller.id,
+    storeId: caller.store_id,
+    action: "team.member_added",
+    targetId: newUser.user.id,
+    details: { fullName: parsed.data.fullName, role: parsed.data.role },
+  });
 
   revalidatePath("/dashboard/settings");
   return { success: true };
@@ -105,13 +115,26 @@ export async function toggleTeamMemberStatus(memberId: string, currentStatus: bo
   }
 
   const admin = createAdminClient();
-  const { error } = await admin
+  const { data, error } = await admin
     .from("profiles")
     .update({ is_active: !currentStatus })
     .eq("id", memberId)
-    .eq("store_id", caller.store_id);
+    .eq("store_id", caller.store_id)
+    .neq("role", "owner")
+    .select("id");
 
-  if (error) return { error: "Failed to update staff member status." };
+  if (error || !data || data.length === 0) return { error: "Failed to update staff member status." };
+
+  // is_active is enforced by the database (private.current_store_id), but also ban the auth
+  // user so a deactivated login can't mint new tokens; reactivating lifts the ban.
+  await admin.auth.admin.updateUserById(memberId, { ban_duration: currentStatus ? "876000h" : "none" });
+
+  await logAuditEvent({
+    actorId: caller.id,
+    storeId: caller.store_id,
+    action: currentStatus ? "team.member_deactivated" : "team.member_reactivated",
+    targetId: memberId,
+  });
 
   revalidatePath("/dashboard/settings");
   return { success: true };

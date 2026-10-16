@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import { cookies } from "next/headers";
-import { getCurrentProfile, canEditInventory, getCurrentStore } from "@/lib/auth/get-profile";
+import { getCurrentProfile, canEditInventory, canViewPurchaseCost, getCurrentStore } from "@/lib/auth/get-profile";
 import { getAccountAccessBlock, accessBlockRedirectPath } from "@/lib/auth/account-access";
 import { ensureSession, getAuthSessionId } from "@/lib/auth/device-session";
 import { SessionHeartbeat } from "@/components/session-heartbeat";
@@ -175,6 +175,7 @@ export default async function DashboardLayout({
           userName={profile.full_name}
           roleLabel={profile.role.replace(/_/g, " ")}
           canRecordSupplierPayment={canEditInventory(profile.role)}
+          canViewCost={canViewPurchaseCost(profile.role)}
         />
       </div>
       <div className="flex flex-1 flex-col min-w-0 overflow-hidden print:overflow-visible">

@@ -150,11 +150,14 @@ export function DashboardNav({
   userName,
   roleLabel,
   canRecordSupplierPayment,
+  canViewCost,
 }: {
   storeName?: string;
   userName?: string;
   roleLabel?: string;
   canRecordSupplierPayment: boolean;
+  /** False for staff: Gross Profit redirects them away, so don't offer the link. */
+  canViewCost: boolean;
 }) {
   const t = useTranslations("Nav");
   const tCommon = useTranslations("Common");
@@ -164,6 +167,9 @@ export function DashboardNav({
   const [quickPayment, setQuickPayment] = useState<QuickPaymentKind | null>(null);
   const [expandedOverrides, setExpandedOverrides] = useState<Record<string, boolean>>({});
   const [signOutOpen, setSignOutOpen] = useState(false);
+  const visibleSections = canViewCost
+    ? navSections
+    : navSections.map((sec) => ({ ...sec, items: sec.items.filter((i) => i.key !== "grossProfit") }));
 
   useEffect(() => {
     const saved = localStorage.getItem("sidebar-collapsed");
@@ -220,7 +226,7 @@ export function DashboardNav({
               <BrandLogo size="sm" iconSize={20} />
             </div>
             <nav className="flex flex-col gap-3 max-h-[70vh] overflow-y-auto">
-              {navSections.map((sec) => (
+              {visibleSections.map((sec) => (
                 <div key={sec.categoryKey} className="flex flex-col gap-1">
                   <p className="px-2 text-[0.625rem] font-bold uppercase tracking-wider text-muted-foreground/70">
                     {t(sec.categoryKey)}
@@ -387,7 +393,7 @@ export function DashboardNav({
             crowds the first (often active/colored) nav icon with only mt-1 —
             confirmed via a real screenshot, not just spacing math. */}
         <div className={cn("flex flex-1 flex-col gap-3 overflow-y-auto text-[0.8125rem]", isCollapsed ? "mt-4" : "mt-1")}>
-          {navSections.map((sec, secIdx) => (
+          {visibleSections.map((sec, secIdx) => (
             <div key={sec.categoryKey} className="flex flex-col gap-0.5">
               {!isCollapsed ? (
                 <p className="px-3 pt-2 pb-1 text-[0.625rem] font-bold uppercase tracking-wider text-muted-foreground/60">

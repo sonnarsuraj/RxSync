@@ -74,7 +74,7 @@ export function MobileNav({ nav, contactHref, whatsappNumber, labels }: MobileNa
           <SheetHeader className="p-0">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2.5">
-                <BrandLogo size="md" priority />
+                <BrandLogo size="md" showIcon={false} priority />
                 <SheetTitle className="sr-only">RxSync</SheetTitle>
               </div>
             </div>
