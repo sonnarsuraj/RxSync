@@ -19,7 +19,7 @@ export const metadata: Metadata = {
   description: "Inventory, billing, and store management for pharmacies.",
   icons: {
     icon: [
-      { url: "/icon.svg", type: "image/svg+xml" },
+      { url: "/icon.png", type: "image/png" },
       { url: "/favicon.ico" },
     ],
     apple: "/icons/apple-touch-icon.png",

@@ -1,15 +1,16 @@
 import { getTranslations } from "next-intl/server";
 import Link from "next/link";
-import { ShieldCheck, Zap, ArrowLeft, Sparkles, CheckCircle2, Store } from "lucide-react";
+import { ShieldCheck, Zap, ArrowLeft, CheckCircle2, Store } from "lucide-react";
 import { LanguageSwitcher } from "@/components/language-switcher";
+import { BrandLogo } from "@/components/brand-logo";
 import { LoginForm } from "./login-form";
 
 export default async function LoginPage({
   searchParams,
 }: {
-  searchParams: Promise<{ next?: string }>;
+  searchParams: Promise<{ next?: string; email?: string }>;
 }) {
-  const { next } = await searchParams;
+  const { next, email } = await searchParams;
   const t = await getTranslations("Auth");
 
   return (
@@ -20,10 +21,8 @@ export default async function LoginPage({
 
       {/* Top Floating Navbar */}
       <header className="w-full max-w-5xl flex items-center justify-between z-20 pb-4 border-b border-border/40">
-        <Link href="/" className="flex items-center gap-2 group">
-          <p className="font-heading text-xl sm:text-2xl font-black tracking-tight text-foreground">
-            Rx<span className="text-[#84cc16]">Sync</span>
-          </p>
+        <Link href="/" className="flex items-center gap-2.5 group">
+          <BrandLogo variant="header" width={135} priority />
           <span className="hidden sm:inline-flex items-center gap-1 rounded-full bg-emerald-500/10 px-2.5 py-0.5 text-[10px] font-extrabold text-emerald-700 dark:text-emerald-400 border border-emerald-500/20">
             <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
             POS ERP
@@ -62,7 +61,7 @@ export default async function LoginPage({
           </div>
 
           {/* Form Component */}
-          <LoginForm next={next} />
+          <LoginForm next={next} defaultEmail={email} />
 
           {/* Micro Feature Highlights Strip */}
           <div className="grid grid-cols-3 gap-1.5 pt-3 border-t border-border/60 text-[10px] font-semibold text-muted-foreground text-center">

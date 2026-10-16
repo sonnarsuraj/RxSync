@@ -2,7 +2,6 @@
 
 import * as React from "react";
 import Link from "next/link";
-import Image from "next/image";
 import {
   Menu,
   Zap,
@@ -22,6 +21,8 @@ import {
   SheetTitle,
   SheetTrigger,
 } from "@/components/ui/sheet";
+
+import { BrandLogo } from "@/components/brand-logo";
 
 interface NavItem {
   href: string;
@@ -72,13 +73,9 @@ export function MobileNav({ nav, contactHref, whatsappNumber, labels }: MobileNa
       >
         <div className="flex flex-col gap-6">
           <SheetHeader className="p-0">
+            <SheetTitle className="sr-only">RxSync Menu</SheetTitle>
             <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2.5">
-                <Image src="/icon.svg" alt="" width={28} height={28} className="size-7" />
-                <SheetTitle className="text-xl font-bold tracking-tight text-foreground">
-                  RxSync
-                </SheetTitle>
-              </div>
+              <BrandLogo variant="header" width={135} priority />
             </div>
             <p className="mt-1 text-xs text-muted-foreground">{labels.tagline}</p>
           </SheetHeader>

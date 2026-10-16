@@ -302,6 +302,12 @@
     "errorRateLimited": "Too many failed login attempts. Please wait 15 minutes before trying again.",
     "errorPasswordsDoNotMatch": "Passwords do not match.",
     "errorEmailInUse": "Could not create your account — this email may already be in use.",
+    "errorEmailInUseAsStaffTitle": "Staff Account Detected",
+    "errorEmailInUseAsStaffDesc": "This email is already registered as a pharmacy team member. If you were trying to access your billing counter, please log in below. To register your own new pharmacy, please use your new store's business email.",
+    "errorEmailInUseAsOwnerTitle": "Store Owner Account Detected",
+    "errorEmailInUseAsOwnerDesc": "This email is already registered as a Store Owner. Please sign in to access your pharmacy dashboard.",
+    "errorEmailInUseLoginLink": "Log in to your counter",
+    "errorEmailInUseOwnerLoginLink": "Log in to your store",
     "errorSignUpFailed": "Could not create your account. Please try again.",
     "signupTrialBadge": "14-Day Free Trial",
     "signupBackToHome": "Back to Home",
@@ -369,7 +375,9 @@
     "subtitle": "Tell us a bit about your pharmacy to finish setting up your account.",
     "welcomeGreeting": "Welcome, {name}",
     "submitButton": "Complete setup",
-    "errorOnboardingFailed": "Could not finish setting up your account. Please try again."
+    "errorOnboardingFailed": "Could not finish setting up your account. Please try again.",
+    "signedInAs": "Signed in as {email}",
+    "signOutAndSwitchAccount": "Not you? Sign out and switch account"
   },
   "Nav": {
     "dashboard": "Dashboard",

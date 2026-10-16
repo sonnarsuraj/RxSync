@@ -21,7 +21,7 @@ const GoogleSignInSection = dynamic(
 
 const initialState: SignInState = {};
 
-export function LoginForm({ next }: { next?: string }) {
+export function LoginForm({ next, defaultEmail }: { next?: string; defaultEmail?: string }) {
   const t = useTranslations("Auth");
   const tCommon = useTranslations("Common");
   const [showPassword, setShowPassword] = useState(false);
@@ -42,10 +42,10 @@ export function LoginForm({ next }: { next?: string }) {
         <div className="relative">
           <Mail className="h-4 w-4 text-muted-foreground absolute left-3.5 top-3.5 pointer-events-none" />
           <Input
-            key={`email-${state.fields?.email ?? ""}`}
+            key={`email-${state.fields?.email ?? defaultEmail ?? ""}`}
             id="email"
             name="email"
-            defaultValue={state.fields?.email ?? ""}
+            defaultValue={state.fields?.email ?? defaultEmail ?? ""}
             type="email"
             autoComplete="email"
             placeholder="name@example.com"

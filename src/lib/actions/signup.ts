@@ -165,6 +165,23 @@ export async function signUp(_prevState: SignUpState, formData: FormData): Promi
     const existing = await findAuthUserByEmail(admin, ownerEmail);
     if (!existing || existing.email_confirmed_at) {
       await recordFailure();
+      if (existing) {
+        const { data: existingProfile } = await admin
+          .from("profiles")
+          .select("role")
+          .eq("id", existing.id)
+          .maybeSingle();
+
+        if (existingProfile?.role === "owner") {
+          return { error: "emailInUseAsOwner", fields };
+        }
+        if (
+          existingProfile?.role &&
+          ["staff", "pharmacist", "accountant"].includes(existingProfile.role)
+        ) {
+          return { error: "emailInUseAsStaff", fields };
+        }
+      }
       return { error: "emailInUse", fields };
     }
 

@@ -4,6 +4,8 @@ import { ShieldCheck, Store } from "lucide-react";
 import { getCurrentProfile } from "@/lib/auth/get-profile";
 import { createClient } from "@/lib/supabase/server";
 import { LanguageSwitcher } from "@/components/language-switcher";
+import { BrandLogo } from "@/components/brand-logo";
+import { signOut } from "@/lib/actions/auth";
 import { OnboardingForm } from "./onboarding-form";
 
 export default async function OnboardingPage() {
@@ -40,9 +42,7 @@ export default async function OnboardingPage() {
       <div className="pointer-events-none absolute bottom-0 right-0 h-80 w-80 rounded-full bg-primary/5 blur-3xl" />
 
       <header className="w-full max-w-5xl flex items-center justify-between z-20 pb-4 border-b border-border/40">
-        <p className="font-heading text-xl sm:text-2xl font-black tracking-tight text-foreground">
-          Rx<span className="text-[#84cc16]">Sync</span>
-        </p>
+        <BrandLogo variant="header" width={135} priority />
         <LanguageSwitcher compact />
       </header>
 
@@ -58,6 +58,20 @@ export default async function OnboardingPage() {
           </div>
 
           <OnboardingForm suggestedName={suggestedName} />
+
+          <div className="pt-2 border-t border-border/60 text-center flex flex-col items-center gap-1">
+            <p className="text-[11px] text-muted-foreground truncate max-w-full">
+              {t("signedInAs", { email: user.email ?? "" })}
+            </p>
+            <form action={signOut}>
+              <button
+                type="submit"
+                className="text-xs font-semibold text-primary hover:underline underline-offset-2 transition-colors cursor-pointer"
+              >
+                {t("signOutAndSwitchAccount")}
+              </button>
+            </form>
+          </div>
         </div>
       </main>
 

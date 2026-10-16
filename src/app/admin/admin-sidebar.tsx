@@ -16,8 +16,10 @@ import {
   Gauge,
   Mail,
   Bug,
+  Sparkles,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { BrandLogo } from "@/components/brand-logo";
 
 const adminNavItems = [
   {
@@ -76,6 +78,11 @@ const adminNavItems = [
     icon: Bug,
   },
   {
+    title: "Brand Assets",
+    href: "/admin/brand-assets",
+    icon: Sparkles,
+  },
+  {
     title: "Platform Limits",
     href: "/admin/system",
     icon: Gauge,
@@ -87,10 +94,13 @@ export function AdminSidebar({ openFeedbackCount = 0, openErrorCount = 0 }: { op
 
   return (
     <nav className="sticky top-0 hidden h-dvh w-64 shrink-0 flex-col gap-2 overflow-y-auto border-r border-border bg-background p-4 md:flex">
-      <div className="mb-4">
-        <h2 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider">
-          Platform Admin
-        </h2>
+      <div className="mb-4 flex items-center justify-between gap-2 border-b border-border/60 pb-3">
+        <Link href="/admin" className="inline-flex items-center">
+          <BrandLogo variant="header" width={130} />
+        </Link>
+        <span className="rounded-md bg-primary/10 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-primary">
+          Admin
+        </span>
       </div>
       
       <div className="flex-1 space-y-1">

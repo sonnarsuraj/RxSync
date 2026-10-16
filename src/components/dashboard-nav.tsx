@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import Link, { useLinkStatus } from "next/link";
 import { usePathname } from "next/navigation";
 import { useTranslations } from "next-intl";
@@ -41,6 +41,7 @@ import {
 import { SignOutDialog } from "@/components/sign-out-dialog";
 import { QuickRecordPaymentDialog } from "@/app/dashboard/customers/quick-record-payment-dialog";
 import { QuickRecordSupplierPaymentDialog } from "@/app/dashboard/suppliers/quick-record-supplier-payment-dialog";
+import { BrandLogo } from "@/components/brand-logo";
 
 type NavItem = {
   href: string;
@@ -159,15 +160,19 @@ export function DashboardNav({
   const tCommon = useTranslations("Common");
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
-  const [isCollapsed, setIsCollapsed] = useState(false);
+  const [isCollapsed, setIsCollapsed] = useState(() => {
+    if (typeof window !== "undefined") {
+      try {
+        return localStorage.getItem("sidebar-collapsed") === "true";
+      } catch {
+        return false;
+      }
+    }
+    return false;
+  });
   const [quickPayment, setQuickPayment] = useState<QuickPaymentKind | null>(null);
   const [expandedOverrides, setExpandedOverrides] = useState<Record<string, boolean>>({});
   const [signOutOpen, setSignOutOpen] = useState(false);
-
-  useEffect(() => {
-    const saved = localStorage.getItem("sidebar-collapsed");
-    if (saved === "true") setIsCollapsed(true);
-  }, []);
 
   function toggleCollapse() {
     const nextState = !isCollapsed;
@@ -212,10 +217,11 @@ export function DashboardNav({
             <span className="text-[0.625rem] font-medium">{tCommon("more")}</span>
           </SheetTrigger>
           <SheetContent side="bottom" className="rounded-t-2xl border-border bg-card px-4 pb-[calc(2rem+env(safe-area-inset-bottom))] pt-6 h-auto border-t">
-            <div className="mb-3 px-2">
-              <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+            <div className="mb-3 px-2 flex items-center justify-between">
+              <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground truncate">
                 {storeName || t("mobileEyebrow")}
               </p>
+              <BrandLogo variant="icon" width={22} height={22} />
             </div>
             <nav className="flex flex-col gap-3 max-h-[70vh] overflow-y-auto">
               {navSections.map((sec) => (
@@ -355,18 +361,21 @@ export function DashboardNav({
       >
         <div className="relative flex items-center gap-2.5 px-2 pb-3">
           {!isCollapsed ? (
-            <div className="min-w-0 flex-1">
-              <p className="font-heading text-xl font-black leading-tight tracking-tight text-[#14532d]">
-                Rx<span className="text-[#84cc16]">Sync</span>
-              </p>
-              {storeName ? (
-                <p className="truncate text-[0.65625rem] text-muted-foreground mt-0.5">{storeName}</p>
-              ) : null}
+            <div className="flex items-center gap-2.5 min-w-0 flex-1">
+              <BrandLogo variant="icon" width={28} height={28} />
+              <div className="min-w-0 flex-1">
+                <p className="font-heading text-xl font-black leading-tight tracking-tight text-[#14532d] dark:text-emerald-400">
+                  Rx<span className="text-[#84cc16]">Sync</span>
+                </p>
+                {storeName ? (
+                  <p className="truncate text-[0.65625rem] text-muted-foreground mt-0.5">{storeName}</p>
+                ) : null}
+              </div>
             </div>
           ) : (
-            <p className="font-heading text-base font-black leading-tight tracking-tight text-[#14532d] mx-auto">
-              Rx<span className="text-[#84cc16]">S</span>
-            </p>
+            <div className="mx-auto flex items-center justify-center py-1">
+              <BrandLogo variant="icon" width={28} height={28} />
+            </div>
           )}
 
           <button

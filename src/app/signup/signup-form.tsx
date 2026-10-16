@@ -4,7 +4,7 @@ import { useActionState, useState } from "react";
 import { useTranslations } from "next-intl";
 import Link from "next/link";
 import dynamic from "next/dynamic";
-import { Eye, EyeOff, Store, User, Mail, Phone, Lock, Check, AlertCircle } from "lucide-react";
+import { Eye, EyeOff, Store, User, Mail, Phone, Lock, Check, AlertCircle, ArrowRight } from "lucide-react";
 import { signUp, type SignUpState } from "@/lib/actions/signup";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -30,6 +30,8 @@ const errorKeys: Record<string, string> = {
   passwordWeak: "errorPasswordWeak",
   passwordsDoNotMatch: "errorPasswordsDoNotMatch",
   emailInUse: "errorEmailInUse",
+  emailInUseAsStaff: "errorEmailInUseAsStaffDesc",
+  emailInUseAsOwner: "errorEmailInUseAsOwnerDesc",
   signUpFailed: "errorSignUpFailed",
   rateLimited: "errorRateLimited",
   verificationEmailFailed: "errorVerificationEmailFailed",
@@ -271,10 +273,61 @@ export function SignupForm() {
         ) : null}
       </div>
 
-      {state.error ? (
-        <p className="text-sm text-destructive" role="alert">
-          {t(errorKeys[state.error] ?? "errorSignUpFailed")}
-        </p>
+      {state.error === "emailInUseAsStaff" ? (
+        <div className="rounded-2xl border border-amber-500/30 bg-amber-500/10 p-4 text-xs flex flex-col gap-2.5 text-foreground animate-in fade-in-50 duration-200" role="alert">
+          <div className="flex items-center gap-2 font-semibold text-amber-700 dark:text-amber-400">
+            <Store className="h-4 w-4 shrink-0" />
+            <span>{t("errorEmailInUseAsStaffTitle")}</span>
+          </div>
+          <p className="text-muted-foreground leading-relaxed">
+            {t("errorEmailInUseAsStaffDesc")}
+          </p>
+          <div className="pt-1">
+            <Button
+              size="sm"
+              render={<Link href={`/login?email=${encodeURIComponent(ownerEmail || state.fields?.ownerEmail || "")}`} />}
+              className="h-9 w-full bg-amber-600 hover:bg-amber-700 text-white font-semibold flex items-center justify-center gap-1.5 shadow-sm"
+            >
+              <span>{t("errorEmailInUseLoginLink")}</span>
+              <ArrowRight className="h-3.5 w-3.5" />
+            </Button>
+          </div>
+        </div>
+      ) : state.error === "emailInUseAsOwner" ? (
+        <div className="rounded-2xl border border-primary/30 bg-primary/10 p-4 text-xs flex flex-col gap-2.5 text-foreground animate-in fade-in-50 duration-200" role="alert">
+          <div className="flex items-center gap-2 font-semibold text-primary">
+            <Store className="h-4 w-4 shrink-0" />
+            <span>{t("errorEmailInUseAsOwnerTitle")}</span>
+          </div>
+          <p className="text-muted-foreground leading-relaxed">
+            {t("errorEmailInUseAsOwnerDesc")}
+          </p>
+          <div className="pt-1">
+            <Button
+              size="sm"
+              render={<Link href={`/login?email=${encodeURIComponent(ownerEmail || state.fields?.ownerEmail || "")}`} />}
+              className="h-9 w-full font-semibold flex items-center justify-center gap-1.5 shadow-sm"
+            >
+              <span>{t("errorEmailInUseOwnerLoginLink")}</span>
+              <ArrowRight className="h-3.5 w-3.5" />
+            </Button>
+          </div>
+        </div>
+      ) : state.error ? (
+        <div className="rounded-2xl border border-destructive/30 bg-destructive/10 p-3.5 text-xs flex items-start gap-2.5 text-destructive animate-in fade-in-50 duration-200" role="alert">
+          <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
+          <div className="flex-1 flex flex-col gap-1">
+            <p className="font-semibold">{t(errorKeys[state.error] ?? "errorSignUpFailed")}</p>
+            {state.error === "emailInUse" ? (
+              <Link
+                href={`/login?email=${encodeURIComponent(ownerEmail || state.fields?.ownerEmail || "")}`}
+                className="underline underline-offset-2 font-medium hover:text-foreground inline-flex items-center gap-1 mt-0.5"
+              >
+                {t("errorEmailInUseLoginLink")} →
+              </Link>
+            ) : null}
+          </div>
+        </div>
       ) : null}
 
       <Button type="submit" className="mt-1 h-11 w-full" loading={pending}>

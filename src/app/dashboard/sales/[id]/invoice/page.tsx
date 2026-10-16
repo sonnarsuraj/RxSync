@@ -21,6 +21,7 @@ import { normalizeGstin, placeOfSupply } from "@/lib/gst-states";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { InvoiceNotices } from "./invoice-notices";
+import { BrandLogo } from "@/components/brand-logo";
 
 type Customer = {
   name: string;
@@ -609,12 +610,20 @@ export default async function InvoicePage(props: {
         {/* Store & Customer Info */}
         <div className="rounded-xl border border-border bg-card p-4 shadow-xs space-y-3 text-card-foreground">
           <div className="flex justify-between items-start gap-3">
-            <div className="min-w-0 flex-1">
-              <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Store</p>
-              <p className="font-heading font-bold text-base text-primary truncate">{store?.name || "RxSync Pharmacy"}</p>
-              {store?.phone && <p className="text-xs text-muted-foreground">Ph: {store.phone}</p>}
-              <p className="text-xs font-medium text-foreground mt-0.5">GSTIN: {store?.gstin || "URP"}</p>
-              {store?.drug_license_no ? <p className="text-xs text-muted-foreground truncate">D.L.: {store.drug_license_no}</p> : null}
+            <div className="min-w-0 flex-1 flex items-start gap-2.5">
+              {store?.logo_image ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={store.logo_image} alt="" className="size-10 shrink-0 rounded-lg object-contain border border-border/60 p-0.5" />
+              ) : (
+                <BrandLogo variant="icon" width={36} height={36} />
+              )}
+              <div className="min-w-0 flex-1">
+                <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Store</p>
+                <p className="font-heading font-bold text-base text-primary truncate">{store?.name || "RxSync Pharmacy"}</p>
+                {store?.phone && <p className="text-xs text-muted-foreground">Ph: {store.phone}</p>}
+                <p className="text-xs font-medium text-foreground mt-0.5">GSTIN: {store?.gstin || "URP"}</p>
+                {store?.drug_license_no ? <p className="text-xs text-muted-foreground truncate">D.L.: {store.drug_license_no}</p> : null}
+              </div>
             </div>
             <div className="min-w-0 flex-1 text-right">
               <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Billed To</p>
@@ -879,7 +888,10 @@ export default async function InvoicePage(props: {
                 {store?.logo_image ? (
                   // eslint-disable-next-line @next/next/no-img-element
                   <img src={store.logo_image} alt="" className="h-14 max-w-[110px] shrink-0 object-contain" />
-                ) : null}
+                ) : (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src="/images/rxsync-logo-light.png" alt="RxSync" className="h-12 max-w-[110px] shrink-0 object-contain" />
+                )}
                 <div className="min-w-0">
                 <h1 className="text-2xl font-bold text-blue-800 print:text-black uppercase tracking-wide">
                   {store?.name || "RxSync Pharmacy"}
@@ -1261,8 +1273,15 @@ export default async function InvoicePage(props: {
         </div>
         
         {/* Absolute bottom footer */}
-        <div className="text-center text-[10px] text-gray-500 py-2 print:py-1">
-          {footerText} <span className="mx-1">•</span> Generated securely by <span className="font-bold">RxSync</span>
+        <div className="flex items-center justify-center gap-1.5 text-center text-[10px] text-gray-500 py-2 print:py-1">
+          <span>{footerText}</span>
+          <span className="mx-1">•</span>
+          <span className="inline-flex items-center gap-1">
+            <span>Generated securely by</span>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/icon.png" alt="" className="h-3 w-3 object-contain inline-block rounded-xs" />
+            <span className="font-bold text-gray-700">RxSync</span>
+          </span>
         </div>
 
       </div>

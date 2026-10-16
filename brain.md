@@ -295,16 +295,29 @@ onboards store owners as tenants; shared Postgres schema, `store_id` + RLS isola
   `.error` — this bit two live-test scripts in this session and left orphaned test stores
   in production until caught by an unrelated report query.
 
-## Current status (as of 2026-10-15)
+## Current status (as of 2026-10-16)
+**Staff/Owner Role-Aware Signup Intent Detection & Onboarding Exit (2026-10-16):** If a staff member mistakenly attempts to register a new store via `/signup` using their existing staff email address, the signup flow (`src/lib/actions/signup.ts`) queries their `profiles` role instead of showing a generic error. Staff/pharmacists/accountants receive an amber guidance card explaining their account is registered as a pharmacy team member, with instructions to use a separate business email for their own store and a 1-click button (`/login?email=...`) that automatically pre-fills their email on the login screen (`login-form.tsx`). Store owners entering their owner email receive a dedicated owner guidance card to log in directly. On `/onboarding`, added a "Not you? Sign out and switch account" action to resolve a potential dead end where users signing in with the wrong Google account were previously unable to log out without clearing cookies. Fully translated across en/hi/mr.
+
 **Razorpay Online Payments Live Test (2026-10-15):** Self-serve subscription checkout via Razorpay modal
 (`PayOnline` in `components/pay-online.tsx`, order creation at `/api/razorpay/create-order`, verification at
 `/api/razorpay/verify-payment` and Supabase RPC `finalize_razorpay_order`). Temporary live-test gate: for
 store ID 39 (Kishor Medical), order amount is set to 100 paise (₹1) so real gateway debit/credit and webhook
 flows can be verified in production without high charges.
 
-**Browser Favicon Upgrade (2026-10-15):** The official browser tab favicon (`src/app/icon.svg` & `public/icon.svg`)
-was upgraded to the Cyber-Neon Glow RxSync design, featuring an obsidian-green squircle, glowing gradient
-Rx hero display, and letter-spaced SYNC with cloud sync nodes.
+**Brand Identity & Multi-Device Responsive Logo (2026-10-16):**
+- **Short Icon (`/icon.png`, `/favicon.ico`, `/icons/apple-touch-icon.png`, `/icons/pwa-*.png`, `/brand-icon.png`):** Official squircle icon with deep obsidian backdrop, glossy green capsule leg, and crisp Rx monogram. Used for browser tab favicons (multi-size ICO), Apple touch icon, PWA manifests, collapsed dashboard sidebar (`dashboard-nav.tsx`), and compact mobile touch targets.
+- **Main Brand Logo & Multi-Device Adaptive Switching (`BrandLogo`, `src/components/brand-logo.tsx`):**
+  - **Light Mode (`/images/rxsync-logo-light.png`, `/images/rxsync-logo-light-header.png`):** Crisp brand lockup with black "R"/"Rx", vibrant green "Sync", and "Next-Gen Pharmacy POS" subtitle. Visible in light mode.
+  - **Dark Mode (`/images/rxsync-logo-dark.png`, `/images/rxsync-logo-dark-header.png`):** High-contrast brand lockup with luminescent white "R"/"Rx", green "Sync", and crisp white subtitle.
+  - **Mobile Phone, iPad, Tablet, and Desktop Dark Mode Switching:** Integrated via CSS `@media (prefers-color-scheme: dark)` rules (`.brand-logo-dark` / `.brand-logo-light` in `src/app/globals.css`). Automatically detects device/phone/OS dark mode with 0ms zero-flash rendering on initial paint across iOS Safari, iPadOS, Android Chrome, and desktop browsers, while also obeying explicit in-app theme overrides (`html.dark` / `html.light`). `ThemeProvider` (`src/components/theme-provider.tsx`) defaults to `"system"` and dynamically listens to live `prefers-color-scheme` change events.
+  - **Full Application Coverage (Dashboard Till Invoice):**
+    - Landing page header & footer (`landing-page.tsx`), mobile drawer menu (`mobile-nav.tsx`)
+    - Auth & onboarding: `auth-shell.tsx`, `login/page.tsx`, `signup/page.tsx`, `onboarding/page.tsx`, `trial-ended/page.tsx`, `session-conflict/page.tsx`
+    - Dashboard navigation: sidebar header & collapsed icon (`dashboard-nav.tsx`), mobile "More" drawer header
+    - Admin Console: platform admin desktop sidebar header (`admin-sidebar.tsx`) & dedicated admin Brand Assets Vault tab (`/admin/brand-assets`, `admin/brand-assets/page.tsx` + `brand-assets-client.tsx`) storing all 11 master/optimized logo, header, icon, and PWA files with live canvas switcher (dark/light/grid), path copier, and 1-click downloads.
+    - Invoices & Receipts: A4/A5 printout header with high-res RxSync brand logo fallback (`invoice/page.tsx`), invoice footer with verified RxSync brand mark, thermal receipt header & footer (`invoice/receipt/page.tsx`)
+    - Customer UPI Payment Portal: store brand header with short icon fallback & footer brand badge (`pay/[token]/page.tsx`)
+
 
 **New home page, 2026-10-10** (Google Stitch "Apothecary Editorial" design, exports in
 `stitch_rxsync_pharmacy_saas_landing/`): `src/components/landing/landing-page.tsx` is one server component
@@ -5342,7 +5355,7 @@ Root
     │   ├── trial-ended/       page.tsx · account-suspended/  page.tsx
     │   ├── terms/, privacy/, faq/   page.tsx each (draft legal content
     │   │     + FAQ; cross-linked via components/legal-page-nav.tsx)
-    │   ├── admin/            platform-admin area (+ payments/, health/, system/, emails/ (page, email-controls,
+    │   ├── admin/            platform-admin area (+ payments/, health/, system/, brand-assets/ (page, brand-assets-client), emails/ (page, email-controls,
     │   │                     email-log-actions, store-email-row), stores/[id]/ (page, store-notes,
     │   │                     snooze-reminders, export/route.ts),
     │   │                     confirm-by-name-dialog.tsx, record-subscription-payment-dialog.tsx)
@@ -5393,6 +5406,7 @@ Root
     │                            preferences-form.tsx, store-form.tsx, email-reports-form.tsx
     │
     ├── components/
+    │   ├── brand-logo.tsx (adaptive light/dark BrandLogo with print overrides),
     │   ├── app-header.tsx, chat-widget.tsx (floating AI assistant, dashboard-only),
     │   │   google-signin-button.tsx (GoogleSignInSection — shared "Continue with Google"
     │   │   button+divider, used by both login-form.tsx and signup-form.tsx; see

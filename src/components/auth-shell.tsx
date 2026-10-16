@@ -2,6 +2,7 @@ import Link from "next/link";
 import { getTranslations } from "next-intl/server";
 import { ShieldCheck } from "lucide-react";
 import { LanguageSwitcher } from "@/components/language-switcher";
+import { BrandLogo } from "@/components/brand-logo";
 
 // Page frame shared by the email-verification and password-reset screens; the
 // same glow / header / card / footer treatment as the login and signup pages.
@@ -20,8 +21,8 @@ export async function AuthShell({
       <div className="pointer-events-none absolute bottom-0 right-0 h-80 w-80 rounded-full bg-primary/5 blur-3xl" />
 
       <header className="w-full max-w-5xl flex items-center justify-between z-20 pb-4 border-b border-border/40">
-        <Link href="/" className="font-heading text-xl sm:text-2xl font-black tracking-tight text-foreground">
-          Rx<span className="text-[#84cc16]">Sync</span>
+        <Link href="/" className="inline-flex items-center">
+          <BrandLogo variant="header" width={135} priority />
         </Link>
         <LanguageSwitcher compact />
       </header>

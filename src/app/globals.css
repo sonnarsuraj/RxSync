@@ -565,3 +565,55 @@ body {
   padding-left: env(safe-area-inset-left);
   padding-right: env(safe-area-inset-right);
 }
+
+/* -------------------------------------------------------------------------- */
+/* Responsive Brand Logo Switching for Mobile, iPad, Tablet, and Desktop      */
+/* -------------------------------------------------------------------------- */
+.brand-logo-light {
+  display: inline-block !important;
+}
+.brand-logo-dark {
+  display: none !important;
+}
+
+/* 1. Device / OS Level Dark Mode (Mobile Phone, iPad, Tablet, Desktop) */
+@media (prefers-color-scheme: dark) {
+  html:not(.light) .brand-logo-dark {
+    display: inline-block !important;
+  }
+  html:not(.light) .brand-logo-light {
+    display: none !important;
+  }
+}
+
+/* 2. In-App Explicit Dark Mode Override */
+html.dark .brand-logo-dark {
+  display: inline-block !important;
+}
+html.dark .brand-logo-light {
+  display: none !important;
+}
+
+/* 3. In-App Explicit Light Mode Override (even if phone/OS is in dark mode) */
+html.light .brand-logo-light {
+  display: inline-block !important;
+}
+html.light .brand-logo-dark {
+  display: none !important;
+}
+
+/* 4. Print / PDF Export Override (Paper is always white: force light logo) */
+@media print {
+  .brand-logo-light,
+  html.dark .brand-logo-light,
+  html:not(.light) .brand-logo-light {
+    display: inline-block !important;
+  }
+  .brand-logo-dark,
+  html.dark .brand-logo-dark,
+  html:not(.light) .brand-logo-dark {
+    display: none !important;
+  }
+}
+
+
