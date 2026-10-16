@@ -60,7 +60,7 @@ type LowStockData = {
   unitsPerWeek: number | null;
   daysOfStockLeft: number | null;
 }[];
-type ExpiringData = { batch_id: number; medicine_name: string; batch_no: string; expiry_date: string; quantity_on_hand: number; days_to_expiry: number }[];
+type ExpiringData = { batch_id: number; medicine_name: string; batch_no: string; expiry_date: string; quantity_on_hand: number; days_to_expiry: number; costAtRisk?: number | null }[];
 type BreakdownRow = { name: string; quantity: number; freeQuantity: number; revenue: number };
 type StockistRow = { name: string; count: number; total: number };
 type ProfitRow = { period: string; profit: number };
@@ -481,7 +481,8 @@ export function ReportsClient({
 
   const VALID_TABS = ["sales", "invoices", "gst", "scheduleH", "companyWise", "breakdown", "creditNotes", "stockIssue", "stockStatement", "lowStock", "expiring"];
   const tabParam = searchParams.get("tab");
-  const activeTab = tabParam && VALID_TABS.includes(tabParam) ? tabParam : "sales";
+  // GST filing exports are for the roles that can see cost (owner/pharmacist/accountant); staff don't get the tab.
+  const activeTab = tabParam && VALID_TABS.includes(tabParam) && (tabParam !== "gst" || costVisible) ? tabParam : "sales";
 
   const handleTabChange = (val: string | null) => {
     if (!val) return;
@@ -920,6 +921,7 @@ export function ReportsClient({
                   <span>Sales Breakdown</span>
                 </button>
 
+{costVisible ? (
                 <button
                   type="button"
                   onClick={() => handleTabChange("gst")}
@@ -933,6 +935,7 @@ export function ReportsClient({
                   <FileCode className="w-4 h-4 shrink-0 opacity-80" />
                   <span>GST Reports &amp; JSON</span>
                 </button>
+) : null}
               </div>
             </div>
           </Card>
@@ -1896,7 +1899,15 @@ export function ReportsClient({
         <TabsContent value="expiring" className="mt-4">
           <Card>
             <CardHeader className="flex flex-row items-center justify-between">
-              <CardTitle className="text-base">{t("expiringTitle")}</CardTitle>
+              <div className="flex flex-col gap-0.5">
+                <CardTitle className="text-base">{t("expiringTitle")}</CardTitle>
+                {costVisible && expiring.length > 0 ? (
+                  <p className="text-xs text-muted-foreground">
+                    Cost value at risk (within 90 days):{" "}
+                    <strong className="text-foreground">{formatCurrency(expiring.reduce((sum, r) => sum + (r.costAtRisk ?? 0), 0))}</strong>
+                  </p>
+                ) : null}
+              </div>
               <Button variant="outline" size="sm" onClick={() => downloadCSV("expiring")} className="h-8 gap-2">
                 <Download className="w-3.5 h-3.5" /> Export CSV
               </Button>
@@ -1910,6 +1921,7 @@ export function ReportsClient({
                       <TableHead>{t("batchNo")}</TableHead>
                       <TableHead>{t("expiryDate")}</TableHead>
                       <TableHead>{t("quantity")}</TableHead>
+                      {costVisible ? <TableHead className="text-right">Cost at risk</TableHead> : null}
                       <TableHead />
                     </TableRow>
                   </TableHeader>
@@ -1920,6 +1932,9 @@ export function ReportsClient({
                         <TableCell>{row.batch_no}</TableCell>
                         <TableCell>{formatDate(row.expiry_date)}</TableCell>
                         <TableCell>{row.quantity_on_hand}</TableCell>
+                        {costVisible ? (
+                          <TableCell className="text-right">{row.costAtRisk != null ? formatCurrency(row.costAtRisk) : "—"}</TableCell>
+                        ) : null}
                         <TableCell>
                           {row.days_to_expiry < 0 ? (
                             <Badge variant="destructive">{t("expired")}</Badge>

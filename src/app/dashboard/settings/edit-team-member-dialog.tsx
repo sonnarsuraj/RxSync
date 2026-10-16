@@ -15,7 +15,7 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
-import { updateTeamMember } from "@/lib/actions/team";
+import { resetTeamMemberPassword, updateTeamMember } from "@/lib/actions/team";
 
 type EditableRole = "pharmacist" | "accountant" | "staff";
 
@@ -31,6 +31,7 @@ export function EditTeamMemberDialog({
   const [open, setOpen] = useState(false);
   const [name, setName] = useState(fullName);
   const [nextRole, setNextRole] = useState<EditableRole>(role);
+  const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
 
@@ -39,6 +40,7 @@ export function EditTeamMemberDialog({
     if (next) {
       setName(fullName);
       setNextRole(role);
+      setPassword("");
       setError(null);
     }
   }
@@ -51,7 +53,14 @@ export function EditTeamMemberDialog({
         setError(res.error);
         return;
       }
-      toast.success("Team member updated");
+      if (password) {
+        const pw = await resetTeamMemberPassword({ memberId, password });
+        if (pw.error) {
+          setError(pw.error);
+          return;
+        }
+      }
+      toast.success(password ? "Team member updated and password reset" : "Team member updated");
       setOpen(false);
     });
   }
@@ -90,6 +99,17 @@ export function EditTeamMemberDialog({
               <option value="accountant">Accountant (Reports & GST Exports)</option>
               <option value="staff">Sales Staff (Sales Counter Checkout Only)</option>
             </select>
+          </div>
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor="edit-member-password" className="text-xs font-bold">New password (optional)</Label>
+            <Input
+              id="edit-member-password"
+              type="password"
+              autoComplete="new-password"
+              value={password}
+              placeholder="Leave blank to keep the current password"
+              onChange={(e) => setPassword(e.target.value)}
+            />
           </div>
         </div>
 

@@ -1,5 +1,6 @@
 "use server";
 
+import { getCurrentProfile, canViewPurchaseCost } from "@/lib/auth/get-profile";
 import { createClient } from "@/lib/supabase/server";
 import { normalizeGstin, placeOfSupply } from "@/lib/gst-states";
 import { computeLineGst, type GstLineItem } from "@/lib/gst-calculations";
@@ -245,7 +246,15 @@ async function fetchReturnLines(
   });
 }
 
+// GST filing exports: same roles that can see purchase cost (owner/pharmacist/accountant/platform_admin).
+// Checked here, not only by hiding the tab, so staff can't call the action directly.
+async function requireGstExporter() {
+  const profile = await getCurrentProfile();
+  if (!profile || !canViewPurchaseCost(profile.role)) throw new Error("Not authorized to export GST reports.");
+}
+
 export async function getGSTRReportCSV(exportType: "b2b" | "b2c" | "hsn" | "gstr3b" | "docissue", period: FilingPeriod) {
+  await requireGstExporter();
   const supabase = await createClient();
   const { startDate, endDate } = resolveFilingPeriod(period);
 
@@ -634,6 +643,7 @@ export async function getGSTRReportCSV(exportType: "b2b" | "b2c" | "hsn" | "gstr
 }
 
 export async function getGSTR1JsonExport(period: FilingPeriod) {
+  await requireGstExporter();
   const supabase = await createClient();
   const { startDate, endDate, fp } = resolveFilingPeriod(period);
 

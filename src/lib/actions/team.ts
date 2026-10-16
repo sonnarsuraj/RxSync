@@ -20,7 +20,7 @@ const addTeamMemberSchema = z.object({
 export type AddTeamMemberState = {
   error?: string;
   success?: boolean;
-  fields?: any;
+  fields?: Record<string, FormDataEntryValue>;
 };
 
 export async function addTeamMember(
@@ -192,5 +192,55 @@ export async function updateTeamMember(input: z.infer<typeof updateTeamMemberSch
   });
 
   revalidatePath("/dashboard/settings");
+  return { success: true };
+}
+
+const resetPasswordSchema = z.object({
+  memberId: z.string().uuid(),
+  password: strongPasswordSchema,
+});
+
+// Owner-only. Lets an owner recover a staff login whose password was forgotten, without the
+// member needing the store's mailbox. Never touches an owner row, and the member must belong
+// to the caller's own store.
+export async function resetTeamMemberPassword(input: z.infer<typeof resetPasswordSchema>) {
+  const caller = await getCurrentProfile();
+  if (!caller || !caller.store_id || (caller.role !== "owner" && caller.role !== "platform_admin")) {
+    return { error: "Only store owners can manage team members." };
+  }
+
+  const parsed = resetPasswordSchema.safeParse(input);
+  if (!parsed.success) {
+    const code = parsed.error.issues[0]?.message;
+    return {
+      error:
+        code === "passwordTooShort"
+          ? "Password must be at least 8 characters."
+          : code === "passwordWeak"
+            ? "Use upper and lower case letters plus a number or symbol."
+            : "Invalid input.",
+    };
+  }
+
+  const admin = createAdminClient();
+  const { data: member } = await admin
+    .from("profiles")
+    .select("id")
+    .eq("id", parsed.data.memberId)
+    .eq("store_id", caller.store_id)
+    .neq("role", "owner")
+    .maybeSingle();
+  if (!member) return { error: "Team member not found." };
+
+  const { error } = await admin.auth.admin.updateUserById(parsed.data.memberId, { password: parsed.data.password });
+  if (error) return { error: "Failed to reset password." };
+
+  await logAuditEvent({
+    actorId: caller.id,
+    storeId: caller.store_id,
+    action: "team.member_password_reset",
+    targetId: parsed.data.memberId,
+  });
+
   return { success: true };
 }

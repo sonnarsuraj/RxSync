@@ -171,6 +171,22 @@ export default async function ReportsPage(props: {
     }
   }
 
+  // Cost value at risk for the Expiring tab: stock is valued at purchase cost (what is actually
+  // lost if it can't be sold or returned), not MRP. Same masked view as above, so it is simply
+  // absent (null) for roles without cost visibility.
+  const expiringCostByBatch = new Map<number, number>();
+  const expiringBatchIds = (expiring ?? []).map((row) => row.batch_id);
+  if (expiringBatchIds.length > 0) {
+    const { data: expCosts } = await supabase
+      .from("v_medicine_batches")
+      .select("id, purchase_price")
+      .in("id", expiringBatchIds)
+      .returns<{ id: number; purchase_price: number | null }[]>();
+    for (const row of expCosts ?? []) {
+      if (row.purchase_price !== null) expiringCostByBatch.set(row.id, row.purchase_price);
+    }
+  }
+
   // Last-purchased supplier per low-stock medicine, so the Low Stock tab can
   // offer a one-click "Reorder from X" action instead of just a bare alert.
   const lowStockMedicineIds = (lowStock ?? []).map((row) => row.medicine_id);
@@ -267,6 +283,9 @@ export default async function ReportsPage(props: {
 
   const expiringWithSupplier = (expiring ?? []).map((row) => ({
     ...row,
+    costAtRisk: expiringCostByBatch.has(row.batch_id)
+      ? Math.round(expiringCostByBatch.get(row.batch_id)! * row.quantity_on_hand * 100) / 100
+      : null,
     lastSupplierId: lastSupplierByMedicine.get(row.medicine_id)?.supplierId ?? null,
     lastSupplierName: lastSupplierByMedicine.get(row.medicine_id)?.supplierName ?? null,
     // Best-guess link, not a guaranteed exact trace: medicine_batches has no
