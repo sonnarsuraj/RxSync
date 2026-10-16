@@ -42,10 +42,10 @@ export function BrandLogo({
     );
   }
 
-  // "header" uses the horizontal brand lockup (545 × 160 px, ~3.406 aspect ratio)
+  // "header" uses the horizontal brand lockup (508 × 140 px, ~3.63 aspect ratio)
   // "full" uses the stacked square master lockup (1024 × 969 px, ~1.057 aspect ratio)
   const isHeader = variant === "header";
-  const aspectRatio = isHeader ? 545 / 160 : 1024 / 969;
+  const aspectRatio = isHeader ? 508 / 140 : 1024 / 969;
 
   let targetHeight: number;
   let targetWidth: number;

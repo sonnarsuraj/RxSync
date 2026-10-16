@@ -19,10 +19,10 @@ export const metadata: Metadata = {
   description: "Inventory, billing, and store management for pharmacies.",
   icons: {
     icon: [
-      { url: "/icon.png", type: "image/png" },
-      { url: "/favicon.ico" },
+      { url: "/icon.png?v=3", type: "image/png" },
+      { url: "/favicon.ico?v=3" },
     ],
-    apple: "/icons/apple-touch-icon.png",
+    apple: "/apple-touch-icon.png?v=3",
   },
   // iOS "Add to Home Screen": launches full-screen under its own name.
   appleWebApp: { capable: true, title: "RxSync", statusBarStyle: "default" },

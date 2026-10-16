@@ -41,7 +41,6 @@ import {
 import { SignOutDialog } from "@/components/sign-out-dialog";
 import { QuickRecordPaymentDialog } from "@/app/dashboard/customers/quick-record-payment-dialog";
 import { QuickRecordSupplierPaymentDialog } from "@/app/dashboard/suppliers/quick-record-supplier-payment-dialog";
-import { BrandLogo } from "@/components/brand-logo";
 
 type NavItem = {
   href: string;
@@ -221,7 +220,6 @@ export function DashboardNav({
               <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground truncate">
                 {storeName || t("mobileEyebrow")}
               </p>
-              <BrandLogo variant="icon" width={22} height={22} />
             </div>
             <nav className="flex flex-col gap-3 max-h-[70vh] overflow-y-auto">
               {navSections.map((sec) => (
@@ -361,8 +359,7 @@ export function DashboardNav({
       >
         <div className="relative flex items-center gap-2.5 px-2 pb-3">
           {!isCollapsed ? (
-            <div className="flex items-center gap-2.5 min-w-0 flex-1">
-              <BrandLogo variant="icon" width={28} height={28} />
+            <div className="flex items-center min-w-0 flex-1">
               <div className="min-w-0 flex-1">
                 <p className="font-heading text-xl font-black leading-tight tracking-tight text-[#14532d] dark:text-emerald-400">
                   Rx<span className="text-[#84cc16]">Sync</span>
@@ -374,7 +371,9 @@ export function DashboardNav({
             </div>
           ) : (
             <div className="mx-auto flex items-center justify-center py-1">
-              <BrandLogo variant="icon" width={28} height={28} />
+              <p className="font-heading text-lg font-black leading-none text-[#14532d] dark:text-emerald-400">
+                Rx
+              </p>
             </div>
           )}
 
