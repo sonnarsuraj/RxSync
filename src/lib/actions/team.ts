@@ -20,7 +20,7 @@ const addTeamMemberSchema = z.object({
 export type AddTeamMemberState = {
   error?: string;
   success?: boolean;
-  fields?: Record<string, FormDataEntryValue>;
+  fields?: Record<string, string>;
 };
 
 export async function addTeamMember(
@@ -42,7 +42,10 @@ export async function addTeamMember(
     }
   }
 
-  const rawFields = Object.fromEntries(formData.entries());
+  // Only text values are echoed back into the form (a File entry can't be a defaultValue).
+  const rawFields: Record<string, string> = Object.fromEntries(
+    [...formData.entries()].filter((entry): entry is [string, string] => typeof entry[1] === "string"),
+  );
   const parsed = addTeamMemberSchema.safeParse({
     fullName: formData.get("fullName"),
     email: formData.get("email"),

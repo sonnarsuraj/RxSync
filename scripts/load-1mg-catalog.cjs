@@ -46,15 +46,20 @@ function parsePack(label) {
   if (!m) return { pack: 1, unit: "unit" };
   const container = singular(m[1].split(" ").pop());
   const count = Number(m[2]);
-  const first = (m[3].split(" ")[0] || "").toLowerCase();
+  const words = m[3].split(" ").filter(Boolean).map((w) => w.toLowerCase());
+  const first = words[0] || "";
   if (!first || MEASURES.has(first) || !Number.isInteger(count) || count < 1 || count > 10000) {
     return { pack: 1, unit: normUnit(container || "unit") };
   }
-  return { pack: count, unit: normUnit(singular(first) || container || "unit") };
+  // "10 soft gelatin capsules" / "10 oral disintegrating tablets": the counted thing is the LAST word, the rest are adjectives.
+  const KNOWN = ["tablet", "capsule", "sachet", "ampoule", "vial", "bottle", "tube", "syringe", "respule", "inhaler", "cartridge", "lozenge", "patch", "suppository", "sachet", "gummy", "softgel"];
+  const known = words.map(singular).find((w) => KNOWN.includes(w));
+  const counted = known || singular(words[words.length - 1]);
+  return { pack: count, unit: normUnit(counted || container || "unit") };
 }
 
 // Words 1mg uses after "of N" that are a form rather than a counting unit.
-const UNIT_ALIASES = { injection: "vial", soft: "capsule", softgel: "capsule", solution: "bottle", packet: "sachet", respule: "respule" };
+const UNIT_ALIASES = { injection: "vial", soft: "capsule", softgel: "capsule", captab: "tablet", solution: "bottle", suspension: "bottle", infusion: "bottle", packet: "sachet", respule: "respule" };
 const normUnit = (u) => UNIT_ALIASES[u] || u;
 
 // Split a markdown table row on pipes that are not escaped as "\|".

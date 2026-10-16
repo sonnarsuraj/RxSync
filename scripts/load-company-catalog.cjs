@@ -124,7 +124,9 @@ function buildRow(set, raw, category) {
     .replace(/\s+/g, " ")
     .trim();
   const nameBase = titleWords(b, true).replace(/(\d)\s*(gms?|gm|ml)\b/gi, (_, d, u) => d + u.toLowerCase().replace("gms", "gm"));
-  const name = `${nameBase} ${formWord}`.replace(/\s+/g, " ").trim();
+  // Don't repeat the form when the brand already says it ("Ciproview Eye Drops" + Drops).
+  const formAlready = new RegExp(`(^|[^A-Za-z])${formWord.split(" ").pop()}(s)?([^A-Za-z]|$)`, "i").test(nameBase);
+  const name = (formAlready ? nameBase : `${nameBase} ${formWord}`).replace(/\s+/g, " ").trim();
 
   const unit = UNIT_BY_FORM[formWord] ?? "unit";
   let packSize = pack ?? 1;
