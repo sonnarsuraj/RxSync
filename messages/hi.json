@@ -62,7 +62,9 @@
     "renewsInDays": "{count, plural, =0 {आज नवीनीकरण} other {# दिन में नवीनीकरण}}",
     "paymentOverdueGrace": "{count, plural, =0 {भुगतान बाकी — आखिरी दिन} other {भुगतान बाकी — # दिन बचे}}",
     "paidUntilLabel": "भुगतान वैध तक",
-    "paymentHistory": "भुगतान इतिहास"
+    "paymentHistory": "भुगतान इतिहास",
+    "announcements": "घोषणाएँ",
+    "dismiss": "बंद करें"
   },
   "Payments": {
     "package6m": "6 महीने का पैकेज",
@@ -417,7 +419,12 @@
     "invoice": "इनवॉइस",
     "creditNote": "क्रेडिट नोट",
     "activityLog": "गतिविधि लॉग",
-    "feedback": "फीडबैक और सहायता"
+    "feedback": "फीडबैक और सहायता",
+    "menuOpen": "मेनू खोलें",
+    "menuClose": "मेनू बंद करें",
+    "assistantTitle": "RxSync सहायक",
+    "assistantSub": "स्टॉक, बिल या उधार के बारे में पूछें",
+    "menuAccount": "लॉग इन"
   },
   "Admin": {
     "title": "प्लेटफॉर्म एडमिन कंट्रोल सेंटर",

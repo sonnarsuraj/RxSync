@@ -12,6 +12,10 @@ Full original functional/nonfunctional requirements and AI-assisted build plan: 
 
 Newest first. Each entry: date, decision, why.
 
+### 2026-10-22 — Phone menu moved to the header; chart entrance animations
+
+Decision: on phones the "More" bottom tab became a hamburger beside the profile avatar that opens a right-hand drawer (assistant, all sections, settings, sign-out); the bottom bar gained Customers as a 4th tab. Why: owner asked for the menu in the header; right-hand drawers under the thumb-reach hamburger are the common pattern, rows are 44-56px for touch, sign-out is pinned so it never scrolls away. Charts animate when scrolled into view (line draw + glowing end dot) because the owner wants the dashboard to feel alive; all motion honours prefers-reduced-motion.
+
 ### 2026-10-21 — New dashboard design on desktop and phone, as two separate designs
 
 Decision: the slate/emerald dashboard (design-previews/dashboard-desktop.html) is built as `.rx-theme`-scoped components. Desktop (>=1024px) gets the multi-chart layout; phones/tablets keep their layout and features, recoloured, plus a few phone-only additions. The two views live in separate files on purpose. Why: the owner chose the new look for both, but merging the layouts would make every later change fight both. UPDATE same day: the owner asked for the new palette across the whole application, so the base tokens (:root/.dark), hard-coded hexes, fonts (Inter), the sidebar/header/mobile menu and email/manifest colours were all switched; the scoped `.rx-theme` approach was removed. Items in the task doc with no data behind them (shortbook, salt margin) were left out rather than faked; "H1 audit" became an Rx-register completeness check.

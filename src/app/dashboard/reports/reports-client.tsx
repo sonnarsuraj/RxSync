@@ -823,7 +823,11 @@ export function ReportsClient({
             onValueChange={handleRangeChange}
           >
             <SelectTrigger className="w-[10rem] bg-background">
-              <SelectValue />
+              <SelectValue>
+                {(v: string) =>
+                  ({ "7": "Last 7 Days", "15": "Last 15 Days", "30": "Last 30 Days", "90": "Last 90 Days", custom: "Custom Date Range" })[v] ?? `Last ${v} Days`
+                }
+              </SelectValue>
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="7">Last 7 Days</SelectItem>

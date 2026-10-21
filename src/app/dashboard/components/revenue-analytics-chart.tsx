@@ -1,37 +1,84 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { cn, formatCurrency } from "@/lib/utils";
+import { useInView } from "@/lib/use-in-view";
 import type { DayPoint } from "@/lib/dashboard-desktop";
 
 type View = "area" | "bars";
 type Range = 7 | 30 | 90;
+type Pt = { x: number; y: number };
 
-const W = 700;
-const H = 200;
+const H = 200; // drawing height in px; the width is measured so nothing is ever stretched
+const PAD_X = 10;
 const PAD_TOP = 14;
 const BASELINE = H - 10;
 
-function smoothPath(points: { x: number; y: number }[]) {
-  if (points.length === 0) return "";
-  let d = `M ${points[0].x},${points[0].y}`;
-  for (let i = 1; i < points.length; i++) {
-    const mid = (points[i - 1].x + points[i].x) / 2;
-    d += ` C ${mid},${points[i - 1].y} ${mid},${points[i].y} ${points[i].x},${points[i].y}`;
+/**
+ * Smooth curve through the points that never overshoots: a monotone cubic (Fritsch-Carlson), so a quiet day between two
+ * busy ones can't dip below zero the way a plain bezier would.
+ */
+function monotonePath(pts: Pt[]): string {
+  const n = pts.length;
+  if (n === 0) return "";
+  if (n === 1) return `M ${pts[0].x},${pts[0].y}`;
+  const dx: number[] = [];
+  const m: number[] = [];
+  for (let i = 0; i < n - 1; i++) {
+    dx.push(pts[i + 1].x - pts[i].x);
+    m.push((pts[i + 1].y - pts[i].y) / (pts[i + 1].x - pts[i].x || 1));
+  }
+  const t: number[] = [m[0]];
+  for (let i = 1; i < n - 1; i++) t.push(m[i - 1] * m[i] <= 0 ? 0 : (m[i - 1] + m[i]) / 2);
+  t.push(m[n - 2]);
+  for (let i = 0; i < n - 1; i++) {
+    if (m[i] === 0) {
+      t[i] = 0;
+      t[i + 1] = 0;
+      continue;
+    }
+    const a = t[i] / m[i];
+    const b = t[i + 1] / m[i];
+    const s = a * a + b * b;
+    if (s > 9) {
+      const k = 3 / Math.sqrt(s);
+      t[i] = k * a * m[i];
+      t[i + 1] = k * b * m[i];
+    }
+  }
+  let d = `M ${pts[0].x},${pts[0].y}`;
+  for (let i = 0; i < n - 1; i++) {
+    const h = dx[i] / 3;
+    d += ` C ${pts[i].x + h},${pts[i].y + t[i] * h} ${pts[i + 1].x - h},${pts[i + 1].y - t[i + 1] * h} ${pts[i + 1].x},${pts[i + 1].y}`;
   }
   return d;
 }
 
 /**
- * Daily revenue over 7, 30 or 90 days as a smooth area or as columns. Hover along the chart to read any day; with
- * nothing under the pointer it marks the best day. Days are IST calendar days.
+ * Daily revenue over 7, 30 or 90 days as a smooth area or as columns. When the card scrolls into view the line draws
+ * itself left to right, the fill fades in, and the last point lands with a soft pulsing glow. Hover along the chart to
+ * read any day; with nothing under the pointer it marks the best day. Days are IST calendar days.
  */
 export function RevenueAnalyticsChart({ series }: { series: DayPoint[] }) {
   const t = useTranslations("DashboardDesktop");
   const [view, setView] = useState<View>("area");
   const [range, setRange] = useState<Range>(30);
   const [scrub, setScrub] = useState<number | null>(null);
+  const [cardRef, inView] = useInView<HTMLElement>(0.3);
+  const boxRef = useRef<HTMLDivElement | null>(null);
+  const [W, setW] = useState(700);
+
+  useEffect(() => {
+    const el = boxRef.current;
+    if (!el) return;
+    const measure = () => setW(Math.max(280, Math.round(el.getBoundingClientRect().width)));
+    measure();
+    if (typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
 
   const data = series.slice(-range);
   const n = data.length;
@@ -41,22 +88,29 @@ export function RevenueAnalyticsChart({ series }: { series: DayPoint[] }) {
   const peakIndex = max > 0 ? data.reduce((best, p, i) => (p.total > data[best].total ? i : best), 0) : -1;
   const active = scrub !== null && scrub < n ? scrub : peakIndex;
   const shown = active >= 0 ? data[active] : null;
+  const hasSales = max > 0;
 
-  const xOf = (i: number) => (n > 1 ? (i / (n - 1)) * W : W / 2);
+  const xOf = (i: number) => (n > 1 ? PAD_X + (i / (n - 1)) * (W - 2 * PAD_X) : W / 2);
   const yOf = (v: number) => (max > 0 ? BASELINE - (v / max) * (BASELINE - PAD_TOP) : BASELINE);
-  const points = data.map((p, i) => ({ x: xOf(i), y: yOf(p.total) }));
-  const line = smoothPath(points);
+  const points: Pt[] = data.map((p, i) => ({ x: xOf(i), y: yOf(p.total) }));
+  const line = monotonePath(points);
   const area = n > 0 ? `${line} L ${points[n - 1].x},${BASELINE} L ${points[0].x},${BASELINE} Z` : "";
-  const barW = Math.max(2, (W / Math.max(n, 1)) * 0.62);
+  const slot = (W - 2 * PAD_X) / Math.max(n - 1, 1);
+  const barW = Math.max(2, Math.min(slot * 0.62, 28));
+  const last = points[n - 1];
+  const peak = peakIndex >= 0 ? points[peakIndex] : null;
 
   // A handful of evenly spaced date labels under the chart; the last one is always "Today".
   const tickCount = Math.min(n, range === 7 ? 7 : 6);
   const ticks = Array.from({ length: tickCount }, (_, k) => (tickCount > 1 ? Math.round((k / (tickCount - 1)) * (n - 1)) : 0));
 
-  const hasSales = max > 0;
+  // The draw replays when the period or style changes, and only starts once the card is on screen.
+  const playKey = `${view}-${range}`;
+  const play = inView ? "rx-play" : "";
+  const tipBelow = active >= 0 && points[active].y / H < 0.35;
 
   return (
-    <section className="flex flex-col gap-4 rounded-2xl border border-border bg-card p-5 shadow-[0_1px_3px_rgba(15,23,42,0.05)]">
+    <section ref={cardRef} className="flex flex-col gap-4 rounded-2xl border border-border bg-card p-5 shadow-[0_1px_3px_rgba(15,23,42,0.05)]">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <h3 className="font-heading text-base font-bold tracking-tight">{t("revTitle")}</h3>
@@ -110,11 +164,13 @@ export function RevenueAnalyticsChart({ series }: { series: DayPoint[] }) {
       </div>
 
       <div
-        className="relative h-[220px] w-full [touch-action:pan-y]"
+        ref={boxRef}
+        className="relative w-full [touch-action:pan-y]"
+        style={{ height: H }}
         onPointerMove={(e) => {
           const rect = e.currentTarget.getBoundingClientRect();
           if (rect.width === 0 || n === 0) return;
-          const frac = Math.min(1, Math.max(0, (e.clientX - rect.left) / rect.width));
+          const frac = Math.min(1, Math.max(0, (e.clientX - rect.left - PAD_X) / (rect.width - 2 * PAD_X)));
           setScrub(Math.round(frac * (n - 1)));
         }}
         onPointerLeave={() => setScrub(null)}
@@ -122,7 +178,7 @@ export function RevenueAnalyticsChart({ series }: { series: DayPoint[] }) {
         role="img"
         aria-label={t("revAria", { days: range, total: formatCurrency(total) })}
       >
-        <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" className="h-full w-full overflow-visible" aria-hidden>
+        <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} className="block overflow-visible" aria-hidden>
           <defs>
             <linearGradient id="deskRevFill" x1="0" y1="0" x2="0" y2="1">
               <stop offset="0%" stopColor="var(--primary)" stopOpacity="0.32" />
@@ -131,50 +187,92 @@ export function RevenueAnalyticsChart({ series }: { series: DayPoint[] }) {
             </linearGradient>
           </defs>
           {[0.25, 0.5, 0.75].map((f) => (
-            <line key={f} x1="0" x2={W} y1={BASELINE - f * (BASELINE - PAD_TOP)} y2={BASELINE - f * (BASELINE - PAD_TOP)} stroke="var(--border)" strokeOpacity="0.6" vectorEffect="non-scaling-stroke" />
+            <line key={f} x1="0" x2={W} y1={BASELINE - f * (BASELINE - PAD_TOP)} y2={BASELINE - f * (BASELINE - PAD_TOP)} stroke="var(--border)" strokeOpacity="0.6" />
           ))}
-          <line x1="0" x2={W} y1={BASELINE} y2={BASELINE} stroke="var(--border)" vectorEffect="non-scaling-stroke" />
+          <line x1="0" x2={W} y1={BASELINE} y2={BASELINE} stroke="var(--border)" />
+
           {view === "area" ? (
-            <>
-              <path d={area} fill="url(#deskRevFill)" />
-              <path d={line} fill="none" stroke="var(--primary)" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
-            </>
-          ) : (
-            data.map((p, i) => (
-              <rect
-                key={p.date}
-                x={xOf(i) - barW / 2}
-                y={yOf(p.total)}
-                width={barW}
-                height={Math.max(BASELINE - yOf(p.total), p.total > 0 ? 2 : 0)}
-                rx="2"
-                fill="var(--primary)"
-                fillOpacity={i === active ? 1 : 0.45}
+            <g key={playKey}>
+              <path d={area} fill="url(#deskRevFill)" className={cn("rx-fade", play)} style={{ "--rx-delay": "1300ms" } as React.CSSProperties} />
+              <path
+                d={line}
+                pathLength={1}
+                fill="none"
+                stroke="var(--primary)"
+                strokeWidth="2.5"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                className={cn("rx-line", play)}
               />
-            ))
+              {peak && peakIndex !== n - 1 ? (
+                <circle
+                  cx={peak.x}
+                  cy={peak.y}
+                  r="5"
+                  fill="var(--primary)"
+                  stroke="var(--card)"
+                  strokeWidth="2"
+                  className={cn("rx-dot", play)}
+                  style={{ "--rx-delay": "1500ms" } as React.CSSProperties}
+                />
+              ) : null}
+              {last && hasSales ? (
+                <g>
+                  <circle cx={last.x} cy={last.y} r="5" fill="var(--primary)" className={cn("rx-ring", play)} style={{ "--rx-delay": "2200ms" } as React.CSSProperties} />
+                  <circle cx={last.x} cy={last.y} r="5" fill="var(--primary)" className={cn("rx-ring", play)} style={{ "--rx-delay": "3200ms" } as React.CSSProperties} />
+                  <circle
+                    cx={last.x}
+                    cy={last.y}
+                    r="5.5"
+                    fill="var(--primary)"
+                    stroke="var(--card)"
+                    strokeWidth="2"
+                    className={cn("rx-dot", play)}
+                    style={{ "--rx-delay": "1900ms" } as React.CSSProperties}
+                  />
+                </g>
+              ) : null}
+            </g>
+          ) : (
+            <g key={playKey}>
+              {data.map((p, i) => (
+                <rect
+                  key={p.date}
+                  x={xOf(i) - barW / 2}
+                  y={yOf(p.total)}
+                  width={barW}
+                  height={Math.max(BASELINE - yOf(p.total), p.total > 0 ? 2 : 0)}
+                  rx="2"
+                  fill="var(--primary)"
+                  fillOpacity={i === active ? 1 : 0.45}
+                  className={cn("rx-bar", play)}
+                  style={{ "--rx-delay": `${Math.min(i * 14, 700)}ms` } as React.CSSProperties}
+                />
+              ))}
+            </g>
           )}
         </svg>
 
-        {shown && hasSales ? (
+        {shown && hasSales && scrub !== null ? (
           <>
             {view === "area" ? (
               <>
                 <span
-                  className="pointer-events-none absolute top-0 bottom-[10px] w-px border-l border-dashed border-muted-foreground/60"
-                  style={{ left: `${(points[active].x / W) * 100}%` }}
+                  className="pointer-events-none absolute top-0 w-px border-l border-dashed border-muted-foreground/60"
+                  style={{ left: points[active].x, height: BASELINE }}
                 />
                 <span
                   className="pointer-events-none absolute size-3 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-card bg-primary"
-                  style={{ left: `${(points[active].x / W) * 100}%`, top: `${(points[active].y / H) * 100}%` }}
+                  style={{ left: points[active].x, top: points[active].y }}
                 />
               </>
             ) : null}
             <div
-              className="pointer-events-none absolute z-10 -translate-x-1/2 whitespace-nowrap rounded-lg bg-foreground px-3 py-2 text-xs text-background shadow-lg"
+              className="pointer-events-none absolute z-10 whitespace-nowrap rounded-lg bg-foreground px-3 py-2 text-xs text-background shadow-lg"
               style={{
-                left: `${Math.min(92, Math.max(8, (points[active].x / W) * 100))}%`,
-                top: `${(points[active].y / H) * 100 + (points[active].y / H < 0.35 ? 6 : -4)}%`,
-                transform: points[active].y / H < 0.35 ? "translate(-50%, 0)" : "translate(-50%, -100%)",
+                left: Math.min(W - 70, Math.max(70, points[active].x)),
+                top: points[active].y + (tipBelow ? 12 : -10),
+                transform: tipBelow ? "translate(-50%, 0)" : "translate(-50%, -100%)",
               }}
             >
               <div className="text-[0.6875rem] text-background/60">{shown.label}</div>
@@ -184,9 +282,7 @@ export function RevenueAnalyticsChart({ series }: { series: DayPoint[] }) {
           </>
         ) : null}
 
-        {!hasSales ? (
-          <p className="absolute inset-0 flex items-center justify-center text-sm text-muted-foreground">{t("revEmpty")}</p>
-        ) : null}
+        {!hasSales ? <p className="absolute inset-0 flex items-center justify-center text-sm text-muted-foreground">{t("revEmpty")}</p> : null}
       </div>
 
       <div className="flex justify-between gap-2 border-t border-border pt-2 text-[0.6875rem] text-muted-foreground tabular-nums">

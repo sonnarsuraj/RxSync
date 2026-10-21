@@ -189,7 +189,9 @@ export function DailyCollectionClient({
           <span className="text-sm text-muted-foreground font-medium">Date Range:</span>
           <Select value={fromParam && toParam ? "custom" : days.toString()} onValueChange={handleRangeChange}>
             <SelectTrigger className="w-[10rem] bg-background">
-              <SelectValue />
+              <SelectValue>
+                {(v: string) => ({ "1": "Today", "7": "Last 7 Days", "30": "Last 30 Days", "90": "Last 90 Days", custom: "Custom Date Range" })[v] ?? `Last ${v} Days`}
+              </SelectValue>
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="1">Today</SelectItem>

@@ -3,6 +3,7 @@
 import { useTranslations } from "next-intl";
 import { formatCurrency } from "@/lib/utils";
 import { formatCompactInr, paymentMix } from "@/lib/dashboard-desktop";
+import { useInView } from "@/lib/use-in-view";
 
 const SLICE_COLOR: Record<string, string> = {
   cash: "var(--chart-1)",
@@ -30,6 +31,7 @@ export function PaymentDonutChart({
   billedTotal: number;
 }) {
   const t = useTranslations("DashboardDesktop");
+  const [ref, inView] = useInView<HTMLElement>(0.3);
   const mix = paymentMix([
     { key: "cash", amount: cash },
     { key: "upi", amount: upi },
@@ -42,7 +44,7 @@ export function PaymentDonutChart({
   // Where each slice starts along the ring (running total of the slices before it).
   const starts = mix.slices.map((_, i) => mix.slices.slice(0, i).reduce((sum, p) => sum + p.pct, 0));
   return (
-    <section className="flex flex-col gap-4 rounded-2xl border border-border bg-card p-5 shadow-[0_1px_3px_rgba(15,23,42,0.05)]">
+    <section ref={ref} className="flex flex-col gap-4 rounded-2xl border border-border bg-card p-5 shadow-[0_1px_3px_rgba(15,23,42,0.05)]">
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
           <h3 className="font-heading text-base font-bold tracking-tight">{t("mixTitle")}</h3>
@@ -71,8 +73,10 @@ export function PaymentDonutChart({
                     fill="none"
                     stroke={SLICE_COLOR[s.key]}
                     strokeWidth="4.5"
-                    strokeDasharray={`${s.pct} ${100 - s.pct}`}
+                    // each slice sweeps round in turn once the card is on screen
+                    strokeDasharray={inView ? `${s.pct} ${100 - s.pct}` : "0 100"}
                     strokeDashoffset={-starts[i]}
+                    style={{ transition: "stroke-dasharray 900ms cubic-bezier(0.4,0,0.2,1)", transitionDelay: `${i * 160}ms` }}
                   />
               ))}
             </svg>

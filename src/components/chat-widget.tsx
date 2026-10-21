@@ -1008,6 +1008,13 @@ export function ChatWidget({
     await handleQuickSnapshot(quickAction.toolType, t(quickAction.labelKey), quickAction.action);
   }
 
+  // While the panel is open and docked, the page reserves its width (see globals.css) instead of being covered.
+  useEffect(() => {
+    const on = open && isDocked;
+    document.body.classList.toggle("rx-chat-docked", on);
+    return () => document.body.classList.remove("rx-chat-docked");
+  }, [open, isDocked]);
+
   const filteredSlashCommands = SLASH_COMMANDS.filter((cmd) =>
     cmd.cmd.toLowerCase().startsWith(input.trim().toLowerCase()),
   );

@@ -42,7 +42,20 @@ export function OperationsHub({
     <section id="desktop-ops-hub" className="flex scroll-mt-20 flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-[0_1px_3px_rgba(15,23,42,0.05)]">
       <div className="border-b border-border px-5 pt-3.5">
         <h3 className="font-heading text-base font-bold tracking-tight">{t("hubTitle")}</h3>
-        <div className="-mb-px mt-2 flex gap-1 overflow-x-auto" role="tablist" aria-label={t("hubTitle")}>
+        <div
+          className="-mb-px mt-2 flex gap-1 overflow-x-auto"
+          role="tablist"
+          aria-label={t("hubTitle")}
+          onKeyDown={(e) => {
+            const keys = tabs.map((x) => x.key);
+            const i = keys.indexOf(tab);
+            const next = e.key === "ArrowRight" ? (i + 1) % keys.length : e.key === "ArrowLeft" ? (i - 1 + keys.length) % keys.length : e.key === "Home" ? 0 : e.key === "End" ? keys.length - 1 : -1;
+            if (next < 0) return;
+            e.preventDefault();
+            setTab(keys[next]);
+            document.getElementById(`hub-tab-${keys[next]}`)?.focus();
+          }}
+        >
           {tabs.map((item) => {
             const selected = tab === item.key;
             return (
@@ -52,6 +65,7 @@ export function OperationsHub({
                 type="button"
                 role="tab"
                 aria-selected={selected}
+                tabIndex={selected ? 0 : -1}
                 aria-controls={`hub-panel-${item.key}`}
                 onClick={() => setTab(item.key)}
                 className={cn(

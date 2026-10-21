@@ -158,12 +158,12 @@ export default async function CustomersPage({
                       <TableCell className="font-medium">
                         <Link
                           href={`/dashboard/customers/${customer.id}`}
-                          className="-my-1.5 inline-block py-1.5 hover:text-primary hover:underline"
+                          className="-my-2.5 inline-block py-2.5 hover:text-primary hover:underline"
                         >
                           {customer.name}
                         </Link>
                         {customer.phone ? (
-                          <a href={`tel:${customer.phone}`} className="-mb-1 block py-1 text-xs font-normal text-muted-foreground sm:hidden">
+                          <a href={`tel:${customer.phone}`} className="-mb-2 block py-2 text-xs font-normal text-muted-foreground sm:hidden">
                             {customer.phone}
                           </a>
                         ) : null}

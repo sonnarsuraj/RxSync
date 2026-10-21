@@ -58,7 +58,7 @@ export function DesktopDashboardClient(props: DesktopDashboardProps) {
 
   return (
     <HubTabProvider value={{ tab, setTab }}>
-      <div className="flex flex-col gap-5">
+      <div className="@container flex flex-col gap-5">
         <GreetingActionDeck
           greeting={props.greeting}
           userName={props.userName}
@@ -89,14 +89,14 @@ export function DesktopDashboardClient(props: DesktopDashboardProps) {
           udhaarAccounts={props.udhaarAccounts}
         />
 
-        <div className="grid grid-cols-[2.2fr_1fr] items-stretch gap-5">
+        <div className="grid grid-cols-1 items-stretch gap-5 @[56rem]:grid-cols-[2.2fr_1fr] [&>*]:min-w-0">
           <RevenueAnalyticsChart series={props.series} />
           <PaymentDonutChart {...props.mix} />
         </div>
 
         <HourlyRushChart hours={props.hours} />
 
-        <div className="grid grid-cols-[1.8fr_1.3fr] items-start gap-5">
+        <div className="grid grid-cols-1 items-start gap-5 @[64rem]:grid-cols-[1.8fr_1.3fr] [&>*]:min-w-0">
           <RecentSalesStream rows={props.activityRows} storeName={props.storeName} />
           <OperationsHub
             canEdit={props.canEdit}

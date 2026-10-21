@@ -62,7 +62,9 @@
     "renewsInDays": "{count, plural, =0 {Renews today} one {Renews in # day} other {Renews in # days}}",
     "paymentOverdueGrace": "{count, plural, =0 {Payment overdue — last day} one {Payment overdue — # day left} other {Payment overdue — # days left}}",
     "paidUntilLabel": "Paid until",
-    "paymentHistory": "Payment history"
+    "paymentHistory": "Payment history",
+    "announcements": "Announcements",
+    "dismiss": "Dismiss"
   },
   "Payments": {
     "package6m": "6-month package",
@@ -417,7 +419,12 @@
     "invoice": "Invoice",
     "creditNote": "Credit Note",
     "activityLog": "Activity Log",
-    "feedback": "Feedback & Support"
+    "feedback": "Feedback & Support",
+    "menuOpen": "Open menu",
+    "menuClose": "Close menu",
+    "assistantTitle": "RxSync Assistant",
+    "assistantSub": "Ask about stock, bills or udhaar",
+    "menuAccount": "Signed in as"
   },
   "Admin": {
     "title": "Platform Admin Control Center",

@@ -1,5 +1,6 @@
 import { UserNav } from "@/components/user-nav";
 import { AssistantTrigger } from "@/components/assistant-trigger";
+import { MobileMenuButton } from "@/components/mobile-menu-button";
 import { HeaderTitle } from "@/components/header-title";import { HeaderTrialBadge } from "@/components/header-trial-badge";
 import { getCurrentProfile, getCurrentStore } from "@/lib/auth/get-profile";
 import { getSubscriptionDisplay, type SubscriptionDisplay } from "@/lib/subscription-status";
@@ -51,8 +52,10 @@ export async function AppHeader({ subtitle, assistant = false }: { subtitle?: st
             canPay={profile?.role === "owner"}
           />
         )}
-        {assistant ? <AssistantTrigger /> : null}
+        {/* On a phone the assistant lives inside the menu; tablets keep the shortcut here. */}
+        {assistant ? <span className="inline-flex max-sm:hidden"><AssistantTrigger /></span> : null}
         {profile && <UserNav profile={profile} subscription={subscription} unseenFeedbackCount={unseenFeedbackCount} />}
+        <MobileMenuButton />
       </div>
     </header>
   );

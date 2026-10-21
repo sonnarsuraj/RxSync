@@ -62,7 +62,9 @@
     "renewsInDays": "{count, plural, =0 {आज नूतनीकरण} other {# दिवसांत नूतनीकरण}}",
     "paymentOverdueGrace": "{count, plural, =0 {पेमेंट थकीत — शेवटचा दिवस} other {पेमेंट थकीत — # दिवस बाकी}}",
     "paidUntilLabel": "पेमेंट वैध पर्यंत",
-    "paymentHistory": "पेमेंट इतिहास"
+    "paymentHistory": "पेमेंट इतिहास",
+    "announcements": "सूचना",
+    "dismiss": "बंद करा"
   },
   "Payments": {
     "package6m": "6 महिन्यांचे पॅकेज",
@@ -417,7 +419,12 @@
     "invoice": "इनव्हॉइस",
     "creditNote": "क्रेडिट नोट",
     "activityLog": "क्रियाकलाप नोंद",
-    "feedback": "अभिप्राय आणि मदत"
+    "feedback": "अभिप्राय आणि मदत",
+    "menuOpen": "मेनू उघडा",
+    "menuClose": "मेनू बंद करा",
+    "assistantTitle": "RxSync सहाय्यक",
+    "assistantSub": "स्टॉक, बिले किंवा उधारीबद्दल विचारा",
+    "menuAccount": "लॉग इन"
   },
   "Admin": {
     "title": "प्लॅटफॉर्म ॲडमिन कंट्रोल सेंटर",

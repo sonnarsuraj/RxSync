@@ -72,7 +72,7 @@ export function UserNav({ profile, subscription, unseenFeedbackCount = 0 }: User
     <DropdownMenu>
       <DropdownMenuTrigger
         render={
-          <button className="relative flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-border bg-card transition-colors outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring" />
+          <button className="relative flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-border bg-card max-sm:size-10 transition-colors outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring" />
         }
       >
         <Avatar size="sm" title={profile.full_name}>

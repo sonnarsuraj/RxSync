@@ -250,7 +250,10 @@ export default async function DashboardPage() {
       timeLabel: istTime(sale.sale_date),
       dateLabel: formatDateTime(sale.sale_date),
       total,
-      due: sale.payment_mode === "credit" ? Math.round((total - collected) * 100) / 100 : 0,
+      due:
+        sale.payment_mode === "credit"
+          ? Math.min(Math.round((total - collected) * 100) / 100, Math.max(Number(sale.customers?.credit_balance ?? 0), 0))
+          : 0,
       mode: sale.payment_mode,
       customerId: sale.customer_id,
       customerName: sale.customers?.name ?? null,

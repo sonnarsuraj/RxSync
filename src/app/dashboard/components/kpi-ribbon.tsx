@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { formatCurrency, cn } from "@/lib/utils";
 import { sparklinePoints } from "@/lib/dashboard-desktop";
+import { useInView } from "@/lib/use-in-view";
 import { useHubTab, type HubTab } from "./hub-tab-context";
 
 type Tone = "good" | "warn" | "bad" | "neutral";
@@ -67,6 +68,7 @@ export function KpiRibbon({
 }) {
   const t = useTranslations("DashboardDesktop");
   const { setTab } = useHubTab();
+  const [ref, inView] = useInView<HTMLElement>(0.2);
   const jump = (tab: HubTab) => () => {
     setTab(tab);
     document.getElementById("desktop-ops-hub")?.scrollIntoView({ behavior: "smooth", block: "center" });
@@ -77,7 +79,7 @@ export function KpiRibbon({
   const spark = sparklinePoints(last7, 80, 30);
 
   return (
-    <section className="grid grid-cols-4 gap-4 xl:gap-[18px]">
+    <section ref={ref} className="grid grid-cols-2 gap-4 @[60rem]:grid-cols-4 @[60rem]:gap-[18px] [&>*]:min-w-0">
       <Card
         title={t("kpiSales")}
         pill={salesPill}
@@ -93,7 +95,7 @@ export function KpiRibbon({
           <span className="font-heading text-[1.7rem] font-extrabold leading-none tracking-tight tabular-nums">{formatCurrency(totalSales)}</span>
           {spark ? (
             <svg className="h-7 w-[72px] shrink-0 text-primary" viewBox="0 0 80 30" fill="none" aria-hidden>
-              <polyline points={spark} stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+              <polyline points={spark} pathLength={1} stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={cn("rx-line", inView && "rx-play")} />
             </svg>
           ) : null}
         </div>

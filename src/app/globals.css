@@ -588,26 +588,79 @@ body {
     top: 1rem;
     right: 1rem;
     z-index: 40;
-    height: 2.25rem;
+    height: 2.5rem;
   }
   [data-dashboard-home] [data-menu-pill] {
     display: none;
   }
   [data-dashboard-home] {
-    padding-right: 5rem;
-    min-height: 2.25rem;
+    padding-right: 6rem;
+    min-height: 2.5rem;
   }
 }
 
 /* Touch screens: hand-made <button>s (chips, filters, toggles) were 26-30px tall. Components from ui/button already size
    themselves for touch (they carry data-slot), so this only lifts the raw ones to a 36px minimum, and gives footer
-   links the same breathing room. */
-@media (pointer: coarse) {
-  button:not([data-slot]) {
-    min-height: 2.25rem;
+   links the same breathing room. In the base layer on purpose: unlayered CSS would beat Tailwind classes
+   such as min-h-12 and shrink bigger touch targets. */
+@layer base {
+  @media (pointer: coarse) {
+    button:not([data-slot]) {
+      min-height: 2.25rem;
+    }
+    footer a {
+      display: inline-block;
+      padding-block: 0.5rem;
+    }
   }
-  footer a {
-    display: inline-block;
-    padding-block: 0.5rem;
+}
+
+/* ---- Dashboard chart entrance animations (play once the chart scrolls into view; see lib/use-in-view.ts) ---- */
+@keyframes rx-draw {
+  from { stroke-dashoffset: 1; }
+  to { stroke-dashoffset: 0; }
+}
+@keyframes rx-fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes rx-grow-y {
+  from { transform: scaleY(0); }
+  to { transform: scaleY(1); }
+}
+@keyframes rx-dot-pop {
+  0% { transform: scale(0); opacity: 0; }
+  70% { transform: scale(1.35); opacity: 1; }
+  100% { transform: scale(1); opacity: 1; }
+}
+@keyframes rx-ring {
+  0% { transform: scale(1); opacity: 0.55; }
+  70%, 100% { transform: scale(3.4); opacity: 0; }
+}
+.rx-line { stroke-dasharray: 1; stroke-dashoffset: 1; }
+.rx-line.rx-play { animation: rx-draw var(--rx-draw-ms, 1900ms) cubic-bezier(0.55, 0, 0.3, 1) both; }
+.rx-fade { opacity: 0; }
+.rx-fade.rx-play { animation: rx-fade-in 700ms ease-out var(--rx-delay, 0ms) both; }
+.rx-bar { transform: scaleY(0); transform-origin: bottom; transform-box: fill-box; }
+.rx-bar.rx-play { animation: rx-grow-y 650ms cubic-bezier(0.22, 1, 0.36, 1) var(--rx-delay, 0ms) both; }
+.rx-dot { transform: scale(0); transform-box: fill-box; transform-origin: center; }
+.rx-dot.rx-play { animation: rx-dot-pop 450ms ease-out var(--rx-delay, 0ms) both; }
+.rx-ring { opacity: 0; transform-box: fill-box; transform-origin: center; }
+.rx-ring.rx-play { animation: rx-ring 2s ease-out var(--rx-delay, 0ms) infinite; }
+@media (prefers-reduced-motion: reduce) {
+  .rx-line { stroke-dashoffset: 0; }
+  .rx-fade, .rx-bar, .rx-dot { opacity: 1; transform: none; }
+  .rx-line.rx-play, .rx-fade.rx-play, .rx-bar.rx-play, .rx-dot.rx-play, .rx-ring.rx-play { animation: none; }
+  .rx-ring { display: none; }
+}
+
+/* Docked assistant (chat-widget.tsx adds body.rx-chat-docked while it is open and docked): make room for the 28.75rem
+   panel so the page reflows beside it instead of being covered. Phones/tablets keep the full-screen sheet. */
+@media (min-width: 1024px) {
+  body.rx-chat-docked [data-dash-shell] {
+    padding-right: 28.75rem;
   }
+}
+[data-dash-shell] {
+  transition: padding-right 300ms ease;
 }
