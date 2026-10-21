@@ -268,15 +268,18 @@ export function DailyCollectionClient({
       </div>
 
       <Tabs defaultValue="customers" className="w-full">
-        <TabsList className="flex w-full overflow-x-auto flex-nowrap justify-start h-auto p-1 gap-1 sm:w-fit shrink-0">
-          <TabsTrigger value="customers" className="flex items-center gap-2 shrink-0 whitespace-nowrap">
-            <Users className="w-4 h-4" /> Customer Collections ({customerActivity.length})
+        <TabsList className="flex w-full overflow-x-auto flex-nowrap justify-start h-auto p-1 gap-1 max-sm:grid max-sm:grid-cols-3 sm:w-fit shrink-0">
+          <TabsTrigger value="customers" className="flex items-center gap-2 shrink-0 whitespace-nowrap max-sm:min-h-10 max-sm:justify-center max-sm:px-1 max-sm:text-xs">
+            <Users className="w-4 h-4 max-sm:hidden" /> <span className="max-sm:hidden">Customer Collections</span>
+            <span className="sm:hidden">Customers</span> ({customerActivity.length})
           </TabsTrigger>
-          <TabsTrigger value="suppliers" className="flex items-center gap-2 shrink-0 whitespace-nowrap">
-            <Truck className="w-4 h-4" /> Supplier Payments ({supplierPayments.length})
+          <TabsTrigger value="suppliers" className="flex items-center gap-2 shrink-0 whitespace-nowrap max-sm:min-h-10 max-sm:justify-center max-sm:px-1 max-sm:text-xs">
+            <Truck className="w-4 h-4 max-sm:hidden" /> <span className="max-sm:hidden">Supplier Payments</span>
+            <span className="sm:hidden">Suppliers</span> ({supplierPayments.length})
           </TabsTrigger>
-          <TabsTrigger value="expenses" className="flex items-center gap-2 shrink-0 whitespace-nowrap">
-            <ReceiptText className="w-4 h-4" /> Store Expenses ({expenses.length})
+          <TabsTrigger value="expenses" className="flex items-center gap-2 shrink-0 whitespace-nowrap max-sm:min-h-10 max-sm:justify-center max-sm:px-1 max-sm:text-xs">
+            <ReceiptText className="w-4 h-4 max-sm:hidden" /> <span className="max-sm:hidden">Store Expenses</span>
+            <span className="sm:hidden">Expenses</span> ({expenses.length})
           </TabsTrigger>
         </TabsList>
 
@@ -333,10 +336,10 @@ export function DailyCollectionClient({
                   <Table>
                   <TableHeader>
                     <TableRow>
-                      <TableHead>Date &amp; Time</TableHead>
+                      <TableHead className="hidden sm:table-cell">Date &amp; Time</TableHead>
                       <TableHead>Customer</TableHead>
-                      <TableHead>Type</TableHead>
-                      <TableHead>Mode / Reference</TableHead>
+                      <TableHead className="hidden sm:table-cell">Type</TableHead>
+                      <TableHead className="hidden sm:table-cell">Mode / Reference</TableHead>
                       <TableHead className="text-right">Amount</TableHead>
                       <TableHead className="text-right">Share</TableHead>
                     </TableRow>
@@ -344,24 +347,27 @@ export function DailyCollectionClient({
                   <TableBody>
                     {filteredCustomerActivity.map((row) => (
                       <TableRow key={row.id}>
-                        <TableCell className="whitespace-nowrap text-muted-foreground">{formatDateTime(row.time)}</TableCell>
+                        <TableCell className="hidden whitespace-nowrap text-muted-foreground sm:table-cell">{formatDateTime(row.time)}</TableCell>
                         <TableCell className="font-medium">
                           {row.customerId ? (
                             <Link href={`/dashboard/customers/${row.customerId}`} className="hover:underline">{row.customerName}</Link>
                           ) : (
                             row.customerName
                           )}
+                          <span className="block text-[0.6875rem] font-normal capitalize text-muted-foreground sm:hidden">
+                            {formatDateTime(row.time)} · {row.kind === "sale" ? row.mode ?? "sale" : "payment"}
+                          </span>
                         </TableCell>
-                        <TableCell>
+                        <TableCell className="hidden sm:table-cell">
                           {row.kind === "sale" ? (
-                            <Badge variant="outline" className={row.mode === "credit" ? "text-warning border-warning/30" : "text-success border-success/30"}>
+                            <Badge variant="outline" className={row.mode === "credit" ? "text-warning border-amber-200 dark:border-amber-400/30" : "text-success border-success/30"}>
                               Sale
                             </Badge>
                           ) : (
                             <Badge variant="secondary">Credit Payment</Badge>
                           )}
                         </TableCell>
-                        <TableCell className="capitalize text-muted-foreground">
+                        <TableCell className="hidden capitalize text-muted-foreground sm:table-cell">
                           {row.kind === "sale" && row.saleId ? (
                             <Link href={`/dashboard/sales/${row.saleId}/invoice`} target="_blank" className="hover:underline">
                               {row.mode} · {row.reference}
@@ -415,7 +421,8 @@ export function DailyCollectionClient({
                   </TableBody>
                   <TableFooter>
                     <TableRow className="font-semibold bg-muted/50 border-t-2 border-border">
-                      <TableCell colSpan={4} className="font-bold">Total</TableCell>
+                      <TableCell colSpan={1} className="font-bold sm:hidden">Total</TableCell>
+                      <TableCell colSpan={4} className="hidden font-bold sm:table-cell">Total</TableCell>
                       <TableCell className="text-right font-bold">{formatCurrency(filteredCustomerActivity.reduce((s, r) => s + r.amount, 0))}</TableCell>
                       <TableCell />
                     </TableRow>

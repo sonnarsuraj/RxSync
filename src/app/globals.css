@@ -598,3 +598,16 @@ body {
     min-height: 2.25rem;
   }
 }
+
+/* Touch screens: hand-made <button>s (chips, filters, toggles) were 26-30px tall. Components from ui/button already size
+   themselves for touch (they carry data-slot), so this only lifts the raw ones to a 36px minimum, and gives footer
+   links the same breathing room. */
+@media (pointer: coarse) {
+  button:not([data-slot]) {
+    min-height: 2.25rem;
+  }
+  footer a {
+    display: inline-block;
+    padding-block: 0.5rem;
+  }
+}

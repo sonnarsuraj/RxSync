@@ -121,7 +121,7 @@ export function OperationsHub({
                       {t("returnLine", { batch: item.batchNo ?? "—", qty: item.qty })}
                     </p>
                   </div>
-                  <span className="shrink-0 whitespace-nowrap rounded-full border border-warning/30 bg-warning/10 px-2 py-0.5 text-[0.6875rem] font-bold text-warning tabular-nums">
+                  <span className="shrink-0 whitespace-nowrap rounded-full border border-amber-200 dark:border-amber-400/30 bg-amber-100 dark:bg-amber-400/15 px-2 py-0.5 text-[0.6875rem] font-bold text-warning tabular-nums">
                     {t("daysLeft", { days: item.days })}
                   </span>
                 </li>

@@ -89,7 +89,7 @@ export default async function AdminPaymentsPage() {
       />
 
       {needsReview && needsReview.length > 0 ? (
-        <div className="rounded-xl border border-warning/40 bg-warning/10 p-4 text-sm">
+        <div className="rounded-xl border border-amber-200 dark:border-amber-400/30 bg-amber-100 dark:bg-amber-400/15 p-4 text-sm">
           <p className="font-semibold text-warning">
             {needsReview.length} online payment{needsReview.length > 1 ? "s" : ""} need review
           </p>

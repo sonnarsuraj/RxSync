@@ -385,7 +385,7 @@ export function PayOnline({
           {success ? (
             <>
               <div className="flex flex-col items-center gap-2 pt-2 text-center">
-                <div className={`flex h-14 w-14 items-center justify-center rounded-full ${success.needsReview ? "bg-warning/15 text-warning" : "bg-success/15 text-success"}`}>
+                <div className={`flex h-14 w-14 items-center justify-center rounded-full ${success.needsReview ? "bg-amber-100 dark:bg-amber-400/15 text-warning" : "bg-success/15 text-success"}`}>
                   {success.needsReview ? <AlertTriangle className="h-7 w-7" /> : <CheckCircle2 className="h-7 w-7" />}
                 </div>
                 <DialogTitle className="text-lg">
@@ -422,7 +422,7 @@ export function PayOnline({
           {problem ? (
             <>
               <div className="flex flex-col items-center gap-2 pt-2 text-center">
-                <div className="flex h-14 w-14 items-center justify-center rounded-full bg-warning/15 text-warning">
+                <div className="flex h-14 w-14 items-center justify-center rounded-full bg-amber-100 dark:bg-amber-400/15 text-warning">
                   {problem.kind === "pending" ? <Mail className="h-7 w-7" /> : <AlertTriangle className="h-7 w-7" />}
                 </div>
                 <DialogTitle className="text-lg">{problem.kind === "pending" ? t("pendingTitle") : t("failedTitle")}</DialogTitle>

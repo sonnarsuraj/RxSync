@@ -109,7 +109,7 @@ export function EmailReportsForm({ ownerEmail, initial }: { ownerEmail: string; 
         </label>
 
         {initial.adminPaused ? (
-          <p className="rounded-lg bg-warning/15 px-3 py-2 text-xs text-warning">{t("adminPaused")}</p>
+          <p className="rounded-lg bg-amber-100 dark:bg-amber-400/15 px-3 py-2 text-xs text-warning">{t("adminPaused")}</p>
         ) : null}
 
         <div className={cn("flex flex-col gap-6 transition-opacity", !enabled && "pointer-events-none opacity-50")}>

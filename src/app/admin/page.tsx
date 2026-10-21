@@ -199,7 +199,7 @@ export default async function AdminDashboardPage() {
 
       {/* Expiring Trials Lead Banner (If any) */}
       {expiringTrialStores.length > 0 ? (
-        <div className="flex items-center justify-between gap-3 rounded-xl border border-warning/40 bg-warning/15 px-4 py-3 text-sm text-warning animate-in fade-in duration-200">
+        <div className="flex items-center justify-between gap-3 rounded-xl border border-amber-200 dark:border-amber-400/30 bg-amber-100 dark:bg-amber-400/15 px-4 py-3 text-sm text-warning animate-in fade-in duration-200">
           <div className="flex items-center gap-2.5 min-w-0">
             <AlertTriangle className="h-4 w-4 shrink-0 text-warning" />
             <div className="text-xs">
@@ -209,7 +209,7 @@ export default async function AdminDashboardPage() {
               </span>
             </div>
           </div>
-          <Button variant="outline" size="sm" render={<Link href="/admin/stores" />} nativeButton={false} className="h-7 text-xs bg-card border-warning/30 text-warning hover:bg-warning/20 shrink-0">
+          <Button variant="outline" size="sm" render={<Link href="/admin/stores" />} nativeButton={false} className="h-7 text-xs bg-card border-amber-200 dark:border-amber-400/30 text-warning hover:bg-amber-200 shrink-0">
             Manage Trials &rarr;
           </Button>
         </div>

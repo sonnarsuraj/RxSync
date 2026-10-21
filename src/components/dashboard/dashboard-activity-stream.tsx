@@ -35,7 +35,7 @@ const tagClass: Record<ActivityRow["mode"], string> = {
   upi: "bg-sky-100 text-sky-800 dark:bg-sky-950 dark:text-sky-200",
   cash: "bg-primary/10 text-primary",
   card: "bg-muted text-muted-foreground",
-  credit: "bg-warning/15 text-warning",
+  credit: "bg-amber-100 dark:bg-amber-400/15 text-warning",
 };
 
 const microBtn =
@@ -81,7 +81,7 @@ export function DashboardActivityStream({ rows, storeName }: { rows: ActivityRow
                         <span className="truncate text-sm font-medium">{row.customerName ?? t("walkIn")}</span>
                       )}
                       {row.rx ? (
-                        <span title={t("rxTitle")} className="shrink-0 rounded bg-warning/15 px-1.5 py-px text-[0.625rem] font-semibold text-warning">
+                        <span title={t("rxTitle")} className="shrink-0 rounded bg-amber-100 dark:bg-amber-400/15 px-1.5 py-px text-[0.625rem] font-semibold text-warning">
                           {t("rxTag")}
                         </span>
                       ) : null}

@@ -54,7 +54,7 @@ export function CartItemRow({
               <span className="rounded bg-primary/10 px-1.5 py-px text-[0.625rem] font-medium text-primary">{t("rackLabel", { rack: item.rackLocation })}</span>
             ) : null}
             {item.prescriptionRequired ? (
-              <span className="inline-flex items-center gap-0.5 rounded bg-warning/15 px-1.5 py-px text-[0.625rem] font-semibold text-warning">
+              <span className="inline-flex items-center gap-0.5 rounded bg-amber-100 dark:bg-amber-400/15 px-1.5 py-px text-[0.625rem] font-semibold text-warning">
                 <AlertTriangle className="h-2.5 w-2.5" strokeWidth={2} />
                 {t("rxBadge")}
               </span>

@@ -29,7 +29,7 @@ export function H1AuditModal({ open, onOpenChange, audit }: { open: boolean; onO
           <p className="rounded-xl bg-muted px-4 py-6 text-center text-sm text-muted-foreground">{t("rxNoBills")}</p>
         ) : (
           <>
-            <div className={`flex items-center gap-3 rounded-xl border px-4 py-3 ${allGood ? "border-primary/30 bg-primary/10 text-primary" : "border-warning/30 bg-warning/10 text-warning"}`}>
+            <div className={`flex items-center gap-3 rounded-xl border px-4 py-3 ${allGood ? "border-primary/30 bg-primary/10 text-primary" : "border-amber-200 dark:border-amber-400/30 bg-amber-100 dark:bg-amber-400/15 text-warning"}`}>
               {allGood ? <CheckCircle2 className="size-5 shrink-0" /> : <ShieldAlert className="size-5 shrink-0" />}
               <div className="min-w-0">
                 <p className="text-sm font-semibold tabular-nums">

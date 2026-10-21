@@ -455,7 +455,7 @@ export function InteractiveShowcase({ copy, extra, primaryCtaClass, serifClass }
                 {/* Expiry Radar Header */}
                 <div className="flex items-center justify-between border-b border-border/60 pb-3">
                   <div className="flex items-center gap-2">
-                    <span className="flex size-7 items-center justify-center rounded-full bg-warning/15 text-warning">
+                    <span className="flex size-7 items-center justify-center rounded-full bg-amber-100 dark:bg-amber-400/15 text-warning">
                       <Clock className="size-4" aria-hidden />
                     </span>
                     <div>
@@ -481,7 +481,7 @@ export function InteractiveShowcase({ copy, extra, primaryCtaClass, serifClass }
                           className={cn(
                             "inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-bold",
                             tone === "urgent" && "bg-destructive/15 text-destructive",
-                            tone === "warning" && "bg-warning/15 text-warning",
+                            tone === "warning" && "bg-amber-100 dark:bg-amber-400/15 text-warning",
                             tone === "fefo" && "bg-success/15 text-success",
                           )}
                         >

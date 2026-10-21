@@ -129,7 +129,7 @@ export function InvoiceNotices({
           <button
             type="button"
             onClick={() => setReturnsOpen((prev) => !prev)}
-            className="flex w-full items-center justify-between gap-3 px-3 py-2 text-left transition-colors hover:bg-warning/5"
+            className="flex w-full items-center justify-between gap-3 px-3 py-2 text-left transition-colors hover:bg-amber-200"
             aria-expanded={returnsOpen}
           >
             <div className="flex min-w-0 items-start gap-2">
@@ -161,7 +161,7 @@ export function InvoiceNotices({
 
           {/* Collapsible details */}
           {returnsOpen && (
-            <div className="border-t border-border/60 bg-warning/5 p-3 sm:p-4 space-y-3">
+            <div className="border-t border-border/60 bg-amber-50 dark:bg-amber-400/10 p-3 sm:p-4 space-y-3">
               <div className="space-y-2">
                 {saleReturns.map((r) => (
                   <div

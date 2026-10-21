@@ -149,7 +149,7 @@ export function TeamManagement({
       </div>
 
       {isOwnerOrAdmin && !staffLoginsAllowed && (
-        <div className="flex items-start gap-3 rounded-2xl border border-warning/30 bg-warning/10 p-4">
+        <div className="flex items-start gap-3 rounded-2xl border border-amber-200 dark:border-amber-400/30 bg-amber-100 dark:bg-amber-400/15 p-4">
           <Lock className="mt-0.5 h-4 w-4 shrink-0 text-warning" />
           <div className="flex flex-col gap-1">
             <p className="text-sm font-bold text-foreground">Staff logins come with the 12-month plan</p>

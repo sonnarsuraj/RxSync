@@ -81,7 +81,7 @@ export function SignOutDialog({
             <p
               className={cn(
                 rise,
-                "mx-auto mt-4 flex max-w-xs items-start gap-2 rounded-lg bg-warning/10 px-3 py-2 text-left text-xs text-foreground",
+                "mx-auto mt-4 flex max-w-xs items-start gap-2 rounded-lg bg-amber-100 dark:bg-amber-400/15 px-3 py-2 text-left text-xs text-foreground",
               )}
               style={{ animationDelay: "180ms" }}
             >

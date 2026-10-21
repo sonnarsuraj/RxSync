@@ -107,7 +107,7 @@ function NavBadge({ kind, children }: { kind: "warn" | "live"; children: React.R
     <span
       className={cn(
         "ml-auto shrink-0 whitespace-nowrap rounded-full px-2 py-px text-[0.6875rem] font-semibold tabular-nums",
-        kind === "warn" ? "bg-warning/15 text-warning" : "bg-primary/10 text-primary",
+        kind === "warn" ? "bg-amber-100 dark:bg-amber-400/15 text-warning" : "bg-primary/10 text-primary",
       )}
     >
       {children}
@@ -212,7 +212,7 @@ export function DashboardNav({
     key === "inventory" && badges.lowStock > 0 ? (
       <NavBadge kind="warn">{badges.lowStock} Low</NavBadge>
     ) : key === "outstanding" && badges.outstanding > 0 ? (
-      <NavBadge kind="warn">{formatCurrency(badges.outstanding).replace(/.00$/, "")}</NavBadge>
+      <NavBadge kind="warn">{formatCurrency(badges.outstanding).replace(/\.00$/, "")}</NavBadge>
     ) : null;
 
   useEffect(() => {

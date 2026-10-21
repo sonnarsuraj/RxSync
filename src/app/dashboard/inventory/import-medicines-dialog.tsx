@@ -475,18 +475,18 @@ export function ImportMedicinesDialog({
               </div>
 
               {gstUnsetCount > 0 ? (
-                <div className="rounded-lg border border-warning/30 bg-warning/5 p-3 text-xs font-medium text-warning">
+                <div className="rounded-lg border border-amber-200 dark:border-amber-400/30 bg-amber-50 dark:bg-amber-400/10 p-3 text-xs font-medium text-warning">
                   {t("importGstNote", { count: gstUnsetCount })}
                 </div>
               ) : null}
               {zeroGstCount > 0 ? (
-                <div className="rounded-lg border border-warning/30 bg-warning/5 p-3 text-xs font-medium text-warning">
+                <div className="rounded-lg border border-amber-200 dark:border-amber-400/30 bg-amber-50 dark:bg-amber-400/10 p-3 text-xs font-medium text-warning">
                   {t("importGstZeroWarning", { count: zeroGstCount })}
                 </div>
               ) : null}
 
               {unmatchedHeaders.length > 0 ? (
-                <div className="flex flex-col gap-1.5 rounded-lg border border-warning/30 bg-warning/5 p-3">
+                <div className="flex flex-col gap-1.5 rounded-lg border border-amber-200 dark:border-amber-400/30 bg-amber-50 dark:bg-amber-400/10 p-3">
                   <p className="text-xs font-medium text-warning">
                     {t("importUnrecognizedColumnsTitle", { count: unmatchedHeaders.length })}{" "}
                     {unmatchedHeaders.join(", ")}

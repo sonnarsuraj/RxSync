@@ -34,7 +34,7 @@ export function DashboardKpiDeck({ lowStockCount, lowItems, expiring30, nearExpi
 
   return (
     <div className="grid grid-cols-3 gap-2.5">
-      <button type="button" onClick={() => setLowOpen(true)} className={cn(cardClass, lowStockCount > 0 && "border-warning/40")}>
+      <button type="button" onClick={() => setLowOpen(true)} className={cn(cardClass, lowStockCount > 0 && "border-amber-200 dark:border-amber-400/30")}>
         <span className="text-[0.6875rem] text-muted-foreground">{t("lowStock")}</span>
         <span className="text-xl font-semibold tabular-nums">{lowStockCount}</span>
         <span className={cn("truncate text-[0.6875rem]", lowStockCount > 0 ? "font-medium text-warning" : "text-muted-foreground")}>
@@ -42,7 +42,7 @@ export function DashboardKpiDeck({ lowStockCount, lowItems, expiring30, nearExpi
         </span>
       </button>
 
-      <button type="button" onClick={() => setExpiryOpen(true)} className={cn(cardClass, expiring30 > 0 && "border-warning/40")}>
+      <button type="button" onClick={() => setExpiryOpen(true)} className={cn(cardClass, expiring30 > 0 && "border-amber-200 dark:border-amber-400/30")}>
         <span className="truncate text-[0.6875rem] text-muted-foreground">{t("expiring30")}</span>
         <span className="text-xl font-semibold tabular-nums">{expiring30}</span>
         <span className={cn("truncate text-[0.6875rem]", expiring30 > 0 ? "font-medium text-warning" : "text-muted-foreground")}>
@@ -52,7 +52,7 @@ export function DashboardKpiDeck({ lowStockCount, lowItems, expiring30, nearExpi
 
       <Link href="/dashboard/outstanding" className={cardClass}>
         <span className="truncate text-[0.6875rem] text-muted-foreground">{t("udhaarCard")}</span>
-        <span className="truncate text-xl font-semibold tabular-nums">{formatCurrency(udhaarTotal).replace(/.00$/, "")}</span>
+        <span className="truncate text-xl font-semibold tabular-nums">{formatCurrency(udhaarTotal).replace(/\.00$/, "")}</span>
         <span className="truncate text-[0.6875rem] text-muted-foreground">{t("accounts", { count: udhaarAccounts })}</span>
       </Link>
 

@@ -66,7 +66,7 @@ export function PaymentFormFields({
         <div
           className={cn(
             "rounded-lg border px-3 py-2 text-sm",
-            balance > 0 ? "border-warning/30 bg-warning/10" : "border-success/30 bg-success/10",
+            balance > 0 ? "border-amber-200 dark:border-amber-400/30 bg-amber-100 dark:bg-amber-400/15" : "border-success/30 bg-success/10",
           )}
         >
           <div className="flex items-center justify-between">
@@ -91,7 +91,7 @@ export function PaymentFormFields({
       ) : null}
 
       {hasNoDues ? (
-        <div className="flex items-start gap-2 rounded-lg border border-warning/30 bg-warning/10 px-3 py-2 text-xs text-warning">
+        <div className="flex items-start gap-2 rounded-lg border border-amber-200 dark:border-amber-400/30 bg-amber-100 dark:bg-amber-400/15 px-3 py-2 text-xs text-warning">
           <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
           <span>{t("noDuesWarning")}</span>
         </div>

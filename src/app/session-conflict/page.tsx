@@ -112,7 +112,7 @@ function Shell({
       <div className="flex w-full max-w-[440px] flex-col items-center gap-4 rounded-xl border border-border bg-card p-8 shadow-[0_2px_8px_rgba(15,23,42,0.05)]">
         <div
           className={`flex h-12 w-12 items-center justify-center rounded-full ${
-            tone === "warning" ? "bg-warning/15 text-warning" : "bg-destructive/15 text-destructive"
+            tone === "warning" ? "bg-amber-100 dark:bg-amber-400/15 text-warning" : "bg-destructive/15 text-destructive"
           }`}
         >
           {icon}

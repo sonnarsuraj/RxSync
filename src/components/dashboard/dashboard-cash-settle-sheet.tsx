@@ -160,7 +160,7 @@ function TallyBody({ storeId, inputs, onClose }: { storeId: number; inputs: Cash
         <p
           className={cn(
             "rounded-xl px-3 py-2 text-center text-sm font-medium",
-            diff === 0 ? "bg-primary/10 text-primary" : diff < 0 ? "bg-destructive/10 text-destructive" : "bg-warning/15 text-warning",
+            diff === 0 ? "bg-primary/10 text-primary" : diff < 0 ? "bg-destructive/10 text-destructive" : "bg-amber-100 dark:bg-amber-400/15 text-warning",
           )}
         >
           {diff === 0

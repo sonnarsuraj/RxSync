@@ -84,7 +84,7 @@ export function GstCheckClient({ rows, counts }: { rows: GstCheckRow[]; counts: 
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex gap-3 rounded-xl border border-warning/30 bg-warning/10 p-4">
+      <div className="flex gap-3 rounded-xl border border-amber-200 dark:border-amber-400/30 bg-amber-100 dark:bg-amber-400/15 p-4">
         <Info className="mt-0.5 size-5 shrink-0 text-warning" />
         <div className="flex flex-col gap-1 text-sm">
           <p className="font-semibold">{t("whyTitle")}</p>

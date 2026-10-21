@@ -254,7 +254,7 @@ export function ReturnItemsDialog({
                   />
                 </div>
                 {totalUnits > 0 ? (
-                  <div className="flex items-center justify-between rounded-md border border-warning/40 bg-warning/10 px-3 py-2 text-sm font-medium">
+                  <div className="flex items-center justify-between rounded-md border border-amber-200 dark:border-amber-400/30 bg-amber-100 dark:bg-amber-400/15 px-3 py-2 text-sm font-medium">
                     <span>{hasCustomer ? t("creditedToUdhaar") : t("giveBackCash")}</span>
                     <span>{formatCurrency(totalRefund)}</span>
                   </div>

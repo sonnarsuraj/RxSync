@@ -266,7 +266,7 @@ export async function LandingPage() {
                 </div>
               </div>
               <div className="absolute right-3 bottom-3 sm:-right-4 sm:-bottom-5 flex max-w-[calc(100%-24px)] sm:max-w-none items-center gap-2.5 sm:gap-3 rounded-xl bg-card/95 p-2.5 sm:p-3.5 shadow-xl backdrop-blur-md border border-border/70">
-                <span className="flex size-7 sm:size-8 shrink-0 items-center justify-center rounded-full bg-warning/10">
+                <span className="flex size-7 sm:size-8 shrink-0 items-center justify-center rounded-full bg-amber-100 dark:bg-amber-400/15">
                   <AlertTriangle className="size-4 sm:size-[18px] text-warning" aria-hidden />
                 </span>
                 <div className="min-w-0">
@@ -307,7 +307,7 @@ export async function LandingPage() {
                       <span
                         className={cn(
                           "flex size-11 items-center justify-center rounded-xl",
-                          PROBLEM_ICONS[i].tone === "warning" ? "bg-warning/10 text-warning" : "bg-muted text-foreground",
+                          PROBLEM_ICONS[i].tone === "warning" ? "bg-amber-100 dark:bg-amber-400/15 text-warning" : "bg-muted text-foreground",
                         )}
                       >
                         {(() => { const Icon = PROBLEM_ICONS[i].icon; return <Icon className="size-5" aria-hidden />; })()}

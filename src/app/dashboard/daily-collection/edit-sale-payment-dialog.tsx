@@ -330,7 +330,7 @@ export function EditSalePaymentDialog({
                 <div
                   className={cn(
                     "space-y-1 rounded-md border px-3 py-2 text-sm",
-                    overLimit ? "border-destructive/50 bg-destructive/5" : "border-warning/40 bg-warning/10",
+                    overLimit ? "border-destructive/50 bg-destructive/5" : "border-amber-200 dark:border-amber-400/30 bg-amber-100 dark:bg-amber-400/15",
                   )}
                 >
                   {customerChanged && ctx.customerId !== null && oldCredit > 0 ? (

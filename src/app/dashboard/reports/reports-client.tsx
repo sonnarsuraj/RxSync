@@ -1164,28 +1164,34 @@ export function ReportsClient({
                   <TableRow>
                     <TableHead>{t("date")}</TableHead>
                     <TableHead className="text-right">Orders</TableHead>
-                    <TableHead className="text-right">Avg Order Value</TableHead>
+                    <TableHead className="hidden text-right sm:table-cell">Avg Order Value</TableHead>
                     <TableHead className="text-right">Cash Sales</TableHead>
-                    <TableHead className="text-right">UPI / Card</TableHead>
-                    <TableHead className="text-right">Udhaar / Credit</TableHead>
+                    <TableHead className="hidden text-right sm:table-cell">UPI / Card</TableHead>
+                    <TableHead className="hidden text-right sm:table-cell">Udhaar / Credit</TableHead>
                     <TableHead className="text-right">{t("total")}</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {salesData.map((row) => (
                     <TableRow key={row.date}>
-                      <TableCell className="font-medium">{formatDate(row.date)}</TableCell>
+                      <TableCell className="font-medium">
+                        {formatDate(row.date)}
+                        <span className="block text-[0.6875rem] font-normal text-muted-foreground sm:hidden">
+                          UPI/Card {formatCurrency((row.upiTotal ?? 0) + (row.cardTotal ?? 0))}
+                          {(row.creditTotal ?? 0) > 0 ? ` · Udhaar ${formatCurrency(row.creditTotal ?? 0)}` : ""}
+                        </span>
+                      </TableCell>
                       <TableCell className="text-right font-medium">{row.orderCount ?? 0}</TableCell>
-                      <TableCell className="text-right">
+                      <TableCell className="hidden text-right sm:table-cell">
                         {row.orderCount && row.orderCount > 0
                           ? formatCurrency(row.total / row.orderCount)
                           : formatCurrency(0)}
                       </TableCell>
                       <TableCell className="text-right">{formatCurrency(row.cashTotal ?? 0)}</TableCell>
-                      <TableCell className="text-right">
+                      <TableCell className="hidden text-right sm:table-cell">
                         {formatCurrency((row.upiTotal ?? 0) + (row.cardTotal ?? 0))}
                       </TableCell>
-                      <TableCell className="text-right text-warning font-medium">
+                      <TableCell className="hidden text-right font-medium text-warning sm:table-cell">
                         {formatCurrency(row.creditTotal ?? 0)}
                       </TableCell>
                       <TableCell className="text-right font-semibold">{formatCurrency(row.total)}</TableCell>
@@ -1204,7 +1210,7 @@ export function ReportsClient({
                     <TableRow className="font-semibold bg-muted/50 border-t-2 border-border">
                       <TableCell className="font-bold">Total</TableCell>
                       <TableCell className="text-right font-bold">{salesData.reduce((s, r) => s + (r.orderCount ?? 0), 0)}</TableCell>
-                      <TableCell className="text-right font-bold">
+                      <TableCell className="hidden text-right font-bold sm:table-cell">
                         {(() => {
                           const totOrders = salesData.reduce((s, r) => s + (r.orderCount ?? 0), 0);
                           const totRev = salesData.reduce((s, r) => s + r.total, 0);
@@ -1212,8 +1218,8 @@ export function ReportsClient({
                         })()}
                       </TableCell>
                       <TableCell className="text-right font-bold">{formatCurrency(salesData.reduce((s, r) => s + (r.cashTotal ?? 0), 0))}</TableCell>
-                      <TableCell className="text-right font-bold">{formatCurrency(salesData.reduce((s, r) => s + (r.upiTotal ?? 0) + (r.cardTotal ?? 0), 0))}</TableCell>
-                      <TableCell className="text-right font-bold text-warning">{formatCurrency(salesData.reduce((s, r) => s + (r.creditTotal ?? 0), 0))}</TableCell>
+                      <TableCell className="hidden text-right font-bold sm:table-cell">{formatCurrency(salesData.reduce((s, r) => s + (r.upiTotal ?? 0) + (r.cardTotal ?? 0), 0))}</TableCell>
+                      <TableCell className="hidden text-right font-bold text-warning sm:table-cell">{formatCurrency(salesData.reduce((s, r) => s + (r.creditTotal ?? 0), 0))}</TableCell>
                       <TableCell className="text-right font-bold">{formatCurrency(salesData.reduce((s, r) => s + r.total, 0))}</TableCell>
                     </TableRow>
                   </TableFooter>
@@ -1941,7 +1947,7 @@ export function ReportsClient({
                           ) : row.days_to_expiry <= 30 ? (
                             <Badge variant="destructive">in {row.days_to_expiry} days</Badge>
                           ) : (
-                            <Badge variant="secondary" className="bg-warning/15 text-warning border-warning/30 hover:bg-warning/20">
+                            <Badge variant="secondary" className="bg-amber-100 dark:bg-amber-400/15 text-warning border-amber-200 dark:border-amber-400/30 hover:bg-amber-200">
                               in {row.days_to_expiry} days
                             </Badge>
                           )}

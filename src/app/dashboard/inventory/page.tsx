@@ -117,7 +117,7 @@ export default async function InventoryPage({
       {gstReviewCount > 0 ? (
         <Link
           href="/dashboard/inventory/gst-check"
-          className="flex items-start justify-between gap-3 rounded-xl border border-warning/30 bg-warning/10 p-3 text-sm transition-colors hover:bg-warning/15"
+          className="flex items-start justify-between gap-3 rounded-xl border border-amber-200 dark:border-amber-400/30 bg-amber-100 dark:bg-amber-400/15 p-3 text-sm transition-colors hover:bg-amber-200"
         >
           <span>
             <span className="block font-semibold">{tGst("bannerTitle", { count: gstReviewCount })}</span>

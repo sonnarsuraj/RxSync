@@ -169,7 +169,7 @@ export function MergeIntoDialog({
         </div>
 
         {selected ? (
-          <p className="rounded-md bg-warning/10 px-3 py-2 text-xs text-warning">
+          <p className="rounded-md bg-amber-100 dark:bg-amber-400/15 px-3 py-2 text-xs text-warning">
             {t("mergeWarning", { source: sourceName, target: selected.name })}
           </p>
         ) : null}

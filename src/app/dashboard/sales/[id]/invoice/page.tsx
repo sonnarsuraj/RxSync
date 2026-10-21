@@ -527,7 +527,7 @@ export default async function InvoicePage(props: {
                 </Badge>
               ) : null}
               {hasReturns ? (
-                <Badge variant="outline" className="gap-1 border-warning/40 bg-warning/15 text-warning font-medium text-[11px]">
+                <Badge variant="outline" className="gap-1 border-amber-200 dark:border-amber-400/30 bg-amber-100 dark:bg-amber-400/15 text-warning font-medium text-[11px]">
                   <RotateCcw className="size-3 text-warning" />
                   <span>{saleReturns?.length} {saleReturns?.length === 1 ? "Return" : "Returns"} (-{formatCurrency(totalRefunded)})</span>
                 </Badge>
@@ -745,7 +745,7 @@ export default async function InvoicePage(props: {
                 </span>
                 <span>−{formatCurrency(totalRefunded)}</span>
               </div>
-              <div className="flex justify-between items-center rounded-xl border-2 border-warning/40 bg-warning/5 p-3.5">
+              <div className="flex justify-between items-center rounded-xl border-2 border-amber-200 dark:border-amber-400/30 bg-amber-50 dark:bg-amber-400/10 p-3.5">
                 <div>
                   <span className="text-xs font-semibold uppercase tracking-wider block text-warning">Net Amount</span>
                   <span className="text-[10px] text-muted-foreground block">{numberToWords(netAfterReturns)}</span>
@@ -793,7 +793,7 @@ export default async function InvoicePage(props: {
                   </Badge>
                 ) : null}
                 {hasReturns ? (
-                  <Badge variant="outline" className="gap-1 border-warning/40 bg-warning/15 font-medium text-warning">
+                  <Badge variant="outline" className="gap-1 border-amber-200 dark:border-amber-400/30 bg-amber-100 dark:bg-amber-400/15 font-medium text-warning">
                     <RotateCcw className="size-3 text-warning" />
                     <span>
                       {saleReturns?.length} {saleReturns?.length === 1 ? "Return" : "Returns"}

@@ -357,7 +357,7 @@ export function PaymentModeDeck({
             ) : null}
           </div>
         ) : (
-          <div className="flex flex-col items-start gap-2 rounded-2xl border border-warning/40 bg-warning/10 p-3">
+          <div className="flex flex-col items-start gap-2 rounded-2xl border border-amber-200 dark:border-amber-400/30 bg-amber-100 dark:bg-amber-400/15 p-3">
             <p className="flex items-start gap-1.5 text-xs text-warning">
               <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" strokeWidth={1.75} />
               <span>{t("udhaarWalkIn")}</span>

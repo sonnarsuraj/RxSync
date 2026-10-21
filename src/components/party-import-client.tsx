@@ -591,7 +591,7 @@ export function PartyImportClient({ kind, recentImports }: { kind: PartyKind; re
               ) : null}
 
               {similar.size > 0 ? (
-                <div className="flex flex-col gap-2 rounded-lg border border-warning/40 bg-warning/5 p-3">
+                <div className="flex flex-col gap-2 rounded-lg border border-amber-200 dark:border-amber-400/30 bg-amber-50 dark:bg-amber-400/10 p-3">
                   <p className="text-sm font-medium">{t("dupTitle", { count: similar.size })}</p>
                   <p className="text-xs text-muted-foreground">{t("dupHint")}</p>
                   <ul className="flex flex-col gap-0.5 text-xs text-muted-foreground">

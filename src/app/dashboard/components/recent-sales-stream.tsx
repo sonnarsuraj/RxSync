@@ -72,10 +72,10 @@ export function RecentSalesStream({ rows, storeName }: { rows: ActivityRow[]; st
                           <span className="truncate font-semibold">{row.customerName ?? th("walkIn")}</span>
                         )}
                         {row.customerId && row.customerBalance > 0 ? (
-                          <span className="shrink-0 rounded border border-warning/30 bg-warning/10 px-1 text-[0.625rem] font-bold text-warning">{t("khata")}</span>
+                          <span className="shrink-0 rounded border border-amber-200 dark:border-amber-400/30 bg-amber-100 dark:bg-amber-400/15 px-1 text-[0.625rem] font-bold text-warning">{t("khata")}</span>
                         ) : null}
                         {row.rx ? (
-                          <span title={th("rxTitle")} className="shrink-0 rounded bg-warning/15 px-1.5 py-px text-[0.625rem] font-semibold text-warning">
+                          <span title={th("rxTitle")} className="shrink-0 rounded bg-amber-100 dark:bg-amber-400/15 px-1.5 py-px text-[0.625rem] font-semibold text-warning">
                             {th("rxTag")}
                           </span>
                         ) : null}

@@ -33,7 +33,7 @@ export default async function TrialEndedPage() {
     <div className="flex min-h-dvh flex-col items-center justify-center gap-6 bg-background px-4 py-10 text-center">
       <BrandLogo size="md" priority />
       <div className="flex w-full max-w-[420px] flex-col items-center gap-4 rounded-xl border border-border bg-card p-8 shadow-[0_2px_8px_rgba(15,23,42,0.05)]">
-        <div className="flex h-12 w-12 items-center justify-center rounded-full bg-warning/15 text-warning">
+        <div className="flex h-12 w-12 items-center justify-center rounded-full bg-amber-100 dark:bg-amber-400/15 text-warning">
           <Clock className="h-6 w-6" />
         </div>
         <div className="flex flex-col gap-1.5">

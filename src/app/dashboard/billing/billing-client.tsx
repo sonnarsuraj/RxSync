@@ -1228,7 +1228,7 @@ export function BillingClient({
     // pb-44 on phones: room for the checkout dock plus the bottom nav.
     <div className="grid grid-cols-1 gap-3.5 pb-44 sm:pb-0 xl:grid-cols-[1.65fr_0.95fr]">
       {!online ? (
-        <div role="status" className="col-span-full rounded-lg border border-warning/40 bg-warning/10 px-4 py-2.5 text-sm font-medium text-warning">
+        <div role="status" className="col-span-full rounded-lg border border-amber-200 dark:border-amber-400/30 bg-amber-100 dark:bg-amber-400/15 px-4 py-2.5 text-sm font-medium text-warning">
           {t("connectionLostBanner")}
         </div>
       ) : null}

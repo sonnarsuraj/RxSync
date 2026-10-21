@@ -260,7 +260,7 @@ export function SubstituteFinderDialog({
                         <div className="font-bold text-sm text-foreground flex items-center gap-1.5 flex-wrap">
                           <span>{medicine.name}</span>
                           {medicine.prescription_required && (
-                            <Badge variant="outline" className="text-[0.5625rem] px-1 py-0 bg-warning/15 text-warning border-warning/30 font-semibold">
+                            <Badge variant="outline" className="text-[0.5625rem] px-1 py-0 bg-amber-100 dark:bg-amber-400/15 text-warning border-amber-200 dark:border-amber-400/30 font-semibold">
                               Rx
                             </Badge>
                           )}
@@ -332,7 +332,7 @@ export function SubstituteFinderDialog({
                           <div className="font-bold text-sm text-foreground flex items-center gap-2">
                             {medicine.name}
                             {medicine.prescription_required && (
-                              <Badge variant="outline" className="text-[0.5625rem] px-1.5 py-0 bg-warning/15 text-warning border-warning/30 font-semibold">
+                              <Badge variant="outline" className="text-[0.5625rem] px-1.5 py-0 bg-amber-100 dark:bg-amber-400/15 text-warning border-amber-200 dark:border-amber-400/30 font-semibold">
                                 Rx
                               </Badge>
                             )}

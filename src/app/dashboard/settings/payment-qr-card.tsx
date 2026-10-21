@@ -340,7 +340,7 @@ export function PaymentQrCard({ storeName, saved }: { storeName: string; saved: 
 
         {stage === "crop" && photo ? (
           <div className="flex flex-col gap-3">
-            {notice ? <p className="rounded-lg bg-warning/15 px-3 py-2 text-xs text-warning">{notice}</p> : null}
+            {notice ? <p className="rounded-lg bg-amber-100 dark:bg-amber-400/15 px-3 py-2 text-xs text-warning">{notice}</p> : null}
             <div className="relative h-80 w-full overflow-hidden rounded-xl bg-neutral-900">
               <Cropper
                 image={photo}

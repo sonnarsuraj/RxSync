@@ -103,7 +103,7 @@ export default async function CustomersPage({
         />
         <MetricCard
           label={t("creditBalance")}
-          value={formatCurrency(totalOutstanding)}
+          value={formatCurrency(totalOutstanding).replace(/\.00$/, "")}
           hint={t("metricCreditHint")}
           tone="warning"
         />
@@ -147,9 +147,9 @@ export default async function CustomersPage({
                 <TableHeader>
                   <TableRow>
                     <TableHead>{t("name")}</TableHead>
-                    <TableHead>{t("phone")}</TableHead>
+                    <TableHead className="hidden sm:table-cell">{t("phone")}</TableHead>
                     <TableHead>{t("creditBalance")}</TableHead>
-                    <TableHead className="w-[9.375rem]"></TableHead>
+                    <TableHead className="w-12 sm:w-[9.375rem]"></TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -162,8 +162,13 @@ export default async function CustomersPage({
                         >
                           {customer.name}
                         </Link>
+                        {customer.phone ? (
+                          <a href={`tel:${customer.phone}`} className="-mb-1 block py-1 text-xs font-normal text-muted-foreground sm:hidden">
+                            {customer.phone}
+                          </a>
+                        ) : null}
                       </TableCell>
-                      <TableCell>
+                      <TableCell className="hidden sm:table-cell">
                         {customer.phone ? (
                           <a
                             href={`tel:${customer.phone}`}
@@ -189,9 +194,9 @@ export default async function CustomersPage({
                           customerPhone={customer.phone}
                           currentBalance={customer.credit_balance}
                           trigger={
-                            <Button variant="outline" size="sm" className="h-8 gap-2">
+                            <Button variant="outline" size="sm" className="h-9 gap-2 max-sm:w-9 max-sm:px-0 sm:h-8" aria-label={t("recordPayment")} title={t("recordPayment")}>
                               <Banknote className="h-3.5 w-3.5" />
-                              {t("recordPayment")}
+                              <span className="max-sm:hidden">{t("recordPayment")}</span>
                             </Button>
                           }
                         />

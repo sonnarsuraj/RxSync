@@ -50,7 +50,7 @@ export function ScheduleH1DoctorStrip({
   const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
 
   return (
-    <div className="rounded-2xl border border-warning/40 bg-warning/10 p-3">
+    <div className="rounded-2xl border border-amber-200 dark:border-amber-400/30 bg-amber-100 dark:bg-amber-400/15 p-3">
       <div className="flex items-start gap-2">
         <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-warning" strokeWidth={1.75} />
         <div className="min-w-0">
@@ -70,7 +70,7 @@ export function ScheduleH1DoctorStrip({
                 onClick={() => onPick(d.name, d.regNo)}
                 className={cn(
                   "inline-flex items-center gap-1 rounded-full border px-3 py-1.5 text-xs font-medium transition-colors active:scale-95",
-                  selected ? "border-primary bg-primary text-primary-foreground" : "border-warning/40 bg-card text-foreground hover:bg-warning/10",
+                  selected ? "border-primary bg-primary text-primary-foreground" : "border-amber-200 dark:border-amber-400/30 bg-card text-foreground hover:bg-amber-200",
                 )}
                 title={d.regNo ? t("regNoIs", { no: d.regNo }) : undefined}
               >

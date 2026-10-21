@@ -117,7 +117,7 @@ function DrawerBody({ storeId, storeName, tally }: { storeId: number; storeName:
             status === "idle" && "border-border bg-card text-muted-foreground",
             status === "match" && "border-primary/30 bg-primary/10 text-primary",
             status === "short" && "border-destructive/30 bg-destructive/10 text-destructive",
-            status === "over" && "border-warning/30 bg-warning/10 text-warning",
+            status === "over" && "border-amber-200 dark:border-amber-400/30 bg-amber-100 dark:bg-amber-400/15 text-warning",
           )}
           aria-live="polite"
         >

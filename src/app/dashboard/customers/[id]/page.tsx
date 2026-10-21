@@ -475,7 +475,7 @@ export default async function CustomerDetailPage({
                           <span
                             className={cn(
                               "inline-flex items-center rounded-md px-2 py-1 text-xs font-medium",
-                              isPositive ? "bg-warning/10 text-warning" : "bg-success/10 text-success",
+                              isPositive ? "bg-amber-100 dark:bg-amber-400/15 text-warning" : "bg-success/10 text-success",
                             )}
                           >
                             {row.kind === "adjustment" ? t("typeAdjustment") : t("typePayment")}

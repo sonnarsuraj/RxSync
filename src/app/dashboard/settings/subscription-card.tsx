@@ -104,7 +104,7 @@ export async function SubscriptionCard({
         ) : null}
 
         {isTrial ? (
-          <div className="flex flex-col gap-1.5 rounded-lg border border-warning/30 bg-warning/10 p-3">
+          <div className="flex flex-col gap-1.5 rounded-lg border border-amber-200 dark:border-amber-400/30 bg-amber-100 dark:bg-amber-400/15 p-3">
             <p className={`text-sm font-semibold ${daysRemaining !== null && daysRemaining <= 3 ? "text-destructive" : "text-warning"}`}>
               {daysRemaining === 0
                 ? t("subscriptionEndsToday")

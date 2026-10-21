@@ -778,7 +778,7 @@ export function EditBillForm({ sale }: { sale: EditableSale }) {
             </ul>
 
             {paymentLabel ? (
-              <p className="rounded-md border border-warning/40 bg-warning/10 px-3 py-2 font-medium">{paymentLabel}</p>
+              <p className="rounded-md border border-amber-200 dark:border-amber-400/30 bg-amber-100 dark:bg-amber-400/15 px-3 py-2 font-medium">{paymentLabel}</p>
             ) : null}
 
             {needsPrescription ? (
