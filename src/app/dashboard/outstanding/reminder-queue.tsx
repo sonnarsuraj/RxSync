@@ -44,15 +44,18 @@ export function ReminderQueue({ customers }: { customers: Debtor[] }) {
   const [open, setOpen] = useState(false);
   const [index, setIndex] = useState(0);
   const [again, setAgain] = useState(false);
+  // `sent` is what has been reminded (written back as we go); `startSent` is the same map frozen when the dialog
+  // opened, so the queue does not shrink under the current position as people are marked done.
   const [sent, setSent] = useState<Record<string, number>>({});
+  const [startSent, setStartSent] = useState<Record<string, number>>({});
   const [overrides, setOverrides] = useState<Record<number, string>>({});
   const [sentCount, setSentCount] = useState(0);
 
   const withPhone = useMemo(() => customers.filter((c) => c.phone && isPlausiblePhone(c.phone)), [customers]);
   const noPhone = customers.length - withPhone.length;
   const queue = useMemo(
-    () => (again ? withPhone : withPhone.filter((c) => sent[String(c.id)] !== c.credit_balance)),
-    [withPhone, sent, again],
+    () => (again ? withPhone : withPhone.filter((c) => startSent[String(c.id)] !== c.credit_balance)),
+    [withPhone, startSent, again],
   );
   const current = queue[index];
   const message = current ? (overrides[current.id] ?? defaultMessage(current)) : "";
@@ -60,7 +63,9 @@ export function ReminderQueue({ customers }: { customers: Debtor[] }) {
   function handleOpenChange(next: boolean) {
     setOpen(next);
     if (next) {
-      setSent(readSent());
+      const stored = readSent();
+      setSent(stored);
+      setStartSent(stored);
       setIndex(0);
       setSentCount(0);
       setAgain(false);
@@ -77,7 +82,7 @@ export function ReminderQueue({ customers }: { customers: Debtor[] }) {
     setIndex((i) => i + 1);
   }
 
-  const alreadyToday = withPhone.length - withPhone.filter((c) => sent[String(c.id)] !== c.credit_balance).length;
+  const alreadyToday = withPhone.length - withPhone.filter((c) => startSent[String(c.id)] !== c.credit_balance).length;
   const finished = open && index >= queue.length;
 
   return (
