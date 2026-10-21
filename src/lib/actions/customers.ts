@@ -3,7 +3,9 @@
 import { z } from "zod";
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
-import { getCurrentProfile } from "@/lib/auth/get-profile";
+import { fetchAllRows } from "@/lib/supabase/fetch-all";
+import { getCurrentProfile, canSetOpeningBalance } from "@/lib/auth/get-profile";
+import { applyOpeningBalances, signedOpeningAmount } from "@/lib/opening-balance";
 import { phoneSchema, firstZodErrorCode } from "@/lib/validators";
 
 const customerSchema = z.object({
@@ -22,8 +24,19 @@ const customerSchema = z.object({
 export type CustomerFormState = {
   error?: string;
   success?: boolean | { id: number; name: string; phone: string | null };
+  /** Set when the customer was saved but the optional opening balance could not be (the user can add it from the customer page). */
+  balanceError?: string;
   fields?: any;
 };
+
+// Optional second step of "Add customer": udhaar the customer already owes (or an advance they hold) from before
+// they came onto RxSync.
+const openingSchema = z.object({
+  openingAmount: z.coerce.number().min(0).max(99999999.99).optional(),
+  openingType: z.enum(["owes", "advance"]).default("owes"),
+  openingAsOf: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+  openingNote: z.string().trim().max(200).optional(),
+});
 
 function parseCustomerForm(formData: FormData) {
   return customerSchema.safeParse({
@@ -46,6 +59,21 @@ export async function createCustomer(
   const fields = Object.fromEntries(Object.entries(rawFields).filter(([k]) => !k.startsWith("$")));
   const parsed = parseCustomerForm(formData);
   if (!parsed.success) return { error: firstZodErrorCode(parsed.error), fields };
+
+  // Validate the optional opening balance BEFORE creating anything, so a bad amount never leaves a half-saved customer.
+  const openingParsed = openingSchema.safeParse({
+    openingAmount: formData.get("openingAmount") || undefined,
+    openingType: formData.get("openingType") || undefined,
+    openingAsOf: formData.get("openingAsOf") || undefined,
+    openingNote: formData.get("openingNote") || undefined,
+  });
+  if (!openingParsed.success) return { error: "invalidOpeningBalance", fields };
+  const opening = openingParsed.data;
+  const wantsOpening = (opening.openingAmount ?? 0) > 0;
+  if (wantsOpening) {
+    const caller = await getCurrentProfile();
+    if (!caller || !canSetOpeningBalance(caller.role)) return { error: "balanceNotAllowed", fields };
+  }
 
   const supabase = await createClient();
 
@@ -80,8 +108,67 @@ export async function createCustomer(
     .single();
 
   if (error || !data) return { error: "saveFailed", fields };
+
+  let balanceError: string | undefined;
+  if (wantsOpening) {
+    const { results } = await applyOpeningBalances(supabase, [
+      {
+        customerId: data.id,
+        amount: signedOpeningAmount(opening.openingType, opening.openingAmount as number),
+        asOf: opening.openingAsOf,
+        note: opening.openingNote,
+      },
+    ]);
+    if (results[0]?.status === "error") balanceError = "balanceSaveFailed";
+  }
+
   revalidatePath("/dashboard/customers");
-  return { success: data };
+  revalidatePath("/dashboard/outstanding");
+  revalidatePath("/dashboard");
+  return balanceError ? { success: data, balanceError } : { success: data };
+}
+
+const setOpeningSchema = z.object({
+  amount: z.number().finite().min(0).max(99999999.99),
+  type: z.enum(["owes", "advance"]),
+  asOf: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(),
+  note: z.string().trim().max(200).nullable().optional(),
+});
+
+export type SetOpeningBalanceResult = { error?: string; balance?: number; unchanged?: boolean };
+
+/**
+ * Sets (or corrects) a customer's opening balance: the udhaar they already had when they joined. The amount is the
+ * whole opening balance, not an addition, so running it twice with the same value changes nothing. Every change is a
+ * new ledger row plus an audit entry; nothing is ever overwritten.
+ */
+export async function setCustomerOpeningBalance(
+  customerId: number,
+  input: z.infer<typeof setOpeningSchema>,
+): Promise<SetOpeningBalanceResult> {
+  const parsed = setOpeningSchema.safeParse(input);
+  if (!parsed.success || !Number.isInteger(customerId)) return { error: "invalidOpeningBalance" };
+
+  const profile = await getCurrentProfile();
+  if (!profile?.store_id || !canSetOpeningBalance(profile.role)) return { error: "balanceNotAllowed" };
+
+  const supabase = await createClient();
+  const { results } = await applyOpeningBalances(supabase, [
+    {
+      customerId,
+      amount: signedOpeningAmount(parsed.data.type, parsed.data.amount),
+      asOf: parsed.data.asOf,
+      note: parsed.data.note,
+    },
+  ]);
+  const r = results[0];
+  if (!r || r.status === "error") return { error: "balanceSaveFailed" };
+
+  revalidatePath("/dashboard/customers");
+  revalidatePath(`/dashboard/customers/${customerId}`);
+  revalidatePath("/dashboard/outstanding");
+  revalidatePath("/dashboard");
+  return { balance: r.balance, unchanged: r.status === "unchanged" };
 }
 
 export async function updateCustomer(
@@ -197,12 +284,16 @@ export async function getCustomersForPayment(): Promise<CustomerPaymentOption[]>
   if (!profile?.store_id) return [];
 
   const supabase = await createClient();
-  const { data } = await supabase
-    .from("customers")
-    .select("id, name, phone, credit_balance, credit_limit")
-    .eq("store_id", profile.store_id)
-    .eq("is_active", true)
-    .order("name");
+  const { data } = await fetchAllRows((from, to) =>
+    supabase
+      .from("customers")
+      .select("id, name, phone, credit_balance, credit_limit")
+      .eq("store_id", profile.store_id!)
+      .eq("is_active", true)
+      .order("name")
+      .order("id")
+      .range(from, to),
+  );
 
   return (data ?? []).map((c) => ({
     id: c.id,

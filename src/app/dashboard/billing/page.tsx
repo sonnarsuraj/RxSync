@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import { createClient } from "@/lib/supabase/server";
+import { fetchAllRows } from "@/lib/supabase/fetch-all";
 import { getCurrentProfile, canEditInventory } from "@/lib/auth/get-profile";
 import { PageIntro } from "@/components/page-intro";
 import { BillingClient } from "./billing-client";
@@ -17,7 +18,10 @@ export default async function BillingPage({
 
   const supabase = await createClient();
   const [{ data: customers }, { data: qrStore }] = await Promise.all([
-    supabase.from("customers").select("id, name, phone").eq("is_active", true).order("name"),
+    // Every customer, not just the first 1000 PostgREST returns per request.
+    fetchAllRows((from, to) =>
+      supabase.from("customers").select("id, name, phone").eq("is_active", true).order("name").order("id").range(from, to),
+    ),
     supabase
       .from("stores")
       .select("upi_vpa, upi_payee_name, upi_qr_payload, upi_qr_signed, upi_qr_image")

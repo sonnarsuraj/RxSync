@@ -17,13 +17,14 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { createClient } from "@/lib/supabase/server";
-import { getCurrentProfile } from "@/lib/auth/get-profile";
+import { getCurrentProfile, canSetOpeningBalance } from "@/lib/auth/get-profile";
 import { cn, formatCurrency, formatDateTime, formatOptionalText } from "@/lib/utils";
 import { WhatsAppShareButton } from "@/components/whatsapp-share-button";
 import { InvoiceShareDialog } from "@/components/invoice-share-dialog";
 import { PaymentReceiptDialog } from "@/components/payment-receipt-dialog";
 import { ReversePaymentButton } from "@/components/reverse-payment-button";
 import { CustomerManageActions } from "./customer-manage-actions";
+import { OpeningBalanceDialog } from "./opening-balance-dialog";
 
 type SaleWithItems = {
   id: number;
@@ -43,6 +44,7 @@ type CreditTransaction = {
   created_at: string;
   sale_id: number | null;
   reversal_of: number | null;
+  is_opening: boolean;
 };
 
 /**
@@ -98,7 +100,7 @@ export default async function CustomerDetailPage({
       .single(),
     supabase
       .from("customer_credit_transactions")
-      .select("id, type, amount, note, created_at, sale_id, reversal_of")
+      .select("id, type, amount, note, created_at, sale_id, reversal_of, is_opening")
       .eq("customer_id", customerId)
       .order("created_at", { ascending: false }),
     supabase
@@ -171,6 +173,10 @@ export default async function CustomerDetailPage({
 
   const profile = await getCurrentProfile();
   const canReversePayments = !!profile && profile.role !== "staff";
+  const canSetBalance = !!profile && canSetOpeningBalance(profile.role);
+  // The opening balance on record: the sum of the rows marked is_opening (a correction adds a difference row).
+  const currentOpening =
+    Math.round(transactionList.filter((tx) => tx.is_opening).reduce((sum, tx) => sum + Number(tx.amount), 0) * 100) / 100;
   const reversedTxIds = new Set(
     transactionList.filter((tx) => tx.reversal_of !== null).map((tx) => tx.reversal_of as number),
   );
@@ -289,6 +295,18 @@ export default async function CustomerDetailPage({
                 </Button>
               }
             />
+            {canSetBalance ? (
+              <OpeningBalanceDialog
+                customerId={customer.id}
+                customerName={customer.name}
+                currentOpening={currentOpening}
+                trigger={
+                  <Button variant="outline" className="flex-1 sm:flex-none">
+                    {currentOpening === 0 ? t("addOpeningBalance") : t("editOpeningBalance")}
+                  </Button>
+                }
+              />
+            ) : null}
             <RecordPaymentDialog
               customerId={customer.id}
               customerName={customer.name}

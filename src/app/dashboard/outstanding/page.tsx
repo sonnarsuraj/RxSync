@@ -1,6 +1,7 @@
 import { getTranslations } from "next-intl/server";
 import { PageIntro } from "@/components/page-intro";
 import { createClient } from "@/lib/supabase/server";
+import { fetchAllRows } from "@/lib/supabase/fetch-all";
 import { getCurrentProfile } from "@/lib/auth/get-profile";
 import { OutstandingClient } from "./client";
 
@@ -9,11 +10,16 @@ export default async function OutstandingPage() {
   const profile = await getCurrentProfile();
   const supabase = await createClient();
 
-  let customersQuery = supabase
-    .from("customers")
-    .select("id, name, phone, credit_balance")
-    .gt("credit_balance", 0)
-    .order("credit_balance", { ascending: false });
+  const customersQuery = fetchAllRows((from, to) => {
+    let q = supabase
+      .from("customers")
+      .select("id, name, phone, credit_balance")
+      .gt("credit_balance", 0)
+      .order("credit_balance", { ascending: false })
+      .order("id");
+    if (profile?.store_id) q = q.eq("store_id", profile.store_id);
+    return q.range(from, to);
+  });
 
   let suppliersQuery = supabase
     .from("suppliers")
@@ -22,7 +28,6 @@ export default async function OutstandingPage() {
     .order("payable_balance", { ascending: false });
 
   if (profile?.store_id) {
-    customersQuery = customersQuery.eq("store_id", profile.store_id);
     suppliersQuery = suppliersQuery.eq("store_id", profile.store_id);
   }
 

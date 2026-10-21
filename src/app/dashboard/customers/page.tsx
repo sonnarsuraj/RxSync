@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
-import { Users, Banknote } from "lucide-react";
+import { Users, Banknote, Upload } from "lucide-react";
 import { CustomerFormDialog } from "./customer-form-dialog";
 import { CustomerSearch } from "./customer-search";
 import { RecordPaymentDialog } from "./record-payment-dialog";
@@ -18,8 +18,9 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { getCurrentProfile } from "@/lib/auth/get-profile";
+import { getCurrentProfile, canSetOpeningBalance } from "@/lib/auth/get-profile";
 import { createClient } from "@/lib/supabase/server";
+import { fetchAllRows } from "@/lib/supabase/fetch-all";
 import { formatCurrency, formatOptionalText } from "@/lib/utils";
 
 const PAGE_SIZE = 25;
@@ -35,21 +36,21 @@ export default async function CustomersPage({
   const t = await getTranslations("Customers");
   const profile = await getCurrentProfile();
   const supabase = await createClient();
-  let query = supabase
-    .from("customers")
-    .select("id, name, phone, credit_balance, is_active")
-    .eq("is_active", !showInactive)
-    .order("name");
-
-  if (profile?.store_id) {
-    query = query.eq("store_id", profile.store_id);
-  }
-
-  if (q) {
-    query = query.ilike("name", `%${q}%`);
-  }
-
-  const { data: customers } = await query;
+  // Owner / pharmacist / accountant can bring a customer's old udhaar over (second step of Add Customer, bulk import).
+  const canSetBalance = !!profile && canSetOpeningBalance(profile.role);
+  // Read page by page: PostgREST caps one request at 1000 rows, and a store that imported its old register can
+  // easily have more customers than that.
+  const { data: customers } = await fetchAllRows((from, to) => {
+    let query = supabase
+      .from("customers")
+      .select("id, name, phone, credit_balance, is_active")
+      .eq("is_active", !showInactive)
+      .order("name")
+      .order("id");
+    if (profile?.store_id) query = query.eq("store_id", profile.store_id);
+    if (q) query = query.ilike("name", `%${q}%`);
+    return query.range(from, to);
+  });
 
   const totalCustomers = customers?.length ?? 0;
   const totalOutstanding =
@@ -75,7 +76,17 @@ export default async function CustomersPage({
       <PageIntro
         title={t("title")}
         description={t("subtitle")}
-        action={<CustomerFormDialog trigger={<Button>{t("addCustomer")}</Button>} />}
+        action={
+          <>
+            {canSetBalance ? (
+              <Button variant="outline" render={<Link href="/dashboard/customers/import" />} nativeButton={false}>
+                <Upload className="h-4 w-4" />
+                {t("importCustomers")}
+              </Button>
+            ) : null}
+            <CustomerFormDialog allowOpeningBalance={canSetBalance} trigger={<Button>{t("addCustomer")}</Button>} />
+          </>
+        }
       />
 
       <div className="grid grid-cols-3 gap-2 sm:gap-3">

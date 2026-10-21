@@ -106,6 +106,12 @@ export function canManageExpenses(role: Profile["role"]) {
   return role === "owner" || role === "accountant" || role === "platform_admin";
 }
 
+// Who may bring a customer's old udhaar over as an opening balance (single or bulk import). Mirrors the role
+// check inside public.set_customer_opening_balances(); staff can bill and take payments but not create balances.
+export function canSetOpeningBalance(role: Profile["role"]) {
+  return role === "owner" || role === "pharmacist" || role === "accountant" || role === "platform_admin";
+}
+
 // Mirrors private.can_view_purchase_cost() in the database exactly (RX-006
 // fix, 2026-09-22 migrations) — v_medicine_batches.purchase_price is
 // already null at the DB layer for any other role, so this is purely for

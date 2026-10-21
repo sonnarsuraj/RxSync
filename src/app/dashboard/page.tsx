@@ -10,6 +10,7 @@ import { MedicineFormDialog } from "@/app/dashboard/inventory/medicine-form-dial
 import { ImportMedicinesDialog } from "@/app/dashboard/inventory/import-medicines-dialog";
 import { getCurrentProfile, canEditInventory } from "@/lib/auth/get-profile";
 import { createClient } from "@/lib/supabase/server";
+import { fetchAllRows } from "@/lib/supabase/fetch-all";
 import { formatCurrency, formatDateTime } from "@/lib/utils";
 import { getStartOfTodayIST, getISTHour } from "@/lib/date-utils";
 import { cookies } from "next/headers";
@@ -37,7 +38,12 @@ export default async function DashboardPage() {
   let lowStockQuery = supabase.from("v_low_stock").select("*", { count: "exact", head: true });
   let expiringCountQuery = supabase.from("v_expiring_batches").select("*", { count: "exact", head: true }).lte("days_to_expiry", 30);
   let todaySalesQuery = supabase.from("sales").select("total").eq("status", "completed").gte("sale_date", startOfToday.toISOString());
-  let creditCustomersQuery = supabase.from("customers").select("credit_balance").gt("credit_balance", 0);
+  // Total udhaar is a sum over every customer with a balance, so read them all (PostgREST caps a request at 1000 rows).
+  const creditCustomersQuery = fetchAllRows((from, to) => {
+    let q = supabase.from("customers").select("credit_balance").gt("credit_balance", 0).order("id");
+    if (storeId) q = q.eq("store_id", storeId);
+    return q.range(from, to);
+  });
   let monthSalesQuery = supabase.from("sales").select("sale_date, total").eq("status", "completed").gte("sale_date", thirtyDaysAgo.toISOString());
   let lowStockItemsQuery = supabase.from("v_low_stock").select("medicine_id, name, unit_label, total_quantity_on_hand, reorder_level").order("total_quantity_on_hand").limit(5);
   let expiringItemsQuery = supabase.from("v_expiring_batches").select("batch_id, medicine_name, days_to_expiry").lte("days_to_expiry", 30).order("days_to_expiry").limit(5);
@@ -54,7 +60,6 @@ export default async function DashboardPage() {
     lowStockQuery = lowStockQuery.eq("store_id", storeId);
     expiringCountQuery = expiringCountQuery.eq("store_id", storeId);
     todaySalesQuery = todaySalesQuery.eq("store_id", storeId);
-    creditCustomersQuery = creditCustomersQuery.eq("store_id", storeId);
     monthSalesQuery = monthSalesQuery.eq("store_id", storeId);
     lowStockItemsQuery = lowStockItemsQuery.eq("store_id", storeId);
     expiringItemsQuery = expiringItemsQuery.eq("store_id", storeId);
