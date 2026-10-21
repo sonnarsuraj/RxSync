@@ -108,8 +108,10 @@ export function canManageExpenses(role: Profile["role"]) {
 
 // Who may bring a customer's old udhaar over as an opening balance (single or bulk import). Mirrors the role
 // check inside public.set_customer_opening_balances(); staff can bill and take payments but not create balances.
+// platform_admin is deliberately excluded: the database function resolves the store from the caller's OWN profile,
+// which an impersonating admin does not have, so it would create customers and then fail every balance.
 export function canSetOpeningBalance(role: Profile["role"]) {
-  return role === "owner" || role === "pharmacist" || role === "accountant" || role === "platform_admin";
+  return role === "owner" || role === "pharmacist" || role === "accountant";
 }
 
 // Mirrors private.can_view_purchase_cost() in the database exactly (RX-006

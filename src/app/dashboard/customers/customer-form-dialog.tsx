@@ -111,6 +111,13 @@ export function CustomerFormDialog({
           ref={formRef}
           key={open ? `open-${customer ? JSON.stringify(customer) : "new"}` : "closed"}
           action={formAction}
+          onKeyDown={(e) => {
+            // Enter in a text box on step 1 means "next", not "save without a balance".
+            if (twoStep && step === 1 && e.key === "Enter" && (e.target as HTMLElement).tagName === "INPUT") {
+              e.preventDefault();
+              goToBalanceStep();
+            }
+          }}
           className="flex flex-col flex-1 min-h-0 overflow-hidden"
         >
           {/* Fixed Header */}
