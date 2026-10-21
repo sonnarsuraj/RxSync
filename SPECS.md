@@ -12,6 +12,10 @@ Full original functional/nonfunctional requirements and AI-assisted build plan: 
 
 Newest first. Each entry: date, decision, why.
 
+### 2026-10-22 — Admin gets the same hamburger drawer (no horizontal tabs)
+
+Decision: the admin panel's horizontal chip strip was replaced by the shared header hamburger opening a grouped right-hand drawer below md (sidebar stays at md+). Why: the hamburger fired an event only the main app listened to (dead in admin) and the owner dislikes horizontal tab menus. The in-page "All stores" link was removed: the header arrow already goes back to wherever the admin came from.
+
 ### 2026-10-22 — Phone menu moved to the header; chart entrance animations
 
 Decision: on phones the "More" bottom tab became a hamburger beside the profile avatar that opens a right-hand drawer (assistant, all sections, settings, sign-out); the bottom bar gained Customers as a 4th tab. Why: owner asked for the menu in the header; right-hand drawers under the thumb-reach hamburger are the common pattern, rows are 44-56px for touch, sign-out is pinned so it never scrolls away. Charts animate when scrolled into view (line draw + glowing end dot) because the owner wants the dashboard to feel alive; all motion honours prefers-reduced-motion.

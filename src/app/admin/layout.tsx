@@ -32,7 +32,7 @@ export default async function AdminLayout({
     <div className="app-canvas flex">
       <AdminSidebar openFeedbackCount={openFeedbackCount} openErrorCount={openErrorCount ?? 0} />
       <div className="flex-1 flex min-h-dvh flex-col min-w-0 px-4 py-4 sm:px-6">
-        <AppHeader />
+        <AppHeader menuBelow="md" />
         <AdminMobileNav openFeedbackCount={openFeedbackCount} openErrorCount={openErrorCount ?? 0} />
         <main className="flex-1 pb-6 mt-4">{children}</main>
       </div>

@@ -134,7 +134,7 @@ export function StoreRowActions({ store }: { store: StoreData }) {
         <DropdownMenuTrigger
           render={
             <Button variant="ghost" className="h-8 w-8 p-0" disabled={isPending}>
-              <span className="sr-only">{t("openMenu")}</span>
+              <span className="sr-only">Store actions</span>
               <MoreHorizontal className="h-4 w-4" />
             </Button>
           }

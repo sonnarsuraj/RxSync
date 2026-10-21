@@ -8,7 +8,7 @@ import { getUnseenFeedbackReplyCount } from "@/lib/actions/feedback";
 
 // `assistant`: show the small "open assistant" button on touch devices. Only pass it where the
 // chat widget is mounted (the dashboard); the admin console has no assistant.
-export async function AppHeader({ subtitle, assistant = false }: { subtitle?: string; assistant?: boolean } = {}) {
+export async function AppHeader({ subtitle, assistant = false, menuBelow = "sm" }: { subtitle?: string; assistant?: boolean; menuBelow?: "sm" | "md" } = {}) {
   const profile = await getCurrentProfile();
   const today = new Date().toLocaleDateString(undefined, {
     weekday: "short",
@@ -55,7 +55,7 @@ export async function AppHeader({ subtitle, assistant = false }: { subtitle?: st
         {/* On a phone the assistant lives inside the menu; tablets keep the shortcut here. */}
         {assistant ? <span className="inline-flex max-sm:hidden"><AssistantTrigger /></span> : null}
         {profile && <UserNav profile={profile} subscription={subscription} unseenFeedbackCount={unseenFeedbackCount} />}
-        <MobileMenuButton />
+        <MobileMenuButton below={menuBelow} />
       </div>
     </header>
   );

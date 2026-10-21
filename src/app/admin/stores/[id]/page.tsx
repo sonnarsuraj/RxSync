@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
-import { ArrowLeft, Check, Mail, MessageCircle, Phone, X } from "lucide-react";
+import { Check, Mail, MessageCircle, Phone, X } from "lucide-react";
 import { MetricCard } from "@/components/metric-card";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -224,10 +224,6 @@ export default async function AdminStoreDetailPage(props: { params: Promise<{ id
 
   return (
     <div className="mx-auto flex w-full max-w-[1400px] flex-col gap-6 pb-10">
-      <Link href="/admin/stores" className="flex w-fit items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground">
-        <ArrowLeft className="h-3.5 w-3.5" /> All stores
-      </Link>
-
       {/* Header */}
       <Card>
         <CardContent className="flex flex-col gap-4 pt-6 md:flex-row md:items-start md:justify-between">

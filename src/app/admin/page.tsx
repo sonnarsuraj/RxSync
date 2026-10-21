@@ -234,7 +234,7 @@ export default async function AdminDashboardPage() {
       ) : null}
 
       {/* Top Metric Cards */}
-      <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 xl:grid-cols-4">
         <MetricCard
           label={hasPayments ? "MRR (from payments)" : "Est. MRR (no payments recorded yet)"}
           value={`₹${estimatedMrr.toLocaleString("en-IN")}`}
@@ -261,7 +261,7 @@ export default async function AdminDashboardPage() {
       </div>
 
       {/* System Quick Snapshot Bar */}
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
         <Link href="/admin/catalog" className="flex items-center gap-3 rounded-xl border border-border/80 bg-card p-3 shadow-2xs transition-all hover:border-primary/40 hover:shadow-xs group">
           <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
             <Package className="h-4 w-4" />

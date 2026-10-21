@@ -312,11 +312,11 @@ export function StoreListClient({ initialStores }: { initialStores: AdminStore[]
                     onCheckedChange={(checked) => handleSelectAll(checked as boolean)}
                   />
                 </TableHead>
-                <TableHead className="w-[320px]">Pharmacy & Owner</TableHead>
-                <TableHead className="w-[180px]">Contact & Phone</TableHead>
-                <TableHead className="w-[100px]">Tier</TableHead>
-                <TableHead className="w-[150px]">Status</TableHead>
-                <TableHead className="text-right">Registered</TableHead>
+                <TableHead className="md:w-[320px]">Pharmacy & Owner</TableHead>
+                <TableHead className="hidden w-[180px] md:table-cell">Contact & Phone</TableHead>
+                <TableHead className="hidden w-[100px] md:table-cell">Tier</TableHead>
+                <TableHead className="hidden w-[150px] md:table-cell">Status</TableHead>
+                <TableHead className="hidden text-right md:table-cell">Registered</TableHead>
                 <TableHead className="w-[120px] text-right pr-4">Actions</TableHead>
               </TableRow>
             </TableHeader>
@@ -349,12 +349,27 @@ export function StoreListClient({ initialStores }: { initialStores: AdminStore[]
                           <strong className="text-foreground/90">{store.owner_name || "Owner Unassigned"}</strong>
                           {store.owner_email ? <span className="text-muted-foreground/80"> ({store.owner_email})</span> : ""}
                         </p>
+                        {/* Phones show the plan and status here instead of in their own columns */}
+                        <div className="mt-1.5 flex flex-wrap items-center gap-1.5 md:hidden">
+                          <Badge variant={store.plan === "pro" ? "success" : "secondary"} className="text-[10px] font-bold uppercase">
+                            {store.plan}
+                          </Badge>
+                          <span className="flex items-center gap-1.5 text-xs font-semibold capitalize">
+                            <span className={`h-2 w-2 rounded-full ${getStatusDotClass(store)}`} />
+                            {store.subscription_status.replace(/_/g, " ")}
+                          </span>
+                          {trialCountdownLabel(store) ? (
+                            <Badge variant={trialCountdownLabel(store) === "trial expired" ? "destructive" : "warning"} className="text-[10px]">
+                              {trialCountdownLabel(store)}
+                            </Badge>
+                          ) : null}
+                        </div>
                       </div>
                     </div>
                   </TableCell>
 
                   {/* Contact Phone & GSTIN */}
-                  <TableCell>
+                  <TableCell className="hidden md:table-cell">
                     {store.phone ? (
                       <div className="flex items-center gap-1.5 text-xs text-foreground">
                         <Phone className="h-3 w-3 text-muted-foreground shrink-0" />
@@ -371,7 +386,7 @@ export function StoreListClient({ initialStores }: { initialStores: AdminStore[]
                   </TableCell>
 
                   {/* Plan Badge */}
-                  <TableCell>
+                  <TableCell className="hidden md:table-cell">
                     <Badge variant={store.plan === "pro" ? "success" : "secondary"} className="uppercase text-[10px] font-bold">
                       {store.plan}
                     </Badge>
@@ -383,7 +398,7 @@ export function StoreListClient({ initialStores }: { initialStores: AdminStore[]
                   </TableCell>
 
                   {/* Subscription Status */}
-                  <TableCell>
+                  <TableCell className="hidden md:table-cell">
                     <div className="flex items-center gap-2 flex-wrap">
                       <div className={`h-2.5 w-2.5 rounded-full shrink-0 ${getStatusDotClass(store)}`} />
                       <span className="capitalize text-xs font-semibold text-foreground">
@@ -401,7 +416,7 @@ export function StoreListClient({ initialStores }: { initialStores: AdminStore[]
                   </TableCell>
 
                   {/* Registered Date */}
-                  <TableCell className="text-right text-xs text-muted-foreground">
+                  <TableCell className="hidden text-right text-xs text-muted-foreground md:table-cell">
                     {formatDate(store.created_at)}
                   </TableCell>
 

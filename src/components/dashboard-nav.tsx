@@ -29,6 +29,7 @@ import {
 } from "lucide-react";
 import { cn, formatCurrency } from "@/lib/utils";
 import { OPEN_ASSISTANT_EVENT } from "@/components/assistant-trigger";
+import { OPEN_MENU_EVENT } from "@/lib/menu-events";
 import { getNavBadges, type NavBadges } from "@/lib/actions/nav-badges";
 import {
   Sheet,
@@ -96,8 +97,8 @@ const bottomLinks: NavItem[] = ["dashboard", "billing", "inventory", "customers"
   .map((key) => allLinks.find((l) => l.key === key))
   .filter((l): l is NavItem => !!l);
 
-/** Dispatched on window by the dashboard home header to open the mobile menu sheet. */
-export const OPEN_MENU_EVENT = "rxsync:open-menu";
+/** Dispatched on window by the top-bar hamburger to open the mobile menu sheet (defined in lib/menu-events.ts). */
+export { OPEN_MENU_EVENT };
 
 type QuickPaymentKind = "customers" | "suppliers";
 
