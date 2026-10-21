@@ -16,6 +16,7 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { setCustomerOpeningBalance } from "@/lib/actions/customers";
+import { setSupplierOpeningBalance } from "@/lib/actions/suppliers";
 import { formatCurrency } from "@/lib/utils";
 
 const errorKeys: Record<string, string> = {
@@ -30,17 +31,21 @@ const errorKeys: Record<string, string> = {
  * addition; the ledger gets one new row for the difference, so nothing is ever overwritten and a repeat is harmless.
  */
 export function OpeningBalanceDialog({
+  party = "customer",
   customerId,
   customerName,
   currentOpening,
   trigger,
 }: {
+  /** Whose ledger: a customer's udhaar or a supplier's payable. The strings come from the matching namespace. */
+  party?: "customer" | "supplier";
+  /** The customer's / supplier's id (kept as customerId for the existing customer call sites). */
   customerId: number;
   customerName: string;
   currentOpening: number;
   trigger: React.ReactElement;
 }) {
-  const t = useTranslations("Customers");
+  const t = useTranslations(party === "customer" ? "Customers" : "Suppliers");
   const tCommon = useTranslations("Common");
   const [open, setOpen] = useState(false);
   const [type, setType] = useState<"owes" | "advance">(currentOpening < 0 ? "advance" : "owes");
@@ -70,7 +75,8 @@ export function OpeningBalanceDialog({
       return;
     }
     startTransition(async () => {
-      const res = await setCustomerOpeningBalance(customerId, {
+      const save = party === "customer" ? setCustomerOpeningBalance : setSupplierOpeningBalance;
+      const res = await save(customerId, {
         amount: value,
         type,
         asOf: asOf || null,

@@ -1,11 +1,12 @@
 "use client";
 
-import { Fragment, useEffect, useRef, useState, useTransition, type ComponentProps } from "react";
+import { Fragment, useEffect, useRef, useState, useSyncExternalStore, useTransition, type ComponentProps } from "react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { ChevronDown, Keyboard, PauseCircle, Plus, ScanLine, Sparkles } from "lucide-react";
 import { toast } from "sonner";
 import { CustomerFormDialog } from "@/app/dashboard/customers/customer-form-dialog";
+import { SearchableCustomerSelect } from "@/components/searchable-customer-select";
 import { SubstituteFinderDialog, type SubstituteMedicine } from "./substitute-finder-dialog";
 import { BillingShortcutsDialog } from "./billing-shortcuts-dialog";
 import { HeldBillsMenu } from "./held-bills-menu";
@@ -24,7 +25,6 @@ import {
   Select,
   SelectContent,
   SelectItem,
-  SelectSeparator,
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
@@ -42,7 +42,6 @@ import { CheckoutQrDialog, type CheckoutPaymentQr } from "./checkout-qr-dialog";
 import { createClient } from "@/lib/supabase/client";
 import { cn, formatCurrency, formatStockWithPacks, round2 } from "@/lib/utils";
 
-const NEW_CUSTOMER_VALUE = "__new__";
 
 // Binding a number input's `value` straight to the clamped cart figure (the
 // previous pattern here) fights the cashier mid-edit: clearing the field to
@@ -322,18 +321,20 @@ export function BillingClient({
   // Same bill content => same request id, so a retry after a dropped connection can never create a
   // second sale; any edit to the bill changes the fingerprint and therefore gets a fresh id.
   const checkoutAttemptRef = useRef<{ fingerprint: string; id: string } | null>(null);
-  const [online, setOnline] = useState(true);
-  useEffect(() => {
-    setOnline(navigator.onLine);
-    const on = () => setOnline(true);
-    const off = () => setOnline(false);
-    window.addEventListener("online", on);
-    window.addEventListener("offline", off);
-    return () => {
-      window.removeEventListener("online", on);
-      window.removeEventListener("offline", off);
-    };
-  }, []);
+  // Browser online/offline state, read through the external-store hook (no setState-in-effect); the server snapshot
+  // says "online" so the banner never flashes during hydration.
+  const online = useSyncExternalStore(
+    (notify) => {
+      window.addEventListener("online", notify);
+      window.addEventListener("offline", notify);
+      return () => {
+        window.removeEventListener("online", notify);
+        window.removeEventListener("offline", notify);
+      };
+    },
+    () => navigator.onLine,
+    () => true,
+  );
   const [paymentReference, setPaymentReference] = useState("");
   const [qrOpen, setQrOpen] = useState(false);
 
@@ -1811,39 +1812,23 @@ export function BillingClient({
         <CardContent className="flex flex-col gap-4 p-4 sm:p-5">
           <div className="flex flex-col gap-2">
             <Label>{t("customer")}</Label>
-            <Select
+            <SearchableCustomerSelect
+              id="customer-select-trigger"
+              customers={customerList}
               value={customerId}
-              onValueChange={(value) => {
-                if (value === NEW_CUSTOMER_VALUE) {
-                  setAddCustomerOpen(true);
-                  return;
-                }
-                setCustomerId(value ?? "");
-              }}
-            >
-              <SelectTrigger id="customer-select-trigger" className="h-11">
-                <SelectValue placeholder={t("walkInCustomer")}>
-                  {(value: string | null) => {
-                    const customer = customerList.find((entry) => String(entry.id) === value);
-                    return customer
-                      ? `${customer.name}${customer.phone ? ` (${customer.phone})` : ""}`
-                      : t("walkInCustomer");
-                  }}
-                </SelectValue>
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value={NEW_CUSTOMER_VALUE} className="font-medium text-primary">
+              onValueChange={setCustomerId}
+              placeholder={t("walkInCustomer")}
+              searchPlaceholder={t("customerSearchPlaceholder")}
+              noResultsText={t("customerNoResults")}
+              keepTypingText={(shown, total) => t("customerKeepTyping", { shown, total })}
+              addNewLabel={
+                <>
                   <Plus className="h-3.5 w-3.5" />
                   {t("addNewCustomer")}
-                </SelectItem>
-                {customerList.length > 0 ? <SelectSeparator /> : null}
-                {customerList.map((customer) => (
-                  <SelectItem key={customer.id} value={String(customer.id)}>
-                    {customer.name} {customer.phone ? `(${customer.phone})` : ""}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+                </>
+              }
+              onAddNew={() => setAddCustomerOpen(true)}
+            />
           </div>
 
           <div className="flex flex-col gap-2">

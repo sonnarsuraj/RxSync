@@ -34,6 +34,7 @@ export default async function CustomersPage({
   // Deactivated customers are hidden by default; ?show=inactive lists only them.
   const showInactive = show === "inactive";
   const t = await getTranslations("Customers");
+  const tOb = await getTranslations("OpeningBalances");
   const profile = await getCurrentProfile();
   const supabase = await createClient();
   // Owner / pharmacist / accountant can bring a customer's old udhaar over (second step of Add Customer, bulk import).
@@ -79,10 +80,15 @@ export default async function CustomersPage({
         action={
           <>
             {canSetBalance ? (
-              <Button variant="outline" render={<Link href="/dashboard/customers/import" />} nativeButton={false}>
-                <Upload className="h-4 w-4" />
-                {t("importCustomers")}
-              </Button>
+              <>
+                <Button variant="ghost" render={<Link href="/dashboard/customers/opening-balances" />} nativeButton={false}>
+                  {tOb("linkCustomer")}
+                </Button>
+                <Button variant="outline" render={<Link href="/dashboard/customers/import" />} nativeButton={false}>
+                  <Upload className="h-4 w-4" />
+                  {t("importCustomers")}
+                </Button>
+              </>
             ) : null}
             <CustomerFormDialog allowOpeningBalance={canSetBalance} trigger={<Button>{t("addCustomer")}</Button>} />
           </>

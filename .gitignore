@@ -40,3 +40,6 @@ supabase/.temp
 # scratch output from type-check/lint runs
 .tsc-out.txt
 .lint-out.txt
+
+# design previews (standalone HTML mockups)
+/design-previews/

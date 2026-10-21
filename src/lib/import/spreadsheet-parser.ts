@@ -131,3 +131,16 @@ function dedupeHeaders(raw: string[]): string[] {
     return count === 1 ? header : `${header} (${count})`;
   });
 }
+
+/**
+ * Rows pasted straight from Excel / Google Sheets (tab-separated) or a CSV snippet, in a text box. Same rules and
+ * limits as an uploaded file: the first line is the header row.
+ */
+export async function parsePastedText(text: string): Promise<ParsedSheet> {
+  if (text.trim() === "") throw new ImportParseError("emptyFile");
+  const Papa = (await import("papaparse")).default;
+  const delimiter = text.includes("\t") ? "\t" : undefined; // sheets always paste tabs; otherwise let Papa guess , ; |
+  const result = Papa.parse<string[]>(text, { skipEmptyLines: true, delimiter });
+  if (result.data.length === 0) throw new ImportParseError("unreadableFile");
+  return rowsToSheet(result.data as unknown[][]);
+}

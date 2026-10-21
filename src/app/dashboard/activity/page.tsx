@@ -42,10 +42,30 @@ function summarize(details: Record<string, unknown> | null): string {
   pick("source_name");
   if (details.source_name && details.target_name) parts.push(`→ ${String(details.target_name)}`);
   pick("amount", "₹");
+  // Opening balance: "₹0 → ₹1,500" (previous -> new), plus the optional note.
+  if (details.previous !== undefined && details.new !== undefined) {
+    const money = (v: unknown) => `₹${Number(v).toLocaleString("en-IN", { maximumFractionDigits: 2 })}`;
+    parts.push(`opening ${money(details.previous)} → ${money(details.new)}`);
+    if (details.as_of) parts.push(`as of ${String(details.as_of).slice(0, 10)}`);
+  }
+  // Bulk imports: how many were added and how many balances were recorded.
+  if (details.created !== undefined && details.rows !== undefined) {
+    parts.push(`${String(details.created)} added`);
+    if (Number(details.existing)) parts.push(`${String(details.existing)} already existed`);
+    if (Number(details.balancesSet)) parts.push(`${String(details.balancesSet)} balances`);
+    if (Number(details.failed)) parts.push(`${String(details.failed)} failed`);
+  }
+  if (details.deleted !== undefined && details.kept !== undefined) {
+    parts.push(`${String(details.deleted)} removed`);
+    if (Number(details.kept)) parts.push(`${String(details.kept)} kept (already in use)`);
+    if (Number(details.reversed)) parts.push(`${String(details.reversed)} balances reversed`);
+  }
+  pick("fullName");
   pick("quantity_delta", "qty ");
   pick("updated", "updated: ");
   pick("role", "role: ");
   pick("reason", "“");
+  pick("note", "“");
   const before = details.before as Record<string, unknown> | undefined;
   const after = details.after as Record<string, unknown> | undefined;
   if (before && after) {
@@ -93,6 +113,24 @@ export default async function ActivityPage({
   ]);
 
   const nameById = new Map((members ?? []).map((m) => [m.id as string, m.full_name as string]));
+
+  // Entries about one customer / supplier (opening balances) only carry its id; show the name next to the details.
+  const partyIds = (kind: "customer" | "supplier") =>
+    [...new Set((rows ?? []).filter((r) => r.action.startsWith(`${kind}.`) && r.target_id && /^\d+$/.test(r.target_id)).map((r) => Number(r.target_id)))];
+  const customerIds = partyIds("customer");
+  const supplierIds = partyIds("supplier");
+  const [{ data: customerNames }, { data: supplierNames }] = await Promise.all([
+    customerIds.length > 0
+      ? supabase.from("customers").select("id, name").eq("store_id", profile.store_id).in("id", customerIds)
+      : Promise.resolve({ data: [] as { id: number; name: string }[] }),
+    supplierIds.length > 0
+      ? supabase.from("suppliers").select("id, name").eq("store_id", profile.store_id).in("id", supplierIds)
+      : Promise.resolve({ data: [] as { id: number; name: string }[] }),
+  ]);
+  const partyName = new Map<string, string>([
+    ...(customerNames ?? []).map((c) => [`customer.${c.id}`, c.name] as [string, string]),
+    ...(supplierNames ?? []).map((c) => [`supplier.${c.id}`, c.name] as [string, string]),
+  ]);
   const totalItems = count ?? 0;
   const totalPages = Math.max(1, Math.ceil(totalItems / PAGE_SIZE));
 
@@ -148,7 +186,11 @@ export default async function ActivityPage({
                           {t.has(actionKey) ? t(actionKey) : row.action}
                         </TableCell>
                         <TableCell className="max-w-[26.25rem] text-xs text-muted-foreground">
-                          {summarize(row.details) || "—"}
+                          {(() => {
+                            const who = row.target_id ? partyName.get(`${row.action.split(".")[0]}.${row.target_id}`) : undefined;
+                            const text = summarize(row.details);
+                            return [who, text].filter(Boolean).join(" · ") || "—";
+                          })()}
                         </TableCell>
                       </TableRow>
                     );

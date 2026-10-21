@@ -11,6 +11,7 @@ import { formatCurrency } from "@/lib/utils";
 import { MetricCard } from "@/components/metric-card";
 import { WhatsAppShareButton } from "@/components/whatsapp-share-button";
 import { PaymentRequestButton } from "@/components/payment-request-button";
+import { ReminderQueue } from "./reminder-queue";
 
 export function OutstandingClient({
   outstandingCustomers,
@@ -44,6 +45,7 @@ export function OutstandingClient({
         <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <CardTitle className="text-base">Outstanding Report</CardTitle>
           <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+            {outstandingView === "party" ? <ReminderQueue customers={filteredCustomers} /> : null}
             <div className="relative sm:w-56">
               <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
               <Input

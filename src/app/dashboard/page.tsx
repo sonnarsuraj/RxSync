@@ -8,7 +8,7 @@ import { MetricCard } from "@/components/metric-card";
 import { SalesTrendChart } from "@/components/sales-trend-chart";
 import { MedicineFormDialog } from "@/app/dashboard/inventory/medicine-form-dialog";
 import { ImportMedicinesDialog } from "@/app/dashboard/inventory/import-medicines-dialog";
-import { getCurrentProfile, canEditInventory } from "@/lib/auth/get-profile";
+import { getCurrentProfile, canEditInventory, canSetOpeningBalance } from "@/lib/auth/get-profile";
 import { createClient } from "@/lib/supabase/server";
 import { fetchAllRows } from "@/lib/supabase/fetch-all";
 import { formatCurrency, formatDateTime } from "@/lib/utils";
@@ -55,6 +55,7 @@ export default async function DashboardPage() {
   let stockBatchCountQuery = supabase.from("medicine_batches").select("id", { count: "exact", head: true }).gt("quantity_on_hand", 0);
   let purchaseCountQuery = supabase.from("purchases").select("*", { count: "exact", head: true });
   let totalSalesCountQuery = supabase.from("sales").select("*", { count: "exact", head: true });
+  let customerCountQuery = supabase.from("customers").select("*", { count: "exact", head: true });
 
   if (storeId) {
     lowStockQuery = lowStockQuery.eq("store_id", storeId);
@@ -68,6 +69,7 @@ export default async function DashboardPage() {
     stockBatchCountQuery = stockBatchCountQuery.eq("store_id", storeId);
     purchaseCountQuery = purchaseCountQuery.eq("store_id", storeId);
     totalSalesCountQuery = totalSalesCountQuery.eq("store_id", storeId);
+    customerCountQuery = customerCountQuery.eq("store_id", storeId);
   }
 
   const [
@@ -83,6 +85,7 @@ export default async function DashboardPage() {
     { count: stockBatchCount },
     { count: purchaseCount },
     { count: totalSalesCount },
+    { count: customerCount },
   ] = await Promise.all([
     lowStockQuery,
     expiringCountQuery,
@@ -106,6 +109,7 @@ export default async function DashboardPage() {
     stockBatchCountQuery,
     purchaseCountQuery,
     totalSalesCountQuery,
+    customerCountQuery,
   ]);
 
   const todayTotal = (todaySales ?? []).reduce((sum, sale) => sum + Number(sale.total), 0);
@@ -199,6 +203,9 @@ export default async function DashboardPage() {
   ];
 
   const activeStepIndex = steps.findIndex(s => !s.done);
+  // Optional tip (not a step, so it never blocks the checklist): a store that already runs an udhaar notebook can bring
+  // its customers and balances over in one go. Shown only while it has no customers yet.
+  const showCustomerImportTip = (customerCount ?? 0) === 0 && !!profile && canSetOpeningBalance(profile.role);
 
   return (
     <div className="flex flex-col gap-3.5">
@@ -306,6 +313,14 @@ export default async function DashboardPage() {
                 );
               })}
             </div>
+            {showCustomerImportTip ? (
+              <div className="mt-4 flex flex-col gap-2 rounded-lg border border-dashed border-border bg-muted/30 px-3 py-2.5 sm:flex-row sm:items-center sm:justify-between">
+                <p className="text-xs text-muted-foreground">{t("checklistCustomersTip")}</p>
+                <Button size="sm" variant="outline" render={<Link href="/dashboard/customers/import" />} nativeButton={false}>
+                  {t("checklistImportCustomers")}
+                </Button>
+              </div>
+            ) : null}
           </CardContent>
         </Card>
       ) : null}

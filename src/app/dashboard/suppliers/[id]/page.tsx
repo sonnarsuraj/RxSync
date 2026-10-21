@@ -10,7 +10,8 @@ import { createClient } from "@/lib/supabase/server";
 import { cn, formatCurrency, formatDateTime, formatOptionalText } from "@/lib/utils";
 import { WhatsAppShareButton } from "@/components/whatsapp-share-button";
 import { ReversePaymentButton } from "@/components/reverse-payment-button";
-import { getCurrentProfile, canEditInventory } from "@/lib/auth/get-profile";
+import { getCurrentProfile, canEditInventory, canSetOpeningBalance } from "@/lib/auth/get-profile";
+import { OpeningBalanceDialog } from "@/components/opening-balance-dialog";
 import { ShoppingCart } from "lucide-react";
 
 const TYPE_KEY: Record<string, string> = {
@@ -37,7 +38,7 @@ export default async function SupplierDetailPage({
       .single(),
     supabase
       .from("supplier_payable_transactions")
-      .select("id, type, amount, note, created_at, purchase_id, reversal_of")
+      .select("id, type, amount, note, created_at, purchase_id, reversal_of, is_opening")
       .eq("supplier_id", supplierId)
       .order("created_at", { ascending: false }),
     supabase
@@ -53,6 +54,10 @@ export default async function SupplierDetailPage({
   const profile = await getCurrentProfile();
   const canEdit = profile ? canEditInventory(profile.role) : false;
   const canReversePayments = !!profile && profile.role !== "staff";
+  const canSetBalance = !!profile && canSetOpeningBalance(profile.role);
+  // The opening balance on record: the sum of the rows marked is_opening (a correction adds a difference row).
+  const currentOpening =
+    Math.round((transactions ?? []).filter((tx) => tx.is_opening).reduce((sum, tx) => sum + Number(tx.amount), 0) * 100) / 100;
   const reversedTxIds = new Set(
     (transactions ?? []).filter((tx) => tx.reversal_of !== null).map((tx) => tx.reversal_of as number),
   );
@@ -114,6 +119,19 @@ export default async function SupplierDetailPage({
                 </Button>
               }
             />
+            {canSetBalance ? (
+              <OpeningBalanceDialog
+                party="supplier"
+                customerId={supplier.id}
+                customerName={supplier.name}
+                currentOpening={currentOpening}
+                trigger={
+                  <Button variant="outline" className="flex-1 sm:flex-none">
+                    {currentOpening === 0 ? t("addOpeningBalance") : t("editOpeningBalance")}
+                  </Button>
+                }
+              />
+            ) : null}
             <RecordSupplierPaymentDialog
               supplierId={supplier.id}
               currentBalance={supplier.payable_balance}

@@ -17,6 +17,8 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { createClient } from "@/lib/supabase/server";
+import { fetchAllRows } from "@/lib/supabase/fetch-all";
+import { PaginationBar } from "@/components/ui/pagination-bar";
 import { getCurrentProfile, canSetOpeningBalance } from "@/lib/auth/get-profile";
 import { cn, formatCurrency, formatDateTime, formatOptionalText } from "@/lib/utils";
 import { WhatsAppShareButton } from "@/components/whatsapp-share-button";
@@ -24,7 +26,7 @@ import { InvoiceShareDialog } from "@/components/invoice-share-dialog";
 import { PaymentReceiptDialog } from "@/components/payment-receipt-dialog";
 import { ReversePaymentButton } from "@/components/reverse-payment-button";
 import { CustomerManageActions } from "./customer-manage-actions";
-import { OpeningBalanceDialog } from "./opening-balance-dialog";
+import { OpeningBalanceDialog } from "@/components/opening-balance-dialog";
 
 type SaleWithItems = {
   id: number;
@@ -82,12 +84,17 @@ type MergedRow =
       balanceAfter: number;
     };
 
+const LEDGER_PAGE_SIZE = 50;
+
 export default async function CustomerDetailPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ id: string }>;
+  searchParams: Promise<{ page?: string }>;
 }) {
   const { id } = await params;
+  const { page: pageParam } = await searchParams;
   const customerId = Number(id);
   const t = await getTranslations("Customers");
 
@@ -98,14 +105,21 @@ export default async function CustomerDetailPage({
       .select("id, name, phone, address, area, gst_number, fssai_number, drug_license_no, credit_balance, credit_limit, is_active, stores(name)")
       .eq("id", customerId)
       .single(),
-    supabase
-      .from("customer_credit_transactions")
-      .select("id, type, amount, note, created_at, sale_id, reversal_of, is_opening")
-      .eq("customer_id", customerId)
-      .order("created_at", { ascending: false }),
-    supabase
-      .from("sales")
-      .select(`
+    // The running balance is computed from EVERY entry, so read them all (PostgREST returns at most 1000 per
+    // request) and page only what is drawn below.
+    fetchAllRows((from, to) =>
+      supabase
+        .from("customer_credit_transactions")
+        .select("id, type, amount, note, created_at, sale_id, reversal_of, is_opening")
+        .eq("customer_id", customerId)
+        .order("created_at", { ascending: false })
+        .order("id", { ascending: false })
+        .range(from, to),
+    ),
+    fetchAllRows((from, to) =>
+      supabase
+        .from("sales")
+        .select(`
         id,
         sale_number,
         sale_date,
@@ -117,8 +131,11 @@ export default async function CustomerDetailPage({
           medicines (name)
         )
       `)
-      .eq("customer_id", customerId)
-      .order("sale_date", { ascending: false }),
+        .eq("customer_id", customerId)
+        .order("sale_date", { ascending: false })
+        .order("id", { ascending: false })
+        .range(from, to),
+    ),
   ]);
 
   if (!customer) notFound();
@@ -207,6 +224,12 @@ export default async function CustomerDetailPage({
     return { ...row, balanceAfter: runningBalance };
   });
   mergedRows.reverse();
+
+  // Only the drawn page; the running balance above already used every row.
+  const totalRows = mergedRows.length;
+  const totalPages = Math.max(1, Math.ceil(totalRows / LEDGER_PAGE_SIZE));
+  const ledgerPage = Math.min(Math.max(1, Number(pageParam) || 1), totalPages);
+  const pagedRows = mergedRows.slice((ledgerPage - 1) * LEDGER_PAGE_SIZE, ledgerPage * LEDGER_PAGE_SIZE);
 
   const balance = customer.credit_balance;
   const hasBalance = balance > 0;
@@ -340,6 +363,19 @@ export default async function CustomerDetailPage({
           <CardTitle>{t("billHistoryTitle")}</CardTitle>
         </CardHeader>
         <CardContent>
+          {totalPages > 1 ? (
+            <div className="mb-3 flex justify-end">
+              <PaginationBar
+                page={ledgerPage}
+                totalPages={totalPages}
+                totalItems={totalRows}
+                pageSize={LEDGER_PAGE_SIZE}
+                prevHref={`/dashboard/customers/${customerId}?page=${ledgerPage - 1}`}
+                nextHref={`/dashboard/customers/${customerId}?page=${ledgerPage + 1}`}
+                itemLabel="entries"
+              />
+            </div>
+          ) : null}
           {mergedRows.length > 0 ? (
             <div className="overflow-x-auto rounded-lg border border-border">
               <Table>
@@ -355,7 +391,7 @@ export default async function CustomerDetailPage({
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {mergedRows.map((row) => {
+                  {pagedRows.map((row) => {
                     if (row.kind === "bill") {
                       return (
                         <TableRow key={row.key}>

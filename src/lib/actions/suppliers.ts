@@ -3,7 +3,9 @@
 import { z } from "zod";
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
-import { getCurrentProfile } from "@/lib/auth/get-profile";
+import { getCurrentProfile, canSetOpeningBalance } from "@/lib/auth/get-profile";
+import { applySupplierOpeningBalances, signedOpeningAmount } from "@/lib/opening-balance";
+import { fetchAllRows } from "@/lib/supabase/fetch-all";
 import { phoneSchema, gstinSchema, firstZodErrorCode } from "@/lib/validators";
 
 const supplierSchema = z.object({
@@ -17,8 +19,18 @@ const supplierSchema = z.object({
 export type SupplierFormState = {
   error?: string;
   success?: boolean | { id: number; name: string };
+  /** The supplier was saved but its optional opening balance was not (it can be added from the supplier page). */
+  balanceError?: string;
   fields?: any;
 };
+
+// Optional second step of "Add supplier": the money the store already owes this stockist from before RxSync.
+const openingSchema = z.object({
+  openingAmount: z.coerce.number().min(0).max(99999999.99).optional(),
+  openingType: z.enum(["owes", "advance"]).default("owes"),
+  openingAsOf: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+  openingNote: z.string().trim().max(200).optional(),
+});
 
 function parseSupplierForm(formData: FormData) {
   return supplierSchema.safeParse({
@@ -38,6 +50,21 @@ export async function createSupplier(
   const fields = Object.fromEntries(Object.entries(rawFields).filter(([k]) => !k.startsWith("$")));
   const parsed = parseSupplierForm(formData);
   if (!parsed.success) return { error: firstZodErrorCode(parsed.error), fields };
+
+  // Validate the optional opening balance BEFORE creating anything, so a bad amount never leaves a half-saved supplier.
+  const openingParsed = openingSchema.safeParse({
+    openingAmount: formData.get("openingAmount") || undefined,
+    openingType: formData.get("openingType") || undefined,
+    openingAsOf: formData.get("openingAsOf") || undefined,
+    openingNote: formData.get("openingNote") || undefined,
+  });
+  if (!openingParsed.success) return { error: "invalidOpeningBalance", fields };
+  const opening = openingParsed.data;
+  const wantsOpening = (opening.openingAmount ?? 0) > 0;
+  if (wantsOpening) {
+    const caller = await getCurrentProfile();
+    if (!caller || !canSetOpeningBalance(caller.role)) return { error: "balanceNotAllowed", fields };
+  }
 
   const supabase = await createClient();
 
@@ -68,8 +95,64 @@ export async function createSupplier(
 
   if (error || !data) return { error: "saveFailed", fields };
 
+  let balanceError: string | undefined;
+  if (wantsOpening) {
+    const { results } = await applySupplierOpeningBalances(supabase, [
+      {
+        customerId: data.id,
+        amount: signedOpeningAmount(opening.openingType, opening.openingAmount as number),
+        asOf: opening.openingAsOf,
+        note: opening.openingNote,
+      },
+    ]);
+    if (results[0]?.status === "error") balanceError = "balanceSaveFailed";
+  }
+
   revalidatePath("/dashboard/suppliers");
-  return { success: data };
+  revalidatePath("/dashboard/outstanding");
+  return balanceError ? { success: data, balanceError } : { success: data };
+}
+
+const setOpeningSchema = z.object({
+  amount: z.number().finite().min(0).max(99999999.99),
+  type: z.enum(["owes", "advance"]),
+  asOf: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(),
+  note: z.string().trim().max(200).nullable().optional(),
+});
+
+export type SetSupplierOpeningBalanceResult = { error?: string; balance?: number; unchanged?: boolean };
+
+/**
+ * Sets (or corrects) what the store already owed a supplier when it joined RxSync. "owes" = the store owes the
+ * supplier (positive payable); "advance" = the supplier holds the store's advance / owes it money. The amount is the
+ * WHOLE opening balance, so repeating the same value changes nothing; every change is a new ledger row plus an audit entry.
+ */
+export async function setSupplierOpeningBalance(
+  supplierId: number,
+  input: z.infer<typeof setOpeningSchema>,
+): Promise<SetSupplierOpeningBalanceResult> {
+  const parsed = setOpeningSchema.safeParse(input);
+  if (!parsed.success || !Number.isInteger(supplierId)) return { error: "invalidOpeningBalance" };
+
+  const profile = await getCurrentProfile();
+  if (!profile?.store_id || !canSetOpeningBalance(profile.role)) return { error: "balanceNotAllowed" };
+
+  const supabase = await createClient();
+  const { results } = await applySupplierOpeningBalances(supabase, [
+    {
+      customerId: supplierId,
+      amount: signedOpeningAmount(parsed.data.type, parsed.data.amount),
+      asOf: parsed.data.asOf,
+      note: parsed.data.note,
+    },
+  ]);
+  const r = results[0];
+  if (!r || r.status === "error") return { error: "balanceSaveFailed" };
+
+  revalidatePath("/dashboard/suppliers");
+  revalidatePath(`/dashboard/suppliers/${supplierId}`);
+  revalidatePath("/dashboard/outstanding");
+  return { balance: r.balance, unchanged: r.status === "unchanged" };
 }
 
 export async function updateSupplier(
@@ -187,13 +270,17 @@ export async function getSuppliersForPayment(): Promise<SupplierPaymentOption[]>
   if (!profile?.store_id) return [];
 
   const supabase = await createClient();
-  const { data } = await supabase
-    .from("suppliers")
-    .select("id, name, phone, payable_balance")
-    .eq("store_id", profile.store_id)
-    .order("name");
+  const { data } = await fetchAllRows((from, to) =>
+    supabase
+      .from("suppliers")
+      .select("id, name, phone, payable_balance")
+      .eq("store_id", profile.store_id!)
+      .order("name")
+      .order("id")
+      .range(from, to),
+  );
 
-  return (data ?? []).map((s) => ({
+  return data.map((s) => ({
     id: s.id,
     name: s.name,
     phone: s.phone,
