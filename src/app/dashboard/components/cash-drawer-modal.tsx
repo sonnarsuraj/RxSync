@@ -195,7 +195,7 @@ export function CashDrawerModal({
   const t = useTranslations("DashboardDesktop");
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="rx-theme max-w-2xl">
+      <DialogContent className="max-w-2xl">
         <DialogHeader>
           <DialogTitle>{t("drawerTitle")}</DialogTitle>
           <DialogDescription>{t("drawerIntro")}</DialogDescription>

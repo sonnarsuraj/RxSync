@@ -45,7 +45,7 @@ export function CartItemRow({
   const lineTotal = item.quantity * item.unitPrice * (1 - item.discountPercent / 100);
 
   return (
-    <div className={cn("rounded-2xl border bg-card p-3 shadow-[0_1px_3px_rgba(36,30,21,0.04)]", state === "expired" ? "border-destructive/50" : "border-border")}>
+    <div className={cn("rounded-2xl border bg-card p-3 shadow-[0_1px_3px_rgba(15,23,42,0.04)]", state === "expired" ? "border-destructive/50" : "border-border")}>
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-1.5">

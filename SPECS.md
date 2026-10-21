@@ -14,7 +14,7 @@ Newest first. Each entry: date, decision, why.
 
 ### 2026-10-21 — New dashboard design on desktop and phone, as two separate designs
 
-Decision: the slate/emerald dashboard (design-previews/dashboard-desktop.html) is built as `.rx-theme`-scoped components. Desktop (>=1024px) gets the multi-chart layout; phones/tablets keep their layout and features, recoloured, plus a few phone-only additions. The two views live in separate files on purpose. Why: the owner chose the new look for both, but merging the layouts would make every later change fight both. The palette is scoped (not a global retheme) so the rest of the app stays cream/sage until that is decided separately. Items in the task doc with no data behind them (shortbook, salt margin) were left out rather than faked; "H1 audit" became an Rx-register completeness check.
+Decision: the slate/emerald dashboard (design-previews/dashboard-desktop.html) is built as `.rx-theme`-scoped components. Desktop (>=1024px) gets the multi-chart layout; phones/tablets keep their layout and features, recoloured, plus a few phone-only additions. The two views live in separate files on purpose. Why: the owner chose the new look for both, but merging the layouts would make every later change fight both. UPDATE same day: the owner asked for the new palette across the whole application, so the base tokens (:root/.dark), hard-coded hexes, fonts (Inter), the sidebar/header/mobile menu and email/manifest colours were all switched; the scoped `.rx-theme` approach was removed. Items in the task doc with no data behind them (shortbook, salt margin) were left out rather than faked; "H1 audit" became an Rx-register completeness check.
 
 ### 2026-10-15 — Refill reminders screen
 

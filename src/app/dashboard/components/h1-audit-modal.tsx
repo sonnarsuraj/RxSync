@@ -19,7 +19,7 @@ export function H1AuditModal({ open, onOpenChange, audit }: { open: boolean; onO
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="rx-theme max-w-xl">
+      <DialogContent className="max-w-xl">
         <DialogHeader>
           <DialogTitle>{t("rxTitle")}</DialogTitle>
           <DialogDescription>{t("rxIntro")}</DialogDescription>

@@ -1235,7 +1235,7 @@ export function BillingClient({
 
       <div className="flex min-w-0 flex-col gap-3.5">
         {/* Zone 1: search + quick chips */}
-        <section className="flex flex-col gap-2.5 rounded-2xl border border-border bg-card p-3 shadow-[0_1px_3px_rgba(36,30,21,0.05)] sm:p-4">
+        <section className="flex flex-col gap-2.5 rounded-2xl border border-border bg-card p-3 shadow-[0_1px_3px_rgba(15,23,42,0.05)] sm:p-4">
           <div
             ref={searchBoxRef}
             className="relative"
@@ -1521,7 +1521,7 @@ export function BillingClient({
         </section>
 
         {/* Customer + prescribing doctor */}
-        <section className="flex flex-col gap-2 rounded-2xl border border-border bg-card p-3 shadow-[0_1px_3px_rgba(36,30,21,0.05)] sm:p-4">
+        <section className="flex flex-col gap-2 rounded-2xl border border-border bg-card p-3 shadow-[0_1px_3px_rgba(15,23,42,0.05)] sm:p-4">
           <SearchableCustomerSelect
             id="customer-select-trigger"
             customers={customerList}
@@ -1660,7 +1660,7 @@ export function BillingClient({
 
       {/* Zone 2 (cont.): payment. Sticks beside the cart on a wide screen. */}
       <div className="flex min-w-0 flex-col gap-3.5 xl:sticky xl:top-4 xl:self-start">
-        <section className="flex flex-col gap-4 rounded-2xl border border-border bg-card p-3.5 shadow-[0_1px_3px_rgba(36,30,21,0.05)] sm:p-4">
+        <section className="flex flex-col gap-4 rounded-2xl border border-border bg-card p-3.5 shadow-[0_1px_3px_rgba(15,23,42,0.05)] sm:p-4">
           <PaymentModeDeck
             mode={paymentMode}
             split={isSplit}

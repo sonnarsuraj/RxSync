@@ -29,7 +29,7 @@ export function PosStickyDock({
   const t = useTranslations("BillingPos");
   const tb = useTranslations("Billing");
   return (
-    <div className="fixed inset-x-0 bottom-[calc(3.5rem+env(safe-area-inset-bottom))] z-40 flex items-center justify-between gap-3 border-t border-border bg-card/95 px-3.5 py-2.5 shadow-[0_-4px_16px_rgba(36,30,21,0.08)] backdrop-blur-md sm:hidden">
+    <div className="fixed inset-x-0 bottom-[calc(3.5rem+env(safe-area-inset-bottom))] z-40 flex items-center justify-between gap-3 border-t border-border bg-card/95 px-3.5 py-2.5 shadow-[0_-4px_16px_rgba(15,23,42,0.08)] backdrop-blur-md sm:hidden">
       <div className="min-w-0">
         <p className={blockedReason ? "truncate text-[0.6875rem] font-medium text-destructive" : "truncate text-[0.6875rem] text-muted-foreground"}>
           {blockedReason ?? t("dockMeta", { count: itemCount })}

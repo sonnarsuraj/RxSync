@@ -29,10 +29,19 @@ export async function AppHeader({ subtitle, assistant = false }: { subtitle?: st
   }
 
   return (
-    <header className="flex h-14 shrink-0 items-center justify-between gap-3 border-b border-border bg-background px-4 sm:px-5 sticky top-0 z-30">
-      <h1 className="min-w-0 flex-1 truncate font-heading text-lg font-bold sm:text-[1.1875rem]">
+    <header data-app-header className="flex h-14 shrink-0 items-center justify-between gap-3 border-b border-border bg-card px-4 sm:px-5 sticky top-0 z-30">
+      <h1 className="min-w-0 truncate font-heading text-lg font-bold sm:text-[1.1875rem]">
         {subtitle ?? <HeaderTitle />}
       </h1>
+      {/* Store and live status, as in the new header design; the title stays so every page still says where you are. */}
+      <div className="hidden min-w-0 flex-1 items-center gap-2 lg:flex">
+        <span className="max-w-[14rem] truncate rounded-lg border border-border bg-card px-2.5 py-1 text-[0.8125rem] font-semibold">{storeName}</span>
+        <span className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border border-primary/25 bg-primary/10 px-2 py-0.5 text-[0.6875rem] font-semibold text-primary">
+          <span className="size-1.5 rounded-full bg-primary" />
+          Active
+        </span>
+      </div>
+      <div className="flex-1 lg:hidden" />
       <div className="ml-auto flex items-center gap-2.5 sm:gap-3 shrink-0">
         <span className="hidden text-xs text-muted-foreground sm:inline">{today}</span>        {subscription && (
           <HeaderTrialBadge

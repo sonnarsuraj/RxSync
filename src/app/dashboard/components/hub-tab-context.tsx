@@ -33,7 +33,7 @@ export function HubTabPill({ tab, children, className }: { tab: HubTab; children
         document.getElementById("desktop-ops-hub")?.scrollIntoView({ behavior: "smooth", block: "center" });
       }}
       className={cn(
-        "inline-flex shrink-0 items-center whitespace-nowrap rounded-full border border-warning/30 bg-warning/10 px-2.5 py-1 text-xs font-semibold text-warning transition-colors hover:bg-warning/20",
+        "inline-flex shrink-0 items-center whitespace-nowrap rounded-full border px-2.5 py-1 text-xs font-semibold transition-colors hover:brightness-95 border-amber-200 bg-amber-100 text-amber-800 dark:border-amber-400/30 dark:bg-amber-400/15 dark:text-amber-300",
         className,
       )}
     >

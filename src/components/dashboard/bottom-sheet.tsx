@@ -21,7 +21,7 @@ export function BottomSheet({
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent
         side="bottom"
-        className="rx-theme mx-auto max-h-[88dvh] w-full gap-3 overflow-y-auto rounded-t-2xl border-border bg-card px-4 pt-3 pb-[calc(1.25rem+env(safe-area-inset-bottom))] sm:max-w-lg"
+        className="mx-auto max-h-[88dvh] w-full gap-3 overflow-y-auto rounded-t-2xl border-border bg-card px-4 pt-3 pb-[calc(1.25rem+env(safe-area-inset-bottom))] sm:max-w-lg"
       >
         <div className="mx-auto h-1 w-10 shrink-0 rounded-full bg-border" aria-hidden />
         <SheetHeader className="gap-1 p-0 pr-8">

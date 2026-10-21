@@ -24,7 +24,7 @@ type Props = {
 };
 
 const cardClass =
-  "flex min-w-0 flex-col gap-1 rounded-2xl border border-border bg-card p-3 text-left shadow-[0_1px_3px_rgba(36,30,21,0.05)] transition-colors hover:border-primary/40 active:scale-[0.98]";
+  "flex min-w-0 flex-col gap-1 rounded-2xl border border-border bg-card p-3 text-left shadow-[0_1px_3px_rgba(15,23,42,0.05)] transition-colors hover:border-primary/40 active:scale-[0.98]";
 
 /** Low stock, near expiry and customer udhaar: three numbers, two of them open a quick list. */
 export function DashboardKpiDeck({ lowStockCount, lowItems, expiring30, nearExpiry, expiringItems, udhaarTotal, udhaarAccounts }: Props) {
@@ -52,7 +52,7 @@ export function DashboardKpiDeck({ lowStockCount, lowItems, expiring30, nearExpi
 
       <Link href="/dashboard/outstanding" className={cardClass}>
         <span className="truncate text-[0.6875rem] text-muted-foreground">{t("udhaarCard")}</span>
-        <span className="truncate text-xl font-semibold tabular-nums">{formatCurrency(udhaarTotal)}</span>
+        <span className="truncate text-xl font-semibold tabular-nums">{formatCurrency(udhaarTotal).replace(/.00$/, "")}</span>
         <span className="truncate text-[0.6875rem] text-muted-foreground">{t("accounts", { count: udhaarAccounts })}</span>
       </Link>
 

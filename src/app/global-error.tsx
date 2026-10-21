@@ -35,8 +35,8 @@ export default function GlobalError({
           alignItems: "center",
           justifyContent: "center",
           fontFamily: "system-ui, sans-serif",
-          background: "#f7f1e6",
-          color: "#33291c",
+          background: "#f8fafc",
+          color: "#0f172a",
         }}
       >
         <div style={{ textAlign: "center", padding: "2rem" }}>
@@ -49,7 +49,7 @@ export default function GlobalError({
           <button
             onClick={() => window.location.reload()}
             style={{
-              background: "#4b7355",
+              background: "#059669",
               color: "#fff",
               border: "none",
               borderRadius: "9999px",

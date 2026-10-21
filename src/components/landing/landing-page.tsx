@@ -419,7 +419,7 @@ export async function LandingPage() {
         {/* 7. Safe for real money */}
         <section className="py-8 sm:py-16">
           <div className="mx-auto max-w-[1200px] px-4 sm:px-8">
-            <div className="rounded-3xl bg-[#2f4937] p-7 text-white shadow-xl sm:p-14 relative overflow-hidden">
+            <div className="rounded-3xl bg-[#064e3b] p-7 text-white shadow-xl sm:p-14 relative overflow-hidden">
               <div className="mb-10 max-w-2xl sm:mb-12">
                 <Eyebrow className="mb-3 text-[#beebc6]">{c.safety.eyebrow}</Eyebrow>
                 <h2 className={cn(serif.className, "text-[24px] font-medium leading-tight tracking-tight sm:text-[28px] sm:text-[40px]")}>
@@ -802,7 +802,7 @@ export async function LandingPage() {
         {/* 15. Final CTA */}
         <section className="py-8 sm:py-16">
           <div className="mx-auto max-w-[1200px] px-4 sm:px-8">
-            <div className="overflow-hidden rounded-3xl bg-gradient-to-br from-[#3a5a42] to-[#2f4937] p-7 text-white shadow-2xl sm:p-12">
+            <div className="overflow-hidden rounded-3xl bg-gradient-to-br from-[#047857] to-[#064e3b] p-7 text-white shadow-2xl sm:p-12">
               <div className="grid grid-cols-1 items-center gap-8 lg:grid-cols-12 lg:gap-6">
                 <div className="flex flex-col items-start gap-3 lg:col-span-7">
                   <span className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1 text-[11px] font-bold text-[#beebc6]">

@@ -58,7 +58,7 @@ export function DesktopDashboardClient(props: DesktopDashboardProps) {
 
   return (
     <HubTabProvider value={{ tab, setTab }}>
-      <div className="rx-theme flex flex-col gap-5 bg-background text-foreground">
+      <div className="flex flex-col gap-5">
         <GreetingActionDeck
           greeting={props.greeting}
           userName={props.userName}

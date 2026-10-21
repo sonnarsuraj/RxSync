@@ -173,8 +173,8 @@ export function RevenueAnalyticsChart({ series }: { series: DayPoint[] }) {
               className="pointer-events-none absolute z-10 -translate-x-1/2 whitespace-nowrap rounded-lg bg-foreground px-3 py-2 text-xs text-background shadow-lg"
               style={{
                 left: `${Math.min(92, Math.max(8, (points[active].x / W) * 100))}%`,
-                top: `${Math.max(0, (points[active].y / H) * 100 - 4)}%`,
-                transform: "translate(-50%, -100%)",
+                top: `${(points[active].y / H) * 100 + (points[active].y / H < 0.35 ? 6 : -4)}%`,
+                transform: points[active].y / H < 0.35 ? "translate(-50%, 0)" : "translate(-50%, -100%)",
               }}
             >
               <div className="text-[0.6875rem] text-background/60">{shown.label}</div>

@@ -16,11 +16,12 @@ const modeClass: Record<ActivityRow["mode"], string> = {
   upi: "border-chart-2/25 bg-chart-2/10 text-chart-2",
   cash: "border-primary/25 bg-primary/10 text-primary",
   card: "border-border bg-muted text-muted-foreground",
-  credit: "border-warning/30 bg-warning/10 text-warning",
+  credit: "border-amber-200 bg-amber-100 text-amber-800 dark:border-amber-400/30 dark:bg-amber-400/15 dark:text-amber-300",
 };
 
 const actionBtn =
   "inline-flex h-7 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md border border-border bg-card px-2.5 text-xs font-semibold transition-colors hover:bg-muted";
+const iconBtn = "inline-flex size-7 shrink-0 items-center justify-center rounded-md border border-border bg-card transition-colors hover:bg-muted";
 
 /** The latest bills as a table, each row with the next things a counter does: send it, print it, or collect on it. */
 export function RecentSalesStream({ rows, storeName }: { rows: ActivityRow[]; storeName: string }) {
@@ -121,18 +122,15 @@ export function RecentSalesStream({ rows, storeName }: { rows: ActivityRow[]; st
                           </a>
                         ) : null}
                         {owes && row.customerId ? (
-                          <Link href={`/dashboard/customers/${row.customerId}`} className={actionBtn}>
+                          <Link href={`/dashboard/customers/${row.customerId}`} className={iconBtn} title={t("actLedger")} aria-label={t("actLedger")}>
                             <BookOpen className="size-3.5" strokeWidth={1.75} />
-                            {t("actLedger")}
                           </Link>
                         ) : null}
-                        <button type="button" className={actionBtn} onClick={() => setShareId(row.id)}>
+                        <button type="button" className={iconBtn} title={th("actWhatsApp")} aria-label={th("actWhatsApp")} onClick={() => setShareId(row.id)}>
                           <MessageCircle className="size-3.5 text-[#25D366]" strokeWidth={1.75} />
-                          {th("actWhatsApp")}
                         </button>
-                        <Link href={`/dashboard/sales/${row.id}/invoice`} target="_blank" className={actionBtn}>
+                        <Link href={`/dashboard/sales/${row.id}/invoice`} target="_blank" className={iconBtn} title={t("actPrint")} aria-label={t("actPrint")}>
                           <Printer className="size-3.5" strokeWidth={1.75} />
-                          {t("actPrint")}
                         </Link>
                       </div>
                     </td>

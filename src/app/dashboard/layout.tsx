@@ -19,6 +19,15 @@ import { AnnouncementBanner } from "./announcement-banner";
 import { ChatWidget } from "@/components/chat-widget";
 import { getChatHistory } from "@/lib/chat-history";
 import type { ChatUIMessage } from "@/app/api/chat/route";
+import type { Viewport } from "next";
+
+// The phone status bar follows the new white header instead of the old green.
+export const viewport: Viewport = {
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#ffffff" },
+    { media: "(prefers-color-scheme: dark)", color: "#0b1220" },
+  ],
+};
 
 // This layout re-runs on every client-side navigation inside /dashboard (it
 // reads cookies()/auth on each request, so Next can't cache it) — anything

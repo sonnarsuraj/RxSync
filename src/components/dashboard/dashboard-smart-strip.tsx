@@ -28,13 +28,13 @@ export function DashboardSmartStrip({ rxAudit, returnWindowCount }: { rxAudit: R
           onClick={() => setOpen(true)}
           className={cn(
             "flex min-h-14 items-center gap-2.5 rounded-xl border px-3 py-2 text-left transition-colors active:scale-[0.98]",
-            good ? "border-primary/25 bg-primary/5" : "border-warning/30 bg-warning/10",
+            good ? "border-primary/25 bg-primary/5" : "border-amber-200 bg-amber-50 dark:border-amber-400/30 dark:bg-amber-400/10",
           )}
         >
-          {good ? <ShieldCheck className="size-5 shrink-0 text-primary" strokeWidth={1.75} /> : <ShieldAlert className="size-5 shrink-0 text-warning" strokeWidth={1.75} />}
+          {good ? <ShieldCheck className="size-5 shrink-0 text-primary" strokeWidth={1.75} /> : <ShieldAlert className="size-5 shrink-0 text-amber-600" strokeWidth={1.75} />}
           <span className="min-w-0 leading-tight">
-            <span className="block truncate text-xs font-semibold">{rxAudit.pct === null ? t("rxPillNone") : t("rxPill", { pct: rxAudit.pct })}</span>
-            <span className="block truncate text-[0.6875rem] text-muted-foreground">
+            <span className="block text-xs font-semibold">{rxAudit.pct === null ? t("rxPillNone") : t("rxPill", { pct: rxAudit.pct })}</span>
+            <span className="line-clamp-2 text-[0.6875rem] text-muted-foreground">
               {rxAudit.missing.length > 0 ? t("rxSomeMissing", { missing: rxAudit.missing.length, total: rxAudit.total }) : t("rxNoDoctorShort")}
             </span>
           </span>
@@ -47,8 +47,8 @@ export function DashboardSmartStrip({ rxAudit, returnWindowCount }: { rxAudit: R
           >
             <PackageCheck className="size-5 shrink-0 text-primary" strokeWidth={1.75} />
             <span className="min-w-0 flex-1 leading-tight">
-              <span className="block truncate text-xs font-semibold">{t("pillReturns", { count: returnWindowCount })}</span>
-              <span className="block truncate text-[0.6875rem] text-muted-foreground">{t("returnsShort")}</span>
+              <span className="block text-xs font-semibold">{t("tabReturns")}</span>
+              <span className="line-clamp-2 text-[0.6875rem] text-muted-foreground">{returnWindowCount} · {t("returnsShort")}</span>
             </span>
             <ArrowRight className="size-4 shrink-0 text-muted-foreground" strokeWidth={1.75} />
           </Link>

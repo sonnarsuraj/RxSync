@@ -520,7 +520,7 @@ export function renderDailySummaryEmail(params: {
 <div style="display:none;max-height:0;overflow:hidden;opacity:0;font-size:1px;line-height:1px;color:${C.cream}">${esc(preheader)}${preheaderPad}</div>
 <table role="presentation" class="rx-outer" width="100%" cellpadding="0" cellspacing="0" style="background:${C.cream}">
 <tr><td align="center" style="padding:24px 10px">
-  <table role="presentation" class="rx-wrap" width="600" cellpadding="0" cellspacing="0" style="width:100%;max-width:600px;background:${C.card};border:1px solid ${C.border};border-radius:20px;overflow:hidden;box-shadow:0 10px 30px rgba(51,41,28,.10)">
+  <table role="presentation" class="rx-wrap" width="600" cellpadding="0" cellspacing="0" style="width:100%;max-width:600px;background:${C.card};border:1px solid ${C.border};border-radius:20px;overflow:hidden;box-shadow:0 10px 30px rgba(15,23,42,.10)">
 
     <!-- Header -->
     <tr><td bgcolor="${C.sage}" class="rx-pad" style="background:${C.sage};padding:22px 28px 26px">

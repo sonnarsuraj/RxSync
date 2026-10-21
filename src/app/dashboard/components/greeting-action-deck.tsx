@@ -48,7 +48,7 @@ export function GreetingActionDeck({
             "inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-3 text-xs font-semibold transition-colors",
             rxGood
               ? "border-primary/30 bg-primary/10 text-primary hover:bg-primary/15"
-              : "border-warning/30 bg-warning/10 text-warning hover:bg-warning/20",
+              : "border-amber-200 bg-amber-100 text-amber-800 hover:brightness-95 dark:border-amber-400/30 dark:bg-amber-400/15 dark:text-amber-300",
           )}
         >
           <ShieldCheck className="size-3.5" strokeWidth={2} />

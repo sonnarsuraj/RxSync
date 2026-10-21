@@ -3,20 +3,20 @@
 // fonts, escaping and money formatting. Pure, no Next/Node imports.
 
 export const C = {
-  cream: "#f7f1e6",
-  card: "#fffdf7",
-  sage: "#4b7355",
-  sageDark: "#3a5a42",
+  cream: "#f8fafc",
+  card: "#ffffff",
+  sage: "#059669",
+  sageDark: "#047857",
   sageSoft: "#e6efe3",
-  ink: "#33291c",
-  muted: "#7d7059",
-  sand: "#f1e9d9",
-  border: "#e2d6bd",
-  amber: "#8a5a12",
+  ink: "#0f172a",
+  muted: "#64748b",
+  sand: "#f1f5f9",
+  border: "#e2e8f0",
+  amber: "#b45309",
   amberSoft: "#fbf1dc",
-  red: "#a03c22",
+  red: "#dc2626",
   redSoft: "#f8e4dc",
-  onSage: "#fff8ea",
+  onSage: "#ffffff",
 };
 
 export const HEAD = "'Bricolage Grotesque','Segoe UI',Roboto,'Noto Sans Devanagari','Mangal',Helvetica,Arial,sans-serif";
@@ -85,7 +85,7 @@ export function emailShell(p: {
 <div style="display:none;max-height:0;overflow:hidden;opacity:0;font-size:1px;line-height:1px;color:${C.cream}">${esc(p.preheader)}${pad}</div>
 <table role="presentation" class="rx-outer" width="100%" cellpadding="0" cellspacing="0" style="background:${C.cream}">
 <tr><td align="center" style="padding:24px 10px">
-  <table role="presentation" class="rx-wrap" width="600" cellpadding="0" cellspacing="0" style="width:100%;max-width:600px;background:${C.card};border:1px solid ${C.border};border-radius:20px;overflow:hidden;box-shadow:0 10px 30px rgba(51,41,28,.10)">
+  <table role="presentation" class="rx-wrap" width="600" cellpadding="0" cellspacing="0" style="width:100%;max-width:600px;background:${C.card};border:1px solid ${C.border};border-radius:20px;overflow:hidden;box-shadow:0 10px 30px rgba(15,23,42,.10)">
     <tr><td bgcolor="${C.sage}" class="rx-pad" style="background:${C.sage};padding:22px 28px 26px">
       <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>
         <td valign="middle">

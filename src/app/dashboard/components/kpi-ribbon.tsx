@@ -10,7 +10,7 @@ type Tone = "good" | "warn" | "bad" | "neutral";
 
 const pillTone: Record<Tone, string> = {
   good: "border-primary/25 bg-primary/10 text-primary",
-  warn: "border-warning/30 bg-warning/10 text-warning",
+  warn: "border-amber-200 bg-amber-100 text-amber-800 dark:border-amber-400/30 dark:bg-amber-400/15 dark:text-amber-300",
   bad: "border-destructive/25 bg-destructive/10 text-destructive",
   neutral: "border-border bg-muted text-muted-foreground",
 };

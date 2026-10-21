@@ -26,7 +26,8 @@ import {
   ReceiptText,
   BellRing,
 } from "lucide-react";
-import { cn } from "@/lib/utils";
+import { cn, formatCurrency } from "@/lib/utils";
+import { getNavBadges, type NavBadges } from "@/lib/actions/nav-badges";
 import {
   Sheet,
   SheetContent,
@@ -100,6 +101,20 @@ function isLinkActive(pathname: string, href: string) {
   return href === "/dashboard" ? pathname === "/dashboard" : pathname.startsWith(href);
 }
 
+/** Small pill after a menu label: amber for things to look at ("6 Low", "₹5,480"), emerald for "Live". */
+function NavBadge({ kind, children }: { kind: "warn" | "live"; children: React.ReactNode }) {
+  return (
+    <span
+      className={cn(
+        "ml-auto shrink-0 whitespace-nowrap rounded-full px-2 py-px text-[0.6875rem] font-semibold tabular-nums",
+        kind === "warn" ? "bg-warning/15 text-warning" : "bg-primary/10 text-primary",
+      )}
+    >
+      {children}
+    </span>
+  );
+}
+
 function getInitial(name?: string) {
   return (name?.trim()?.[0] ?? "?").toUpperCase();
 }
@@ -170,6 +185,7 @@ export function DashboardNav({
   const [quickPayment, setQuickPayment] = useState<QuickPaymentKind | null>(null);
   const [expandedOverrides, setExpandedOverrides] = useState<Record<string, boolean>>({});
   const [signOutOpen, setSignOutOpen] = useState(false);
+  const [badges, setBadges] = useState<NavBadges>({ lowStock: 0, outstanding: 0 });
   const visibleSections = canViewCost
     ? navSections
     : navSections.map((sec) => ({ ...sec, items: sec.items.filter((i) => i.key !== "grossProfit") }));
@@ -180,6 +196,24 @@ export function DashboardNav({
     window.addEventListener(OPEN_MENU_EVENT, openMenu);
     return () => window.removeEventListener(OPEN_MENU_EVENT, openMenu);
   }, []);
+
+  // Live counts for the menu, fetched after first paint so they never delay a page.
+  useEffect(() => {
+    let alive = true;
+    getNavBadges().then((b) => {
+      if (alive) setBadges(b);
+    });
+    return () => {
+      alive = false;
+    };
+  }, [pathname]);
+
+  const badgeFor = (key: string) =>
+    key === "inventory" && badges.lowStock > 0 ? (
+      <NavBadge kind="warn">{badges.lowStock} Low</NavBadge>
+    ) : key === "outstanding" && badges.outstanding > 0 ? (
+      <NavBadge kind="warn">{formatCurrency(badges.outstanding).replace(/.00$/, "")}</NavBadge>
+    ) : null;
 
   useEffect(() => {
     const saved = localStorage.getItem("sidebar-collapsed");
@@ -229,7 +263,7 @@ export function DashboardNav({
             <span className="text-[0.625rem] font-medium">{tCommon("more")}</span>
           </SheetTrigger>
           <SheetContent side="bottom" className="rounded-t-2xl border-border bg-card px-4 pb-[calc(2rem+env(safe-area-inset-bottom))] pt-6 h-auto border-t">
-            <div className="mb-3 px-2 flex items-center justify-between gap-2">
+            <div className="mb-3 flex items-center justify-between gap-2 pl-2 pr-9">
               <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground truncate">
                 {storeName || t("mobileEyebrow")}
               </p>
@@ -260,7 +294,7 @@ export function DashboardNav({
                                 type="button"
                                 className={cn(
                                   "flex w-full items-center justify-between gap-3 rounded-lg px-3 py-2.5 text-sm font-semibold transition-colors active:scale-95",
-                                  isActive ? "bg-primary text-primary-foreground" : "text-foreground hover:bg-muted"
+                                  isActive ? "bg-accent text-accent-foreground" : "text-foreground hover:bg-muted"
                                 )}
                               />
                             }
@@ -271,7 +305,7 @@ export function DashboardNav({
                             </span>
                             <ChevronDown className={cn("h-4 w-4 shrink-0 transition-transform", isOpen && "rotate-180")} />
                           </CollapsibleTrigger>
-                          <CollapsiblePanel className="flex flex-col gap-0.5 overflow-hidden pl-8">
+                          <CollapsiblePanel className="ml-6 flex flex-col gap-0.5 overflow-hidden border-l border-border pl-2.5">
                             {children.map((child) =>
                               child.kind === "link" ? (
                                 <Link
@@ -279,13 +313,13 @@ export function DashboardNav({
                                   href={child.href}
                                   onClick={() => setOpen(false)}
                                   className={cn(
-                                    "rounded-lg px-3 py-2 text-sm font-medium transition-colors active:scale-95",
+                                    "flex items-center rounded-lg px-3 py-2 text-sm font-medium transition-colors active:scale-95",
                                     isLinkActive(pathname, child.href)
                                       ? "text-primary"
                                       : "text-muted-foreground hover:bg-muted"
                                   )}
                                 >
-                                  <NavLinkFeedback>{child.label}</NavLinkFeedback>
+                                  <NavLinkFeedback>{child.label}{child.href === "/dashboard/billing" ? <NavBadge kind="live">Live</NavBadge> : null}</NavLinkFeedback>
                                 </Link>
                               ) : (
                                 <button
@@ -314,13 +348,14 @@ export function DashboardNav({
                         className={cn(
                           "flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-semibold transition-colors active:scale-95",
                           isActive
-                            ? "bg-primary text-primary-foreground"
+                            ? "bg-accent text-accent-foreground"
                             : "text-foreground hover:bg-muted"
                         )}
                       >
                         <NavLinkFeedback>
                           <Icon className="h-4 w-4" />
                           {t(link.key)}
+                          {badgeFor(link.key)}
                         </NavLinkFeedback>
                       </Link>
                     );
@@ -335,7 +370,7 @@ export function DashboardNav({
                   className={cn(
                     "flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-semibold transition-colors active:scale-95",
                     pathname === "/dashboard/settings"
-                      ? "bg-primary text-primary-foreground"
+                      ? "bg-accent text-accent-foreground"
                       : "text-foreground hover:bg-muted"
                   )}
                 >
@@ -429,7 +464,7 @@ export function DashboardNav({
                             className={cn(
                               "flex items-center justify-center rounded-lg py-2 px-0 font-medium transition-colors",
                               isActive
-                                ? "bg-primary text-primary-foreground font-semibold"
+                                ? "bg-accent text-accent-foreground font-semibold"
                                 : "text-muted-foreground hover:bg-sidebar-accent hover:text-foreground"
                             )}
                           />
@@ -441,7 +476,7 @@ export function DashboardNav({
                         {children.map((child) =>
                           child.kind === "link" ? (
                             <DropdownMenuItem key={child.href} render={<Link href={child.href} />}>
-                              <NavLinkFeedback>{child.label}</NavLinkFeedback>
+                              <NavLinkFeedback>{child.label}{child.href === "/dashboard/billing" ? <NavBadge kind="live">Live</NavBadge> : null}</NavLinkFeedback>
                             </DropdownMenuItem>
                           ) : (
                             <DropdownMenuItem key={child.quickPayment} onClick={() => setQuickPayment(child.quickPayment)}>
@@ -469,7 +504,7 @@ export function DashboardNav({
                             className={cn(
                               "flex w-full items-center justify-between gap-2.5 rounded-lg px-3 py-1.5 font-medium transition-colors",
                               isActive
-                                ? "bg-primary text-primary-foreground font-semibold"
+                                ? "bg-accent text-accent-foreground font-semibold"
                                 : "text-muted-foreground hover:bg-sidebar-accent hover:text-foreground"
                             )}
                           />
@@ -481,20 +516,20 @@ export function DashboardNav({
                         </span>
                         <ChevronDown className={cn("h-3.5 w-3.5 shrink-0 transition-transform", isOpen && "rotate-180")} />
                       </CollapsibleTrigger>
-                      <CollapsiblePanel className="flex flex-col gap-0.5 overflow-hidden pl-7">
+                      <CollapsiblePanel className="ml-5 flex flex-col gap-0.5 overflow-hidden border-l border-border pl-2.5">
                         {children.map((child) =>
                           child.kind === "link" ? (
                             <Link
                               key={child.href}
                               href={child.href}
                               className={cn(
-                                "rounded-lg px-3 py-1 transition-colors text-xs",
+                                "flex items-center rounded-lg px-3 py-1 transition-colors text-xs",
                                 isLinkActive(pathname, child.href)
                                   ? "text-primary font-semibold"
                                   : "text-muted-foreground hover:text-foreground"
                               )}
                             >
-                              <NavLinkFeedback>{child.label}</NavLinkFeedback>
+                              <NavLinkFeedback>{child.label}{child.href === "/dashboard/billing" ? <NavBadge kind="live">Live</NavBadge> : null}</NavLinkFeedback>
                             </Link>
                           ) : (
                             <button
@@ -521,13 +556,14 @@ export function DashboardNav({
                       "flex items-center rounded-lg py-1.5 font-medium transition-colors",
                       isCollapsed ? "justify-center px-0" : "gap-2.5 px-3",
                       isActive
-                        ? "bg-primary text-primary-foreground font-semibold"
+                        ? "bg-accent text-accent-foreground font-semibold"
                         : "text-muted-foreground hover:bg-sidebar-accent hover:text-foreground"
                     )}
                   >
                     <NavLinkFeedback>
                       <Icon className="h-4 w-4 shrink-0" />
                       {!isCollapsed && t(link.key)}
+                      {!isCollapsed && badgeFor(link.key)}
                     </NavLinkFeedback>
                   </Link>
                 );
@@ -543,7 +579,7 @@ export function DashboardNav({
                 "flex items-center rounded-lg py-1.5 font-medium transition-colors",
                 isCollapsed ? "justify-center px-0" : "gap-2.5 px-3",
                 pathname === "/dashboard/settings"
-                  ? "bg-primary text-primary-foreground font-semibold"
+                  ? "bg-accent text-accent-foreground font-semibold"
                   : "text-muted-foreground hover:bg-sidebar-accent hover:text-foreground"
               )}
             >

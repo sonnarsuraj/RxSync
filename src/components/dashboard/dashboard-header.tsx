@@ -19,7 +19,7 @@ function initialsOf(name: string) {
 export function DashboardHeader({ greeting, userName, storeName }: { greeting: string; userName: string; storeName: string }) {
   const t = useTranslations("DashboardHome");
   return (
-    <div className="flex items-center justify-between gap-3">
+    <div data-dashboard-home className="flex items-center justify-between gap-3">
       <div className="min-w-0">
         <h1 className="truncate font-heading text-xl font-medium tracking-tight">
           {greeting}
@@ -31,6 +31,7 @@ export function DashboardHeader({ greeting, userName, storeName }: { greeting: s
         type="button"
         onClick={() => window.dispatchEvent(new Event(OPEN_MENU_EVENT))}
         aria-label={t("menu")}
+        data-menu-pill
         className="flex h-9 shrink-0 items-center gap-2 rounded-full border border-border bg-card px-2.5 transition-colors hover:bg-muted active:scale-95 sm:hidden"
       >
         <span className="flex h-6 w-6 items-center justify-center rounded-full bg-primary text-[0.625rem] font-semibold text-primary-foreground">

@@ -19,11 +19,11 @@ import { format, parseISO, subMonths } from "date-fns";
 import { PieChart as PieIcon, TrendingUp } from "lucide-react";
 
 // Theme-aligned palette matching RxSync Cream & Sage tokens:
-// #4b7355 (Primary Sage), #c2a15a (Warm Ochre), #8a5a12 (Amber)
+// #059669 (Primary Sage), #d97706 (Warm Ochre), #b45309 (Amber)
 const CHART_COLORS = {
-  pro: "#4b7355",
-  free: "#c2a15a",
-  trial: "#8a5a12",
+  pro: "#059669",
+  free: "#d97706",
+  trial: "#b45309",
 };
 
 type Store = {

@@ -33,9 +33,9 @@ export function AttentionStrip({
   if (expiring30 > 0) parts.push(t("expiringText", { count: expiring30 }));
 
   return (
-    <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-xl border border-warning/25 bg-warning/10 px-4 py-2.5 text-sm text-warning">
+    <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-2.5 text-sm text-amber-900 dark:border-amber-400/30 dark:bg-amber-400/10 dark:text-amber-200">
       <p className="flex min-w-0 flex-wrap items-center gap-x-1 gap-y-0.5">
-        <span className="mr-1 size-2 shrink-0 rounded-full bg-warning" aria-hidden />
+        <span className="mr-1 size-2 shrink-0 rounded-full bg-amber-500" aria-hidden />
         <strong className="font-semibold">{t("needsAttention")}</strong>
         <span>{parts.join(" • ")}</span>
         {refillsText}

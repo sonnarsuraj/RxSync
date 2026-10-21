@@ -53,7 +53,7 @@ export function DashboardActivityStream({ rows, storeName }: { rows: ActivityRow
     ({ upi: t("tagUpi"), cash: t("tagCash"), card: t("tagCard"), credit: t("tagCredit") })[mode];
 
   return (
-    <section className="rounded-2xl border border-border bg-card shadow-[0_1px_3px_rgba(36,30,21,0.05)]">
+    <section className="rounded-2xl border border-border bg-card shadow-[0_1px_3px_rgba(15,23,42,0.05)]">
       <div className="flex items-center justify-between border-b border-border px-4 py-3">
         <h2 className="text-sm font-semibold">{t("recentSales")}</h2>
         <Link href="/dashboard/reports?tab=invoices" className="text-xs font-medium text-primary hover:underline">

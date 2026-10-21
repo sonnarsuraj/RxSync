@@ -476,7 +476,7 @@ export default async function DashboardPage() {
       </div>
 
       {/* ======= Phones & tablets (< 1024px): the approved dashboard, unchanged ======= */}
-      <div className="rx-theme flex flex-col gap-3.5 lg:hidden">
+      <div className="flex flex-col gap-3.5 lg:hidden">
         <DashboardHeader
           greeting={t(greetingKey(getISTHour(now)))}
           userName={profile?.full_name ?? ""}

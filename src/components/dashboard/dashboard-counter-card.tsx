@@ -42,7 +42,7 @@ export function DashboardCounterCard({
   const hint = onCredit > 0 ? t("onCreditHint", { amount: formatCurrency(onCredit) }) : upiBills > 0 ? t("upiBillsHint", { count: upiBills }) : null;
 
   return (
-    <section className="rounded-2xl border border-border bg-card p-4 shadow-[0_1px_3px_rgba(36,30,21,0.05),0_6px_16px_-4px_rgba(36,30,21,0.03)]">
+    <section className="rounded-2xl border border-border bg-card p-4 shadow-[0_1px_3px_rgba(15,23,42,0.05),0_6px_16px_-4px_rgba(15,23,42,0.03)]">
       <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
         <div>
           <p className="text-xs text-muted-foreground">{t("todayTotal")}</p>
