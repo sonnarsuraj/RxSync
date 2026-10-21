@@ -9,7 +9,11 @@
     "lint": "eslint",
     "test:sessions": "node scripts/test-device-sessions.cjs",
     "test:billing": "node scripts/test-billing-scenarios.cjs",
-    "test:opening-actions": "node scripts/test-opening-actions.cjs"
+    "test:opening-actions": "node scripts/test-opening-actions.cjs",
+    "test:dashboard-counter": "node scripts/test-dashboard-counter.cjs",
+    "test:billing-helpers": "node scripts/test-billing-helpers.cjs",
+    "test:split-roundoff": "node scripts/test-split-roundoff.cjs",
+    "test:checkout-split": "node scripts/test-checkout-split-roundoff.cjs"
   },
   "dependencies": {
     "@ai-sdk/google": "^4.0.86",

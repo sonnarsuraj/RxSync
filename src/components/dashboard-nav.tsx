@@ -87,6 +87,9 @@ const navSections: NavSection[] = [
 
 const allLinks: NavItem[] = navSections.flatMap((s) => s.items);
 
+/** Dispatched on window by the dashboard home header to open the mobile menu sheet. */
+export const OPEN_MENU_EVENT = "rxsync:open-menu";
+
 type QuickPaymentKind = "customers" | "suppliers";
 
 type NavChild =
@@ -170,6 +173,13 @@ export function DashboardNav({
   const visibleSections = canViewCost
     ? navSections
     : navSections.map((sec) => ({ ...sec, items: sec.items.filter((i) => i.key !== "grossProfit") }));
+
+  // The dashboard home's menu button (header pill) asks for the same menu this bar's "More" opens.
+  useEffect(() => {
+    const openMenu = () => setOpen(true);
+    window.addEventListener(OPEN_MENU_EVENT, openMenu);
+    return () => window.removeEventListener(OPEN_MENU_EVENT, openMenu);
+  }, []);
 
   useEffect(() => {
     const saved = localStorage.getItem("sidebar-collapsed");

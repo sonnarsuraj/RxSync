@@ -1,18 +1,25 @@
+import { Suspense } from "react";
 import Link from "next/link";
 import { CheckCircle2, Circle, ArrowRight } from "lucide-react";
 import { getTranslations } from "next-intl/server";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { MetricCard } from "@/components/metric-card";
-import { SalesTrendChart } from "@/components/sales-trend-chart";
 import { MedicineFormDialog } from "@/app/dashboard/inventory/medicine-form-dialog";
 import { ImportMedicinesDialog } from "@/app/dashboard/inventory/import-medicines-dialog";
-import { getCurrentProfile, canEditInventory, canSetOpeningBalance } from "@/lib/auth/get-profile";
+import { DashboardHeader } from "@/components/dashboard/dashboard-header";
+import { DashboardActionHub } from "@/components/dashboard/dashboard-action-hub";
+import { DashboardCounterCard } from "@/components/dashboard/dashboard-counter-card";
+import { DashboardKpiDeck } from "@/components/dashboard/dashboard-kpi-deck";
+import { DashboardTrendCard, type TrendPoint } from "@/components/dashboard/dashboard-trend-card";
+import { DashboardActivityStream, type ActivityRow } from "@/components/dashboard/dashboard-activity-stream";
+import { DashboardRefillStrip } from "@/components/dashboard/dashboard-refill-strip";
+import { DashboardMarginChip } from "@/components/dashboard/dashboard-margin-chip";
+import { getCurrentProfile, canEditInventory, canSetOpeningBalance, canViewPurchaseCost } from "@/lib/auth/get-profile";
 import { createClient } from "@/lib/supabase/server";
 import { fetchAllRows } from "@/lib/supabase/fetch-all";
-import { formatCurrency, formatDateTime } from "@/lib/utils";
+import { formatDateTime } from "@/lib/utils";
 import { getStartOfTodayIST, getISTHour } from "@/lib/date-utils";
+import { percentChange, summarizeCounter, type CounterSale } from "@/lib/dashboard-counter";
 import { cookies } from "next/headers";
 import { dismissOnboarding } from "@/lib/actions/ui";
 
@@ -21,6 +28,18 @@ function greetingKey(hour: number) {
   if (hour < 17) return "greetingAfternoon";
   return "greetingEvening";
 }
+
+type RecentSale = {
+  id: number;
+  sale_number: string;
+  sale_date: string;
+  total: number;
+  amount_paid: number;
+  payment_mode: "cash" | "card" | "upi" | "credit";
+  customer_id: number | null;
+  customers: { name: string; phone: string | null; credit_balance: number } | null;
+  sale_items: { quantity: number; medicines: { name: string; prescription_required: boolean } | null }[];
+};
 
 export default async function DashboardPage() {
   const t = await getTranslations("Dashboard");
@@ -34,20 +53,47 @@ export default async function DashboardPage() {
   thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 29);
 
   const storeId = profile?.store_id;
+  const todayISO = startOfToday.toISOString();
 
   let lowStockQuery = supabase.from("v_low_stock").select("*", { count: "exact", head: true });
   let expiringCountQuery = supabase.from("v_expiring_batches").select("*", { count: "exact", head: true }).lte("days_to_expiry", 30);
-  let todaySalesQuery = supabase.from("sales").select("total").eq("status", "completed").gte("sale_date", startOfToday.toISOString());
-  // Total udhaar is a sum over every customer with a balance, so read them all (PostgREST caps a request at 1000 rows).
+  let expiring60CountQuery = supabase.from("v_expiring_batches").select("*", { count: "exact", head: true }).lte("days_to_expiry", 60);
+  // A busy day can pass PostgREST's 1000-row cap, so the day's bills and the 30-day chart are read in pages
+  // (an `id` tiebreaker keeps the pages stable).
+  const todaySalesQuery = fetchAllRows((from, to) => {
+    let q = supabase.from("sales").select("total, amount_paid, payment_mode, cash_portion").eq("status", "completed").gte("sale_date", todayISO).order("id");
+    if (storeId) q = q.eq("store_id", storeId);
+    return q.range(from, to);
+  });
+  // Total udhaar is a sum over every customer with a balance, so read them all.
   const creditCustomersQuery = fetchAllRows((from, to) => {
     let q = supabase.from("customers").select("credit_balance").gt("credit_balance", 0).order("id");
     if (storeId) q = q.eq("store_id", storeId);
     return q.range(from, to);
   });
-  let monthSalesQuery = supabase.from("sales").select("sale_date, total").eq("status", "completed").gte("sale_date", thirtyDaysAgo.toISOString());
-  let lowStockItemsQuery = supabase.from("v_low_stock").select("medicine_id, name, unit_label, total_quantity_on_hand, reorder_level").order("total_quantity_on_hand").limit(5);
-  let expiringItemsQuery = supabase.from("v_expiring_batches").select("batch_id, medicine_name, days_to_expiry").lte("days_to_expiry", 30).order("days_to_expiry").limit(5);
-  let recentSalesQuery = supabase.from("sales").select("id, sale_number, sale_date, total, payment_mode, customer_id, customers(name)").order("sale_date", { ascending: false }).limit(5);
+  const monthSalesQuery = fetchAllRows((from, to) => {
+    let q = supabase.from("sales").select("sale_date, total").eq("status", "completed").gte("sale_date", thirtyDaysAgo.toISOString()).order("id");
+    if (storeId) q = q.eq("store_id", storeId);
+    return q.range(from, to);
+  });
+  let lowStockItemsQuery = supabase.from("v_low_stock").select("medicine_id, name, unit_label, total_quantity_on_hand, reorder_level").order("total_quantity_on_hand").limit(8);
+  let expiringItemsQuery = supabase.from("v_expiring_batches").select("batch_id, medicine_name, days_to_expiry").lte("days_to_expiry", 30).order("days_to_expiry").limit(8);
+  let recentSalesQuery = supabase
+    .from("sales")
+    .select(
+      "id, sale_number, sale_date, total, amount_paid, payment_mode, customer_id, customers(name, phone, credit_balance), sale_items(quantity, medicines(name, prescription_required))",
+    )
+    .eq("status", "completed")
+    .order("sale_date", { ascending: false })
+    .limit(6);
+  // Cash that left the drawer today, for the evening count: walk-in refunds (a customer's return credits their udhaar
+  // instead), cash expenses, and customer payments received (how those were paid is not recorded).
+  let returnsQuery = supabase
+    .from("sale_returns")
+    .select("total_refund, sales!inner(customer_id, status)")
+    .gte("return_date", todayISO);
+  let cashExpensesQuery = supabase.from("expenses").select("amount").eq("payment_mode", "cash").gte("expense_date", todayISO);
+  let udhaarPaymentsQuery = supabase.from("customer_credit_transactions").select("amount").eq("type", "payment").gte("created_at", todayISO);
   let medicineCountQuery = supabase.from("medicines").select("*", { count: "exact", head: true });
   // select("id"), never "*": medicine_batches has column-level grants (RX-006,
   // purchase_price hidden), so "*" is refused outright and the count came back
@@ -60,11 +106,13 @@ export default async function DashboardPage() {
   if (storeId) {
     lowStockQuery = lowStockQuery.eq("store_id", storeId);
     expiringCountQuery = expiringCountQuery.eq("store_id", storeId);
-    todaySalesQuery = todaySalesQuery.eq("store_id", storeId);
-    monthSalesQuery = monthSalesQuery.eq("store_id", storeId);
+    expiring60CountQuery = expiring60CountQuery.eq("store_id", storeId);
     lowStockItemsQuery = lowStockItemsQuery.eq("store_id", storeId);
     expiringItemsQuery = expiringItemsQuery.eq("store_id", storeId);
     recentSalesQuery = recentSalesQuery.eq("store_id", storeId);
+    returnsQuery = returnsQuery.eq("store_id", storeId);
+    cashExpensesQuery = cashExpensesQuery.eq("store_id", storeId);
+    udhaarPaymentsQuery = udhaarPaymentsQuery.eq("store_id", storeId);
     medicineCountQuery = medicineCountQuery.eq("store_id", storeId);
     stockBatchCountQuery = stockBatchCountQuery.eq("store_id", storeId);
     purchaseCountQuery = purchaseCountQuery.eq("store_id", storeId);
@@ -75,12 +123,16 @@ export default async function DashboardPage() {
   const [
     { count: lowStockCount },
     { count: expiringCount },
+    { count: expiring60Count },
     { data: todaySales },
     { data: creditCustomers },
     { data: monthSales },
     { data: lowStockItems },
     { data: expiringItems },
     { data: recentSales },
+    { data: saleReturns },
+    { data: cashExpenses },
+    { data: udhaarPayments },
     { count: medicineCount },
     { count: stockBatchCount },
     { count: purchaseCount },
@@ -89,22 +141,16 @@ export default async function DashboardPage() {
   ] = await Promise.all([
     lowStockQuery,
     expiringCountQuery,
+    expiring60CountQuery,
     todaySalesQuery,
     creditCustomersQuery,
     monthSalesQuery,
     lowStockItemsQuery,
     expiringItemsQuery,
-    recentSalesQuery.returns<
-      {
-        id: number;
-        sale_number: string;
-        sale_date: string;
-        total: number;
-        payment_mode: string;
-        customer_id: number | null;
-        customers: { name: string } | null;
-      }[]
-    >(),
+    recentSalesQuery.returns<RecentSale[]>(),
+    returnsQuery.returns<{ total_refund: number; sales: { customer_id: number | null; status: string } | null }[]>(),
+    cashExpensesQuery.returns<{ amount: number }[]>(),
+    udhaarPaymentsQuery.returns<{ amount: number }[]>(),
     medicineCountQuery,
     stockBatchCountQuery,
     purchaseCountQuery,
@@ -112,11 +158,8 @@ export default async function DashboardPage() {
     customerCountQuery,
   ]);
 
-  const todayTotal = (todaySales ?? []).reduce((sum, sale) => sum + Number(sale.total), 0);
-  const totalCredit = (creditCustomers ?? []).reduce(
-    (sum, customer) => sum + Number(customer.credit_balance),
-    0,
-  );
+  const counter = summarizeCounter(todaySales as CounterSale[]);
+  const totalCredit = (creditCustomers ?? []).reduce((sum, customer) => sum + Number(customer.credit_balance), 0);
 
   // Bucket by *IST* calendar date. The buckets start at IST midnight, which
   // is 18:30 UTC of the previous day, so keying them with toISOString() put
@@ -125,17 +168,53 @@ export default async function DashboardPage() {
   const IST_OFFSET_MS = 5.5 * 60 * 60 * 1000;
   const istDateKey = (d: Date) => new Date(d.getTime() + IST_OFFSET_MS).toISOString().slice(0, 10);
   const totalByDay = new Map<string, number>();
+  const countByDay = new Map<string, number>();
   for (const sale of monthSales ?? []) {
     const key = istDateKey(new Date(sale.sale_date));
     totalByDay.set(key, (totalByDay.get(key) ?? 0) + Number(sale.total));
+    countByDay.set(key, (countByDay.get(key) ?? 0) + 1);
   }
-  const trend = Array.from({ length: 30 }, (_, index) => {
+  const trend: TrendPoint[] = Array.from({ length: 30 }, (_, index) => {
     const dayStart = new Date(thirtyDaysAgo.getTime() + index * 24 * 60 * 60 * 1000);
     const dateISO = istDateKey(dayStart);
     return {
       date: dateISO,
       label: new Date(`${dateISO}T12:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" }),
       total: totalByDay.get(dateISO) ?? 0,
+      count: countByDay.get(dateISO) ?? 0,
+    };
+  });
+  const yesterdayTotal = totalByDay.get(istDateKey(new Date(startOfToday.getTime() - 24 * 60 * 60 * 1000))) ?? 0;
+  const changePct = percentChange(counter.totalSales, yesterdayTotal);
+
+  const cashRefunds = (saleReturns ?? [])
+    .filter((r) => r.sales && r.sales.customer_id === null && r.sales.status !== "cancelled")
+    .reduce((sum, r) => sum + Number(r.total_refund), 0);
+  const cashExpensesTotal = (cashExpenses ?? []).reduce((sum, r) => sum + Number(r.amount), 0);
+  // Payments are stored as a negative delta against the balance.
+  const udhaarCollected = (udhaarPayments ?? []).reduce((sum, r) => sum + Math.abs(Number(r.amount)), 0);
+
+  const istTime = (iso: string) =>
+    new Date(iso).toLocaleTimeString("en-IN", { timeZone: "Asia/Kolkata", hour: "numeric", minute: "2-digit", hour12: true }).toUpperCase();
+  const activityRows: ActivityRow[] = (recentSales ?? []).map((sale) => {
+    const items = sale.sale_items ?? [];
+    const names = items.map((i) => (i.medicines ? `${i.medicines.name} (${i.quantity})` : "")).filter(Boolean);
+    const total = Number(sale.total);
+    const collected = Math.min(Math.max(Number(sale.amount_paid), 0), total);
+    return {
+      id: sale.id,
+      saleNumber: sale.sale_number,
+      timeLabel: istTime(sale.sale_date),
+      dateLabel: formatDateTime(sale.sale_date),
+      total,
+      due: sale.payment_mode === "credit" ? Math.round((total - collected) * 100) / 100 : 0,
+      mode: sale.payment_mode,
+      customerId: sale.customer_id,
+      customerName: sale.customers?.name ?? null,
+      phone: sale.customers?.phone ?? null,
+      customerBalance: Number(sale.customers?.credit_balance ?? 0),
+      itemsText: names.slice(0, 3).join(", ") + (names.length > 3 ? ` +${names.length - 3}` : ""),
+      rx: items.some((i) => i.medicines?.prescription_required),
     };
   });
 
@@ -151,11 +230,11 @@ export default async function DashboardPage() {
   const cookieStore = await cookies();
   const skipOnboarding = cookieStore.get("rxsync_skip_onboarding")?.value === "1";
   const isNewStore = (!hasMedicine || !hasStock || !hasSale) && !skipOnboarding;
-  const needsAttention = (lowStockCount ?? 0) + (expiringCount ?? 0) > 0;
 
   // Same gate the Inventory/Purchases pages use for their add/import buttons —
   // staff and accountant accounts still see the checklist but get a plain link.
   const canEdit = profile ? canEditInventory(profile.role) : false;
+  const canSeeCost = profile ? canViewPurchaseCost(profile.role) : false;
 
   const startLink = (href: string) => (
     <Button size="sm" render={<Link href={href} />} nativeButton={false} className="w-full justify-between">
@@ -207,71 +286,22 @@ export default async function DashboardPage() {
   // its customers and balances over in one go. Shown only while it has no customers yet.
   const showCustomerImportTip = (customerCount ?? 0) === 0 && !!profile && canSetOpeningBalance(profile.role);
 
+  const lowItems = (lowStockItems ?? []).map((item) => ({
+    medicineId: item.medicine_id,
+    name: item.name,
+    unit: item.unit_label,
+    qty: item.total_quantity_on_hand,
+    reorder: item.reorder_level,
+  }));
+  const expiringList = (expiringItems ?? []).map((item) => ({ batchId: item.batch_id, name: item.medicine_name, days: item.days_to_expiry }));
+
   return (
     <div className="flex flex-col gap-3.5">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <p className="text-sm text-muted-foreground">{t(greetingKey(getISTHour(now)))}</p>
-          <h1 className="font-heading text-2xl font-bold">{profile?.full_name}</h1>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <Button
-            render={<Link href="/dashboard/billing" />}
-            nativeButton={false}
-            title="Open POS Counter to bill medicines, calculate GST, and issue invoices to walk-in or credit customers."
-          >
-            + {t("quickActionBilling")}
-          </Button>
-          <MedicineFormDialog
-            trigger={
-              <Button
-                variant="outline"
-                title="Open dialog to create a new medicine entry with HSN code, GST rate, and reorder levels."
-              >
-                {t("quickActionInventory")}
-              </Button>
-            }
-          />
-          <Button
-            variant="outline"
-            render={<Link href="/dashboard/purchases/new" />}
-            nativeButton={false}
-            title="Log a new inward stock purchase invoice from a distributor/supplier."
-          >
-            {t("quickActionPurchase")}
-          </Button>
-        </div>
-      </div>
-
-      {needsAttention ? (
-        <div className="flex flex-col sm:flex-row sm:items-center gap-3 rounded-lg border border-warning/30 bg-warning/15 px-4 py-3 text-sm">
-          <div className="flex flex-1 items-center gap-2.5">
-            <span className="h-2 w-2 shrink-0 rounded-full bg-warning" />
-            <span className="text-warning">
-              <strong className="font-semibold">{t("attentionNeededTitle")}</strong>{" "}
-              <span className="text-warning/90">
-                {t("attentionNeededDescription", {
-                  lowStock: lowStockCount ?? 0,
-                  expiring: expiringCount ?? 0,
-                })}
-              </span>
-            </span>
-          </div>
-          
-          <div className="flex items-center gap-4 shrink-0 ml-4 sm:ml-0">
-            {(lowStockCount ?? 0) > 0 && (
-              <Link href="/dashboard/reports?tab=lowStock" className="text-xs font-bold text-warning hover:underline flex items-center gap-1">
-                {t("viewLowStock")} &rarr;
-              </Link>
-            )}
-            {(expiringCount ?? 0) > 0 && (
-              <Link href="/dashboard/reports?tab=expiring" className="text-xs font-bold text-warning hover:underline flex items-center gap-1">
-                {t("viewExpiring")} &rarr;
-              </Link>
-            )}
-          </div>
-        </div>
-      ) : null}
+      <DashboardHeader
+        greeting={t(greetingKey(getISTHour(now)))}
+        userName={profile?.full_name ?? ""}
+        storeName={profile?.store?.name ?? ""}
+      />
 
       {isNewStore ? (
         <Card className="border-primary/20 bg-primary/5 relative">
@@ -288,7 +318,7 @@ export default async function DashboardPage() {
               {steps.map((item, index) => {
                 const isActive = index === activeStepIndex;
                 const isPast = index < activeStepIndex;
-                
+
                 return (
                   <div key={item.key} className={`flex flex-col gap-2 flex-1 ${!isPast && !isActive ? 'opacity-50 grayscale' : ''}`}>
                     <div className="flex items-center gap-2">
@@ -325,160 +355,47 @@ export default async function DashboardPage() {
         </Card>
       ) : null}
 
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Link href="/dashboard/daily-collection" className="block transition-colors">
-          <MetricCard label={t("todaySales")} value={formatCurrency(todayTotal)} hint={t("hintTodaySales")} className="hover:border-primary/40" />
-        </Link>
-        <Link href="/dashboard/reports?tab=lowStock" className="block transition-colors">
-          <MetricCard
-            label={t("lowStock")}
-            value={lowStockCount ?? 0}
-            hint={t("hintLowStock")}
-            tone={(lowStockCount ?? 0) > 0 ? "warning" : "default"}
-            className="hover:border-primary/40"
-          />
-        </Link>
-        <Link href="/dashboard/reports?tab=expiring" className="block transition-colors">
-          <MetricCard
-            label={t("expiringSoon")}
-            value={expiringCount ?? 0}
-            hint={t("hintExpiringSoon")}
-            tone={(expiringCount ?? 0) > 0 ? "warning" : "default"}
-            className="hover:border-primary/40"
-          />
-        </Link>
-        <Link href="/dashboard/outstanding" className="block transition-colors">
-          <MetricCard
-            label={t("outstandingCredit")}
-            value={formatCurrency(totalCredit)}
-            hint={t("hintOutstandingCredit")}
-            className="hover:border-primary/40"
-          />
-        </Link>
-      </div>
+      <DashboardActionHub storeId={storeId ?? 0} canEdit={canEdit} />
 
-      {/* Row 1: Sales Chart & Recent Sales */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        <Card className="p-4 shadow-sm border border-border/80">
-          <SalesTrendChart data={trend} hideCustomDate={true} defaultPreset="month" />
-        </Card>
+      <DashboardCounterCard
+        storeId={storeId ?? 0}
+        totalSales={counter.totalSales}
+        billCount={counter.billCount}
+        averageBill={counter.averageBill}
+        cash={counter.cash}
+        online={Math.round((counter.upi + counter.card) * 100) / 100}
+        upiBills={counter.upiBills}
+        onCredit={counter.onCredit}
+        changePct={changePct}
+        tally={{ cashRefunds, cashExpenses: cashExpensesTotal, udhaarCollected }}
+        marginSlot={
+          canSeeCost && storeId && counter.billCount > 0 ? (
+            <Suspense fallback={null}>
+              <DashboardMarginChip storeId={storeId} startOfTodayISO={todayISO} />
+            </Suspense>
+          ) : null
+        }
+      />
 
-        <Card className="gap-0 py-1.5 shadow-sm border border-border/80">
-          <div className="flex items-center justify-between px-5 pt-3 pb-2.5 border-b border-border/60">
-            <h3 className="text-sm font-bold text-foreground">{t("recentSalesTitle")}</h3>
-            <Link href="/dashboard/reports" className="text-xs font-semibold text-primary hover:underline flex items-center gap-1 transition-colors">
-              {t("viewAllSales")} &rarr;
-            </Link>
-          </div>
-          <CardContent className="flex flex-col px-5 pt-2">
-            {recentSales && recentSales.length > 0 ? (
-              recentSales.map((sale) => (
-                <div
-                  key={sale.id}
-                  className="flex items-center justify-between border-t border-dashed border-border/60 py-2.5 text-sm first:border-t-0"
-                >
-                  <div>
-                    <p className="font-semibold text-foreground">
-                      {sale.customer_id ? (
-                        <Link href={`/dashboard/customers/${sale.customer_id}`} className="hover:underline hover:text-primary">
-                          {sale.customers?.name ?? t("walkIn")}
-                        </Link>
-                      ) : (
-                        sale.customers?.name ?? t("walkIn")
-                      )}
-                    </p>
-                    <p className="text-[0.6875rem] text-muted-foreground">
-                      {formatDateTime(sale.sale_date)}
-                    </p>
-                  </div>
-                  <div className="flex items-center gap-3">
-                    <Link href={`/dashboard/sales/${sale.id}/invoice`} target="_blank" className="font-bold hover:underline">
-                      {formatCurrency(sale.total)}
-                    </Link>
-                    <Link
-                      href={`/dashboard/sales/${sale.id}/invoice`}
-                      target="_blank"
-                      className="text-muted-foreground hover:text-primary transition-colors"
-                      title="Print Invoice"
-                    >
-                      <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><path d="M6 9V3a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v6"/><rect x="6" y="14" width="12" height="8" rx="1"/></svg>
-                    </Link>
-                  </div>
-                </div>
-              ))
-            ) : (
-              <p className="py-6 text-center text-sm text-muted-foreground">{t("noSalesYet")}</p>
-            )}
-          </CardContent>
-        </Card>
-      </div>
+      <DashboardKpiDeck
+        lowStockCount={lowStockCount ?? 0}
+        lowItems={lowItems}
+        expiring30={expiringCount ?? 0}
+        nearExpiry={Math.max(0, (expiring60Count ?? 0) - (expiringCount ?? 0))}
+        expiringItems={expiringList}
+        udhaarTotal={totalCredit}
+        udhaarAccounts={(creditCustomers ?? []).length}
+      />
 
-      {/* Row 2: Low Stock List & Expiring Soon List */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        <Card className="gap-0 py-1.5 shadow-sm border border-border/80">
-          <div className="flex items-center justify-between px-5 pt-3 pb-2.5 border-b border-border/60">
-            <h3 className="text-sm font-bold text-foreground">{t("lowStockListTitle")}</h3>
-            <span className="text-xs text-muted-foreground font-medium">{t("lowStockColumnHint")}</span>
-          </div>
-          <CardContent className="flex flex-col px-5 pt-2">
-            {lowStockItems && lowStockItems.length > 0 ? (
-              lowStockItems.map((item) => (
-                <div
-                  key={item.medicine_id}
-                  className="flex items-center justify-between gap-2.5 border-t border-dashed border-border/60 py-2.5 first:border-t-0"
-                >
-                  <div className="min-w-0">
-                    <p className="truncate text-sm font-semibold text-foreground">{item.name}</p>
-                    <p className="text-[0.6875rem] text-muted-foreground">
-                      {t("lowStockLine", {
-                        qty: item.total_quantity_on_hand,
-                        unit: item.unit_label,
-                        reorder: item.reorder_level,
-                      })}
-                    </p>
-                  </div>
-                  <Button
-                    variant="secondary"
-                    size="sm"
-                    className="shrink-0 text-primary font-semibold"
-                    render={<Link href={`/dashboard/purchases/new?medicineId=${item.medicine_id}`} />}
-                    nativeButton={false}
-                  >
-                    {t("reorderNow")}
-                  </Button>
-                </div>
-              ))
-            ) : (
-              <p className="py-6 text-center text-sm text-muted-foreground">{t("noLowStock")}</p>
-            )}
-          </CardContent>
-        </Card>
+      {storeId && hasSale ? (
+        <Suspense fallback={null}>
+          <DashboardRefillStrip storeId={storeId} />
+        </Suspense>
+      ) : null}
 
-        <Card className="gap-0 py-1.5 shadow-sm border border-border/80">
-          <div className="flex items-center justify-between px-5 pt-3 pb-2.5 border-b border-border/60">
-            <h3 className="text-sm font-bold text-foreground">{t("expiringListTitle")}</h3>
-            <span className="text-xs text-muted-foreground font-medium">{t("expiringColumnHint")}</span>
-          </div>
-          <CardContent className="flex flex-col px-5 pt-2">
-            {expiringItems && expiringItems.length > 0 ? (
-              expiringItems.map((item) => (
-                <div
-                  key={item.batch_id}
-                  className="flex items-center justify-between gap-2.5 border-t border-dashed border-border/60 py-2.5 first:border-t-0"
-                >
-                  <span className="truncate text-sm font-semibold text-foreground min-w-0">{item.medicine_name}</span>
-                  <Badge variant={item.days_to_expiry < 0 ? "destructive" : "warning"} className="shrink-0 font-semibold">
-                    {item.days_to_expiry < 0
-                      ? t("expired")
-                      : t("daysLeft", { days: item.days_to_expiry })}
-                  </Badge>
-                </div>
-              ))
-            ) : (
-              <p className="py-6 text-center text-sm text-muted-foreground">{t("noExpiring")}</p>
-            )}
-          </CardContent>
-        </Card>
+      <div className="grid grid-cols-1 items-start gap-3.5 lg:grid-cols-2">
+        <DashboardTrendCard data={trend} />
+        <DashboardActivityStream rows={activityRows} storeName={profile?.store?.name ?? ""} />
       </div>
     </div>
   );

@@ -34,6 +34,7 @@ export const medicineSchema = z.object({
   secondaryUnitLabel: z.string().trim().max(50).optional(),
   sellingPrice: z.coerce.number().finite().min(0).max(99999999.99),
   barcode: z.string().trim().max(64).optional(),
+  rackLocation: z.string().trim().max(40).optional(),
   reorderLevel: z.coerce.number().int().min(0).max(1000000),
   prescriptionRequired: z.coerce.boolean(),
 });

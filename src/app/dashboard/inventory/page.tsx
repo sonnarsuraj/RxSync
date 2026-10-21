@@ -47,7 +47,7 @@ export default async function InventoryPage({
   let query = supabase
     .from("medicines")
     .select(
-      "id, name, generic_name, company, category, hsn_code, gst_percent, pack_size, unit_label, secondary_pack_size, secondary_unit_label, selling_price, barcode, reorder_level, prescription_required, metadata_needs_review, medicine_batches(quantity_on_hand)",
+      "id, name, generic_name, company, category, hsn_code, gst_percent, pack_size, unit_label, secondary_pack_size, secondary_unit_label, selling_price, barcode, rack_location, reorder_level, prescription_required, metadata_needs_review, medicine_batches(quantity_on_hand)",
     )
     .eq("is_active", !showInactive)
     .order("name");
@@ -57,11 +57,11 @@ export default async function InventoryPage({
   }
 
   if (q) {
-    // Name OR barcode, so a scanner (or the camera button) typing a barcode into the
+    // Name OR barcode OR rack, so a scanner (or the camera button) typing a barcode into the
     // search box finds the medicine. Commas/parens/wildcards would be parsed as
     // PostgREST filter syntax inside .or(...), hence stripped.
     const term = q.replace(/[,()%*\\]/g, " ").trim();
-    if (term) query = query.or(`name.ilike.%${term}%,barcode.ilike.%${term}%`);
+    if (term) query = query.or(`name.ilike.%${term}%,barcode.ilike.%${term}%,rack_location.ilike.%${term}%`);
   }
 
   const { data: medicines } = await query;
@@ -181,6 +181,7 @@ export default async function InventoryPage({
                   ) : null}
                   <TableHead>{t("name")}</TableHead>
                   <TableHead className="hidden sm:table-cell">{t("company")}</TableHead>
+                  <TableHead className="hidden md:table-cell">{t("rackColumn")}</TableHead>
                   <TableHead>{t("stock")}</TableHead>
                   <TableHead className="hidden sm:table-cell">{t("sellingPrice")}</TableHead>
                   <TableHead className="hidden sm:table-cell" />
@@ -211,11 +212,13 @@ export default async function InventoryPage({
                         <div className="mt-1 flex flex-wrap items-center gap-1 sm:hidden">
                           <span className="text-xs font-medium text-foreground">{formatCurrency(medicine.selling_price)}</span>
                           {medicine.company ? <span className="text-xs text-muted-foreground">· {medicine.company}</span> : null}
+                          {medicine.rack_location ? <span className="text-xs text-muted-foreground">· {t("rackColumn")} {medicine.rack_location}</span> : null}
                           {isLowStock ? <Badge variant="warning">{t("lowStock")}</Badge> : null}
                           {medicine.prescription_required ? <Badge variant="secondary">{t("rxRequired")}</Badge> : null}
                         </div>
                       </TableCell>
                       <TableCell className="hidden sm:table-cell">{formatOptionalText(medicine.company)}</TableCell>
+                      <TableCell className="hidden md:table-cell">{formatOptionalText(medicine.rack_location)}</TableCell>
                       <TableCell>
                         {totalStock} {medicine.unit_label}
                       </TableCell>

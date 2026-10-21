@@ -18,6 +18,7 @@ export type MedicineImportFieldKey =
   | "mrp"
   | "unitLabel"
   | "barcode"
+  | "rackLocation"
   | "reorderLevel"
   | "prescriptionRequired"
   | "packSize"
@@ -120,6 +121,13 @@ export const MEDICINE_IMPORT_FIELDS: MedicineImportFieldSpec[] = [
     mustMap: false,
     kind: "text",
     aliases: ["barcode", "bar code", "ean", "upc", "code"],
+  },
+  {
+    key: "rackLocation",
+    mustMap: false,
+    kind: "text",
+    // "location" alone is common in Marg/Busy exports; "bin" and "shelf" are the other usual names for the same thing.
+    aliases: ["rack", "rack no", "rack number", "rack location", "shelf", "shelf no", "location", "bin"],
   },
   {
     key: "reorderLevel",

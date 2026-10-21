@@ -21,6 +21,7 @@ import { normalizeGstin, placeOfSupply } from "@/lib/gst-states";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { InvoiceNotices } from "./invoice-notices";
+import { isSplitPayment, paymentModeLabel } from "@/lib/payment-split";
 
 type Customer = {
   name: string;
@@ -510,7 +511,7 @@ export default async function InvoicePage(props: {
               ) : amountDue > 0 ? (
                 <Badge variant="warning">Due {formatCurrency(amountDue)}</Badge>
               ) : (
-                <Badge variant="success">Paid · {modeLabel(sale.payment_mode)}</Badge>
+                <Badge variant="success">Paid · {isSplitPayment(sale) ? `${modeLabel("cash")} + ${modeLabel("upi")}` : modeLabel(sale.payment_mode)}</Badge>
               )}
               <span className="max-w-[9rem] truncate text-xs text-muted-foreground">{salesmanName}</span>
             </div>
@@ -783,7 +784,7 @@ export default async function InvoicePage(props: {
                 ) : amountDue > 0 ? (
                   <Badge variant="warning">Due {formatCurrency(amountDue)}</Badge>
                 ) : (
-                  <Badge variant="success">Paid · {modeLabel(sale.payment_mode)}</Badge>
+                  <Badge variant="success">Paid · {isSplitPayment(sale) ? `${modeLabel("cash")} + ${modeLabel("upi")}` : modeLabel(sale.payment_mode)}</Badge>
                 )}
                 {editCount > 0 ? (
                   <Badge variant="outline" className="gap-1 border-border bg-muted/60 font-medium text-foreground">
@@ -1174,6 +1175,17 @@ export default async function InvoicePage(props: {
                       </tr>
                     </>
                   )}
+                  {/* Cash settled to the whole rupee: taxable + tax + round off = grand total. After a return the
+                      total is rebuilt from the lines, so the round-off no longer applies. */}
+                  {!cleanReturns && Number(sale.round_off ?? 0) !== 0 ? (
+                    <tr>
+                      <td className="p-1.5 pl-3 font-semibold text-gray-700">ROUND OFF</td>
+                      <td className="p-1.5 text-right pr-3 font-medium">
+                        {Number(sale.round_off) > 0 ? "+" : "−"}
+                        {Math.abs(Number(sale.round_off)).toFixed(2)}
+                      </td>
+                    </tr>
+                  ) : null}
                   <tr className="border-t-[1.5px] border-black text-sm bg-gray-50 print:bg-transparent">
                     <td className="p-2 pl-3 font-black text-gray-900 tracking-wide">GRAND TOTAL</td>
                     <td className="p-2 text-right pr-3 font-black text-gray-900">{shownTotal.toFixed(2)}</td>
@@ -1203,7 +1215,7 @@ export default async function InvoicePage(props: {
                   {sale.payment_reference ? (
                     <tr>
                       <td colSpan={2} className="px-3 pb-1.5 text-right text-[10px] text-gray-600">
-                        {String(sale.payment_mode).toUpperCase()} Ref: {sale.payment_reference}
+                        {String(paymentModeLabel(sale)).toUpperCase()} Ref: {sale.payment_reference}
                       </td>
                     </tr>
                   ) : null}

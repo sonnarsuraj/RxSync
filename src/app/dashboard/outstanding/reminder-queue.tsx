@@ -83,7 +83,7 @@ export function ReminderQueue({ customers }: { customers: Debtor[] }) {
   }
 
   const alreadyToday = withPhone.length - withPhone.filter((c) => startSent[String(c.id)] !== c.credit_balance).length;
-  const finished = open && index >= queue.length;
+  const finished = open && queue.length > 0 && index >= queue.length;
 
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
@@ -146,7 +146,14 @@ export function ReminderQueue({ customers }: { customers: Debtor[] }) {
             </DialogFooter>
           </div>
         ) : (
-          <p className="py-4 text-sm text-muted-foreground">{t("nobody")}</p>
+          <div className="flex flex-col gap-2 py-4 text-sm">
+            <p className="text-muted-foreground">{t("nobody")}</p>
+            {alreadyToday > 0 && !again ? (
+              <Button type="button" variant="outline" size="sm" className="w-fit" onClick={() => { setAgain(true); setIndex(0); }}>
+                {t("remindAgain", { count: alreadyToday })}
+              </Button>
+            ) : null}
+          </div>
         )}
       </DialogContent>
     </Dialog>

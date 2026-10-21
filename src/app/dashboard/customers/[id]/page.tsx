@@ -18,6 +18,7 @@ import {
 } from "@/components/ui/table";
 import { createClient } from "@/lib/supabase/server";
 import { fetchAllRows } from "@/lib/supabase/fetch-all";
+import { paymentModeLabel } from "@/lib/payment-split";
 import { PaginationBar } from "@/components/ui/pagination-bar";
 import { getCurrentProfile, canSetOpeningBalance } from "@/lib/auth/get-profile";
 import { cn, formatCurrency, formatDateTime, formatOptionalText } from "@/lib/utils";
@@ -34,6 +35,7 @@ type SaleWithItems = {
   sale_date: string;
   total: number;
   payment_mode: string;
+  cash_portion?: number | null;
   status: string;
   sale_items: { quantity: number; medicines: { name: string } | null }[] | null;
 };
@@ -125,6 +127,7 @@ export default async function CustomerDetailPage({
         sale_date,
         total,
         payment_mode,
+        cash_portion,
         status,
         sale_items (
           quantity,
@@ -180,7 +183,7 @@ export default async function CustomerDetailPage({
       saleId: sale.id,
       billNo: sale.sale_number,
       items: saleItemsMap.get(sale.id) || "—",
-      paymentMode: sale.payment_mode,
+      paymentMode: paymentModeLabel(sale),
       isCancelled: sale.status === "cancelled",
       billTotal: sale.total,
       creditedAmount: creditTotalBySaleId.get(sale.id) ?? 0,

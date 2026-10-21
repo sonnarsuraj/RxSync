@@ -4,6 +4,7 @@ import { createClient } from "@/lib/supabase/server";
 import { getCurrentProfile, canViewPurchaseCost, canEditInventory } from "@/lib/auth/get-profile";
 import { computeLineGst } from "@/lib/gst-calculations";
 import { resolveDateRange } from "@/lib/utils";
+import { paymentModeLabel, splitBucket } from "@/lib/payment-split";
 import { ReportsClient } from "./reports-client";
 
 export default async function ReportsPage(props: {
@@ -26,7 +27,7 @@ export default async function ReportsPage(props: {
 
   let lowStockQuery = supabase.from("v_low_stock").select("medicine_id, name, unit_label, reorder_level, total_quantity_on_hand").order("total_quantity_on_hand");
   let expiringQuery = supabase.from("v_expiring_batches").select("batch_id, medicine_id, medicine_name, batch_no, expiry_date, quantity_on_hand, days_to_expiry").lte("days_to_expiry", 90).order("days_to_expiry");
-  let recentSalesQuery = supabase.from("sales").select("id, sale_number, sale_date, total, payment_mode, customers(name, phone)").eq("status", "completed").gte("sale_date", startDateISO).lte("sale_date", endDateISO).order("sale_date", { ascending: false });
+  let recentSalesQuery = supabase.from("sales").select("id, sale_number, sale_date, total, payment_mode, cash_portion, customers(name, phone)").eq("status", "completed").gte("sale_date", startDateISO).lte("sale_date", endDateISO).order("sale_date", { ascending: false });
   // batch_id only, not an embedded medicine_batches(purchase_price) — that
   // column is masked to non-cost-visible roles via v_medicine_batches (RX-006
   // fix), and PostgREST embeds only resolve through real FK relationships on
@@ -101,6 +102,7 @@ export default async function ReportsPage(props: {
         sale_date: string;
         total: number;
         payment_mode: string;
+        cash_portion: number | null;
         customers: { name: string; phone: string | null } | null;
       }[]
     >(),
@@ -353,7 +355,12 @@ export default async function ReportsPage(props: {
 
     metric.total += amount;
     metric.orderCount += 1;
-    if (sale.payment_mode === "cash") metric.cashTotal += amount;
+    const split = splitBucket(sale, amount);
+    if (split) {
+      // Paid partly in cash and partly by UPI: each share goes under its own mode.
+      metric.cashTotal += split.cash;
+      metric.upiTotal += split.upi;
+    } else if (sale.payment_mode === "cash") metric.cashTotal += amount;
     else if (sale.payment_mode === "upi") metric.upiTotal += amount;
     else if (sale.payment_mode === "card") metric.cardTotal += amount;
     else if (sale.payment_mode === "credit") metric.creditTotal += amount;
@@ -366,7 +373,7 @@ export default async function ReportsPage(props: {
     sale_number: sale.sale_number,
     sale_date: sale.sale_date,
     total: sale.total,
-    payment_mode: sale.payment_mode,
+    payment_mode: paymentModeLabel(sale),
     customer_name: sale.customers ? sale.customers.name : null,
     customer_phone: sale.customers ? sale.customers.phone : null,
   }));

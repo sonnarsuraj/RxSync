@@ -1,26 +1,10 @@
 import { getTranslations } from "next-intl/server";
 import { PageIntro } from "@/components/page-intro";
 import { getCurrentProfile } from "@/lib/auth/get-profile";
-import { buildRefillList, isoDaysAgo, todayKeyIST, type SaleLine } from "@/lib/refill";
+import { buildRefillList, todayKeyIST } from "@/lib/refill";
+import { loadRefillLines } from "@/lib/refill-loader";
 import { createClient } from "@/lib/supabase/server";
 import { RefillsClient } from "./refills-client";
-
-// Six months of bills is enough to see a monthly or bi-monthly rhythm; older history just adds weight.
-const LOOKBACK_DAYS = 180;
-// PostgREST returns at most 1000 rows a request, so read in pages. Newest first with a hard stop, so a very busy
-// store loses its OLDEST lines (a cycle needs two purchases) and never the latest purchase date.
-const PAGE = 1000;
-const MAX_PAGES = 25;
-
-type Row = {
-  medicine_id: number;
-  medicines: { name: string } | null;
-  sales: {
-    sale_date: string;
-    customer_id: number;
-    customers: { id: number; name: string; phone: string | null } | null;
-  } | null;
-};
 
 /**
  * Customers who buy the same medicine on a regular cycle and are due again: built purely from completed bills
@@ -32,43 +16,10 @@ export default async function RefillsPage() {
   const profile = await getCurrentProfile();
   const supabase = await createClient();
 
-  const lines: SaleLine[] = [];
-  let loadFailed = false;
-  if (profile?.store_id) {
-    const cutoff = isoDaysAgo(LOOKBACK_DAYS);
-    for (let page = 0; page < MAX_PAGES; page++) {
-      const { data, error } = await supabase
-        .from("sale_items")
-        .select(
-          "medicine_id, medicines(name), sales!inner(sale_date, customer_id, status, store_id, customers!inner(id, name, phone))",
-        )
-        .eq("sales.store_id", profile.store_id)
-        .eq("sales.status", "completed")
-        .gte("sales.sale_date", cutoff)
-        .not("sales.customer_id", "is", null)
-        .order("id", { ascending: false })
-        .range(page * PAGE, page * PAGE + PAGE - 1)
-        .returns<Row[]>();
-      // Say so, instead of showing a calm "no refills due" when the bills could not be read.
-      if (error) {
-        loadFailed = true;
-        break;
-      }
-      const rows = data ?? [];
-      for (const row of rows) {
-        if (!row.sales?.customers || !row.medicines) continue;
-        lines.push({
-          customerId: row.sales.customers.id,
-          customerName: row.sales.customers.name,
-          phone: row.sales.customers.phone,
-          medicineId: row.medicine_id,
-          medicineName: row.medicines.name,
-          saleDate: row.sales.sale_date,
-        });
-      }
-      if (rows.length < PAGE) break;
-    }
-  }
+  // Say so, instead of showing a calm "no refills due" when the bills could not be read.
+  const { lines, failed: loadFailed } = profile?.store_id
+    ? await loadRefillLines(supabase, profile.store_id)
+    : { lines: [], failed: false };
 
   const customers = buildRefillList(lines, todayKeyIST());
 

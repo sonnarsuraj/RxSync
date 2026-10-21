@@ -53,6 +53,7 @@ type Medicine = {
   secondary_unit_label: string | null;
   selling_price: number;
   barcode: string | null;
+  rack_location?: string | null;
   reorder_level: number;
   prescription_required: boolean;
 };
@@ -94,6 +95,7 @@ export function MedicineFormDialog({
 
   const [scannerOpen, setScannerOpen] = useState(false);
   const [barcodeVal, setBarcodeVal] = useState(medicine?.barcode ?? "");
+  const [rackVal, setRackVal] = useState(medicine?.rack_location ?? "");
   const [nameVal, setNameVal] = useState(medicine?.name ?? "");
   const [genericNameVal, setGenericNameVal] = useState(medicine?.generic_name ?? "");
   const [companyVal, setCompanyVal] = useState(medicine?.company ?? "");
@@ -142,6 +144,7 @@ export function MedicineFormDialog({
     // established elsewhere in this codebase for this exact pattern.
     queueMicrotask(() => {
       setBarcodeVal(medicine?.barcode ?? initialBarcode ?? "");
+      setRackVal(medicine?.rack_location ?? "");
       setNameVal(medicine?.name ?? initialName ?? "");
       // Opened with a name already typed (e.g. from a billing search that found nothing): show the catalog matches right
       // away, instead of waiting for a keystroke that may never come.
@@ -354,6 +357,19 @@ export function MedicineFormDialog({
                     value={categoryVal}
                     placeholder="e.g. Analgesic / Antipyretic"
                     onChange={(e) => setCategoryVal(e.target.value)}
+                    className="h-10 bg-background border-input text-sm"
+                  />
+                </div>
+                <div className="flex flex-col gap-1.5">
+                  <Label htmlFor="rackLocation" className="text-xs font-semibold text-foreground">{t("rackLocation")}</Label>
+                  <Input
+                    id="rackLocation"
+                    name="rackLocation"
+                    autoComplete="off"
+                    maxLength={40}
+                    value={rackVal}
+                    onChange={(e) => setRackVal(e.target.value)}
+                    placeholder={t("rackLocationPlaceholder")}
                     className="h-10 bg-background border-input text-sm"
                   />
                 </div>

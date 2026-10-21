@@ -9,9 +9,9 @@ import { BillingClient } from "./billing-client";
 export default async function BillingPage({
   searchParams,
 }: {
-  searchParams: Promise<{ repeat?: string; customer?: string }>;
+  searchParams: Promise<{ repeat?: string; customer?: string; resume?: string }>;
 }) {
-  const { repeat, customer } = await searchParams;
+  const { repeat, customer, resume } = await searchParams;
   const t = await getTranslations("Billing");
   const profile = await getCurrentProfile();
   if (!profile?.store_id) redirect("/dashboard");
@@ -20,7 +20,7 @@ export default async function BillingPage({
   const [{ data: customers }, { data: qrStore }] = await Promise.all([
     // Every customer, not just the first 1000 PostgREST returns per request.
     fetchAllRows((from, to) =>
-      supabase.from("customers").select("id, name, phone").eq("is_active", true).order("name").order("id").range(from, to),
+      supabase.from("customers").select("id, name, phone, credit_balance, credit_limit").eq("is_active", true).order("name").order("id").range(from, to),
     ),
     supabase
       .from("stores")
@@ -66,14 +66,19 @@ export default async function BillingPage({
 
   return (
     <div className="mx-auto flex w-full max-w-[1500px] flex-col gap-4">
-      <PageIntro title={t("title")} description={t("subtitle")} />
+      {/* On a phone the counter is the page; the intro only takes room from the search box. */}
+      <div className="hidden sm:block">
+        <PageIntro title={t("title")} description={t("subtitle")} />
+      </div>
       <BillingClient
         canAddMedicine={canEditInventory(profile.role)}
         storeId={profile.store_id}
+        storeName={profile.store?.name ?? ""}
         customers={customers ?? []}
         // Only a customer of THIS store: ?customer= is typed in the address bar, so never trust the raw id.
         initialCustomerId={customer && (customers ?? []).some((c) => String(c.id) === customer) ? customer : null}
         repeatSale={repeatSale}
+        resumeHeldId={resume && resume.length <= 64 ? resume : null}
         paymentQr={paymentQr}
       />
     </div>

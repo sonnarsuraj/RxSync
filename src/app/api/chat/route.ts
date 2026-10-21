@@ -24,6 +24,7 @@ import { saveChatMessages } from "@/lib/chat-history";
 import { createFeedback, getMyStoreFeedback } from "@/lib/actions/feedback";
 import { defaultLocale, isSupportedLocale, localeLabels } from "@/i18n/config";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { paymentModeLabel } from "@/lib/payment-split";
 
 export const maxDuration = 30;
 
@@ -333,6 +334,8 @@ function buildTools(supabase: SupabaseClient, storeId: number | null) {
             sale_date,
             status,
             payment_mode,
+            cash_portion,
+            round_off,
             total,
             discount_amount,
             amount_paid,
@@ -377,7 +380,8 @@ function buildTools(supabase: SupabaseClient, storeId: number | null) {
             invoiceNo: data.sale_number,
             saleDate: data.sale_date,
             status: data.status,
-            paymentMethod: data.payment_mode,
+            paymentMethod: paymentModeLabel(data),
+            roundOff: Number(data.round_off) !== 0 ? formatCurrency(Number(data.round_off)) : null,
             total: formatCurrency(Number(data.total)),
             rawTotal: Number(data.total),
             amountPaid: formatCurrency(Number(data.amount_paid)),

@@ -26,6 +26,7 @@ export function ExportInventory({
     name: string;
     generic_name: string | null;
     company: string | null;
+    rack_location?: string | null;
     unit_label: string | null;
     selling_price: number;
     reorder_level: number;
@@ -33,7 +34,7 @@ export function ExportInventory({
   }[];
 }) {
   const handleExport = (type: "in-stock" | "out-of-stock") => {
-    let csvContent = "Name,Generic Name,Company,Stock,Unit,Selling Price,Status\n";
+    let csvContent = "Name,Generic Name,Company,Rack,Stock,Unit,Selling Price,Status\n";
 
     const filteredMedicines = medicines.filter((med) => {
       const totalStock = med.medicine_batches.reduce(
@@ -56,6 +57,7 @@ export function ExportInventory({
         csvCell(med.name),
         csvCell(med.generic_name || ""),
         csvCell(med.company || ""),
+        csvCell(med.rack_location || ""),
         totalStock,
         csvCell(med.unit_label || ""),
         med.selling_price,

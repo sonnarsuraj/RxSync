@@ -1,0 +1,196 @@
+"use client";
+
+import { useState } from "react";
+import { AlertTriangle, ChevronDown, Minus, Plus, X } from "lucide-react";
+import { useTranslations } from "next-intl";
+import { cn, formatCurrency } from "@/lib/utils";
+import { CartNumberInput } from "./cart-number-input";
+import { daysUntil, expiryState, packBreakdown } from "./billing-helpers";
+import type { CartItem } from "./billing-types";
+
+type UnitMode = "strip" | "loose";
+
+/**
+ * One line of the bill. Quantities are always in base units (tablets); the Full strip / Loose switch only changes
+ * how far the + / − buttons and the quick-add chip move, so the billed quantity and price maths are untouched.
+ */
+export function CartItemRow({
+  item,
+  todayYmd,
+  onQuantity,
+  onFree,
+  onDiscount,
+  onRemove,
+  onChangeBatch,
+}: {
+  item: CartItem;
+  /** YYYY-MM-DD, for the near-expiry warning. */
+  todayYmd: string;
+  onQuantity: (next: number) => void;
+  onFree: (next: number) => void;
+  onDiscount: (next: number) => void;
+  onRemove: () => void;
+  onChangeBatch: () => void;
+}) {
+  const t = useTranslations("BillingPos");
+  const tb = useTranslations("Billing");
+  const pack = item.secondaryPackSize && item.secondaryPackSize > 1 ? item.secondaryPackSize : 0;
+  const packWord = item.secondaryUnitLabel || t("strip");
+  const [mode, setMode] = useState<UnitMode>(pack && item.quantity > 0 && item.quantity % pack === 0 ? "strip" : "loose");
+  const step = pack && mode === "strip" ? pack : 1;
+  const quickAdd = pack && mode === "strip" ? pack : 5;
+
+  const days = daysUntil(item.expiryDate, todayYmd);
+  const state = expiryState(days);
+  const lineTotal = item.quantity * item.unitPrice * (1 - item.discountPercent / 100);
+
+  return (
+    <div className={cn("rounded-2xl border bg-card p-3 shadow-[0_1px_3px_rgba(36,30,21,0.04)]", state === "expired" ? "border-destructive/50" : "border-border")}>
+      <div className="flex items-start justify-between gap-2">
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <p className="text-sm font-medium leading-tight">{item.medicineName}</p>
+            {item.rackLocation ? (
+              <span className="rounded bg-primary/10 px-1.5 py-px text-[0.625rem] font-medium text-primary">{t("rackLabel", { rack: item.rackLocation })}</span>
+            ) : null}
+            {item.prescriptionRequired ? (
+              <span className="inline-flex items-center gap-0.5 rounded bg-warning/15 px-1.5 py-px text-[0.625rem] font-semibold text-warning">
+                <AlertTriangle className="h-2.5 w-2.5" strokeWidth={2} />
+                {t("rxBadge")}
+              </span>
+            ) : null}
+          </div>
+          <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1">
+            <button
+              type="button"
+              onClick={onChangeBatch}
+              aria-label={t("changeBatchFor", { name: item.medicineName })}
+              className="inline-flex items-center gap-1 rounded-md border border-border bg-background px-1.5 py-0.5 font-mono text-[0.6875rem] text-muted-foreground transition-colors hover:bg-muted"
+            >
+              {item.batchNo ? t("batchLabelNo", { no: item.batchNo }) : t("batchLabel", { date: item.expiryDate })}
+              <ChevronDown className="h-3 w-3" strokeWidth={1.75} />
+            </button>
+            {item.batchNo ? <span className="font-mono text-[0.6875rem] text-muted-foreground">{item.expiryDate}</span> : null}
+            {state === "expired" ? (
+              <span className="text-[0.6875rem] font-semibold text-destructive">{t("expiredShort")}</span>
+            ) : state === "urgent" || state === "soon" ? (
+              <span
+                className={cn(
+                  "inline-flex items-center gap-0.5 text-[0.6875rem] font-medium tabular-nums",
+                  state === "urgent" ? "text-destructive" : "text-warning",
+                )}
+              >
+                <AlertTriangle className="h-3 w-3" strokeWidth={1.75} />
+                {t("nearExpiry", { days })}
+              </span>
+            ) : null}
+          </div>
+        </div>
+        <button
+          type="button"
+          onClick={onRemove}
+          aria-label={`${tb("remove")} ${item.medicineName}`}
+          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive"
+        >
+          <X className="h-4 w-4" strokeWidth={1.75} />
+        </button>
+      </div>
+
+      {pack ? (
+        <div className="mt-2.5 grid grid-cols-2 gap-1 rounded-xl bg-muted/60 p-0.5" role="group" aria-label={t("unitModeLabel")}>
+          {(["strip", "loose"] as const).map((m) => (
+            <button
+              key={m}
+              type="button"
+              aria-pressed={mode === m}
+              onClick={() => setMode(m)}
+              className={cn(
+                "rounded-[10px] px-2 py-1.5 text-xs font-medium transition-colors",
+                mode === m ? "bg-card text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground",
+              )}
+            >
+              {m === "strip" ? t("modeStrip", { pack: packWord, size: pack, unit: item.unitLabel }) : t("modeLoose", { unit: item.unitLabel })}
+            </button>
+          ))}
+        </div>
+      ) : null}
+
+      <div className="mt-2.5 flex items-center gap-2">
+        <div className="flex items-center rounded-xl border border-border bg-background">
+          <button
+            type="button"
+            aria-label={t("decrease")}
+            disabled={item.quantity - step < 1}
+            onClick={() => onQuantity(item.quantity - step)}
+            className="flex h-10 w-10 items-center justify-center rounded-l-xl text-foreground transition-colors hover:bg-muted active:scale-95 disabled:opacity-40"
+          >
+            <Minus className="h-4 w-4" strokeWidth={1.75} />
+          </button>
+          <CartNumberInput
+            min="1"
+            max={item.availableQty}
+            step="1"
+            inputMode="numeric"
+            value={item.quantity}
+            aria-label={`Quantity for ${item.medicineName}`}
+            onCommit={onQuantity}
+            className="h-10 w-14 rounded-none border-x border-y-0 border-border px-1 text-center text-sm font-semibold tabular-nums shadow-none focus-visible:ring-0"
+          />
+          <button
+            type="button"
+            aria-label={t("increase")}
+            disabled={item.quantity + step > item.availableQty}
+            onClick={() => onQuantity(item.quantity + step)}
+            className="flex h-10 w-10 items-center justify-center rounded-r-xl text-foreground transition-colors hover:bg-muted active:scale-95 disabled:opacity-40"
+          >
+            <Plus className="h-4 w-4" strokeWidth={1.75} />
+          </button>
+        </div>
+        <button
+          type="button"
+          disabled={item.quantity + quickAdd > item.availableQty}
+          onClick={() => onQuantity(item.quantity + quickAdd)}
+          className="rounded-full border border-primary/30 bg-primary/5 px-2.5 py-1.5 text-xs font-medium text-primary transition-colors hover:bg-primary/10 active:scale-95 disabled:opacity-40"
+        >
+          {pack && mode === "strip" ? t("addPack", { pack: packWord }) : t("addLoose", { count: quickAdd })}
+        </button>
+        <p className="ml-auto text-right text-base font-semibold tabular-nums">{formatCurrency(lineTotal)}</p>
+      </div>
+
+      <p className="mt-1.5 text-[0.6875rem] text-muted-foreground tabular-nums">
+        {t("perUnit", { price: formatCurrency(item.unitPrice), unit: item.unitLabel })}
+        {pack ? ` · ${t("perPack", { price: formatCurrency(item.unitPrice * pack), pack: packWord })}` : ""}
+        {pack ? ` · ${packBreakdown(item.quantity, pack, item.unitLabel, packWord)}` : ""}
+      </p>
+
+      <div className="mt-2 grid grid-cols-2 gap-2">
+        <label className="flex flex-col gap-1 text-[0.625rem] font-medium uppercase tracking-wide text-muted-foreground">
+          {t("free")}
+          <CartNumberInput
+            min="0"
+            max={item.availableQty - item.quantity}
+            step="1"
+            inputMode="numeric"
+            value={item.freeQuantity}
+            aria-label={`Free quantity — ${item.medicineName}`}
+            onCommit={onFree}
+            className="h-9 text-sm tabular-nums"
+          />
+        </label>
+        <label className="flex flex-col gap-1 text-[0.625rem] font-medium uppercase tracking-wide text-muted-foreground">
+          {t("discPercent")}
+          <CartNumberInput
+            min="0"
+            max="100"
+            step="1"
+            inputMode="numeric"
+            value={item.discountPercent}
+            aria-label={`Discount percent — ${item.medicineName}`}
+            onCommit={onDiscount}
+            className="h-9 text-sm tabular-nums"
+          />
+        </label>
+      </div>
+    </div>
+  );
+}

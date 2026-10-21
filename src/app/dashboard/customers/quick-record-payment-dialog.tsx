@@ -181,17 +181,21 @@ function CustomerPaymentStep({
 export function QuickRecordPaymentDialog({
   open,
   onOpenChange,
+  initialParty = null,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  /** Open straight on this customer's payment step (e.g. "Settle" on a credit bill) instead of the search list. */
+  initialParty?: PartyOption | null;
 }) {
   const t = useTranslations("Customers");
   const tCommon = useTranslations("Common");
   const [parties, setParties] = useState<PartyOption[] | null>(null);
-  const [selected, setSelected] = useState<PartyOption | null>(null);
+  const [pickedParty, setSelected] = useState<PartyOption | null>(null);
+  const selected = pickedParty ?? initialParty;
 
   useEffect(() => {
-    if (!open) return;
+    if (!open || initialParty) return;
     let cancelled = false;
     getCustomersForPayment().then((data) => {
       if (!cancelled) setParties(data);
@@ -199,7 +203,7 @@ export function QuickRecordPaymentDialog({
     return () => {
       cancelled = true;
     };
-  }, [open]);
+  }, [open, initialParty]);
 
   function handleOpenChange(next: boolean) {
     onOpenChange(next);
@@ -220,7 +224,7 @@ export function QuickRecordPaymentDialog({
             partyName={selected.name}
             partyPhone={selected.phone}
             onDone={() => handleOpenChange(false)}
-            onBack={() => setSelected(null)}
+            onBack={() => (initialParty ? handleOpenChange(false) : setSelected(null))}
           />
         ) : (
           <>

@@ -5,6 +5,7 @@ import { formatVoucherTime } from "@/lib/receipt-utils";
 import { ReceiptPrintButton } from "./print-button";
 import { PaymentQr, type StorePaymentQr } from "@/components/payment-qr";
 import { billAmountDue } from "@/lib/bill-due";
+import { paymentModeLabel } from "@/lib/payment-split";
 
 type Customer = {
   name: string;
@@ -274,6 +275,15 @@ export default async function ThermalReceiptPage(props: { params: Promise<{ id: 
                 <span>{formatCurrency(shownDiscount)}</span>
               </div>
             ) : null}
+            {!cleanReturns && Number(sale.round_off ?? 0) !== 0 ? (
+              <div className="flex justify-between">
+                <span>Round off</span>
+                <span>
+                  {Number(sale.round_off) > 0 ? "+" : "-"}
+                  {formatCurrency(Math.abs(Number(sale.round_off)))}
+                </span>
+              </div>
+            ) : null}
             <div className="flex justify-between font-bold text-sm border-t border-current pt-1 mt-1">
               <span>TOTAL</span>
               <span>{formatCurrency(shownTotal)}</span>
@@ -291,7 +301,7 @@ export default async function ThermalReceiptPage(props: { params: Promise<{ id: 
               </>
             ) : null}
             <div className="flex justify-between text-[10px] pt-0.5">
-              <span>Paid ({sale.payment_mode.toUpperCase()})</span>
+              <span>Paid ({paymentModeLabel(sale).toUpperCase()})</span>
               <span>{formatCurrency(cleanReturns ? Math.min(Number(sale.amount_paid), shownTotal) : sale.amount_paid)}</span>
             </div>
             {sale.payment_reference ? (

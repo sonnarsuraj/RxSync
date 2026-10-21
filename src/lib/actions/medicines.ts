@@ -35,6 +35,7 @@ function toMedicineRow(d: MedicineInput) {
     secondary_unit_label: d.secondaryUnitLabel || null,
     selling_price: d.sellingPrice,
     barcode: d.barcode || null,
+    rack_location: d.rackLocation || null,
     reorder_level: d.reorderLevel,
     prescription_required: d.prescriptionRequired,
     // Saving through the real form is the store owner reviewing/confirming
@@ -65,6 +66,7 @@ function parseMedicineForm(formData: FormData) {
     secondaryUnitLabel: formData.get("secondaryUnitLabel") || undefined,
     sellingPrice: formData.get("sellingPrice") || 0,
     barcode: formData.get("barcode") || undefined,
+    rackLocation: formData.get("rackLocation") || undefined,
     reorderLevel: formData.get("reorderLevel") || 0,
     prescriptionRequired: formData.get("prescriptionRequired") === "on",
   });
@@ -106,7 +108,7 @@ export async function createMedicine(
         ? await supabase.from("profiles").select("store_id").eq("id", user.id).single()
         : { data: null };
       const currentStoreId = callerProfile?.store_id;
-      let existingQuery = supabase.from("medicines").select("id, name, generic_name, company, category, hsn_code, unit_label, gst_percent");
+      let existingQuery = supabase.from("medicines").select("id, name, generic_name, company, category, hsn_code, rack_location, unit_label, gst_percent");
       if (currentStoreId) existingQuery = existingQuery.eq("store_id", currentStoreId);
 
       if (violation === "name") {
@@ -123,6 +125,7 @@ export async function createMedicine(
         if (!existingRow.company && d.company) updates.company = d.company;
         if (!existingRow.category && d.category) updates.category = d.category;
         if (!existingRow.hsn_code && d.hsnCode) updates.hsn_code = d.hsnCode;
+        if (!existingRow.rack_location && d.rackLocation) updates.rack_location = d.rackLocation;
 
         if (Object.keys(updates).length > 0) {
           await supabase.from("medicines").update(updates).eq("id", existingRow.id);
@@ -322,11 +325,11 @@ export async function bulkImportMedicines(
 
   const { data: existing } = await supabase
     .from("medicines")
-    .select("id, name, barcode, generic_name, company, category, hsn_code")
+    .select("id, name, barcode, generic_name, company, category, hsn_code, rack_location")
     .eq("is_active", true)
     .eq("store_id", storeId);
 
-  const existingMap = new Map<string, { id: number; generic_name: string | null; company: string | null; category: string | null; hsn_code: string | null }>();
+  const existingMap = new Map<string, { id: number; generic_name: string | null; company: string | null; category: string | null; hsn_code: string | null; rack_location: string | null }>();
   const existingNames = new Set<string>();
   const existingBarcodes = new Set<string>();
 
@@ -376,6 +379,7 @@ export async function bulkImportMedicines(
         if (!existingRec.generic_name && candidate.data.genericName) updates.generic_name = candidate.data.genericName;
         if (!existingRec.company && candidate.data.company) updates.company = candidate.data.company;
         if (!existingRec.hsn_code && candidate.data.hsnCode) updates.hsn_code = candidate.data.hsnCode;
+        if (!existingRec.rack_location && candidate.data.rackLocation) updates.rack_location = candidate.data.rackLocation;
 
         duplicateSideEffects.push(async () => {
           if (Object.keys(updates).length > 0) {

@@ -1,9 +1,9 @@
 "use client";
 
-import { Fragment, useEffect, useRef, useState, useSyncExternalStore, useTransition, type ComponentProps } from "react";
+import { Fragment, useEffect, useRef, useState, useSyncExternalStore, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { ChevronDown, Keyboard, PauseCircle, Plus, ScanLine, Sparkles } from "lucide-react";
+import { ChevronDown, Keyboard, PauseCircle, Plus, ScanLine, Search, Sparkles, Zap } from "lucide-react";
 import { toast } from "sonner";
 import { CustomerFormDialog } from "@/app/dashboard/customers/customer-form-dialog";
 import { SearchableCustomerSelect } from "@/components/searchable-customer-select";
@@ -18,40 +18,23 @@ import { looksLikeBarcode, parseScan } from "@/lib/barcode-match";
 import { scanFeedback } from "@/lib/scan-feedback";
 import { useIsMobileDevice } from "@/hooks/use-is-mobile-device";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
 import { Textarea } from "@/components/ui/textarea";
 import { checkout } from "@/lib/actions/billing";
 import { CheckoutQrDialog, type CheckoutPaymentQr } from "./checkout-qr-dialog";
 import { createClient } from "@/lib/supabase/client";
 import { cn, formatCurrency, formatStockWithPacks, round2 } from "@/lib/utils";
+import { CartItemRow } from "./components/cart-item-row";
+import { BatchSwitcherSheet } from "./components/batch-switcher-sheet";
+import { ScheduleH1DoctorStrip } from "./components/schedule-h1-doctor-strip";
+import { PaymentModeDeck } from "./components/payment-mode-deck";
+import { PosStickyDock } from "./components/pos-sticky-dock";
+import { SaleSuccessSheet, type CompletedSale } from "./components/sale-success-sheet";
+import { creditStatus } from "./components/billing-helpers";
+import type { BatchOption, CartItem, Customer, PaymentMode } from "./components/billing-types";
 
 
-// Binding a number input's `value` straight to the clamped cart figure (the
-// previous pattern here) fights the cashier mid-edit: clearing the field to
-// retype "5" as "15" briefly computes Number("") === 0, so the DOM value
-// snaps to "0" before the next digit lands, and digits can land in the
-// wrong order. This keeps its own draft string as the source of truth for
-// what's displayed while typing, and only re-syncs from the authoritative
-// (possibly clamped, possibly externally-changed via a +1/-1 button) value
-// once it actually differs — so external changes still show up immediately,
-// but the user's own keystrokes are never overwritten out from under them.
 // Billing.* translation key for each payment mode, so the mobile bar says "Udhaar" like the buttons do, not the raw "credit".
 const PAYMENT_MODE_LABEL_KEY = {
   cash: "paymentCash",
@@ -68,44 +51,6 @@ function focusSearchInput() {
   document.getElementById("search-input")?.focus({ preventScroll: true });
 }
 
-function CartNumberInput({
-  value,
-  onCommit,
-  ...inputProps
-}: {
-  value: number;
-  onCommit: (next: number) => void;
-} & Omit<ComponentProps<typeof Input>, "value" | "onChange" | "onBlur">) {
-  const [draft, setDraft] = useState(String(value));
-
-  useEffect(() => {
-    // Deferred past a microtask boundary, not called synchronously in the
-    // effect body — same react-hooks/set-state-in-effect fix already
-    // established elsewhere in this codebase for this exact pattern.
-    queueMicrotask(() => setDraft((prev) => (Number(prev) === value ? prev : String(value))));
-  }, [value]);
-
-  return (
-    <Input
-      {...inputProps}
-      type="number"
-      value={draft}
-      onChange={(event) => {
-        const raw = event.target.value;
-        setDraft(raw);
-        if (raw === "") return; // let them clear it without forcing a 0 mid-edit
-        const parsed = Number(raw);
-        if (!Number.isNaN(parsed)) onCommit(parsed);
-      }}
-      onBlur={() => {
-        if (draft === "" || Number.isNaN(Number(draft))) setDraft(String(value));
-      }}
-    />
-  );
-}
-
-type Customer = { id: number; name: string; phone: string | null };
-
 type SearchResult = {
   id: number;
   name: string;
@@ -116,30 +61,11 @@ type SearchResult = {
   gst_percent: number;
   prescription_required: boolean;
   barcode: string | null;
+  rack_location?: string | null;
   medicine_batches?: { id?: number; batch_no?: string; quantity_on_hand: number; expiry_date: string; mrp?: number | null }[] | null;
   secondary_pack_size?: number | null;
   secondary_unit_label?: string | null;
 };
-
-type CartItem = {
-  medicineId: number;
-  medicineName: string;
-  unitLabel: string;
-  secondaryPackSize?: number | null;
-  secondaryUnitLabel?: string | null;
-  batchId: number;
-  availableQty: number;
-  expiryDate: string;
-  quantity: number;
-  freeQuantity: number;
-  mrp: number;
-  discountPercent: number;
-  unitPrice: number;
-  gstPercent: number;
-  prescriptionRequired: boolean;
-};
-
-type PaymentMode = "cash" | "card" | "upi" | "credit";
 
 // A parked bill: the full in-progress form, so resuming it is exactly where
 // the counter left off. See held-bills-menu.tsx for why this is localStorage.
@@ -163,14 +89,6 @@ const heldBillsKey = (storeId: number) => `rxsync_held_bills:${storeId}`;
 const cartKey = (storeId: number) => `rxsync_billing_cart:${storeId}`;
 const MAX_HELD_BILLS = 10;
 
-type BatchOption = {
-  id: number;
-  batch_no: string | null;
-  expiry_date: string;
-  quantity_on_hand: number;
-  mrp: number | null;
-};
-
 function getAvailableStock(medicine: SearchResult): number {
   const todayStr = new Date().toISOString().slice(0, 10);
   return (medicine.medicine_batches ?? [])
@@ -186,23 +104,30 @@ type RepeatSale = {
 
 export function BillingClient({
   storeId,
+  storeName = "",
   customers,
   initialCustomerId = null,
   canAddMedicine = false,
   repeatSale = null,
+  resumeHeldId = null,
   paymentQr = null,
 }: {
   storeId: number;
+  /** Printed at the top of the "sale completed" receipt summary. */
+  storeName?: string;
   customers: Customer[];
   initialCustomerId?: string | null;
   /** Owner / pharmacist only: the "not found" row offers to add the medicine. */
   canAddMedicine?: boolean;
   repeatSale?: RepeatSale | null;
+  /** ?resume=<id> from the dashboard's held-bills sheet: picks that parked bill up as soon as the counter is ready. */
+  resumeHeldId?: string | null;
   paymentQr?: CheckoutPaymentQr | null;
 }) {
   const t = useTranslations("Billing");
   const tCommon = useTranslations("Common");
   const tc = useTranslations("Corrections");
+  const tp = useTranslations("BillingPos");
   const router = useRouter();
   const supabase = createClient();
   const isMobile = useIsMobileDevice();
@@ -337,6 +262,34 @@ export function BillingClient({
   );
   const [paymentReference, setPaymentReference] = useState("");
   const [qrOpen, setQrOpen] = useState(false);
+  // Split payment: UPI mode with part of the bill taken in cash. `splitCash` is what was typed for the cash part.
+  const [isSplit, setIsSplit] = useState(false);
+  const [splitCash, setSplitCash] = useState("");
+  // Cash bills settle to the whole rupee. On by default; the counter's choice is remembered on this device.
+  const [roundOffOn, setRoundOffOn] = useState(true);
+  useEffect(() => {
+    queueMicrotask(() => {
+      try {
+        if (localStorage.getItem(`rxsync_round_off:${storeId}`) === "0") setRoundOffOn(false);
+      } catch {
+        // remembering the choice is a convenience only
+      }
+    });
+  }, [storeId]);
+  function changeRoundOff(next: boolean) {
+    setRoundOffOn(next);
+    try {
+      localStorage.setItem(`rxsync_round_off:${storeId}`, next ? "1" : "0");
+    } catch {
+      // see above
+    }
+  }
+  // The bill just saved, shown as the success sheet until the cashier moves on to the next bill.
+  const [completedSale, setCompletedSale] = useState<CompletedSale | null>(null);
+  // The cart line whose batch is being changed (by batch id); its picker sheet is open while this is set.
+  const [batchSheetFor, setBatchSheetFor] = useState<number | null>(null);
+  // This store's three best sellers as one-tap chips (read from the same list the search box shows).
+  const [topPicks, setTopPicks] = useState<SearchResult[]>([]);
 
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const totalRef = useRef(0);
@@ -432,7 +385,7 @@ export function BillingClient({
   const baseMedicineQuery = () => {
     let qb = supabase
       .from("medicines")
-      .select("id, name, generic_name, company, unit_label, selling_price, gst_percent, prescription_required, barcode, secondary_pack_size, secondary_unit_label, medicine_batches(id, batch_no, quantity_on_hand, expiry_date, mrp)")
+      .select("id, name, generic_name, company, unit_label, selling_price, gst_percent, prescription_required, barcode, rack_location, secondary_pack_size, secondary_unit_label, medicine_batches(id, batch_no, quantity_on_hand, expiry_date, mrp)")
       .eq("is_active", true);
     if (storeId) qb = qb.eq("store_id", storeId);
     return qb;
@@ -454,6 +407,7 @@ export function BillingClient({
     const data = [...top, ...rest].slice(0, 20);
     const topFirst = Math.min(top.length, data.length);
     starterRef.current = { data, topFirst, at: Date.now() };
+    setTopPicks(top.slice(0, 3));
     return { error: null, data, topFirst };
   }
 
@@ -564,6 +518,7 @@ export function BillingClient({
 
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const holdBillRef = useRef<() => void>(() => {});
+  const nextBillRef = useRef<() => void>(() => {});
 
   useEffect(() => {
     function handleKeyDown(e: KeyboardEvent) {
@@ -599,6 +554,12 @@ export function BillingClient({
         holdBillRef.current();
       }
 
+      // Ctrl+B: next bill. Closes the "sale completed" sheet; with a bill in progress it parks it (never loses it).
+      if ((e.ctrlKey || e.metaKey) && !e.altKey && (e.key === "b" || e.key === "B")) {
+        e.preventDefault();
+        nextBillRef.current();
+      }
+
       // Alt+N for Add New Customer
       if (e.altKey && (e.key === "n" || e.key === "N")) {
         e.preventDefault();
@@ -614,6 +575,7 @@ export function BillingClient({
       // Alt+M to cycle payment mode (cash -> card -> upi -> credit)
       if (e.altKey && (e.key === "m" || e.key === "M")) {
         e.preventDefault();
+        setIsSplit(false);
         const modes: ("cash" | "card" | "upi" | "credit")[] = ["cash", "card", "upi", "credit"];
         setPaymentMode((prev) => {
           const nextIndex = (modes.indexOf(prev) + 1) % modes.length;
@@ -705,9 +667,11 @@ export function BillingClient({
           medicineId: medicine.id,
           medicineName: medicine.name,
           unitLabel: medicine.unit_label,
+          rackLocation: (medicine as SearchResult).rack_location ?? null,
           secondaryPackSize: medicine.secondary_pack_size,
           secondaryUnitLabel: medicine.secondary_unit_label,
           batchId: chosen.id,
+          batchNo: chosen.batch_no,
           availableQty: chosen.quantity_on_hand,
           expiryDate: chosen.expiry_date,
           quantity: 1,
@@ -767,6 +731,7 @@ export function BillingClient({
         {
           ...item,
           batchId: target.id,
+          batchNo: target.batch_no,
           expiryDate: target.expiry_date,
           availableQty: target.quantity_on_hand,
           mrp: Number(target.mrp ?? item.mrp),
@@ -793,7 +758,7 @@ export function BillingClient({
 
     let queryBuilder = supabase
       .from("medicines")
-      .select("id, name, generic_name, company, unit_label, selling_price, gst_percent, prescription_required, barcode, secondary_pack_size, secondary_unit_label, medicine_batches(id, batch_no, quantity_on_hand, expiry_date, mrp)")
+      .select("id, name, generic_name, company, unit_label, selling_price, gst_percent, prescription_required, barcode, rack_location, secondary_pack_size, secondary_unit_label, medicine_batches(id, batch_no, quantity_on_hand, expiry_date, mrp)")
       .eq("is_active", true)
       .in("barcode", info.candidates);
 
@@ -854,10 +819,10 @@ export function BillingClient({
     setCart((prev) => prev.filter((item) => item.batchId !== batchId));
   }
 
-  const subtotal = cart.reduce(
-    (sum, item) => sum + item.quantity * item.unitPrice,
-    0,
-  );
+  // Each line is rounded to paise exactly as the database does (a numeric(12,2) per line, line discount included), so
+  // the total shown here is the total the bill really gets — which matters now that a cash bill settles to the rupee.
+  const lineInclusive = (item: CartItem) => round2(item.quantity * item.unitPrice * (1 - item.discountPercent / 100));
+  const subtotal = round2(cart.reduce((sum, item) => sum + lineInclusive(item), 0));
 
   const gstTotal = cart.reduce((sum, item) => {
     const lineTotal = item.quantity * item.unitPrice;
@@ -883,8 +848,14 @@ export function BillingClient({
     }
   }
 
-  const total = Math.max(0, subtotal - discount);
+  const total = round2(Math.max(0, subtotal - discount));
   const maxDiscount = subtotal;
+
+  // Cash round-off: the customer pays the bill to the nearest rupee (half up, same as the database). Never for UPI,
+  // card, udhaar or a split — those settle the exact amount.
+  const roundingActive = paymentMode === "cash" && roundOffOn && !isSplit && total > 0;
+  const payable = roundingActive ? Math.round(total) : total;
+  const roundOffAmount = round2(payable - total);
 
   // Mirrors the live cart total into a ref for the Alt+M keyboard shortcut
   // (registered once, needs the current total without re-registering the
@@ -896,14 +867,20 @@ export function BillingClient({
     totalRef.current = total;
   }, [total]);
 
-  const effectiveAmountPaid = amountPaidTouched
-    ? parseFloat(amountPaid) || 0
-    : paymentMode === "credit"
-      ? 0
-      : total;
+  const effectiveAmountPaid = isSplit
+    ? payable
+    : amountPaidTouched
+      ? parseFloat(amountPaid) || 0
+      : paymentMode === "credit"
+        ? 0
+        : payable;
 
-  const balanceDue = paymentMode === "credit" ? total : Math.max(0, total - effectiveAmountPaid);
-  const changeDue = paymentMode === "cash" ? Math.max(0, effectiveAmountPaid - total) : 0;
+  const balanceDue = paymentMode === "credit" ? payable : Math.max(0, payable - effectiveAmountPaid);
+  const changeDue = paymentMode === "cash" ? Math.max(0, effectiveAmountPaid - payable) : 0;
+
+  // A split bill is paid in full: the cash part, and the rest by UPI.
+  const splitCashNum = isSplit ? round2(Math.max(0, parseFloat(splitCash) || 0)) : 0;
+  const splitInvalid = isSplit && !(splitCashNum > 0 && splitCashNum < payable);
 
   const requiresPrescription = cart.some((item) => item.prescriptionRequired);
 
@@ -917,6 +894,8 @@ export function BillingClient({
     setPrescriptionNote("");
     setAmountPaidTouched(false);
     setPaymentMode("cash");
+    setIsSplit(false);
+    setSplitCash("");
     setPaymentReference("");
     setQrOpen(false);
     setQuery("");
@@ -984,7 +963,18 @@ export function BillingClient({
   // render's holdCurrentBill, not a stale closure over an old cart.
   useEffect(() => {
     holdBillRef.current = holdCurrentBill;
+    nextBillRef.current = startNextBill;
   });
+
+  function startNextBill() {
+    if (completedSale) {
+      setCompletedSale(null);
+    } else if (cart.length > 0) {
+      holdCurrentBill();
+      return;
+    }
+    setTimeout(focusSearchInput, 50);
+  }
 
   // Repeat bill: runs once, after both the saved cart and held bills have
   // been restored (so an in-progress bill can be held instead of lost).
@@ -996,7 +986,7 @@ export function BillingClient({
       const todayStr = new Date().toISOString().slice(0, 10);
       const { data: meds } = await supabase
         .from("medicines")
-        .select("id, name, unit_label, selling_price, gst_percent, prescription_required, secondary_pack_size, secondary_unit_label, medicine_batches(id, quantity_on_hand, expiry_date, mrp)")
+        .select("id, name, unit_label, selling_price, gst_percent, prescription_required, rack_location, secondary_pack_size, secondary_unit_label, medicine_batches(id, batch_no, quantity_on_hand, expiry_date, mrp)")
         .in("id", repeatSale.items.map((i) => i.medicineId))
         .eq("is_active", true);
 
@@ -1018,9 +1008,11 @@ export function BillingClient({
           medicineId: med.id,
           medicineName: med.name,
           unitLabel: med.unit_label,
+          rackLocation: med.rack_location ?? null,
           secondaryPackSize: med.secondary_pack_size,
           secondaryUnitLabel: med.secondary_unit_label,
           batchId: batch.id,
+          batchNo: batch.batch_no,
           availableQty: batch.quantity_on_hand,
           expiryDate: batch.expiry_date,
           quantity,
@@ -1059,6 +1051,23 @@ export function BillingClient({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [repeatSale, cartHydrated, heldHydrated]);
 
+  // Resume a held bill chosen on the dashboard. Same timing as repeat-bill: wait until the saved cart and the held
+  // bills have been restored from this device, then act once and drop the ?resume= parameter.
+  const resumeStartedRef = useRef(false);
+  useEffect(() => {
+    if (!resumeHeldId || !cartHydrated || !heldHydrated || resumeStartedRef.current) return;
+    resumeStartedRef.current = true;
+    // Deferred past a microtask boundary, like the other restore effects in this file (react-hooks/set-state-in-effect).
+    const heldId = resumeHeldId;
+    queueMicrotask(() => {
+      if (heldBills.some((b) => b.id === heldId)) resumeHeldBill(heldId);
+      else toast.warning(tc("heldBillMissing"));
+      router.replace("/dashboard/billing");
+    });
+    // Runs once per page load by design (guarded by resumeStartedRef).
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [resumeHeldId, cartHydrated, heldHydrated]);
+
   function discardHeldBill(id: string) {
     setHeldBills((prev) => prev.filter((b) => b.id !== id));
   }
@@ -1076,8 +1085,21 @@ export function BillingClient({
       return;
     }
 
+    if (isSplit && splitInvalid) {
+      toast.error(tp("splitInvalid"));
+      return;
+    }
+
     if (requiresPrescription && !prescriptionNote.trim()) {
       toast.error(t("prescriptionRequiredError"));
+      return;
+    }
+
+    // A cart restored from earlier in the day can hold a batch that has since expired; never offer it for sale.
+    const todayCheck = new Date().toISOString().slice(0, 10);
+    const expiredLine = cart.find((item) => item.expiryDate < todayCheck);
+    if (expiredLine) {
+      toast.error(tp("expiredInCart", { name: expiredLine.medicineName }));
       return;
     }
 
@@ -1087,7 +1109,7 @@ export function BillingClient({
       // bill total was paid. Saving the tendered amount recorded e.g. "paid
       // ₹1,987.20" on a ₹1,589.76 bill (INV-20260929-0001). UPI/card can't
       // overpay either.
-      const paid = paymentMode === "credit" ? 0 : Math.min(effectiveAmountPaid, total);
+      const paid = isSplit ? payable : paymentMode === "credit" ? 0 : Math.min(effectiveAmountPaid, payable);
       const payload = {
         customerId: customerId ? Number(customerId) : null,
         items: cart.map((item) => ({
@@ -1101,6 +1123,8 @@ export function BillingClient({
         discountAmount: discount,
         paymentMode,
         amountPaid: paid,
+        cashPortion: isSplit ? splitCashNum : undefined,
+        roundOff: roundingActive ? true : undefined,
         prescriptionNote: prescriptionNote || undefined,
         doctorName: doctorName.trim() || undefined,
         doctorRegNo: doctorRegNo.trim() || undefined,
@@ -1141,138 +1165,90 @@ export function BillingClient({
           invalidQuantity: "zeroQuantityError",
           invalidDiscount: "invalidDiscountInput",
         };
-        toast.error(t(errorKeys[result.error] ?? "saleFailed"));
+        toast.error(result.error === "invalidSplit" ? tp("splitInvalid") : t(errorKeys[result.error] ?? "saleFailed"));
         return;
       }
 
-      if (typeof result.actualTotal === "number" && Math.abs(result.actualTotal - total) > 0.01) {
+      if (typeof result.actualTotal === "number" && Math.abs(result.actualTotal - payable) > 0.01) {
         toast.warning(t("priceChangedWarning", { amount: formatCurrency(result.actualTotal) }), {
           duration: 8000,
         });
       }
 
       const selCustomer = customerList.find((c) => String(c.id) === customerId);
-      if (selCustomer?.phone) {
-        const saleId = result.saleId as number;
-        const billTotal = typeof result.actualTotal === "number" ? result.actualTotal : total;
-        toast.success(t("saleCompleted"), {
-          action: {
-            label: "WhatsApp Bill",
-            // Opens the invoice share dialog instead of a blank tab. The old code opened an empty tab, waited for
-            // the PDF, then redirected it to WhatsApp: on phones that tab stayed blank (the browser won't hand a
-            // background tab over to the WhatsApp app). The dialog makes the PDF, then WhatsApp opens from a fresh tap.
-            onClick: () =>
-              setShareSale({
-                saleId,
-                billNo: result.saleNumber ?? String(saleId),
-                customerName: selCustomer.name,
-                customerPhone: selCustomer.phone ?? null,
-                total: Number(billTotal),
-                saleDateLabel: new Date().toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" }),
-              }),
-          },
-          cancel: {
-            label: "Print Receipt",
-            onClick: () => window.open(`/dashboard/sales/${result.saleId}/invoice/receipt`, "_blank"),
-          },
-          duration: 8000,
-        });
-      } else {
-        // Thermal receipt is the primary action — the common at-counter
-        // print (a 58/80mm roll), not the full A4 tax invoice.
-        toast.success(t("saleCompleted"), {
-          action: {
-            label: "Print Receipt",
-            onClick: () => window.open(`/dashboard/sales/${result.saleId}/invoice/receipt`, "_blank"),
-          },
-          cancel: {
-            label: "A4 Invoice",
-            onClick: () => window.open(`/dashboard/sales/${result.saleId}/invoice`, "_blank"),
-          },
-          duration: 5000,
-        });
-      }
+      const saleId = result.saleId as number;
+      const billTotal = typeof result.actualTotal === "number" ? result.actualTotal : payable;
+      setCompletedSale({
+        saleId,
+        billNo: result.saleNumber ?? String(saleId),
+        timeLabel: new Date()
+          .toLocaleTimeString("en-IN", { timeZone: "Asia/Kolkata", hour: "numeric", minute: "2-digit", hour12: true })
+          .toUpperCase(),
+        customerName: selCustomer?.name ?? null,
+        customerPhone: selCustomer?.phone ?? null,
+        total: Number(billTotal),
+        paid: Math.min(paid, Number(billTotal)),
+        paymentLabel: isSplit ? `${t(PAYMENT_MODE_LABEL_KEY.cash)} + ${t(PAYMENT_MODE_LABEL_KEY.upi)}` : t(PAYMENT_MODE_LABEL_KEY[paymentMode]),
+        lines: cart.map((item) => ({ name: item.medicineName, quantity: item.quantity })),
+      });
+      toast.success(t("saleCompleted"), { duration: 3000 });
 
       // Reset form state for fast repeated counter billing!
       resetBillForm();
       router.refresh();
 
-      // Auto-focus search input immediately for the next customer
-      setTimeout(() => {
-        focusSearchInput();
-      }, 150);
+      // The cursor goes back to the search box when the cashier taps "Next bill" (the success sheet is covering it).
     });
   }
 
-  const in30Days = new Date();
-  in30Days.setDate(in30Days.getDate() + 30);
+  const todayYmd = new Date().toISOString().slice(0, 10);
+  const selectedCustomer = customerList.find((c) => String(c.id) === customerId) ?? null;
+  const creditBlocked = paymentMode === "credit" && !customerId;
+  const checkoutDisabled = cart.length === 0 || isPending || creditBlocked;
+  const batchSheetItem = batchSheetFor === null ? null : (cart.find((i) => i.batchId === batchSheetFor) ?? null);
+  const discountMessage = discountInputError ? t("invalidDiscountInput") : discount > maxDiscount ? t("discountExceedsTotal") : null;
+  const khataBalance = Number(selectedCustomer?.credit_balance ?? 0);
+  const udhaarAfter = selectedCustomer ? creditStatus(khataBalance, selectedCustomer.credit_limit ?? null, payable) : null;
 
-  // Batch/expiry picker, shared by the desktop cart table and the phone cards.
-  const renderBatchSelect = (item: CartItem, isExpiringSoon: boolean) => (
-        <Select
-          value={String(item.batchId)}
-          onValueChange={(value) => value && switchCartItemBatch(item, Number(value))}
-          onOpenChange={(open) => {
-            if (open) loadBatchOptionsForMedicine(item.medicineId);
-          }}
-        >
-          <SelectTrigger
-            size="sm"
-            aria-label={`Change batch for ${item.medicineName}`}
-            className={cn(
-              "h-auto w-auto gap-1 border-none bg-transparent p-0 font-mono text-xs shadow-none hover:bg-muted/60",
-              isExpiringSoon && "font-semibold text-destructive",
-            )}
-          >
-            <SelectValue>{() => item.expiryDate}</SelectValue>
-          </SelectTrigger>
-          <SelectContent>
-            {(
-              batchOptionsByMedicine[item.medicineId] ?? [
-                {
-                  id: item.batchId,
-                  batch_no: null,
-                  expiry_date: item.expiryDate,
-                  quantity_on_hand: item.availableQty,
-                  mrp: item.mrp,
-                },
-              ]
-            ).map((b) => (
-              <SelectItem key={b.id} value={String(b.id)}>
-                {b.expiry_date}
-                {b.batch_no ? ` · ${b.batch_no}` : ""} · {b.quantity_on_hand} {item.unitLabel}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-  );
+  function pickDoctor(name: string, regNo: string) {
+    setDoctorName(name);
+    setDoctorRegNo(regNo);
+    // The server wants a prescription note on any bill with a prescription-only medicine; a recorded prescriber is it.
+    if (!prescriptionNote.trim()) setPrescriptionNote(`Prescribed by Dr. ${name.replace(/^dr\.?\s*/i, "")}${regNo ? ` (Reg: ${regNo})` : ""}`);
+  }
+
+  function clearCart() {
+    if (cart.length === 0) return;
+    const previous = cart;
+    setCart([]);
+    toast(tp("cartCleared"), { action: { label: tp("undo"), onClick: () => setCart(previous) }, duration: 6000 });
+  }
 
   return (
-    // pb-36 on phones: room for the sticky checkout bar (bottom-14) plus the bottom nav.
-    <div className="grid grid-cols-1 gap-6 xl:grid-cols-[1.65fr_0.95fr] pb-36 sm:pb-0">
+    // pb-44 on phones: room for the checkout dock plus the bottom nav.
+    <div className="grid grid-cols-1 gap-3.5 pb-44 sm:pb-0 xl:grid-cols-[1.65fr_0.95fr]">
       {!online ? (
         <div role="status" className="col-span-full rounded-lg border border-warning/40 bg-warning/10 px-4 py-2.5 text-sm font-medium text-warning">
           {t("connectionLostBanner")}
         </div>
       ) : null}
-      <div className="rounded-lg border border-border bg-card text-card-foreground flex flex-col gap-4 p-4 sm:p-5">
-        {/* Wrapping row, not a fixed side-by-side one: on a tablet with the sidebar open the
-            buttons took nearly all the width and squeezed the search box to ~2 characters,
-            so there was no usable way to add a medicine. The search box now always gets at
-            least 16rem (or the full row) and the buttons drop below it when space is tight. */}
-        <div className="flex flex-wrap items-center gap-2">
+
+      <div className="flex min-w-0 flex-col gap-3.5">
+        {/* Zone 1: search + quick chips */}
+        <section className="flex flex-col gap-2.5 rounded-2xl border border-border bg-card p-3 shadow-[0_1px_3px_rgba(36,30,21,0.05)] sm:p-4">
           <div
             ref={searchBoxRef}
-            className="relative min-w-[min(100%,16rem)] flex-1 basis-64"
+            className="relative"
             onBlur={(event) => {
               // Keyboard users tabbing to another control: close. (Taps outside are handled by the pointerdown listener.)
               const next = event.relatedTarget as Node | null;
               if (next && !searchBoxRef.current?.contains(next)) setIsFocused(false);
             }}
           >
+            <Search className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" strokeWidth={1.75} />
             <Input
               id="search-input"
-              className="pr-10"
+              className={cn("h-12 rounded-xl pl-10 text-base sm:text-sm", isMobile ? "pr-24" : "pr-12")}
               placeholder={t("searchPlaceholder")}
               value={query}
               onChange={(event) => handleQueryChange(event.target.value)}
@@ -1309,18 +1285,33 @@ export function BillingClient({
               }}
             />
 
-            {/* Browse: opens/closes the list with one clear tap, without raising the phone keyboard. */}
-            <button
-              type="button"
-              tabIndex={-1}
-              aria-label={t("browseMedicines")}
-              aria-expanded={isFocused}
-              onMouseDown={(event) => event.preventDefault()}
-              onClick={() => setIsFocused((open) => !open)}
-              className="absolute right-1 top-1/2 flex size-9 -translate-y-1/2 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted"
-            >
-              <ChevronDown className={cn("size-4 transition-transform", isFocused && "rotate-180")} />
-            </button>
+            <div className="absolute right-1 top-1/2 flex -translate-y-1/2 items-center">
+              {isMobile ? (
+                <button
+                  type="button"
+                  tabIndex={-1}
+                  aria-label={t("scanBarcode")}
+                  title={t("scanBarcode")}
+                  onMouseDown={(event) => event.preventDefault()}
+                  onClick={() => setScannerOpen(true)}
+                  className="flex size-10 items-center justify-center rounded-lg text-primary transition-colors hover:bg-primary/10 active:scale-95"
+                >
+                  <ScanLine className="size-5" strokeWidth={1.75} />
+                </button>
+              ) : null}
+              {/* Browse: opens/closes the list with one clear tap, without raising the phone keyboard. */}
+              <button
+                type="button"
+                tabIndex={-1}
+                aria-label={t("browseMedicines")}
+                aria-expanded={isFocused}
+                onMouseDown={(event) => event.preventDefault()}
+                onClick={() => setIsFocused((open) => !open)}
+                className="flex size-10 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-muted"
+              >
+                <ChevronDown className={cn("size-4 transition-transform", isFocused && "rotate-180")} />
+              </button>
+            </div>
 
             {isFocused && (searching || hasSearched) ? (
               <div className="absolute left-0 right-0 top-full z-50 mt-1 max-h-[min(18rem,45dvh)] touch-pan-y overflow-y-auto overscroll-contain rounded-md border border-border bg-popover p-1 shadow-md">
@@ -1421,6 +1412,11 @@ export function BillingClient({
                           <p className="font-medium">{medicine.name}</p>
                           <p className="text-xs text-muted-foreground">
                             {medicine.company ?? medicine.generic_name ?? "—"}
+                            {medicine.rack_location ? (
+                              <span className="ml-1.5 rounded bg-primary/10 px-1.5 py-px text-[0.625rem] font-medium text-primary">
+                                {tp("rackLabel", { rack: medicine.rack_location })}
+                              </span>
+                            ) : null}
                           </p>
                         </div>
                         <div className="text-right">
@@ -1447,20 +1443,43 @@ export function BillingClient({
             ) : null}
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
-            <Button
+          <div className="flex flex-wrap items-center gap-1.5">
+            <button
               type="button"
-              variant="outline"
+              onClick={() => {
+                setSubstituteInitialSalt("");
+                setSubstituteOriginalName("");
+                setSubstituteOpen(true);
+              }}
+              className="inline-flex h-9 items-center gap-1.5 rounded-full border border-primary/30 bg-primary/5 px-3 text-xs font-medium text-primary transition-colors hover:bg-primary/10 active:scale-95"
+            >
+              <Sparkles className="size-3.5" strokeWidth={1.75} />
+              {tp("chipSubstitutes")}
+              <kbd className="hidden rounded border border-primary/30 px-1 font-mono text-[0.5625rem] sm:inline">F4</kbd>
+            </button>
+            {topPicks.map((m) => (
+              <button
+                key={m.id}
+                type="button"
+                title={tp("topSellersLabel")}
+                onClick={() => void addMedicineToCart(m)}
+                className="inline-flex h-9 max-w-[11rem] items-center gap-1.5 rounded-full border border-border bg-background px-3 text-xs font-medium transition-colors hover:bg-muted active:scale-95"
+              >
+                <Zap className="size-3.5 shrink-0 text-warning" strokeWidth={1.75} />
+                <span className="truncate">{m.name}</span>
+              </button>
+            ))}
+            <button
+              type="button"
               onClick={holdCurrentBill}
               disabled={cart.length === 0}
               title={tc("holdBillHint")}
-              className="h-10 gap-1.5 text-xs font-semibold"
+              className="inline-flex h-9 items-center gap-1.5 rounded-full border border-border bg-background px-3 text-xs font-medium transition-colors hover:bg-muted active:scale-95 disabled:opacity-40"
             >
-              <PauseCircle className="h-3.5 w-3.5" />
-              <span>{tc("holdBill")}</span>
+              <PauseCircle className="size-3.5" strokeWidth={1.75} />
+              {tp("chipHold")}
               <kbd className="hidden rounded border border-border px-1 font-mono text-[0.5625rem] sm:inline">Alt+H</kbd>
-            </Button>
-
+            </button>
             <HeldBillsMenu
               bills={heldBills.map((b) => ({
                 id: b.id,
@@ -1472,47 +1491,15 @@ export function BillingClient({
               onResume={resumeHeldBill}
               onDiscard={discardHeldBill}
             />
-
-            <Button
+            <button
               type="button"
-              variant="outline"
-              onClick={() => {
-                setSubstituteInitialSalt("");
-                setSubstituteOriginalName("");
-                setSubstituteOpen(true);
-              }}
-              className="gap-1.5 border-emerald-600/30 text-emerald-700 hover:bg-emerald-50 dark:border-emerald-500/30 dark:text-emerald-400 dark:hover:bg-emerald-950/30 h-10 text-xs font-semibold"
-            >
-              <Sparkles className="h-3.5 w-3.5" />
-              <span>Salt Substitutes</span>
-              <kbd className="hidden rounded border border-emerald-600/30 px-1 py-0.2 font-mono text-[0.5625rem] sm:inline">F4</kbd>
-            </Button>
-
-            <Button
-              type="button"
-              variant="outline"
-              size="icon"
               onClick={() => setShortcutsOpen(true)}
               title={t("shortcutsTitle")}
-              className="hidden h-10 w-10 text-muted-foreground hover:text-foreground sm:inline-flex"
+              className="ml-auto hidden size-9 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted sm:inline-flex"
             >
-              <Keyboard className="h-4 w-4" />
-            </Button>
-
-            {isMobile ? (
-              <Button
-                type="button"
-                variant="outline"
-                size="icon"
-                onClick={() => setScannerOpen(true)}
-                title={t("scanBarcode")}
-                className="h-10 w-10 border-emerald-600/30 text-emerald-700 hover:bg-emerald-50 dark:border-emerald-500/30 dark:text-emerald-400 dark:hover:bg-emerald-950/30"
-              >
-                <ScanLine className="h-4 w-4" />
-              </Button>
-            ) : null}
+              <Keyboard className="size-4" strokeWidth={1.75} />
+            </button>
           </div>
-        </div>
 
         <BarcodeScannerDialog
           open={scannerOpen}
@@ -1530,232 +1517,95 @@ export function BillingClient({
           insecureContextMessage={t("cameraRequiresHttps")}
         />
 
-        <p className="text-xs text-muted-foreground">{t("searchHelp")}</p>
+        <p className="hidden text-xs text-muted-foreground sm:block">{t("searchHelp")}</p>
+        </section>
 
-        {cart.length > 0 ? (
-          <>
-          {/* Phones AND tablets (below lg): one card per line. The 8-column table needs
-              roughly 700px; with the sidebar open a tablet's content area is far narrower, so
-              free qty, discount, price and Remove were pushed off-screen. */}
-          <div className="flex flex-col gap-2 lg:hidden">
-            {cart.map((item) => {
-              const isExpiringSoon = new Date(item.expiryDate) <= in30Days;
-              return (
-                <div key={item.batchId} className="rounded-lg border border-border bg-background/60 p-3">
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="min-w-0">
-                      <p className="text-sm font-semibold leading-tight">{item.medicineName}</p>
-                      {item.prescriptionRequired ? (
-                        <span className="text-[0.625rem] font-semibold uppercase tracking-wider text-destructive">
-                          Prescription Required
-                        </span>
-                      ) : null}
-                      <div className="mt-1 text-xs font-mono text-muted-foreground">
-                        {renderBatchSelect(item, isExpiringSoon)}
-                      </div>
-                    </div>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => removeItem(item.batchId)}
-                      className="h-8 shrink-0 px-2 text-destructive"
-                    >
-                      {t("remove")}
-                    </Button>
-                  </div>
-                  <div className="mt-2 grid grid-cols-3 gap-2">
-                    <label className="flex flex-col gap-1 text-[0.625rem] font-medium uppercase text-muted-foreground">
-                      {t("quantity")}
-                      <CartNumberInput
-                        min="1"
-                        max={item.availableQty}
-                        step="1"
-                        inputMode="numeric"
-                        value={item.quantity}
-                        aria-label={`Quantity for ${item.medicineName}`}
-                        onCommit={(next) => updateItem(item.batchId, "quantity", next)}
-                        className="w-full"
-                      />
-                    </label>
-                    <label className="flex flex-col gap-1 text-[0.625rem] font-medium uppercase text-muted-foreground">
-                      Free
-                      <CartNumberInput
-                        min="0"
-                        max={item.availableQty - item.quantity}
-                        step="1"
-                        inputMode="numeric"
-                        value={item.freeQuantity}
-                        aria-label={`Free quantity — ${item.medicineName}`}
-                        onCommit={(next) => updateItem(item.batchId, "freeQuantity", next)}
-                        className="w-full"
-                      />
-                    </label>
-                    <label className="flex flex-col gap-1 text-[0.625rem] font-medium uppercase text-muted-foreground">
-                      Disc %
-                      <CartNumberInput
-                        min="0"
-                        max="100"
-                        step="1"
-                        inputMode="numeric"
-                        value={item.discountPercent}
-                        aria-label={`Discount percent — ${item.medicineName}`}
-                        onCommit={(next) => updateItem(item.batchId, "discountPercent", next)}
-                        className="w-full"
-                      />
-                    </label>
-                  </div>
-                  <div className="mt-2 flex items-center justify-between text-xs">
-                    <span className="text-muted-foreground">
-                      {formatCurrency(item.unitPrice)} × {item.quantity}
-                      {item.secondaryPackSize && item.secondaryUnitLabel ? (
-                        <button
-                          type="button"
-                          onClick={() => updateItem(item.batchId, "quantity", item.quantity + item.secondaryPackSize!)}
-                          className="ml-2 font-medium text-primary"
-                        >
-                          +1 {item.secondaryUnitLabel}
-                        </button>
-                      ) : null}
-                    </span>
-                    <span className="text-sm font-semibold">
-                      {formatCurrency(item.quantity * item.unitPrice * (1 - item.discountPercent / 100))}
-                    </span>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-          <div className="hidden overflow-x-auto lg:block">
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>{t("medicine")}</TableHead>
-                  <TableHead>{t("expiry")}</TableHead>
-                  <TableHead className="w-24">{t("quantity")}</TableHead>
-                  <TableHead className="w-20">Free Qty</TableHead>
-                  <TableHead className="w-20">Disc %</TableHead>
-                  <TableHead>{t("unitPrice")}</TableHead>
-                  <TableHead>{t("lineTotal")}</TableHead>
-                  <TableHead className="w-16"></TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {cart.map((item) => {
-                  const isExpiringSoon = new Date(item.expiryDate) <= in30Days;
-                  return (
-                    <TableRow key={item.batchId}>
-                      <TableCell>
-                        <p className="font-medium text-xs">{item.medicineName}</p>
-                        {item.prescriptionRequired ? (
-                          <span className="text-[0.625rem] font-semibold text-destructive uppercase tracking-wider">
-                            Prescription Required
-                          </span>
-                        ) : null}
-                      </TableCell>
-                      <TableCell className="text-xs font-mono">
-                        {renderBatchSelect(item, isExpiringSoon)}
-                      </TableCell>
-                      <TableCell>
-                        <div className="flex flex-col gap-1">
-                          <CartNumberInput
-                            min="1"
-                            max={item.availableQty}
-                            step="1"
-                            inputMode="numeric"
-                            value={item.quantity}
-                            aria-label={`Quantity for ${item.medicineName}`}
-                            onCommit={(next) => updateItem(item.batchId, "quantity", next)}
-                            className="w-20"
-                          />
-                          {item.secondaryPackSize && item.secondaryUnitLabel ? (
-                            <div className="flex flex-col gap-0.5">
-                              <span className="text-[0.65625rem] font-medium text-muted-foreground">
-                                {(() => {
-                                  const pack = item.secondaryPackSize!;
-                                  const boxes = Math.floor(item.quantity / pack);
-                                  const rem = item.quantity % pack;
-                                  if (boxes > 0) {
-                                    return rem > 0
-                                      ? `${boxes} ${item.secondaryUnitLabel} + ${rem} ${item.unitLabel}`
-                                      : `${boxes} ${item.secondaryUnitLabel}`;
-                                  }
-                                  return `${item.quantity} ${item.unitLabel}`;
-                                })()}
-                              </span>
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  const newQty = item.quantity + item.secondaryPackSize!;
-                                  updateItem(item.batchId, "quantity", newQty);
-                                }}
-                                className="text-[0.625rem] text-primary hover:underline text-left font-medium cursor-pointer"
-                                title={`Add +1 ${item.secondaryUnitLabel} (${item.secondaryPackSize} ${item.unitLabel})`}
-                              >
-                                +1 {item.secondaryUnitLabel}
-                              </button>
-                            </div>
-                          ) : null}
-                        </div>
-                      </TableCell>
-                      <TableCell>
-                        <CartNumberInput
-                          min="0"
-                          max={item.availableQty - item.quantity}
-                          step="1"
-                          inputMode="numeric"
-                          value={item.freeQuantity}
-                          aria-label={`Free quantity — ${item.medicineName}`}
-                          onCommit={(next) => updateItem(item.batchId, "freeQuantity", next)}
-                          className="w-16"
-                        />
-                      </TableCell>
-                      <TableCell>
-                        <CartNumberInput
-                          min="0"
-                          max="100"
-                          step="1"
-                          inputMode="numeric"
-                          value={item.discountPercent}
-                          aria-label={`Discount percent — ${item.medicineName}`}
-                          onCommit={(next) => updateItem(item.batchId, "discountPercent", next)}
-                          className="w-16"
-                        />
-                      </TableCell>
-                      <TableCell>{formatCurrency(item.unitPrice)}</TableCell>
-                      <TableCell>{formatCurrency(item.quantity * item.unitPrice * (1 - item.discountPercent / 100))}</TableCell>
-                      <TableCell>
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => removeItem(item.batchId)}
-                        >
-                          {t("remove")}
-                        </Button>
-                      </TableCell>
-                    </TableRow>
-                  );
-                })}
-              </TableBody>
-            </Table>
-          </div>
-          </>
-        ) : (
-          <div className="rounded-lg border border-dashed px-4 py-8 text-center text-sm text-muted-foreground">
-            {t("emptyCart")}
-          </div>
-        )}
+        {/* Customer + prescribing doctor */}
+        <section className="flex flex-col gap-2 rounded-2xl border border-border bg-card p-3 shadow-[0_1px_3px_rgba(36,30,21,0.05)] sm:p-4">
+          <SearchableCustomerSelect
+            id="customer-select-trigger"
+            customers={customerList}
+            value={customerId}
+            onValueChange={setCustomerId}
+            placeholder={tp("walkInCash")}
+            searchPlaceholder={t("customerSearchPlaceholder")}
+            noResultsText={t("customerNoResults")}
+            keepTypingText={(shown, total) => t("customerKeepTyping", { shown, total })}
+            addNewLabel={
+              <>
+                <Plus className="h-3.5 w-3.5" />
+                {t("addNewCustomer")}
+              </>
+            }
+            onAddNew={() => setAddCustomerOpen(true)}
+          />
+          {selectedCustomer ? (
+            <p className="flex flex-wrap items-center gap-x-3 gap-y-0.5 px-1 text-xs text-muted-foreground tabular-nums">
+              {selectedCustomer.phone ? <span>{selectedCustomer.phone}</span> : null}
+              {khataBalance > 0 ? (
+                <span className={cn("font-medium", udhaarAfter?.hasLimit && khataBalance >= Number(selectedCustomer.credit_limit) ? "text-destructive" : "text-warning")}>
+                  {tp("khataLine", { amount: formatCurrency(khataBalance) })}
+                </span>
+              ) : null}
+            </p>
+          ) : null}
+        </section>
 
         {requiresPrescription ? (
-          <div className="flex flex-col gap-2">
+          <ScheduleH1DoctorStrip storeId={storeId} doctorName={doctorName} doctorRegNo={doctorRegNo} onPick={pickDoctor} />
+        ) : null}
+
+        {/* Zone 2: the cart */}
+        <section className="flex flex-col gap-2.5">
+          <div className="flex items-center justify-between px-1">
+            <h2 className="flex items-center gap-2 text-sm font-semibold">
+              {tp("cartTitle")}
+              {cart.length > 0 ? (
+                <span className="rounded-full bg-primary/10 px-2 py-0.5 text-[0.6875rem] font-medium tabular-nums text-primary">{cart.length}</span>
+              ) : null}
+            </h2>
+            {cart.length > 0 ? (
+              <button type="button" onClick={clearCart} className="text-xs font-medium text-muted-foreground transition-colors hover:text-destructive">
+                {tp("clearAll")}
+              </button>
+            ) : null}
+          </div>
+
+          {cart.length > 0 ? (
+            <div className="grid grid-cols-1 gap-2.5 md:grid-cols-2 xl:grid-cols-1 2xl:grid-cols-2">
+              {cart.map((item) => (
+                <CartItemRow
+                  key={item.batchId}
+                  item={item}
+                  todayYmd={todayYmd}
+                  onQuantity={(next) => updateItem(item.batchId, "quantity", next)}
+                  onFree={(next) => updateItem(item.batchId, "freeQuantity", next)}
+                  onDiscount={(next) => updateItem(item.batchId, "discountPercent", next)}
+                  onRemove={() => removeItem(item.batchId)}
+                  onChangeBatch={() => {
+                    setBatchSheetFor(item.batchId);
+                    void loadBatchOptionsForMedicine(item.medicineId);
+                  }}
+                />
+              ))}
+            </div>
+          ) : (
+            <div className="rounded-2xl border border-dashed border-border bg-card/60 px-4 py-10 text-center">
+              <p className="text-sm font-medium">{tp("cartEmptyTitle")}</p>
+              <p className="mt-1 text-xs text-muted-foreground">{tp("cartEmptyHint")}</p>
+            </div>
+          )}
+        </section>
+
+        {requiresPrescription ? (
+          <div className="flex flex-col gap-2 rounded-2xl border border-border bg-card p-3 sm:p-4">
             <Label htmlFor="prescriptionNote">{t("prescriptionNote")}</Label>
             <Textarea
               id="prescriptionNote"
               value={prescriptionNote}
               onChange={(event) => setPrescriptionNote(event.target.value)}
               placeholder={t("prescriptionNotePlaceholder")}
-              className="min-h-28"
+              className="min-h-24"
             />
           </div>
         ) : null}
@@ -1808,231 +1658,132 @@ export function BillingClient({
         )}
       </div>
 
-      <Card>
-        <CardContent className="flex flex-col gap-4 p-4 sm:p-5">
-          <div className="flex flex-col gap-2">
-            <Label>{t("customer")}</Label>
-            <SearchableCustomerSelect
-              id="customer-select-trigger"
-              customers={customerList}
-              value={customerId}
-              onValueChange={setCustomerId}
-              placeholder={t("walkInCustomer")}
-              searchPlaceholder={t("customerSearchPlaceholder")}
-              noResultsText={t("customerNoResults")}
-              keepTypingText={(shown, total) => t("customerKeepTyping", { shown, total })}
-              addNewLabel={
-                <>
-                  <Plus className="h-3.5 w-3.5" />
-                  {t("addNewCustomer")}
-                </>
+      {/* Zone 2 (cont.): payment. Sticks beside the cart on a wide screen. */}
+      <div className="flex min-w-0 flex-col gap-3.5 xl:sticky xl:top-4 xl:self-start">
+        <section className="flex flex-col gap-4 rounded-2xl border border-border bg-card p-3.5 shadow-[0_1px_3px_rgba(36,30,21,0.05)] sm:p-4">
+          <PaymentModeDeck
+            mode={paymentMode}
+            split={isSplit}
+            onSplitSelect={() => {
+              setIsSplit(true);
+              setPaymentMode("upi");
+              setAmountPaidTouched(false);
+            }}
+            onModeChange={(mode) => {
+              setIsSplit(false);
+              setPaymentMode(mode);
+              if (!amountPaidTouched) {
+                setAmountPaid((mode === "credit" ? 0 : total).toFixed(2));
               }
-              onAddNew={() => setAddCustomerOpen(true)}
-            />
-          </div>
-
-          <div className="flex flex-col gap-2">
-            <Label htmlFor="discountAmount">Discount (₹ or %)</Label>
-            <Input
-              id="discountAmount"
-              type="text"
-              placeholder="e.g. 10 or 15%"
-              autoComplete="off"
-              value={discountAmount}
-              onChange={(event) => setDiscountAmount(event.target.value)}
-              className="h-11"
-            />
-            {discountInputError ? (
-              <p className="text-xs text-destructive">{t("invalidDiscountInput")}</p>
-            ) : discount > maxDiscount ? (
-              <p className="text-xs text-destructive">{t("discountExceedsTotal")}</p>
-            ) : null}
-          </div>
-
-          <div className="flex flex-col gap-2">
-            <Label>{t("paymentMode")}</Label>
-            <div className="grid grid-cols-4 gap-1.5">
-              {(
-                [
-                  ["cash", t("paymentCash")],
-                  ["card", t("paymentCard")],
-                  ["upi", t("paymentUpi")],
-                  ["credit", t("paymentCredit")],
-                ] as const
-              ).map(([mode, label]) => (
-                <button
-                  key={mode}
-                  type="button"
-                  onClick={() => {
-                    setPaymentMode(mode);
-                    if (!amountPaidTouched) {
-                      setAmountPaid((mode === "credit" ? 0 : total).toFixed(2));
-                    }
-                  }}
-                  className={
-                    paymentMode === mode
-                      ? "rounded-lg border border-primary bg-primary py-2 text-xs font-semibold text-primary-foreground cursor-pointer"
-                      : "rounded-lg border border-border bg-card py-2 text-xs font-semibold text-muted-foreground transition-colors hover:bg-accent cursor-pointer"
-                  }
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          {paymentMode === "upi" || paymentMode === "card" ? (
-            <div className="flex flex-col gap-2">
-              {paymentMode === "upi" && paymentQr ? (
-                <Button
-                  type="button"
-                  variant="outline"
-                  disabled={cart.length === 0}
-                  onClick={() => setQrOpen(true)}
-                  className="h-10 cursor-pointer border-primary/40 font-semibold text-primary"
-                >
-                  {t("showQrToCustomer", { amount: formatCurrency(effectiveAmountPaid || total) })}
-                </Button>
-              ) : null}
-              <Input
-                value={paymentReference}
-                onChange={(e) => setPaymentReference(e.target.value.slice(0, 40))}
-                placeholder={paymentMode === "upi" ? t("upiRefPlaceholder") : t("cardRefPlaceholder")}
-                autoComplete="off"
-                className="h-9 text-sm"
-              />
-            </div>
-          ) : null}
-
-          <div className="flex flex-col gap-2">
-            <div className="flex items-center justify-between">
-              <Label htmlFor="amountPaid">{t("amountPaid")}</Label>
-              {amountPaidTouched ? (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setAmountPaidTouched(false);
-                    setAmountPaid((paymentMode === "credit" ? 0 : total).toFixed(2));
-                  }}
-                  className="text-[0.6875rem] font-semibold text-primary hover:underline cursor-pointer"
-                >
-                  ↻ Sync with Total
-                </button>
-              ) : null}
-            </div>
-            <Input
-              id="amountPaid"
-              type="number"
-              inputMode="decimal"
-              min="0"
-              step="0.01"
-              // Before the cashier touches this field, it must keep showing
-              // effectiveAmountPaid (the live-syncing total as the cart
-              // changes) — amountPaid's raw string state only starts
-              // tracking what's actually typed once touched. Binding
-              // value to effectiveAmountPaid unconditionally (the bug this
-              // replaces) re-parses and reformats on every keystroke,
-              // silently eating a trailing "." or "0" the moment it's typed.
-              value={amountPaidTouched ? amountPaid : effectiveAmountPaid}
-              onChange={(event) => {
-                setAmountPaidTouched(true);
-                setAmountPaid(event.target.value);
-              }}
-              className="h-11 text-lg font-medium"
-            />
-
-          </div>
-
-          <div className="flex flex-col gap-1.5 rounded-lg bg-muted/50 p-4 text-sm">
-            {discount > 0 ? (
-              <>
-                <div className="flex justify-between">
-                  <span className="text-muted-foreground">{t("subtotal")}</span>
-                  <span>{formatCurrency(subtotal)}</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-muted-foreground">{t("discount")}</span>
-                  <span>-{formatCurrency(discount)}</span>
-                </div>
-              </>
-            ) : null}
-            <div className={cn("flex items-baseline justify-between", discount > 0 && "mt-1 border-t border-foreground/80 pt-2.5")}>
-              <span className="text-sm font-semibold text-muted-foreground">{t("total")}</span>
-              <span className="font-heading text-2xl font-bold">{formatCurrency(total)}</span>
-            </div>
-            {/* Selling prices already include GST — show it as contained in the
-                total, not as a separate line that looked like it was added on. */}
-            <p className="pb-1 text-right text-[0.6875rem] text-muted-foreground">
-              {t("gstIncluded", { amount: formatCurrency(gstTotal) })}
-            </p>
-            {balanceDue > 0 ? (
-              <div className="flex justify-between font-semibold text-warning">
-                <span>{t("balanceDue")}</span>
-                <span>{formatCurrency(balanceDue)}</span>
-              </div>
-            ) : null}
-            {changeDue > 0 ? (
-              <div className="mt-1 flex items-center justify-between rounded-md bg-success/15 px-3 py-2 text-success">
-                <span className="text-sm font-semibold">{t("changeDue")}</span>
-                <span className="font-heading text-xl font-bold">{formatCurrency(changeDue)}</span>
-              </div>
-            ) : null}
-          </div>
+            }}
+            total={payable}
+            subtotal={subtotal}
+            discount={discount}
+            roundOff={roundOffAmount}
+            gstTotal={gstTotal}
+            balanceDue={balanceDue}
+            changeDue={changeDue}
+            cartEmpty={cart.length === 0}
+            // Before the cashier touches the amount, it must keep showing effectiveAmountPaid (the live-syncing total as
+            // the cart changes); the raw string only starts tracking what is typed once touched. Binding to
+            // effectiveAmountPaid unconditionally re-parses on every keystroke and eats a trailing "." or "0".
+            tenderText={String(amountPaidTouched ? amountPaid : effectiveAmountPaid)}
+            amountPaidTouched={amountPaidTouched}
+            onTenderText={(value) => {
+              setAmountPaidTouched(true);
+              setAmountPaid(value);
+            }}
+            onTenderAmount={(value) => {
+              setAmountPaidTouched(true);
+              setAmountPaid(String(value));
+            }}
+            onTenderSync={() => {
+              setAmountPaidTouched(false);
+              setAmountPaid((paymentMode === "credit" ? 0 : total).toFixed(2));
+            }}
+            roundOffOn={roundOffOn}
+            onRoundOffChange={changeRoundOff}
+            splitCash={splitCash}
+            onSplitCash={setSplitCash}
+            splitInvalid={splitInvalid}
+            hasQr={Boolean(paymentQr)}
+            qrAmount={isSplit ? Math.max(0, round2(payable - splitCashNum)) : effectiveAmountPaid || payable}
+            onShowQr={() => setQrOpen(true)}
+            paymentReference={paymentReference}
+            onReferenceChange={setPaymentReference}
+            customer={selectedCustomer}
+            onPickCustomer={() => document.getElementById("customer-select-trigger")?.focus()}
+            discountValue={discountAmount}
+            onDiscountChange={setDiscountAmount}
+            discountError={discountMessage}
+          />
 
           <Button
             id="checkout-btn"
             type="button"
             size="lg"
-            disabled={cart.length === 0 || isPending}
+            disabled={checkoutDisabled}
             onClick={handleCheckout}
-            className="h-12 text-base font-semibold cursor-pointer" loading={isPending}>
+            className="hidden h-12 cursor-pointer gap-2 rounded-xl text-base font-semibold sm:inline-flex"
+            loading={isPending}
+          >
+            <Zap className="size-4" strokeWidth={1.75} />
             {isPending ? t("processing") : t("completeSale")}
+            <kbd className="hidden rounded border border-primary-foreground/40 px-1 font-mono text-[0.5625rem] font-normal xl:inline">Ctrl+Enter</kbd>
           </Button>
+        </section>
+      </div>
 
-        </CardContent>
-      </Card>
-
-      {/* Floating Mobile Checkout Bar for fast mobile browser billing */}
+      {/* Zone 3: the checkout dock (phones) */}
       {cart.length > 0 ? (
-        <div className="sm:hidden fixed bottom-[calc(3.5rem+env(safe-area-inset-bottom))] left-0 right-0 z-40 flex items-center justify-between gap-2 border-t border-border bg-card/95 backdrop-blur-md px-3.5 py-2.5 shadow-2xl">
-          <div className="flex flex-col min-w-0">
-            <span className="text-[0.6875rem] text-muted-foreground flex items-center gap-1 truncate">
-              <span>{t("itemsCount", { count: cart.length })}</span>
-              <span>·</span>
-              <span className="uppercase font-bold text-primary">{t(PAYMENT_MODE_LABEL_KEY[paymentMode])}</span>
-            </span>
-            <span className="text-lg font-bold font-heading text-emerald-700 dark:text-emerald-400 truncate">{formatCurrency(total)}</span>
-          </div>
-          <div className="flex items-center gap-2 shrink-0">
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => {
-                document.getElementById("customer-select-trigger")?.scrollIntoView({ behavior: "smooth" });
-              }}
-              className="h-9 px-2.5 text-xs font-semibold"
-            >
-              {t("modeAndParty")}
-            </Button>
-            <Button
-              type="button"
-              size="default"
-              disabled={isPending}
-              onClick={handleCheckout}
-              className="h-9 font-semibold px-4 cursor-pointer" loading={isPending}>
-              {isPending ? t("processing") : t("completeSale")}
-            </Button>
-          </div>
-        </div>
+        <PosStickyDock
+          itemCount={cart.length}
+          total={payable}
+          disabled={checkoutDisabled}
+          pending={isPending}
+          blockedReason={creditBlocked ? tp("creditNeedsCustomer") : null}
+          onCheckout={handleCheckout}
+        />
       ) : null}
+
+      <BatchSwitcherSheet
+        item={batchSheetItem}
+        options={batchSheetItem ? batchOptionsByMedicine[batchSheetItem.medicineId] : undefined}
+        todayYmd={todayYmd}
+        onOpenChange={(open) => {
+          if (!open) setBatchSheetFor(null);
+        }}
+        onSelect={(batchId) => batchSheetItem && switchCartItemBatch(batchSheetItem, batchId)}
+      />
+
+      <SaleSuccessSheet
+        sale={completedSale}
+        storeName={storeName}
+        onOpenChange={(open) => {
+          if (!open) startNextBill();
+        }}
+        onNext={startNextBill}
+        onWhatsApp={() => {
+          const sale = completedSale;
+          if (!sale) return;
+          setCompletedSale(null);
+          setShareSale({
+            saleId: sale.saleId,
+            billNo: sale.billNo,
+            customerName: sale.customerName ?? tp("walkIn"),
+            customerPhone: sale.customerPhone,
+            total: sale.total,
+            saleDateLabel: new Date().toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" }),
+          });
+        }}
+      />
 
       {paymentQr ? (
         <CheckoutQrDialog
           open={qrOpen}
           onOpenChange={setQrOpen}
           qr={paymentQr}
-          amount={round2(effectiveAmountPaid || total)}
+          amount={isSplit ? round2(Math.max(0, payable - splitCashNum)) : round2(effectiveAmountPaid || payable)}
           reference={paymentReference}
           onReferenceChange={setPaymentReference}
           onConfirm={handleCheckout}

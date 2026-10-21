@@ -23,6 +23,10 @@ const checkoutSchema = z.object({
   discountAmount: z.number().min(0),
   paymentMode: z.enum(["cash", "card", "upi", "credit"]),
   amountPaid: z.number().min(0),
+  // Split payment: of what was paid by UPI, how much was actually taken in cash. Only valid with paymentMode "upi".
+  cashPortion: z.number().positive().max(1e11).optional(),
+  // Settle a cash bill to the nearest rupee (the database does the rounding and refuses it for any other mode).
+  roundOff: z.boolean().optional(),
   prescriptionNote: z.string().trim().optional(),
   doctorName: z.string().trim().max(200).optional(),
   doctorRegNo: z.string().trim().max(100).optional(),
@@ -87,9 +91,12 @@ export async function checkout(input: CheckoutInput): Promise<CheckoutResult> {
     p_prescription_note: d.prescriptionNote || null,
     p_doctor_name: d.doctorName || null,
     p_doctor_reg_no: d.doctorRegNo || null,
+    p_cash_portion: d.cashPortion ?? null,
+    p_round_cash: d.roundOff ?? false,
   });
 
   if (error) {
+    if (error.message.includes("cash portion")) return { error: "invalidSplit" };
     if (error.message.includes("has expired")) return { error: "expiredBatch" };
     if (error.message.includes("exceeds MRP")) return { error: "mrpExceeded" };
     if (error.message.includes("prescription note is required")) return { error: "prescriptionRequiredServer" };

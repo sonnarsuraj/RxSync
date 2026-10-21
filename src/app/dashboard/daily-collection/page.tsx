@@ -3,6 +3,7 @@ import { createClient } from "@/lib/supabase/server";
 import { getCurrentProfile } from "@/lib/auth/get-profile";
 import { resolveDateRange } from "@/lib/utils";
 import { DailyCollectionClient } from "./client";
+import { collectedByMode, paymentModeLabel } from "@/lib/payment-split";
 
 export default async function DailyCollectionPage(props: {
   searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
@@ -20,7 +21,7 @@ export default async function DailyCollectionPage(props: {
 
   let salesQuery = supabase
     .from("sales")
-    .select("id, sale_number, sale_date, total, amount_paid, payment_mode, customer_id, customers(name, phone)")
+    .select("id, sale_number, sale_date, total, amount_paid, payment_mode, cash_portion, customer_id, customers(name, phone)")
     .eq("status", "completed")
     .gte("sale_date", startDateISO)
     .lte("sale_date", endDateISO)
@@ -76,6 +77,7 @@ export default async function DailyCollectionPage(props: {
         total: number;
         amount_paid: number;
         payment_mode: string;
+        cash_portion: number | null;
         customer_id: number | null;
         customers: { name: string; phone: string | null } | null;
       }[]
@@ -120,12 +122,13 @@ export default async function DailyCollectionPage(props: {
     // stray amount_paid above the total is never money received), and the
     // unpaid rest is Udhaar. Counting the full total under the bill's mode
     // overstated cash/UPI/card on every part-paid bill.
-    const collected = Math.min(Math.max(Number(sale.amount_paid), 0), amount);
-    if (sale.payment_mode === "upi") upiTotal += collected;
-    else if (sale.payment_mode === "card") cardTotal += collected;
-    // cash, and the part paid up-front on an Udhaar bill (taken in cash at the counter)
-    else cashTotal += collected;
-    creditSalesTotal += amount - collected;
+    // Cash, UPI, card and the unpaid rest (udhaar) — one rule shared with the dashboard (lib/payment-split.ts):
+    // cash includes the part paid up-front on an Udhaar bill and the cash part of a split cash+UPI bill.
+    const part = collectedByMode(sale);
+    cashTotal += part.cash;
+    upiTotal += part.upi;
+    cardTotal += part.card;
+    creditSalesTotal += part.credit;
 
     customerActivity.push({
       id: `sale-${sale.id}`,
@@ -134,7 +137,7 @@ export default async function DailyCollectionPage(props: {
       customerName: sale.customers?.name ?? "Walk-in",
       customerPhone: sale.customers?.phone ?? null,
       kind: "sale",
-      mode: sale.payment_mode,
+      mode: paymentModeLabel(sale),
       reference: sale.sale_number,
       saleId: sale.id,
       amount,

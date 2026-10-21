@@ -99,6 +99,8 @@ export async function getDetailedSalesCSV(days: number) {
       igst_amount,
       total,
       payment_mode,
+      cash_portion,
+      round_off,
       status,
       customers (name),
       sale_items (
@@ -135,7 +137,9 @@ export async function getDetailedSalesCSV(days: number) {
     "Sale SGST",
     "Sale IGST",
     "Sale Grand Total",
-    "Payment Mode"
+    "Payment Mode",
+    "Round Off",
+    "Cash Part (split payment)"
   ];
   
   const rows: string[] = [];
@@ -165,7 +169,9 @@ export async function getDetailedSalesCSV(days: number) {
           sale.sgst_amount,
           sale.igst_amount,
           sale.total,
-          sale.payment_mode
+          sale.payment_mode,
+          sale.round_off ?? 0,
+          sale.cash_portion ?? ""
         ];
         rows.push(row.map(cell => `"${String(cell).replace(/"/g, '""')}"`).join(","));
       }
@@ -186,7 +192,9 @@ export async function getDetailedSalesCSV(days: number) {
         sale.sgst_amount,
         sale.igst_amount,
         sale.total,
-        sale.payment_mode
+        sale.payment_mode,
+        sale.round_off ?? 0,
+        sale.cash_portion ?? ""
       ];
       rows.push(row.map(cell => `"${String(cell).replace(/"/g, '""')}"`).join(","));
     }

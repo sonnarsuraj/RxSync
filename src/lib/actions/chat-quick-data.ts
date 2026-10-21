@@ -4,6 +4,7 @@ import { getCurrentProfile } from "@/lib/auth/get-profile";
 import { createClient } from "@/lib/supabase/server";
 import { formatCurrency } from "@/lib/utils";
 import { getStartOfTodayIST } from "@/lib/date-utils";
+import { paymentModeLabel } from "@/lib/payment-split";
 
 // Plain Server Actions mirroring api/chat/route.ts's read-only AI tools
 // (getLowStockItems, getExpiringBatches, getTodaySalesSummary, searchMedicineStock,
@@ -163,6 +164,8 @@ export async function getQuickInvoiceDetails(identifier?: number | string) {
       sale_date,
       status,
       payment_mode,
+      cash_portion,
+      round_off,
       total,
       discount_amount,
       amount_paid,
@@ -216,7 +219,8 @@ export async function getQuickInvoiceDetails(identifier?: number | string) {
       invoiceNo: data.sale_number,
       saleDate: data.sale_date,
       status: data.status,
-      paymentMethod: data.payment_mode,
+      paymentMethod: paymentModeLabel(data),
+      roundOff: Number(data.round_off) !== 0 ? formatCurrency(Number(data.round_off)) : null,
       total: formatCurrency(Number(data.total)),
       rawTotal: Number(data.total),
       amountPaid: formatCurrency(Number(data.amount_paid)),
