@@ -1,4 +1,5 @@
-import type { createClient } from "@/lib/supabase/server";
+import { cache } from "react";
+import { createClient } from "@/lib/supabase/server";
 import { isoDaysAgo, type SaleLine } from "@/lib/refill";
 
 // Six months of bills is enough to see a monthly or bi-monthly rhythm; older history just adds weight.
@@ -60,3 +61,13 @@ export async function loadRefillLines(
   }
   return { lines, failed: false };
 }
+
+/**
+ * `loadRefillLines` memoised for one request. The dashboard renders a phone/tablet view and a desktop view side by
+ * side (CSS decides which shows), and both want the same refill lines, so this makes the second ask free instead of
+ * paging through the bills twice.
+ */
+export const loadRefillLinesCached = cache(async (storeId: number, maxPages: number) => {
+  const supabase = await createClient();
+  return loadRefillLines(supabase, storeId, maxPages);
+});

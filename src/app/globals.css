@@ -565,3 +565,112 @@ body {
   padding-left: env(safe-area-inset-left);
   padding-right: env(safe-area-inset-right);
 }
+
+/* Dashboard home theme (design-previews/dashboard-desktop.html), used by both the desktop and the phone/tablet dashboard.
+   Scoped to `.rx-theme` on purpose: it re-points the
+   semantic tokens (bg-card, border-border, text-primary...) to the slate canvas + emerald brand for that subtree only,
+   so every component inside — and the dialogs that carry the class — render in the new palette while the rest of the
+   app stays on the cream/sage theme. Dialogs portal out of the page, so they add `rx-theme` to their own popup. */
+/* The theme above is not `inline`, so Tailwind's --color-* are resolved at :root and would not see this scope's tokens.
+   Re-declaring the mapping here makes every utility (bg-card, text-primary, border-border...) follow the scope. */
+.rx-theme,
+.dark .rx-theme {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-success: var(--success);
+  --color-success-foreground: var(--success-foreground);
+  --color-warning: var(--warning);
+  --color-warning-foreground: var(--warning-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+}
+.rx-theme {
+  --background: #f8fafc;
+  --foreground: #0f172a;
+  --card: #ffffff;
+  --card-foreground: #0f172a;
+  --popover: #ffffff;
+  --popover-foreground: #0f172a;
+  --primary: #059669;
+  --primary-foreground: #ffffff;
+  --primary-shadow: #047857;
+  --secondary: #f1f5f9;
+  --secondary-foreground: #0f172a;
+  --muted: #f1f5f9;
+  --muted-foreground: #64748b;
+  --accent: #ecfdf5;
+  --accent-foreground: #065f46;
+  --destructive: #dc2626;
+  --destructive-foreground: #ffffff;
+  --success: #059669;
+  --success-foreground: #ffffff;
+  --warning: #b45309;
+  --warning-foreground: #ffffff;
+  --border: #e2e8f0;
+  --input: #e2e8f0;
+  --ring: #10b981;
+  --chart-1: #059669;
+  --chart-2: #2563eb;
+  --chart-3: #d97706;
+  --chart-4: #7c3aed;
+  --chart-5: #94a3b8;
+  --radius: 0.625rem;
+}
+.dark .rx-theme {
+  --background: #0b1220;
+  --foreground: #e2e8f0;
+  --card: #111a2b;
+  --card-foreground: #e2e8f0;
+  --popover: #111a2b;
+  --popover-foreground: #e2e8f0;
+  --primary: #10b981;
+  --primary-foreground: #04261b;
+  --primary-shadow: #047857;
+  --secondary: #1b2638;
+  --secondary-foreground: #e2e8f0;
+  --muted: #1b2638;
+  --muted-foreground: #94a3b8;
+  --accent: #123a30;
+  --accent-foreground: #a7f3d0;
+  --destructive: #f87171;
+  --destructive-foreground: #2a0a0a;
+  --success: #10b981;
+  --success-foreground: #04261b;
+  --warning: #fbbf24;
+  --warning-foreground: #2a1a02;
+  --border: #25324a;
+  --input: #25324a;
+  --ring: #10b981;
+  --chart-1: #10b981;
+  --chart-2: #60a5fa;
+  --chart-3: #fbbf24;
+  --chart-4: #a78bfa;
+  --chart-5: #64748b;
+}
+/* Paint the whole dashboard canvas slate (not just the inner column) while the dashboard home is showing. */
+main:has(.rx-theme) {
+  background-color: #f8fafc;
+}
+.dark main:has(.rx-theme) {
+  background-color: #0b1220;
+}

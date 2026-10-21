@@ -1,0 +1,116 @@
+"use client";
+
+import { useState, type ReactNode } from "react";
+import type { ActivityRow } from "@/components/dashboard/dashboard-activity-stream";
+import type { DayPoint, HourBucket } from "@/lib/dashboard-desktop";
+import { AttentionStrip } from "./components/attention-strip";
+import { CashDrawerModal, type CashTally } from "./components/cash-drawer-modal";
+import { GreetingActionDeck } from "./components/greeting-action-deck";
+import { H1AuditModal, type RxAudit } from "./components/h1-audit-modal";
+import { HourlyRushChart } from "./components/hourly-rush-chart";
+import { HubTabProvider, type HubTab } from "./components/hub-tab-context";
+import { KpiRibbon } from "./components/kpi-ribbon";
+import { OperationsHub, type HubLowItem, type HubReturnItem } from "./components/operations-hub";
+import { PaymentDonutChart } from "./components/payment-donut-chart";
+import { RecentSalesStream } from "./components/recent-sales-stream";
+import { RevenueAnalyticsChart } from "./components/revenue-analytics-chart";
+
+export type DesktopDashboardProps = {
+  storeId: number;
+  storeName: string;
+  greeting: string;
+  userName: string;
+  canEdit: boolean;
+  // KPIs
+  totalSales: number;
+  billCount: number;
+  changePct: number | null;
+  lowStockCount: number;
+  expiring30: number;
+  returnWindowCount: number;
+  udhaarTotal: number;
+  udhaarAccounts: number;
+  // Charts
+  series: DayPoint[];
+  mix: { cash: number; upi: number; card: number; credit: number; billedTotal: number };
+  hours: HourBucket[];
+  // Lists
+  activityRows: ActivityRow[];
+  lowItems: HubLowItem[];
+  returnItems: HubReturnItem[];
+  // Modals
+  tally: CashTally;
+  rxAudit: RxAudit;
+  // Server-streamed pieces (refills load after the rest of the page)
+  refillsText: ReactNode;
+  refillsPill: ReactNode;
+  refillsPanel: ReactNode;
+};
+
+/**
+ * The desktop/laptop dashboard (>= 1024px). Phones and tablets keep their own dashboard in `components/dashboard/*`;
+ * the page renders both and CSS shows one. All the interactive state (hub tab, modals) lives here.
+ */
+export function DesktopDashboardClient(props: DesktopDashboardProps) {
+  const [tab, setTab] = useState<HubTab>("lowStock");
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [rxOpen, setRxOpen] = useState(false);
+
+  return (
+    <HubTabProvider value={{ tab, setTab }}>
+      <div className="rx-theme flex flex-col gap-5 bg-background text-foreground">
+        <GreetingActionDeck
+          greeting={props.greeting}
+          userName={props.userName}
+          storeName={props.storeName}
+          canEdit={props.canEdit}
+          rxPct={props.rxAudit.pct}
+          onOpenRx={() => setRxOpen(true)}
+          onOpenDrawer={() => setDrawerOpen(true)}
+        />
+
+        <AttentionStrip
+          lowStockCount={props.lowStockCount}
+          expiring30={props.expiring30}
+          returnWindowCount={props.returnWindowCount}
+          refillsText={props.refillsText}
+          refillsPill={props.refillsPill}
+        />
+
+        <KpiRibbon
+          totalSales={props.totalSales}
+          billCount={props.billCount}
+          changePct={props.changePct}
+          last7={props.series.slice(-7).map((p) => p.total)}
+          lowStockCount={props.lowStockCount}
+          expiring30={props.expiring30}
+          returnWindowCount={props.returnWindowCount}
+          udhaarTotal={props.udhaarTotal}
+          udhaarAccounts={props.udhaarAccounts}
+        />
+
+        <div className="grid grid-cols-[2.2fr_1fr] items-stretch gap-5">
+          <RevenueAnalyticsChart series={props.series} />
+          <PaymentDonutChart {...props.mix} />
+        </div>
+
+        <HourlyRushChart hours={props.hours} />
+
+        <div className="grid grid-cols-[1.8fr_1.3fr] items-start gap-5">
+          <RecentSalesStream rows={props.activityRows} storeName={props.storeName} />
+          <OperationsHub
+            canEdit={props.canEdit}
+            lowStockCount={props.lowStockCount}
+            lowItems={props.lowItems}
+            returnWindowCount={props.returnWindowCount}
+            returnItems={props.returnItems}
+            refillsPanel={props.refillsPanel}
+          />
+        </div>
+      </div>
+
+      <CashDrawerModal open={drawerOpen} onOpenChange={setDrawerOpen} storeId={props.storeId} storeName={props.storeName} tally={props.tally} />
+      <H1AuditModal open={rxOpen} onOpenChange={setRxOpen} audit={props.rxAudit} />
+    </HubTabProvider>
+  );
+}

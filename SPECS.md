@@ -12,6 +12,10 @@ Full original functional/nonfunctional requirements and AI-assisted build plan: 
 
 Newest first. Each entry: date, decision, why.
 
+### 2026-10-21 — New dashboard design on desktop and phone, as two separate designs
+
+Decision: the slate/emerald dashboard (design-previews/dashboard-desktop.html) is built as `.rx-theme`-scoped components. Desktop (>=1024px) gets the multi-chart layout; phones/tablets keep their layout and features, recoloured, plus a few phone-only additions. The two views live in separate files on purpose. Why: the owner chose the new look for both, but merging the layouts would make every later change fight both. The palette is scoped (not a global retheme) so the rest of the app stays cream/sage until that is decided separately. Items in the task doc with no data behind them (shortbook, salt margin) were left out rather than faked; "H1 audit" became an Rx-register completeness check.
+
 ### 2026-10-15 — Refill reminders screen
 
 Marg advertises auto prescription/refill reminders; RxSync already had WhatsApp bill and udhaar sharing but nothing for refills. Added `/dashboard/refills`: derived from existing bills (no new data entry, no tables, no WhatsApp Business API), the pharmacist sends a one-tap wa.me reminder. Cycle rule = median gap between a customer's purchases of the same medicine, 14-100 days, so it finds real repeat buying instead of guessing from medicine names.

@@ -2,8 +2,7 @@ import Link from "next/link";
 import { Bell } from "lucide-react";
 import { getTranslations } from "next-intl/server";
 import { buildRefillList, todayKeyIST } from "@/lib/refill";
-import { loadRefillLines } from "@/lib/refill-loader";
-import { createClient } from "@/lib/supabase/server";
+import { loadRefillLinesCached } from "@/lib/refill-loader";
 
 // The Refills page reads up to 25 pages of bill lines; the dashboard stops earlier so opening it stays cheap.
 // A very busy store may therefore see a slightly lower number here than on the Refills page.
@@ -15,8 +14,7 @@ const DASHBOARD_MAX_PAGES = 10;
  * bills could not be read (the Refills page reports that case properly).
  */
 export async function DashboardRefillStrip({ storeId }: { storeId: number }) {
-  const supabase = await createClient();
-  const { lines, failed } = await loadRefillLines(supabase, storeId, DASHBOARD_MAX_PAGES);
+  const { lines, failed } = await loadRefillLinesCached(storeId, DASHBOARD_MAX_PAGES);
   if (failed) return null;
   const due = buildRefillList(lines, todayKeyIST()).filter((c) => c.bucket === "dueNow").length;
   if (due === 0) return null;

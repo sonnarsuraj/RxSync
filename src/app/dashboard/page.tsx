@@ -14,12 +14,18 @@ import { DashboardTrendCard, type TrendPoint } from "@/components/dashboard/dash
 import { DashboardActivityStream, type ActivityRow } from "@/components/dashboard/dashboard-activity-stream";
 import { DashboardRefillStrip } from "@/components/dashboard/dashboard-refill-strip";
 import { DashboardMarginChip } from "@/components/dashboard/dashboard-margin-chip";
+import { Skeleton } from "@/components/ui/skeleton";
+import { DashboardSmartStrip } from "@/components/dashboard/dashboard-smart-strip";
+import { DashboardInsightsCard } from "@/components/dashboard/dashboard-insights-card";
+import { DesktopDashboardClient } from "./desktop-dashboard-client";
+import { HubRefillsPanel, RefillsAttentionPill, RefillsAttentionText } from "./components/desktop-refills";
 import { getCurrentProfile, canEditInventory, canSetOpeningBalance, canViewPurchaseCost } from "@/lib/auth/get-profile";
 import { createClient } from "@/lib/supabase/server";
 import { fetchAllRows } from "@/lib/supabase/fetch-all";
 import { formatDateTime } from "@/lib/utils";
 import { getStartOfTodayIST, getISTHour } from "@/lib/date-utils";
 import { percentChange, summarizeCounter, type CounterSale } from "@/lib/dashboard-counter";
+import { buildDailySeries, buildHourlyRush, summarizeRxRegister, type RxAudit, type RxBill } from "@/lib/dashboard-desktop";
 import { cookies } from "next/headers";
 import { dismissOnboarding } from "@/lib/actions/ui";
 
@@ -44,6 +50,7 @@ type RecentSale = {
 export default async function DashboardPage() {
   const t = await getTranslations("Dashboard");
   const tInv = await getTranslations("Inventory");
+  const tDesk = await getTranslations("DashboardDesktop");
   const profile = await getCurrentProfile();
   const supabase = await createClient();
 
@@ -51,6 +58,10 @@ export default async function DashboardPage() {
   const startOfToday = getStartOfTodayIST(now);
   const thirtyDaysAgo = new Date(startOfToday);
   thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 29);
+  // The desktop revenue chart offers 7/30/90 days, so one read covers 90 and the 30-day views slice from it.
+  const ninetyDaysAgo = new Date(startOfToday);
+  ninetyDaysAgo.setDate(ninetyDaysAgo.getDate() - 89);
+  const RX_BILL_CAP = 500;
 
   const storeId = profile?.store_id;
   const todayISO = startOfToday.toISOString();
@@ -72,12 +83,35 @@ export default async function DashboardPage() {
     return q.range(from, to);
   });
   const monthSalesQuery = fetchAllRows((from, to) => {
-    let q = supabase.from("sales").select("sale_date, total").eq("status", "completed").gte("sale_date", thirtyDaysAgo.toISOString()).order("id");
+    let q = supabase
+      .from("sales")
+      .select("sale_date, total, amount_paid, payment_mode, cash_portion")
+      .eq("status", "completed")
+      .gte("sale_date", ninetyDaysAgo.toISOString())
+      .order("id");
     if (storeId) q = q.eq("store_id", storeId);
     return q.range(from, to);
   });
   let lowStockItemsQuery = supabase.from("v_low_stock").select("medicine_id, name, unit_label, total_quantity_on_hand, reorder_level").order("total_quantity_on_hand").limit(8);
   let expiringItemsQuery = supabase.from("v_expiring_batches").select("batch_id, medicine_name, days_to_expiry").lte("days_to_expiry", 30).order("days_to_expiry").limit(8);
+  let expiring90CountQuery = supabase.from("v_expiring_batches").select("*", { count: "exact", head: true }).lte("days_to_expiry", 90);
+  // Batches 31-90 days from expiry: usually still returnable to the distributor for credit.
+  let returnWindowQuery = supabase
+    .from("v_expiring_batches")
+    .select("batch_id, medicine_name, batch_no, days_to_expiry, quantity_on_hand")
+    .gt("days_to_expiry", 30)
+    .lte("days_to_expiry", 90)
+    .order("days_to_expiry")
+    .limit(8);
+  // Prescription bills of the last 90 days, for the desktop "Rx register" check (doctor name + registration number).
+  let rxBillsQuery = supabase
+    .from("sales")
+    .select("id, sale_number, sale_date, doctor_name, doctor_reg_no, sale_items!inner(medicines!inner(prescription_required))")
+    .eq("status", "completed")
+    .eq("sale_items.medicines.prescription_required", true)
+    .gte("sale_date", ninetyDaysAgo.toISOString())
+    .order("sale_date", { ascending: false })
+    .limit(RX_BILL_CAP);
   let recentSalesQuery = supabase
     .from("sales")
     .select(
@@ -107,6 +141,9 @@ export default async function DashboardPage() {
     lowStockQuery = lowStockQuery.eq("store_id", storeId);
     expiringCountQuery = expiringCountQuery.eq("store_id", storeId);
     expiring60CountQuery = expiring60CountQuery.eq("store_id", storeId);
+    expiring90CountQuery = expiring90CountQuery.eq("store_id", storeId);
+    returnWindowQuery = returnWindowQuery.eq("store_id", storeId);
+    rxBillsQuery = rxBillsQuery.eq("store_id", storeId);
     lowStockItemsQuery = lowStockItemsQuery.eq("store_id", storeId);
     expiringItemsQuery = expiringItemsQuery.eq("store_id", storeId);
     recentSalesQuery = recentSalesQuery.eq("store_id", storeId);
@@ -138,6 +175,9 @@ export default async function DashboardPage() {
     { count: purchaseCount },
     { count: totalSalesCount },
     { count: customerCount },
+    { count: expiring90Count },
+    { data: returnWindowItems },
+    { data: rxBills },
   ] = await Promise.all([
     lowStockQuery,
     expiringCountQuery,
@@ -156,6 +196,9 @@ export default async function DashboardPage() {
     purchaseCountQuery,
     totalSalesCountQuery,
     customerCountQuery,
+    expiring90CountQuery,
+    returnWindowQuery.returns<{ batch_id: number; medicine_name: string; batch_no: string | null; days_to_expiry: number; quantity_on_hand: number }[]>(),
+    rxBillsQuery.returns<RxBill[]>(),
   ]);
 
   const counter = summarizeCounter(todaySales as CounterSale[]);
@@ -295,107 +338,201 @@ export default async function DashboardPage() {
   }));
   const expiringList = (expiringItems ?? []).map((item) => ({ batchId: item.batch_id, name: item.medicine_name, days: item.days_to_expiry }));
 
+  const checklistCard = (
+    isNewStore ? (
+      <Card className="border-primary/20 bg-primary/5 relative">
+        <CardHeader className="pb-3 flex flex-row items-center justify-between">
+          <CardTitle className="text-base text-primary font-bold tracking-tight">{t("checklistWelcome")}</CardTitle>
+          <form action={dismissOnboarding}>
+            <Button type="submit" variant="ghost" size="sm" className="h-8 text-xs text-muted-foreground hover:text-foreground">
+              {t("checklistSkip")}
+            </Button>
+          </form>
+        </CardHeader>
+        <CardContent>
+          <div className="flex flex-col gap-4 md:flex-row md:items-start md:gap-6">
+            {steps.map((item, index) => {
+              const isActive = index === activeStepIndex;
+              const isPast = index < activeStepIndex;
+
+              return (
+                <div key={item.key} className={`flex flex-col gap-2 flex-1 ${!isPast && !isActive ? 'opacity-50 grayscale' : ''}`}>
+                  <div className="flex items-center gap-2">
+                    {isPast ? (
+                      <CheckCircle2 className="h-5 w-5 text-success" />
+                    ) : isActive ? (
+                      <Circle className="h-5 w-5 text-primary fill-primary/20" />
+                    ) : (
+                      <Circle className="h-5 w-5 text-muted-foreground" />
+                    )}
+                    <span className={`text-sm font-semibold ${isPast ? 'text-muted-foreground line-through' : isActive ? 'text-foreground' : 'text-muted-foreground'}`}>
+                      {t(item.key)}
+                    </span>
+                  </div>
+                  {isActive && (
+                    <div className="pl-7 pr-2">
+                      <p className="text-xs text-muted-foreground mb-3">{t(item.descKey)}</p>
+                      {item.actions}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+          {showCustomerImportTip ? (
+            <div className="mt-4 flex flex-col gap-2 rounded-lg border border-dashed border-border bg-muted/30 px-3 py-2.5 sm:flex-row sm:items-center sm:justify-between">
+              <p className="text-xs text-muted-foreground">{t("checklistCustomersTip")}</p>
+              <Button size="sm" variant="outline" render={<Link href="/dashboard/customers/import" />} nativeButton={false}>
+                {t("checklistImportCustomers")}
+              </Button>
+            </div>
+          ) : null}
+        </CardContent>
+      </Card>
+    ) : null
+  );
+
+
+  // ---- Desktop view (>= 1024px): everything below is derived from the rows already read above ----
+  const series = buildDailySeries(monthSales ?? [], 90, startOfToday);
+  const sales30 = (monthSales ?? []).filter((sale) => new Date(sale.sale_date) >= thirtyDaysAgo);
+  const counter30 = summarizeCounter(sales30 as CounterSale[]);
+  const hours = buildHourlyRush(sales30);
+  const rxRegister = summarizeRxRegister(rxBills ?? []);
+  const rxAudit: RxAudit = {
+    ...rxRegister,
+    dates: Object.fromEntries(rxRegister.missing.map((bill) => [bill.id, formatDateTime(bill.sale_date)])),
+    capped: (rxBills ?? []).length >= RX_BILL_CAP,
+  };
+  const returnWindowCount = Math.max(0, (expiring90Count ?? 0) - (expiringCount ?? 0));
+  const returnItems = (returnWindowItems ?? []).map((item) => ({
+    batchId: item.batch_id,
+    name: item.medicine_name,
+    batchNo: item.batch_no,
+    days: item.days_to_expiry,
+    qty: item.quantity_on_hand,
+  }));
+  const refillsReady = !!storeId && hasSale;
+
   return (
     <div className="flex flex-col gap-3.5">
-      <DashboardHeader
-        greeting={t(greetingKey(getISTHour(now)))}
-        userName={profile?.full_name ?? ""}
-        storeName={profile?.store?.name ?? ""}
-      />
-
-      {isNewStore ? (
-        <Card className="border-primary/20 bg-primary/5 relative">
-          <CardHeader className="pb-3 flex flex-row items-center justify-between">
-            <CardTitle className="text-base text-primary font-bold tracking-tight">{t("checklistWelcome")}</CardTitle>
-            <form action={dismissOnboarding}>
-              <Button type="submit" variant="ghost" size="sm" className="h-8 text-xs text-muted-foreground hover:text-foreground">
-                {t("checklistSkip")}
-              </Button>
-            </form>
-          </CardHeader>
-          <CardContent>
-            <div className="flex flex-col gap-4 md:flex-row md:items-start md:gap-6">
-              {steps.map((item, index) => {
-                const isActive = index === activeStepIndex;
-                const isPast = index < activeStepIndex;
-
-                return (
-                  <div key={item.key} className={`flex flex-col gap-2 flex-1 ${!isPast && !isActive ? 'opacity-50 grayscale' : ''}`}>
-                    <div className="flex items-center gap-2">
-                      {isPast ? (
-                        <CheckCircle2 className="h-5 w-5 text-success" />
-                      ) : isActive ? (
-                        <Circle className="h-5 w-5 text-primary fill-primary/20" />
-                      ) : (
-                        <Circle className="h-5 w-5 text-muted-foreground" />
-                      )}
-                      <span className={`text-sm font-semibold ${isPast ? 'text-muted-foreground line-through' : isActive ? 'text-foreground' : 'text-muted-foreground'}`}>
-                        {t(item.key)}
-                      </span>
-                    </div>
-                    {isActive && (
-                      <div className="pl-7 pr-2">
-                        <p className="text-xs text-muted-foreground mb-3">{t(item.descKey)}</p>
-                        {item.actions}
-                      </div>
-                    )}
+      {/* ======= Desktop & laptop (>= 1024px): the new multi-chart dashboard ======= */}
+      <div className="hidden lg:block">
+        {checklistCard ? <div className="mb-5">{checklistCard}</div> : null}
+        <DesktopDashboardClient
+          storeId={storeId ?? 0}
+          storeName={profile?.store?.name ?? ""}
+          greeting={t(greetingKey(getISTHour(now)))}
+          userName={profile?.full_name ?? ""}
+          canEdit={canEdit}
+          totalSales={counter.totalSales}
+          billCount={counter.billCount}
+          changePct={changePct}
+          lowStockCount={lowStockCount ?? 0}
+          expiring30={expiringCount ?? 0}
+          returnWindowCount={returnWindowCount}
+          udhaarTotal={totalCredit}
+          udhaarAccounts={(creditCustomers ?? []).length}
+          series={series}
+          mix={{ cash: counter30.cash, upi: counter30.upi, card: counter30.card, credit: counter30.onCredit, billedTotal: counter30.totalSales }}
+          hours={hours}
+          activityRows={activityRows}
+          lowItems={lowItems}
+          returnItems={returnItems}
+          tally={{ cashSales: counter.cash, cashRefunds, cashExpenses: cashExpensesTotal, udhaarCollected }}
+          rxAudit={rxAudit}
+          refillsText={
+            refillsReady ? (
+              <Suspense fallback={null}>
+                <RefillsAttentionText storeId={storeId} />
+              </Suspense>
+            ) : null
+          }
+          refillsPill={
+            refillsReady ? (
+              <Suspense fallback={null}>
+                <RefillsAttentionPill storeId={storeId} />
+              </Suspense>
+            ) : null
+          }
+          refillsPanel={
+            refillsReady ? (
+              <Suspense
+                fallback={
+                  <div className="flex flex-col gap-3 px-5 py-4">
+                    <Skeleton className="h-9 w-full" />
+                    <Skeleton className="h-9 w-full" />
+                    <Skeleton className="h-9 w-full" />
                   </div>
-                );
-              })}
-            </div>
-            {showCustomerImportTip ? (
-              <div className="mt-4 flex flex-col gap-2 rounded-lg border border-dashed border-border bg-muted/30 px-3 py-2.5 sm:flex-row sm:items-center sm:justify-between">
-                <p className="text-xs text-muted-foreground">{t("checklistCustomersTip")}</p>
-                <Button size="sm" variant="outline" render={<Link href="/dashboard/customers/import" />} nativeButton={false}>
-                  {t("checklistImportCustomers")}
-                </Button>
-              </div>
-            ) : null}
-          </CardContent>
-        </Card>
-      ) : null}
+                }
+              >
+                <HubRefillsPanel storeId={storeId} storeName={profile?.store?.name ?? ""} />
+              </Suspense>
+            ) : (
+              <p className="px-5 py-8 text-center text-sm text-muted-foreground">{tDesk("refillsEmpty")}</p>
+            )
+          }
+        />
+      </div>
 
-      <DashboardActionHub storeId={storeId ?? 0} canEdit={canEdit} />
+      {/* ======= Phones & tablets (< 1024px): the approved dashboard, unchanged ======= */}
+      <div className="rx-theme flex flex-col gap-3.5 lg:hidden">
+        <DashboardHeader
+          greeting={t(greetingKey(getISTHour(now)))}
+          userName={profile?.full_name ?? ""}
+          storeName={profile?.store?.name ?? ""}
+        />
 
-      <DashboardCounterCard
-        storeId={storeId ?? 0}
-        totalSales={counter.totalSales}
-        billCount={counter.billCount}
-        averageBill={counter.averageBill}
-        cash={counter.cash}
-        online={Math.round((counter.upi + counter.card) * 100) / 100}
-        upiBills={counter.upiBills}
-        onCredit={counter.onCredit}
-        changePct={changePct}
-        tally={{ cashRefunds, cashExpenses: cashExpensesTotal, udhaarCollected }}
-        marginSlot={
-          canSeeCost && storeId && counter.billCount > 0 ? (
-            <Suspense fallback={null}>
-              <DashboardMarginChip storeId={storeId} startOfTodayISO={todayISO} />
-            </Suspense>
-          ) : null
-        }
-      />
+        {checklistCard}
 
-      <DashboardKpiDeck
-        lowStockCount={lowStockCount ?? 0}
-        lowItems={lowItems}
-        expiring30={expiringCount ?? 0}
-        nearExpiry={Math.max(0, (expiring60Count ?? 0) - (expiringCount ?? 0))}
-        expiringItems={expiringList}
-        udhaarTotal={totalCredit}
-        udhaarAccounts={(creditCustomers ?? []).length}
-      />
+        <DashboardActionHub storeId={storeId ?? 0} canEdit={canEdit} />
 
-      {storeId && hasSale ? (
-        <Suspense fallback={null}>
-          <DashboardRefillStrip storeId={storeId} />
-        </Suspense>
-      ) : null}
+        <DashboardCounterCard
+          storeId={storeId ?? 0}
+          totalSales={counter.totalSales}
+          billCount={counter.billCount}
+          averageBill={counter.averageBill}
+          cash={counter.cash}
+          online={Math.round((counter.upi + counter.card) * 100) / 100}
+          upiBills={counter.upiBills}
+          onCredit={counter.onCredit}
+          changePct={changePct}
+          tally={{ cashRefunds, cashExpenses: cashExpensesTotal, udhaarCollected }}
+          marginSlot={
+            canSeeCost && storeId && counter.billCount > 0 ? (
+              <Suspense fallback={null}>
+                <DashboardMarginChip storeId={storeId} startOfTodayISO={todayISO} />
+              </Suspense>
+            ) : null
+          }
+        />
 
-      <div className="grid grid-cols-1 items-start gap-3.5 lg:grid-cols-2">
-        <DashboardTrendCard data={trend} />
-        <DashboardActivityStream rows={activityRows} storeName={profile?.store?.name ?? ""} />
+        <DashboardKpiDeck
+          lowStockCount={lowStockCount ?? 0}
+          lowItems={lowItems}
+          expiring30={expiringCount ?? 0}
+          nearExpiry={Math.max(0, (expiring60Count ?? 0) - (expiringCount ?? 0))}
+          expiringItems={expiringList}
+          udhaarTotal={totalCredit}
+          udhaarAccounts={(creditCustomers ?? []).length}
+        />
+
+        {storeId && hasSale ? (
+          <Suspense fallback={null}>
+            <DashboardRefillStrip storeId={storeId} />
+          </Suspense>
+        ) : null}
+
+        <DashboardSmartStrip rxAudit={rxAudit} returnWindowCount={returnWindowCount} />
+
+
+        <DashboardInsightsCard mix={{ cash: counter30.cash, upi: counter30.upi, card: counter30.card, credit: counter30.onCredit }} hours={hours} />
+
+
+        <div className="grid grid-cols-1 items-start gap-3.5 lg:grid-cols-2">
+          <DashboardTrendCard data={trend} />
+          <DashboardActivityStream rows={activityRows} storeName={profile?.store?.name ?? ""} />
+        </div>
       </div>
     </div>
   );
