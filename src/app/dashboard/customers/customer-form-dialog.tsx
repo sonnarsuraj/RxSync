@@ -16,6 +16,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
 import {
   createCustomer,
   updateCustomer,
@@ -32,6 +33,10 @@ type Customer = {
   gst_number?: string | null;
   fssai_number?: string | null;
   drug_license_no?: string | null;
+  date_of_birth?: string | null;
+  allergies?: string | null;
+  conditions?: string | null;
+  profile_notes?: string | null;
 };
 
 const initialState: CustomerFormState = {};
@@ -62,6 +67,7 @@ export function CustomerFormDialog({
   allowOpeningBalance?: boolean;
 }) {
   const t = useTranslations("Customers");
+  const tp = useTranslations("CustomersPlus");
   const tCommon = useTranslations("Common");
   const [internalOpen, setInternalOpen] = useState(false);
   const open = controlledOpen ?? internalOpen;
@@ -214,6 +220,37 @@ export function CustomerFormDialog({
                 defaultValue={customer?.credit_limit ?? ""}
               />
               <p className="text-xs text-muted-foreground">{t("creditLimitHint")}</p>
+            </div>
+            <div className="space-y-4 rounded-xl border border-border bg-muted/20 p-3 sm:p-4">
+              <p className="text-sm font-medium">{tp("healthProfile")}</p>
+              <div className="flex flex-col gap-2">
+                <Label htmlFor="allergies">{tp("allergies")}</Label>
+                <Input
+                  id="allergies"
+                  name="allergies"
+                  maxLength={500}
+                  placeholder={tp("allergiesPlaceholder")}
+                  defaultValue={customer?.allergies ?? ""}
+                />
+              </div>
+              <div className="flex flex-col gap-2">
+                <Label htmlFor="conditions">{tp("conditions")}</Label>
+                <Input
+                  id="conditions"
+                  name="conditions"
+                  maxLength={500}
+                  placeholder={tp("conditionsPlaceholder")}
+                  defaultValue={customer?.conditions ?? ""}
+                />
+              </div>
+              <div className="flex flex-col gap-2 sm:max-w-[14rem]">
+                <Label htmlFor="dateOfBirth">{tp("dateOfBirth")}</Label>
+                <Input id="dateOfBirth" name="dateOfBirth" type="date" min="1900-01-01" max={today} defaultValue={customer?.date_of_birth ?? ""} />
+              </div>
+              <div className="flex flex-col gap-2">
+                <Label htmlFor="profileNotes">{tp("profileNotes")}</Label>
+                <Textarea id="profileNotes" name="profileNotes" rows={2} maxLength={1000} defaultValue={customer?.profile_notes ?? ""} />
+              </div>
             </div>
             </div>
 

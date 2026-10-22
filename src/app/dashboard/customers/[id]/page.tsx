@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 import Link from "next/link";
-import { Receipt, Repeat } from "lucide-react";
+import { AlertTriangle, Receipt, Repeat } from "lucide-react";
 import { getTranslations } from "next-intl/server";
 import { CustomerFormDialog } from "../customer-form-dialog";
 import { RecordPaymentDialog } from "../record-payment-dialog";
@@ -28,6 +28,10 @@ import { PaymentReceiptDialog } from "@/components/payment-receipt-dialog";
 import { ReversePaymentButton } from "@/components/reverse-payment-button";
 import { CustomerManageActions } from "./customer-manage-actions";
 import { OpeningBalanceDialog } from "@/components/opening-balance-dialog";
+import { PromiseCard, type PromiseItem } from "./promise-card";
+import { StatementActions } from "./statement-actions";
+import { buildStatementLines, statementAmount, type StatementEntry } from "@/lib/customer-statement";
+import { todayKeyIST } from "@/lib/promises";
 
 type SaleWithItems = {
   id: number;
@@ -88,6 +92,9 @@ type MergedRow =
 
 const LEDGER_PAGE_SIZE = 50;
 
+const formatDob = (key: string) =>
+  new Date(`${key.slice(0, 10)}T00:00:00Z`).toLocaleDateString("en-IN", { timeZone: "UTC", day: "2-digit", month: "short", year: "numeric" });
+
 export default async function CustomerDetailPage({
   params,
   searchParams,
@@ -99,12 +106,13 @@ export default async function CustomerDetailPage({
   const { page: pageParam } = await searchParams;
   const customerId = Number(id);
   const t = await getTranslations("Customers");
+  const tp = await getTranslations("CustomersPlus");
 
   const supabase = await createClient();
-  const [{ data: customer }, { data: transactions }, { data: sales }] = await Promise.all([
+  const [{ data: customer }, { data: transactions }, { data: sales }, { data: promiseRows }] = await Promise.all([
     supabase
       .from("customers")
-      .select("id, name, phone, address, area, gst_number, fssai_number, drug_license_no, credit_balance, credit_limit, is_active, stores(name)")
+      .select("id, name, phone, address, area, gst_number, fssai_number, drug_license_no, credit_balance, credit_limit, is_active, date_of_birth, allergies, conditions, profile_notes, stores(name)")
       .eq("id", customerId)
       .single(),
     // The running balance is computed from EVERY entry, so read them all (PostgREST returns at most 1000 per
@@ -139,6 +147,13 @@ export default async function CustomerDetailPage({
         .order("id", { ascending: false })
         .range(from, to),
     ),
+    supabase
+      .from("customer_promises")
+      .select("id, promised_amount, promised_on, status, note")
+      .eq("customer_id", customerId)
+      .order("promised_on", { ascending: false })
+      .order("id", { ascending: false })
+      .limit(100),
   ]);
 
   if (!customer) notFound();
@@ -237,6 +252,32 @@ export default async function CustomerDetailPage({
   const balance = customer.credit_balance;
   const hasBalance = balance > 0;
   const storeName = (customer as unknown as { stores: { name: string } | null })?.stores?.name || "RxSync Pharmacy";
+  const promiseList: PromiseItem[] = (promiseRows ?? []).map((p) => ({ ...p, promised_amount: Number(p.promised_amount) })) as PromiseItem[];
+  const todayKey = todayKeyIST();
+
+  // WhatsApp statement: the last 10 balance-moving lines, in the user's language.
+  const statementEntries: StatementEntry[] = mergedRows.flatMap((row): StatementEntry[] => {
+    if (row.kind === "bill") return row.creditedAmount !== 0 ? [{ timestamp: row.timestamp, kind: "bill", amount: row.creditedAmount }] : [];
+    return [{ timestamp: row.timestamp, kind: row.kind, amount: row.amount }];
+  });
+  const statementLines = buildStatementLines(statementEntries, {
+    bill: tp("stmtBill"),
+    payment: tp("stmtPayment"),
+    adjustment: tp("stmtAdjustment"),
+  });
+  const balanceText =
+    balance > 0
+      ? tp("stmtOwes", { amount: statementAmount(balance) })
+      : balance < 0
+        ? tp("stmtAdvance", { amount: statementAmount(balance) })
+        : tp("stmtSettled");
+  const statementText = tp("stmtMessage", {
+    name: customer.name,
+    store: storeName,
+    balance: balanceText,
+    count: statementLines.length,
+    lines: statementLines.join("\n"),
+  });
   const reminderMessage = `Namaste ${customer.name},\nThis is a payment reminder from ${storeName}. Your outstanding Udhaar balance is ${formatCurrency(balance)}. Please arrange for payment at your earliest convenience. Thank you!`;
 
   return (
@@ -262,6 +303,19 @@ export default async function CustomerDetailPage({
             <p className="text-sm text-muted-foreground">{formatOptionalText(customer.phone)}</p>
             {customer.address ? (
               <p className="mt-1 text-sm text-muted-foreground">{customer.address}</p>
+            ) : null}
+            {customer.allergies ? (
+              <p className="mt-2 inline-flex max-w-full items-start gap-1.5 rounded-md border border-amber-300 bg-amber-50 px-2.5 py-1 text-xs font-medium text-amber-900 dark:border-amber-400/30 dark:bg-amber-400/10 dark:text-amber-200">
+                <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden />
+                <span className="min-w-0 break-words">{tp("allergies")}: {customer.allergies}</span>
+              </p>
+            ) : null}
+            {customer.conditions || customer.date_of_birth || customer.profile_notes ? (
+              <p className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-muted-foreground">
+                {customer.conditions ? <span>{tp("conditions")}: {customer.conditions}</span> : null}
+                {customer.date_of_birth ? <span>{tp("dateOfBirth")}: {formatDob(customer.date_of_birth)}</span> : null}
+                {customer.profile_notes ? <span className="whitespace-pre-line">{tp("profileNotes")}: {customer.profile_notes}</span> : null}
+              </p>
             ) : null}
             {customer.gst_number || customer.fssai_number || customer.drug_license_no ? (
               <p className="mt-1 flex flex-wrap gap-x-3 text-xs text-muted-foreground">
@@ -340,6 +394,7 @@ export default async function CustomerDetailPage({
               currentBalance={customer.credit_balance}
               trigger={<Button className="flex-1 sm:flex-none">{t("recordPayment")}</Button>}
             />
+            <StatementActions phone={customer.phone} text={statementText} />
             {customer.credit_balance > 0 ? (
               <PaymentRequestButton
                 customerId={customer.id}
@@ -360,6 +415,8 @@ export default async function CustomerDetailPage({
           </div>
         </CardContent>
       </Card>
+
+      <PromiseCard customerId={customer.id} promises={promiseList} today={todayKey} />
 
       <Card>
         <CardHeader>

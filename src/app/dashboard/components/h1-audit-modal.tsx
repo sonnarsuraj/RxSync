@@ -29,7 +29,7 @@ export function H1AuditModal({ open, onOpenChange, audit }: { open: boolean; onO
           <p className="rounded-xl bg-muted px-4 py-6 text-center text-sm text-muted-foreground">{t("rxNoBills")}</p>
         ) : (
           <>
-            <div className={`flex items-center gap-3 rounded-xl border px-4 py-3 ${allGood ? "border-primary/30 bg-primary/10 text-primary" : "border-amber-200 dark:border-amber-400/30 bg-amber-100 dark:bg-amber-400/15 text-warning"}`}>
+            <div className={`flex items-center gap-3 rounded-xl border px-4 py-3 ${allGood ? "border-primary/30 bg-primary/10 text-primary" : "border-amber-200 dark:border-amber-400/30 bg-amber-100 dark:bg-amber-400/15 text-amber-800 dark:text-amber-300"}`}>
               {allGood ? <CheckCircle2 className="size-5 shrink-0" /> : <ShieldAlert className="size-5 shrink-0" />}
               <div className="min-w-0">
                 <p className="text-sm font-semibold tabular-nums">
@@ -60,7 +60,12 @@ export function H1AuditModal({ open, onOpenChange, audit }: { open: boolean; onO
                 ))}
               </ul>
             ) : null}
-            {audit.missing.length > 12 ? <p className="text-xs text-muted-foreground">{t("rxMore", { count: audit.missing.length - 12 })}</p> : null}
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-2 text-xs text-muted-foreground">
+              {audit.missing.length > 12 ? <span>{t("rxMore", { count: audit.missing.length - 12 })}</span> : <span />}
+              <Link href="/dashboard/compliance" className="font-semibold text-primary hover:underline">
+                {t("openCompliance")}
+              </Link>
+            </div>
           </>
         )}
       </DialogContent>

@@ -594,7 +594,7 @@ body {
     display: none;
   }
   [data-dashboard-home] {
-    padding-right: 6rem;
+    padding-right: 9.5rem;
     min-height: 2.5rem;
   }
 }
@@ -660,7 +660,11 @@ body {
   body.rx-chat-docked [data-dash-shell] {
     padding-right: 28.75rem;
   }
+  body.rx-chat-docked [data-scroll-to-top] {
+    right: calc(28.75rem + 1.5rem);
+  }
 }
-[data-dash-shell] {
-  transition: padding-right 300ms ease;
+[data-dash-shell],
+[data-scroll-to-top] {
+  transition: padding-right 300ms ease, right 300ms ease;
 }

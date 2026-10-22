@@ -15,6 +15,7 @@ import { DashboardActivityStream, type ActivityRow } from "@/components/dashboar
 import { DashboardRefillStrip } from "@/components/dashboard/dashboard-refill-strip";
 import { DashboardMarginChip } from "@/components/dashboard/dashboard-margin-chip";
 import { LicenceReminderCard } from "@/components/licence-reminder-card";
+import { BusinessPulse } from "@/components/business-pulse";
 import { Skeleton } from "@/components/ui/skeleton";
 import { DashboardSmartStrip } from "@/components/dashboard/dashboard-smart-strip";
 import { DashboardInsightsCard } from "@/components/dashboard/dashboard-insights-card";
@@ -448,6 +449,11 @@ export default async function DashboardPage() {
           returnItems={returnItems}
           tally={{ cashSales: counter.cash, cashRefunds, cashExpenses: cashExpensesTotal, udhaarCollected }}
           rxAudit={rxAudit}
+          pulseSlot={
+            <Suspense fallback={null}>
+              <BusinessPulse />
+            </Suspense>
+          }
           refillsText={
             refillsReady ? (
               <Suspense fallback={null}>
@@ -489,6 +495,10 @@ export default async function DashboardPage() {
           userName={profile?.full_name ?? ""}
           storeName={profile?.store?.name ?? ""}
         />
+
+        <Suspense fallback={null}>
+          <LicenceReminderCard />
+        </Suspense>
 
         {checklistCard}
 
@@ -532,11 +542,9 @@ export default async function DashboardPage() {
 
         <DashboardSmartStrip rxAudit={rxAudit} returnWindowCount={returnWindowCount} />
 
-
         <DashboardInsightsCard mix={{ cash: counter30.cash, upi: counter30.upi, card: counter30.card, credit: counter30.onCredit }} hours={hours} />
 
-
-        <div className="grid grid-cols-1 items-start gap-3.5 lg:grid-cols-2">
+        <div className="grid grid-cols-1 items-start gap-3.5 md:grid-cols-2">
           <DashboardTrendCard data={trend} />
           <DashboardActivityStream rows={activityRows} storeName={profile?.store?.name ?? ""} />
         </div>

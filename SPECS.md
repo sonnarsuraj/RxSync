@@ -12,6 +12,10 @@ Full original functional/nonfunctional requirements and AI-assisted build plan: 
 
 Newest first. Each entry: date, decision, why.
 
+### 2026-10-22 — Night build 2: accounts, customer upgrades, owner tools; phone UI polish
+
+Decision: shipped accounts (cash book with day lock, cheques, GST working-paper export, payables), customer health profile/promises/statements/birthdays/feedback/health services, and owner tools (global search, digest with anomalies, store health, monthly target, owner-only backup), all with additive RLS-tested migrations and a prod-build browser QA by two agents. Why: highest-value features that need no external service. QA caught and fixed: wrong discount % in the digest (stored subtotal/tax are already after discount), item-level discounts never flagged, payables CSV date a day early (UTC vs IST), sidebar sub-item highlighting, phone layout issues. Owner feedback applied the same day: one slim target+health card low on the dashboard, reports phone picker, 2x2 grids, clearer needs-attention marker. Deferred: billing/purchasing extras, wave 3, anything needing paid APIs/hardware.
+
 ### 2026-10-22 — Night build 1: insights, ageing, orders/shortbook, compliance registers
 
 Decision: shipped the feature groups that need no outside service (no WhatsApp API, keys or hardware): stock/money insights, outstanding ageing, shortbook + smart reorder + purchase orders, and the compliance registers, with additive-only migrations applied to the shared live DB through a guarded script. Why: highest owner value for the least regression risk. Dead-stock bug found in QA (recently sold items listed as dead) fixed with a regression test. Deferred: accounts, customer upgrades, owner tools, billing/purchasing extras, offline billing, multi-branch, home delivery, anything needing paid APIs. Parallel build agents hit the account usage limit once; work was saved on disk and resumed.

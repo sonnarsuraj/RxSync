@@ -29,9 +29,9 @@ function Card({ title, pill, tone, children, footer, onClick, href }: {
     "flex flex-col justify-between gap-3 rounded-xl border border-border bg-card p-5 text-left shadow-[0_1px_3px_rgba(15,23,42,0.05)] transition-all";
   const inner = (
     <>
-      <div className="flex items-center justify-between gap-2 whitespace-nowrap">
-        <span className="text-[0.8125rem] font-semibold text-muted-foreground">{title}</span>
-        <span className={cn("rounded-full border px-2 py-0.5 text-[0.6875rem] font-bold", pillTone[tone])}>{pill}</span>
+      <div className="flex items-center justify-between gap-2 whitespace-nowrap min-w-0">
+        <span className="truncate text-[0.8125rem] font-semibold text-muted-foreground">{title}</span>
+        <span className={cn("shrink-0 rounded-full border px-2 py-0.5 text-[0.6875rem] font-bold", pillTone[tone])}>{pill}</span>
       </div>
       {children}
       <div className="flex items-center justify-between gap-2 border-t border-border pt-2.5 text-xs text-muted-foreground">{footer}</div>
@@ -84,6 +84,7 @@ export function KpiRibbon({
         title={t("kpiSales")}
         pill={salesPill}
         tone={changePct === null ? "neutral" : changePct >= 0 ? "good" : "warn"}
+        href="/dashboard/daily-collection"
         footer={
           <>
             <span className="truncate">{t("kpiSalesSub")}</span>

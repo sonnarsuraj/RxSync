@@ -1,0 +1,50 @@
+/* eslint-disable @typescript-eslint/no-require-imports -- plain Node script */
+const { load, makeEq } = require("./_ts-load.cjs");
+const b = load("src/lib/birthdays.ts");
+const s = load("src/lib/customer-statement.ts");
+const { eq, done } = makeEq();
+
+eq("birthday today", b.daysUntilBirthday("1990-10-22", "2026-10-22"), 0);
+eq("birthday tomorrow", b.daysUntilBirthday("1990-10-23", "2026-10-22"), 1);
+eq("birthday yesterday rolls to next year", b.daysUntilBirthday("1990-10-21", "2026-10-22"), 364);
+eq("year wrap: Dec -> Jan", b.daysUntilBirthday("2000-01-02", "2026-12-30"), 3);
+eq("year wrap next date", b.nextBirthday("2000-01-02", "2026-12-30"), "2027-01-02");
+eq("leap day in leap year", b.nextBirthday("2000-02-29", "2028-02-01"), "2028-02-29");
+eq("leap day in non-leap year -> 28 Feb", b.nextBirthday("2000-02-29", "2027-02-01"), "2027-02-28");
+eq("leap day: 28 Feb non-leap is today", b.birthdayBucket("2000-02-29", "2027-02-28"), "today");
+eq("leap day after 28 Feb rolls to next leap year", b.nextBirthday("2000-02-29", "2027-03-01"), "2028-02-29");
+eq("leap day one day before", b.daysUntilBirthday("2000-02-29", "2027-02-27"), 1);
+eq("turning age", b.turningAge("1990-10-22", "2026-10-22"), 36);
+eq("turning age next year", b.turningAge("1990-10-21", "2026-10-22"), 37);
+eq("invalid date -> null", b.nextBirthday("garbage", "2026-10-22"), null);
+eq("empty bucket null", b.birthdayBucket("", "2026-10-22"), null);
+eq("bucket today", b.birthdayBucket("1980-10-22", "2026-10-22"), "today");
+eq("bucket week (+7)", b.birthdayBucket("1980-10-29", "2026-10-22"), "week");
+eq("bucket month (+8, same month)", b.birthdayBucket("1980-10-30", "2026-10-22"), "month");
+eq("already passed this month -> null", b.birthdayBucket("1980-10-05", "2026-10-22"), null);
+eq("next month beyond 7 days -> null", b.birthdayBucket("1980-11-20", "2026-10-22"), null);
+eq("next month within 7 days -> week", b.birthdayBucket("1980-11-02", "2026-10-28"), "week");
+eq("Dec 30 -> Jan 3 is week", b.birthdayBucket("1980-01-03", "2026-12-30"), "week");
+const g = b.groupBirthdays([{ n: "a", dob: "1980-10-25" }, { n: "b", dob: "1970-10-22" }, { n: "c", dob: "1999-10-23" }, { n: "d", dob: "1999-10-31" }, { n: "e", dob: "1999-01-01" }], "2026-10-22");
+eq("group today", g.today.map((x) => x.n), ["b"]);
+eq("group week sorted", g.week.map((x) => x.n), ["c", "a"]);
+eq("group month", g.month.map((x) => x.n), ["d"]);
+eq("group age", g.today[0].age, 56);
+eq("todayKeyIST rolls at 18:30Z", b.todayKeyIST(new Date("2026-12-31T18:30:00Z")), "2027-01-01");
+
+// statement formatter
+const labels = { bill: "Credit bill", payment: "Payment", adjustment: "Adjustment" };
+eq("statement date IST", s.statementDate("2026-10-22T20:00:00Z"), "23 Oct 2026");
+eq("statement amount whole", s.statementAmount(1250), "Rs 1,250");
+eq("statement amount paise", s.statementAmount(-1250.5), "Rs 1,250.50");
+eq("indian grouping", s.statementAmount(1234567), "Rs 12,34,567");
+const entries = Array.from({ length: 14 }, (_, i) => ({ timestamp: new Date(Date.UTC(2026, 9, 1 + i, 6)).toISOString(), kind: i % 3 === 0 ? "payment" : "bill", amount: i % 3 === 0 ? -(i + 1) : i + 1 }));
+const shuffled = [...entries].reverse();
+const lines = s.buildStatementLines(shuffled, labels);
+eq("keeps last 10", lines.length, 10);
+eq("oldest of the last 10 first (5 Oct)", lines[0].startsWith("5 Oct 2026"), true);
+eq("newest last (14 Oct)", lines[9].startsWith("14 Oct 2026"), true);
+eq("sign and label", s.buildStatementLines([{ timestamp: "2026-10-01T06:00:00Z", kind: "payment", amount: -500 }], labels), ["1 Oct 2026 | Payment | -Rs 500"]);
+eq("bill is plus", s.buildStatementLines([{ timestamp: "2026-10-01T06:00:00Z", kind: "bill", amount: 80.5 }], labels), ["1 Oct 2026 | Credit bill | +Rs 80.50"]);
+eq("empty", s.buildStatementLines([], labels), []);
+done();

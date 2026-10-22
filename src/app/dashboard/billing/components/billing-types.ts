@@ -31,6 +31,9 @@ export type BatchOption = {
 };
 
 export type Customer = {
+  /** Health notes from the customer profile; shown as an alert when the customer is picked. */
+  allergies?: string | null;
+  conditions?: string | null;
   id: number;
   name: string;
   phone: string | null;

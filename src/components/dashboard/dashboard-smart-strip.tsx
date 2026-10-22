@@ -18,29 +18,33 @@ export function DashboardSmartStrip({ rxAudit, returnWindowCount }: { rxAudit: R
   const [open, setOpen] = useState(false);
   const good = rxAudit.pct === null || rxAudit.pct === 100;
 
-  if (rxAudit.total === 0 && returnWindowCount === 0) return null;
+  const showRx = rxAudit.total > 0;
+  const showReturns = returnWindowCount > 0;
+  if (!showRx && !showReturns) return null;
 
   return (
     <>
-      <div className="grid grid-cols-2 gap-2.5">
-        <button
-          type="button"
-          onClick={() => setOpen(true)}
-          className={cn(
-            "flex min-h-14 items-center gap-2.5 rounded-xl border px-3 py-2 text-left transition-colors active:scale-[0.98]",
-            good ? "border-primary/25 bg-primary/5" : "border-amber-200 bg-amber-50 dark:border-amber-400/30 dark:bg-amber-400/10",
-          )}
-        >
-          {good ? <ShieldCheck className="size-5 shrink-0 text-primary" strokeWidth={1.75} /> : <ShieldAlert className="size-5 shrink-0 text-amber-600" strokeWidth={1.75} />}
-          <span className="min-w-0 leading-tight">
-            <span className="block text-xs font-semibold">{rxAudit.pct === null ? t("rxPillNone") : t("rxPill", { pct: rxAudit.pct })}</span>
-            <span className="line-clamp-2 text-[0.6875rem] text-muted-foreground">
-              {rxAudit.missing.length > 0 ? t("rxSomeMissing", { missing: rxAudit.missing.length, total: rxAudit.total }) : t("rxNoDoctorShort")}
+      <div className={cn("grid gap-2.5", showRx && showReturns ? "grid-cols-2" : "grid-cols-1")}>
+        {showRx ? (
+          <button
+            type="button"
+            onClick={() => setOpen(true)}
+            className={cn(
+              "flex min-h-14 items-center gap-2.5 rounded-xl border px-3 py-2 text-left transition-colors active:scale-[0.98]",
+              good ? "border-primary/25 bg-primary/5" : "border-amber-200 bg-amber-50 dark:border-amber-400/30 dark:bg-amber-400/10",
+            )}
+          >
+            {good ? <ShieldCheck className="size-5 shrink-0 text-primary" strokeWidth={1.75} /> : <ShieldAlert className="size-5 shrink-0 text-amber-600" strokeWidth={1.75} />}
+            <span className="min-w-0 leading-tight">
+              <span className="block text-xs font-semibold">{rxAudit.pct === null ? t("rxPillNone") : t("rxPill", { pct: rxAudit.pct })}</span>
+              <span className="line-clamp-2 text-[0.6875rem] text-muted-foreground">
+                {rxAudit.missing.length > 0 ? t("rxSomeMissing", { missing: rxAudit.missing.length, total: rxAudit.total }) : t("rxNoDoctorShort")}
+              </span>
             </span>
-          </span>
-        </button>
+          </button>
+        ) : null}
 
-        {returnWindowCount > 0 ? (
+        {showReturns ? (
           <Link
             href="/dashboard/reports?tab=expiring"
             className="flex min-h-14 items-center gap-2.5 rounded-xl border border-border bg-card px-3 py-2 transition-colors active:scale-[0.98]"
@@ -52,9 +56,7 @@ export function DashboardSmartStrip({ rxAudit, returnWindowCount }: { rxAudit: R
             </span>
             <ArrowRight className="size-4 shrink-0 text-muted-foreground" strokeWidth={1.75} />
           </Link>
-        ) : (
-          <div />
-        )}
+        ) : null}
       </div>
 
       <BottomSheet open={open} onOpenChange={setOpen} title={t("rxTitle")} description={t("rxIntro")}>

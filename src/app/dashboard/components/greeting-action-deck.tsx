@@ -1,10 +1,13 @@
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
-import { Banknote, Plus, ShieldCheck, Truck } from "lucide-react";
+import { Banknote, Pause, Plus, ShieldAlert, ShieldCheck, Truck } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import { MedicineFormDialog } from "@/app/dashboard/inventory/medicine-form-dialog";
+import { DashboardHeldBillsSheet } from "@/components/dashboard/dashboard-held-bills-sheet";
+import { useHeldBills } from "@/components/dashboard/use-held-bills";
 import { cn } from "@/lib/utils";
 
 /**
@@ -12,6 +15,7 @@ import { cn } from "@/lib/utils";
  * header keeps its breathing room on a 1366px laptop.
  */
 export function GreetingActionDeck({
+  storeId,
   greeting,
   userName,
   storeName,
@@ -20,6 +24,7 @@ export function GreetingActionDeck({
   onOpenRx,
   onOpenDrawer,
 }: {
+  storeId: number;
   greeting: string;
   userName: string;
   storeName: string;
@@ -30,6 +35,9 @@ export function GreetingActionDeck({
   onOpenDrawer: () => void;
 }) {
   const t = useTranslations("DashboardDesktop");
+  const th = useTranslations("DashboardHome");
+  const held = useHeldBills(storeId);
+  const [heldOpen, setHeldOpen] = useState(false);
   const rxGood = rxPct === null || rxPct === 100;
 
   return (
@@ -41,6 +49,18 @@ export function GreetingActionDeck({
       </div>
 
       <div className="flex flex-wrap items-center gap-2">
+        {held.length > 0 ? (
+          <button
+            type="button"
+            onClick={() => setHeldOpen(true)}
+            title={th("heldPillTitle")}
+            className="inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-amber-200 bg-amber-100 px-3 text-xs font-semibold text-amber-800 transition-colors hover:brightness-95 dark:border-amber-400/30 dark:bg-amber-400/15 dark:text-amber-300"
+          >
+            <Pause className="size-3.5" strokeWidth={2} />
+            {th("heldPill", { count: held.length })}
+          </button>
+        ) : null}
+
         <button
           type="button"
           onClick={onOpenRx}
@@ -51,7 +71,7 @@ export function GreetingActionDeck({
               : "border-amber-200 bg-amber-100 text-amber-800 hover:brightness-95 dark:border-amber-400/30 dark:bg-amber-400/15 dark:text-amber-300",
           )}
         >
-          <ShieldCheck className="size-3.5" strokeWidth={2} />
+          {rxGood ? <ShieldCheck className="size-3.5" strokeWidth={2} /> : <ShieldAlert className="size-3.5" strokeWidth={2} />}
           {rxPct === null ? t("rxPillNone") : t("rxPill", { pct: rxPct })}
         </button>
 
@@ -78,6 +98,8 @@ export function GreetingActionDeck({
           <Plus /> {t("newSale")}
         </Button>
       </div>
+
+      <DashboardHeldBillsSheet open={heldOpen} onOpenChange={setHeldOpen} bills={held} />
     </div>
   );
 }

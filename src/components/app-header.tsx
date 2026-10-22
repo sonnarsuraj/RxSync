@@ -1,6 +1,8 @@
 import { UserNav } from "@/components/user-nav";
 import { AssistantTrigger } from "@/components/assistant-trigger";
 import { MobileMenuButton } from "@/components/mobile-menu-button";
+import { GlobalSearch } from "@/components/global-search";
+import { GlobalSearchButton } from "@/components/global-search-button";
 import { HeaderTitle } from "@/components/header-title";import { HeaderTrialBadge } from "@/components/header-trial-badge";
 import { getCurrentProfile, getCurrentStore } from "@/lib/auth/get-profile";
 import { getSubscriptionDisplay, type SubscriptionDisplay } from "@/lib/subscription-status";
@@ -44,6 +46,12 @@ export async function AppHeader({ subtitle, assistant = false, menuBelow = "sm" 
       </div>
       <div className="flex-1 lg:hidden" />
       <div className="ml-auto flex items-center gap-2.5 sm:gap-3 shrink-0">
+        {profile?.store_id ? (
+          <>
+            <GlobalSearch />
+            <GlobalSearchButton />
+          </>
+        ) : null}
         <span className="hidden text-xs text-muted-foreground sm:inline">{today}</span>        {subscription && (
           <HeaderTrialBadge
             subscription={subscription}

@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { BookOpen, MessageCircle, Printer, Wallet } from "lucide-react";
+import { BookOpen, MessageCircle, Printer, Repeat, Wallet } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { QuickRecordPaymentDialog } from "@/app/dashboard/customers/quick-record-payment-dialog";
 import { InvoiceShareDialog } from "@/components/invoice-share-dialog";
@@ -58,7 +58,7 @@ export function RecentSalesStream({ rows, storeName }: { rows: ActivityRow[]; st
             </thead>
             <tbody>
               {rows.map((row) => {
-                const owes = row.customerId !== null && row.customerBalance > 0 && row.due > 0;
+                const owes = row.customerId !== null && row.customerBalance > 0;
                 const canRemind = owes && !!row.phone && isPlausiblePhone(row.phone);
                 return (
                   <tr key={row.id} className="border-t border-border transition-colors hover:bg-muted/50">
@@ -72,17 +72,20 @@ export function RecentSalesStream({ rows, storeName }: { rows: ActivityRow[]; st
                           <span className="truncate font-semibold">{row.customerName ?? th("walkIn")}</span>
                         )}
                         {row.customerId && row.customerBalance > 0 ? (
-                          <span className="shrink-0 rounded border border-amber-200 dark:border-amber-400/30 bg-amber-100 dark:bg-amber-400/15 px-1 text-[0.625rem] font-bold text-warning">{t("khata")}</span>
+                          <span className="shrink-0 rounded border border-amber-200 dark:border-amber-400/30 bg-amber-100 dark:bg-amber-400/15 px-1 text-[0.625rem] font-bold text-amber-800 dark:text-amber-300">{t("khata")}</span>
                         ) : null}
                         {row.rx ? (
-                          <span title={th("rxTitle")} className="shrink-0 rounded bg-amber-100 dark:bg-amber-400/15 px-1.5 py-px text-[0.625rem] font-semibold text-warning">
+                          <span title={th("rxTitle")} className="shrink-0 rounded bg-amber-100 dark:bg-amber-400/15 px-1.5 py-px text-[0.625rem] font-semibold text-amber-800 dark:text-amber-300">
                             {th("rxTag")}
                           </span>
                         ) : null}
                       </div>
                       <p className="mt-0.5 truncate text-xs text-muted-foreground tabular-nums">
-                        {row.dateLabel} · {owes ? th("dueAmount", { amount: formatCurrency(row.due) }) : th("billNo", { no: row.saleNumber })}
+                        {row.dateLabel} · {row.due > 0 ? th("dueAmount", { amount: formatCurrency(row.due) }) : th("billNo", { no: row.saleNumber })}
                       </p>
+                      {row.itemsText ? (
+                        <p className="mt-0.5 truncate text-[0.6875rem] text-muted-foreground">{row.itemsText}</p>
+                      ) : null}
                     </td>
                     <td className="px-3 py-3">
                       <span className={cn("inline-block whitespace-nowrap rounded-full border px-2 py-0.5 text-[0.6875rem] font-bold", modeClass[row.mode])}>
@@ -129,6 +132,9 @@ export function RecentSalesStream({ rows, storeName }: { rows: ActivityRow[]; st
                         <button type="button" className={iconBtn} title={th("actWhatsApp")} aria-label={th("actWhatsApp")} onClick={() => setShareId(row.id)}>
                           <MessageCircle className="size-3.5 text-[#25D366]" strokeWidth={1.75} />
                         </button>
+                        <Link href={`/dashboard/billing?repeat=${row.id}`} className={iconBtn} title={th("actRepeat")} aria-label={th("actRepeat")}>
+                          <Repeat className="size-3.5" strokeWidth={1.75} />
+                        </Link>
                         <Link href={`/dashboard/sales/${row.id}/invoice`} target="_blank" className={iconBtn} title={t("actPrint")} aria-label={t("actPrint")}>
                           <Printer className="size-3.5" strokeWidth={1.75} />
                         </Link>

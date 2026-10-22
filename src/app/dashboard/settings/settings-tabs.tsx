@@ -16,8 +16,7 @@ import {
   Store,
   User,
   Users,
-  type LucideIcon,
-} from "lucide-react";
+  type LucideIcon, CircleAlert } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { ProfileForm } from "./profile-form";
@@ -91,7 +90,7 @@ type Section = {
 function WarnDot({ label }: { label: string }) {
   return (
     <span className="inline-flex shrink-0 items-center" title={label}>
-      <span className="size-2 rounded-full bg-warning" aria-hidden />
+      <CircleAlert className="size-3.5 text-amber-500" aria-hidden />
       <span className="sr-only">{label}</span>
     </span>
   );

@@ -98,18 +98,19 @@ export default async function InventoryPage({
         description={t("subtitle")}
         action={
           canEdit ? (
-            <>
-              <Button variant="outline" render={<Link href="/dashboard/inventory/stock-count" />} nativeButton={false} className="gap-1.5">
-                <ClipboardCheck className="h-4 w-4" />
-                {tCount("title")}
+            // Phones: a tidy 2x2 grid (primary action first, labels truncate instead of wrapping); sm+: one row as before.
+            <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:flex-wrap sm:items-center sm:justify-end [&>*]:min-w-0 max-sm:[&>*]:w-full">
+              <Button variant="outline" render={<Link href="/dashboard/inventory/stock-count" />} nativeButton={false} className="gap-1.5 max-sm:order-3">
+                <ClipboardCheck className="h-4 w-4 shrink-0" />
+                <span className="truncate">{tCount("title")}</span>
               </Button>
-              <Button variant="outline" render={<Link href="/dashboard/inventory/labels" />} nativeButton={false} className="gap-1.5">
-                <Tags className="h-4 w-4" />
-                {tLabels("title")}
+              <Button variant="outline" render={<Link href="/dashboard/inventory/labels" />} nativeButton={false} className="gap-1.5 max-sm:order-4">
+                <Tags className="h-4 w-4 shrink-0" />
+                <span className="truncate">{tLabels("title")}</span>
               </Button>
-              <ImportMedicinesDialog trigger={<Button variant="outline">{t("importMedicines")}</Button>} />
-              <MedicineFormDialog trigger={<Button>{t("addMedicine")}</Button>} />
-            </>
+              <ImportMedicinesDialog trigger={<Button variant="outline" className="max-sm:order-2"><span className="truncate">{t("importMedicines")}</span></Button>} />
+              <MedicineFormDialog trigger={<Button className="max-sm:order-1"><span className="truncate">{t("addMedicine")}</span></Button>} />
+            </div>
           ) : null
         }
       />
@@ -117,13 +118,13 @@ export default async function InventoryPage({
       {gstReviewCount > 0 ? (
         <Link
           href="/dashboard/inventory/gst-check"
-          className="flex items-start justify-between gap-3 rounded-xl border border-amber-200 dark:border-amber-400/30 bg-amber-100 dark:bg-amber-400/15 p-3 text-sm transition-colors hover:bg-amber-200"
+          className="flex flex-col gap-2 rounded-xl border border-amber-200 dark:border-amber-400/30 bg-amber-100 dark:bg-amber-400/15 p-3 text-sm transition-colors hover:bg-amber-200 sm:flex-row sm:items-start sm:justify-between sm:gap-3"
         >
-          <span>
-            <span className="block font-semibold">{tGst("bannerTitle", { count: gstReviewCount })}</span>
-            <span className="block text-xs text-muted-foreground">{tGst("bannerText")}</span>
+          <span className="min-w-0">
+            <span className="line-clamp-2 block font-semibold">{tGst("bannerTitle", { count: gstReviewCount })}</span>
+            <span className="line-clamp-2 block text-xs text-muted-foreground">{tGst("bannerText")}</span>
           </span>
-          <span className="shrink-0 text-xs font-semibold text-primary">{tGst("bannerAction")} →</span>
+          <span className="shrink-0 whitespace-nowrap text-xs font-semibold text-primary">{tGst("bannerAction")} →</span>
         </Link>
       ) : null}
 

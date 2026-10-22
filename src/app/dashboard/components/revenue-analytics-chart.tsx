@@ -268,16 +268,16 @@ export function RevenueAnalyticsChart({ series }: { series: DayPoint[] }) {
               </>
             ) : null}
             <div
-              className="pointer-events-none absolute z-10 whitespace-nowrap rounded-lg bg-foreground px-3 py-2 text-xs text-background shadow-lg"
+              className="pointer-events-none absolute z-10 whitespace-nowrap rounded-lg border border-slate-800 bg-slate-900 px-3 py-2 text-xs text-slate-50 shadow-xl dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
               style={{
                 left: Math.min(W - 70, Math.max(70, points[active].x)),
                 top: points[active].y + (tipBelow ? 12 : -10),
                 transform: tipBelow ? "translate(-50%, 0)" : "translate(-50%, -100%)",
               }}
             >
-              <div className="text-[0.6875rem] text-background/60">{shown.label}</div>
-              <div className="text-sm font-bold tabular-nums text-emerald-300 dark:text-emerald-700">{formatCurrency(shown.total)}</div>
-              <div className="text-[0.6875rem] text-background/75">{t("tipBills", { count: shown.count })}</div>
+              <div className="text-[0.6875rem] text-slate-400">{shown.label}</div>
+              <div className="text-sm font-bold tabular-nums text-emerald-400">{formatCurrency(shown.total)}</div>
+              <div className="text-[0.6875rem] text-slate-300 dark:text-slate-400">{t("tipBills", { count: shown.count })}</div>
             </div>
           </>
         ) : null}

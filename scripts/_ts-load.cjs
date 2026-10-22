@@ -12,7 +12,7 @@ function load(rel) {
   const js = ts.transpileModule(src, { compilerOptions: { module: "commonjs", target: "es2020" } }).outputText;
   const mod = { exports: {} };
   cache.set(file, mod.exports);
-  const req = (id) => (id.startsWith("@/") ? load(`src/${id.slice(2)}.ts`) : require(id));
+  const req = (id) => (id.startsWith("@/") ? load(`src/${id.slice(2)}.ts`) : id.startsWith("./") ? load(path.join(path.dirname(rel), `${id.slice(2)}.ts`)) : require(id));
   new Function("module", "exports", "require", js)(mod, mod.exports, req);
   return mod.exports;
 }

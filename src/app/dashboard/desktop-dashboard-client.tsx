@@ -42,6 +42,8 @@ export type DesktopDashboardProps = {
   tally: CashTally;
   rxAudit: RxAudit;
   // Server-streamed pieces (refills load after the rest of the page)
+  /** Slim target + store-health card, rendered after the charts. */
+  pulseSlot: ReactNode;
   refillsText: ReactNode;
   refillsPill: ReactNode;
   refillsPanel: ReactNode;
@@ -60,6 +62,7 @@ export function DesktopDashboardClient(props: DesktopDashboardProps) {
     <HubTabProvider value={{ tab, setTab }}>
       <div className="@container flex flex-col gap-5">
         <GreetingActionDeck
+          storeId={props.storeId}
           greeting={props.greeting}
           userName={props.userName}
           storeName={props.storeName}
@@ -96,7 +99,9 @@ export function DesktopDashboardClient(props: DesktopDashboardProps) {
 
         <HourlyRushChart hours={props.hours} />
 
-        <div className="grid grid-cols-1 items-start gap-5 @[64rem]:grid-cols-[1.8fr_1.3fr] [&>*]:min-w-0">
+        {props.pulseSlot}
+
+        <div className="grid grid-cols-1 items-start gap-5 @[56rem]:grid-cols-[1.8fr_1.3fr] [&>*]:min-w-0">
           <RecentSalesStream rows={props.activityRows} storeName={props.storeName} />
           <OperationsHub
             canEdit={props.canEdit}

@@ -25,6 +25,9 @@ import {
   ReceiptText,
   BellRing,
   ClipboardList,
+  DatabaseBackup,
+  Landmark,
+  Newspaper,
   Lightbulb,
   ShieldCheck,
   MessageCircle,
@@ -55,6 +58,8 @@ type NavItem = {
   href: string;
   key: string;
   icon: React.ElementType;
+  /** Hidden from everyone but the store owner. */
+  ownerOnly?: boolean;
 };
 
 type NavSection = {
@@ -90,8 +95,16 @@ const navSections: NavSection[] = [
       { href: "/dashboard/expenses", key: "expenses", icon: ReceiptText },
       { href: "/dashboard/outstanding", key: "outstanding", icon: Wallet },
       { href: "/dashboard/ledger", key: "ledger", icon: BookOpen },
+      { href: "/dashboard/accounts", key: "accounts", icon: Landmark },
+    ],
+  },
+  {
+    categoryKey: "categoryTools",
+    items: [
+      { href: "/dashboard/digest", key: "digest", icon: Newspaper },
       { href: "/dashboard/insights", key: "insights", icon: Lightbulb },
       { href: "/dashboard/compliance", key: "compliance", icon: ShieldCheck },
+      { href: "/dashboard/backup", key: "backup", icon: DatabaseBackup, ownerOnly: true },
     ],
   },
 ];
@@ -128,6 +141,16 @@ function NavBadge({ kind, children }: { kind: "warn" | "live"; children: React.R
       {children}
     </span>
   );
+}
+
+/**
+ * Sub-menu items: active on their own page or on a record page under it (/customers/123), but not on a sibling feature
+ * page that merely shares the prefix (/customers/promises is not "Customer list").
+ */
+function isChildActive(pathname: string, href: string) {
+  if (pathname === href) return true;
+  if (!pathname.startsWith(href + "/")) return false;
+  return /^\d+$/.test(pathname.slice(href.length + 1).split("/")[0]);
 }
 
 function getInitial(name?: string) {
@@ -201,9 +224,11 @@ export function DashboardNav({
   const [expandedOverrides, setExpandedOverrides] = useState<Record<string, boolean>>({});
   const [signOutOpen, setSignOutOpen] = useState(false);
   const [badges, setBadges] = useState<NavBadges>({ lowStock: 0, outstanding: 0 });
-  const visibleSections = canViewCost
-    ? navSections
-    : navSections.map((sec) => ({ ...sec, items: sec.items.filter((i) => i.key !== "grossProfit") }));
+  const isOwner = roleLabel === "owner";
+  const visibleSections = navSections.map((sec) => ({
+    ...sec,
+    items: sec.items.filter((i) => (canViewCost || i.key !== "grossProfit") && (!i.ownerOnly || isOwner)),
+  }));
 
   // The dashboard home's menu button (header pill) asks for the same menu this bar's "More" opens.
   useEffect(() => {
@@ -262,7 +287,7 @@ export function DashboardNav({
             >
               <NavLinkFeedback>
                 <Icon className="h-5 w-5" />
-                <span className="text-[0.625rem] font-medium">{t(link.key)}</span>
+                <span className="text-[0.6875rem] font-medium">{t(link.key)}</span>
               </NavLinkFeedback>
             </Link>
           );
@@ -356,7 +381,7 @@ export function DashboardNav({
                                 onClick={() => setOpen(false)}
                                 className={cn(
                                   "flex min-h-11 items-center rounded-lg px-3 text-sm font-medium transition-colors active:scale-[0.98]",
-                                  isLinkActive(pathname, child.href) ? "bg-accent/60 font-semibold text-accent-foreground" : "text-muted-foreground hover:bg-muted hover:text-foreground"
+                                  isChildActive(pathname, child.href) ? "bg-accent/60 font-semibold text-accent-foreground" : "text-muted-foreground hover:bg-muted hover:text-foreground"
                                 )}
                               >
                                 <NavLinkFeedback>
@@ -560,7 +585,7 @@ export function DashboardNav({
                               href={child.href}
                               className={cn(
                                 "flex items-center rounded-lg px-3 py-1 transition-colors text-xs",
-                                isLinkActive(pathname, child.href)
+                                isChildActive(pathname, child.href)
                                   ? "text-primary font-semibold"
                                   : "text-muted-foreground hover:text-foreground"
                               )}

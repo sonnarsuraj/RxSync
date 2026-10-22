@@ -3,7 +3,7 @@
 import { useState, useMemo, useRef } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { Download, TrendingUp, AlertTriangle, Clock, FileText, Printer, LayoutGrid, IndianRupee, Wallet, BookOpen, Wallet2, RotateCcw, PackageMinus, Building2, ClipboardList, ShieldCheck, Search, Stethoscope, Eye, Copy, FileCode, Check } from "lucide-react";
+import { Download, TrendingUp, AlertTriangle, Clock, FileText, Printer, LayoutGrid, IndianRupee, Wallet, BookOpen, Wallet2, RotateCcw, PackageMinus, Building2, ClipboardList, ShieldCheck, Search, Stethoscope, Eye, Copy, FileCode, Check, ChevronDown } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -479,10 +479,27 @@ export function ReportsClient({
     );
   }, [stockStatement, stockStatementTransactionOnly]);
 
-  const VALID_TABS = ["sales", "invoices", "gst", "scheduleH", "companyWise", "breakdown", "creditNotes", "stockIssue", "stockStatement", "lowStock", "expiring"];
+  const REPORT_LABELS: Record<string, string> = {
+  sales: "Daily Sales Trend",
+  invoices: "All Invoices",
+  breakdown: "Sales Breakdown",
+  gst: "GST Reports & JSON",
+  scheduleH: "Schedule H/H1",
+  companyWise: "Company Wise Sales",
+  creditNotes: "Credit Notes",
+  stockStatement: "Stock Valuation",
+  lowStock: "Low Stock",
+  expiring: "Expiring Batches",
+  stockIssue: "Stock Discard",
+};
+
+const VALID_TABS = ["sales", "invoices", "gst", "scheduleH", "companyWise", "breakdown", "creditNotes", "stockIssue", "stockStatement", "lowStock", "expiring"];
   const tabParam = searchParams.get("tab");
   // GST filing exports are for the roles that can see cost (owner/pharmacist/accountant); staff don't get the tab.
+  // Phone report menu: open only for the tab it was opened on, so picking a report closes it by itself.
+  const [menuFor, setMenuFor] = useState<string | null>(null);
   const activeTab = tabParam && VALID_TABS.includes(tabParam) && (tabParam !== "gst" || costVisible) ? tabParam : "sales";
+  const menuOpen = menuFor === activeTab;
 
   const handleTabChange = (val: string | null) => {
     if (!val) return;
@@ -861,7 +878,7 @@ export function ReportsClient({
         </div>
       </div>
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
         <MetricCard label="Total Sales" value={formatCurrency(totalSales)} hint={fromParam && toParam ? `${fromParam} to ${toParam}` : `Last ${days} days`} />
         <MetricCard label="Total Orders" value={totalOrders.toString()} hint={fromParam && toParam ? `${fromParam} to ${toParam}` : `Last ${days} days`} />
         <button type="button" onClick={() => handleTabChange("lowStock")} className="text-left">
@@ -874,7 +891,23 @@ export function ReportsClient({
 
       <Tabs value={activeTab} onValueChange={handleTabChange}>
         {/* 3 Side-by-Side Categorized Report Header Cards */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 my-2">
+        {/* Phones: one compact picker instead of three long lists, so the report itself starts right under it. */}
+        <button
+          type="button"
+          onClick={() => setMenuFor(menuOpen ? null : activeTab)}
+          aria-expanded={menuOpen}
+          className="flex min-h-12 w-full items-center justify-between gap-3 rounded-2xl border border-border bg-card px-4 py-2 text-left shadow-xs transition-colors active:scale-[0.99] md:hidden"
+        >
+          <span className="min-w-0">
+            <span className="block text-[0.6875rem] font-semibold uppercase tracking-wider text-muted-foreground">Report</span>
+            <span className="block truncate text-sm font-semibold">{REPORT_LABELS[activeTab] ?? "Reports"}</span>
+          </span>
+          <span className="flex shrink-0 items-center gap-1 text-xs font-medium text-primary">
+            {menuOpen ? "Close" : "Change"}
+            <ChevronDown className={cn("size-4 transition-transform", menuOpen && "rotate-180")} />
+          </span>
+        </button>
+        <div className={cn("my-2 grid grid-cols-1 gap-4 md:grid-cols-3", !menuOpen && "max-md:hidden")}>
           {/* Card 1: Sales & Revenue */}
           <Card className="border border-border/70 shadow-xs rounded-2xl p-4 bg-card">
             <div className="flex flex-col gap-3">

@@ -19,6 +19,11 @@ const customerSchema = z.object({
   // digits) reliably drives IGST vs CGST+SGST on bills.
   drugLicenseNo: z.string().trim().max(120).optional(),
   creditLimit: z.coerce.number().min(0).max(99999999.99).optional(),
+  // Health profile (all optional). Only written when the form actually carries the fields.
+  dateOfBirth: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+  allergies: z.string().trim().max(500).optional(),
+  conditions: z.string().trim().max(500).optional(),
+  profileNotes: z.string().trim().max(1000).optional(),
 });
 
 export type CustomerFormState = {
@@ -48,7 +53,24 @@ function parseCustomerForm(formData: FormData) {
     fssaiNumber: formData.get("fssaiNumber") || undefined,
     drugLicenseNo: formData.get("drugLicenseNo") || undefined,
     creditLimit: formData.get("creditLimit") || undefined,
+    dateOfBirth: formData.get("dateOfBirth") || undefined,
+    allergies: formData.get("allergies") || undefined,
+    conditions: formData.get("conditions") || undefined,
+    profileNotes: formData.get("profileNotes") || undefined,
   });
+}
+
+/** The health-profile columns, only when the submitted form has those fields (other callers leave them untouched). */
+function profileColumns(formData: FormData, data: z.infer<typeof customerSchema>) {
+  if (!formData.has("allergies") && !formData.has("dateOfBirth")) return {};
+  const today = new Date(Date.now() + 5.5 * 3600_000).toISOString().slice(0, 10);
+  const dob = data.dateOfBirth && data.dateOfBirth <= today && data.dateOfBirth >= "1900-01-01" ? data.dateOfBirth : null;
+  return {
+    date_of_birth: dob,
+    allergies: data.allergies || null,
+    conditions: data.conditions || null,
+    profile_notes: data.profileNotes || null,
+  };
 }
 
 export async function createCustomer(
@@ -103,6 +125,7 @@ export async function createCustomer(
       fssai_number: parsed.data.fssaiNumber || null,
       drug_license_no: parsed.data.drugLicenseNo || null,
       credit_limit: parsed.data.creditLimit ?? null,
+      ...profileColumns(formData, parsed.data),
     })
     .select("id, name, phone")
     .single();
@@ -193,6 +216,7 @@ export async function updateCustomer(
       fssai_number: parsed.data.fssaiNumber || null,
       drug_license_no: parsed.data.drugLicenseNo || null,
       credit_limit: parsed.data.creditLimit ?? null,
+      ...profileColumns(formData, parsed.data),
     })
     .eq("id", customerId);
 

@@ -23,10 +23,9 @@ export function AttentionStrip({
 }) {
   const t = useTranslations("DashboardDesktop");
 
-  // Refills stream in later, so the strip can't know about them yet: with nothing low or expiring it stays hidden
-  // (the KPI cards show the calm state) and refills are still one tab away in the Operations Hub. The return window
-  // is only a pill: it is an opportunity, not a problem, so it never opens the strip on its own.
-  if (lowStockCount === 0 && expiring30 === 0) return null;
+  // Show the strip whenever there are low-stock items, expiring batches, refills due, or returnable batches
+  const hasAlerts = lowStockCount > 0 || expiring30 > 0 || !!refillsText || returnWindowCount > 0;
+  if (!hasAlerts) return null;
 
   const parts: string[] = [];
   if (lowStockCount > 0) parts.push(t("lowStockText", { count: lowStockCount }));
@@ -37,7 +36,7 @@ export function AttentionStrip({
       <p className="flex min-w-0 flex-wrap items-center gap-x-1 gap-y-0.5">
         <span className="mr-1 size-2 shrink-0 rounded-full bg-amber-500" aria-hidden />
         <strong className="font-semibold">{t("needsAttention")}</strong>
-        <span>{parts.join(" • ")}</span>
+        {parts.length > 0 ? <span>{parts.join(" • ")}</span> : !refillsText && returnWindowCount > 0 ? <span>{t("returnsShort")}</span> : null}
         {refillsText}
       </p>
       <div className="flex flex-wrap items-center gap-2">

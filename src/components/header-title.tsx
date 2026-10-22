@@ -7,6 +7,17 @@ import { useTranslations } from "next-intl";
 import { ArrowLeft } from "lucide-react";
 
 const ROUTE_KEYS: Array<[string, string]> = [
+  ["/dashboard/accounts/cash-book", "accCashBook"],
+  ["/dashboard/accounts/cheques", "accCheques"],
+  ["/dashboard/accounts/gst-export", "accGstExport"],
+  ["/dashboard/accounts/payables", "accPayables"],
+  ["/dashboard/accounts", "accounts"],
+  ["/dashboard/customers/promises", "custPromises"],
+  ["/dashboard/customers/birthdays", "custBirthdays"],
+  ["/dashboard/customers/feedback", "custFeedback"],
+  ["/dashboard/customers/health-services", "custHealth"],
+  ["/dashboard/digest", "digest"],
+  ["/dashboard/backup", "backup"],
   ["/dashboard/sales", "invoice"],
   ["/dashboard/credit-notes", "creditNote"],
   ["/dashboard/daily-collection", "dailyCollection"],
@@ -132,7 +143,7 @@ export function HeaderTitle() {
     if (pathname === "/dashboard/settings") return tCommon("settings");
 
     if (/^\/dashboard\/customers\/\d+\/receipt\/\d+$/.test(pathname)) return t("paymentReceipt");
-    if (/^\/dashboard\/customers\/[^/]+$/.test(pathname)) return t("customerDetail");
+    if (/^\/dashboard\/customers\/(?!promises$|birthdays$|feedback$|health-services$|import$|opening-balances$)[^/]+$/.test(pathname)) return t("customerDetail");
     if (/^\/dashboard\/suppliers\/[^/]+$/.test(pathname)) return t("supplierDetail");
     if (pathname === "/dashboard/purchases/new") return t("newPurchase");
     if (/^\/dashboard\/purchases\/\d+\/edit$/.test(pathname)) return t("editPurchase");

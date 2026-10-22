@@ -38,16 +38,22 @@ export function HourlyRushChart({ hours }: { hours: HourBucket[] }) {
         <div role="img" aria-label={t("rushAria")}>
           <div className="flex h-[84px] items-end gap-2 border-b border-border pt-3">
             {hours.map((h, i) => (
-              <div key={h.hour} className="group relative flex h-full flex-1 flex-col items-center justify-end">
+              <div
+                key={h.hour}
+                tabIndex={0}
+                role="graphics-symbol"
+                aria-label={t("rushTip", { hour: hourLabel(h.hour), count: h.count })}
+                className="group relative flex h-full flex-1 flex-col items-center justify-end outline-none focus-visible:rounded-t focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-1"
+              >
                 <div
                   className={cn(
                     "rx-bar w-full rounded-t transition-colors",
                     inView && "rx-play",
-                    h.peak ? "bg-primary" : "bg-border group-hover:bg-muted-foreground/50",
+                    h.peak ? "bg-primary" : "bg-border group-hover:bg-muted-foreground/50 group-focus-visible:bg-muted-foreground/50",
                   )}
                   style={{ height: h.count > 0 ? `${Math.max(6, (h.count / max) * 100)}%` : "2px", "--rx-delay": `${i * 45}ms` } as React.CSSProperties}
                 />
-                <span className="pointer-events-none absolute bottom-full z-10 mb-1 hidden whitespace-nowrap rounded bg-foreground px-1.5 py-0.5 text-[0.6875rem] text-background tabular-nums group-hover:block">
+                <span className="pointer-events-none absolute bottom-full left-1/2 z-10 mb-1 hidden -translate-x-1/2 whitespace-nowrap rounded-md border border-slate-800 bg-slate-900 px-2 py-1 text-[0.6875rem] font-medium text-slate-100 shadow-md tabular-nums group-hover:block group-focus-visible:block dark:border-slate-700 dark:bg-slate-800">
                   {t("rushTip", { hour: hourLabel(h.hour), count: h.count })}
                 </span>
               </div>

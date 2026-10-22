@@ -1,0 +1,26 @@
+import "server-only";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { fetchAllRows } from "@/lib/supabase/fetch-all";
+import { dayBoundsIST, dayFigures, type CashExpense, type CashPayment, type CashReturn, type DayFigures } from "@/lib/cash-book";
+import type { PaidSale } from "@/lib/payment-split";
+
+/** Reads one Indian calendar day's cash movements with the same filters as the Daily Collection page. */
+export async function loadDayFigures(supabase: SupabaseClient, storeId: number, day: string): Promise<{ figures: DayFigures; error: string | null }> {
+  const { start, end } = dayBoundsIST(day);
+  const [sales, returns, expenses, payments] = await Promise.all([
+    fetchAllRows<PaidSale>((from, to) =>
+      supabase.from("sales").select("total, amount_paid, payment_mode, cash_portion").eq("store_id", storeId).eq("status", "completed").gte("sale_date", start).lt("sale_date", end).order("id").range(from, to),
+    ),
+    fetchAllRows<CashReturn>((from, to) =>
+      supabase.from("sale_returns").select("total_refund, sales!inner(customer_id, status)").eq("store_id", storeId).gte("return_date", start).lt("return_date", end).order("id").range(from, to) as unknown as PromiseLike<{ data: CashReturn[] | null; error: { message: string } | null }>,
+    ),
+    fetchAllRows<CashExpense>((from, to) =>
+      supabase.from("expenses").select("amount, payment_mode").eq("store_id", storeId).gte("expense_date", start).lt("expense_date", end).order("id").range(from, to),
+    ),
+    fetchAllRows<CashPayment>((from, to) =>
+      supabase.from("customer_credit_transactions").select("amount").eq("store_id", storeId).eq("type", "payment").gte("created_at", start).lt("created_at", end).order("id").range(from, to),
+    ),
+  ]);
+  const error = sales.error ?? returns.error ?? expenses.error ?? payments.error;
+  return { figures: dayFigures({ sales: sales.data, returns: returns.data, expenses: expenses.data, udhaarPayments: payments.data }), error };
+}

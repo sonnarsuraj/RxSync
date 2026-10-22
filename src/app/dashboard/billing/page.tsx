@@ -20,7 +20,7 @@ export default async function BillingPage({
   const [{ data: customers }, { data: qrStore }] = await Promise.all([
     // Every customer, not just the first 1000 PostgREST returns per request.
     fetchAllRows((from, to) =>
-      supabase.from("customers").select("id, name, phone, credit_balance, credit_limit").eq("is_active", true).order("name").order("id").range(from, to),
+      supabase.from("customers").select("id, name, phone, credit_balance, credit_limit, allergies, conditions").eq("is_active", true).order("name").order("id").range(from, to),
     ),
     supabase
       .from("stores")

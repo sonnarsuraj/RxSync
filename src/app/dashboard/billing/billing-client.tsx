@@ -34,6 +34,7 @@ import { PosStickyDock } from "./components/pos-sticky-dock";
 import { SaleSuccessSheet, type CompletedSale } from "./components/sale-success-sheet";
 import { creditStatus } from "./components/billing-helpers";
 import type { BatchOption, CartItem, Customer, PaymentMode } from "./components/billing-types";
+import { buildCustomerAlertText } from "@/lib/customer-alerts";
 
 
 // Billing.* translation key for each payment mode, so the mobile bar says "Udhaar" like the buttons do, not the raw "credit".
@@ -130,6 +131,7 @@ export function BillingClient({
   const tOrders = useTranslations("Orders");
   const tc = useTranslations("Corrections");
   const tp = useTranslations("BillingPos");
+  const tcp = useTranslations("CustomersPlus");
   const router = useRouter();
   const supabase = createClient();
   const isMobile = useIsMobileDevice();
@@ -1569,6 +1571,11 @@ export function BillingClient({
                   {tp("khataLine", { amount: formatCurrency(khataBalance) })}
                 </span>
               ) : null}
+            </p>
+          ) : null}
+          {selectedCustomer && buildCustomerAlertText(selectedCustomer, { allergies: tcp("allergies"), conditions: tcp("conditions") }) ? (
+            <p role="alert" className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-medium text-amber-900 dark:border-amber-400/30 dark:bg-amber-400/10 dark:text-amber-200">
+              ⚠ {buildCustomerAlertText(selectedCustomer, { allergies: tcp("allergies"), conditions: tcp("conditions") })}
             </p>
           ) : null}
         </section>

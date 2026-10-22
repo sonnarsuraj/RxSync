@@ -3,6 +3,7 @@ import { getTranslations } from "next-intl/server";
 import { Users, Banknote, Upload } from "lucide-react";
 import { CustomerFormDialog } from "./customer-form-dialog";
 import { CustomerSearch } from "./customer-search";
+import { CustomersPlusNav } from "./customers-plus-nav";
 import { RecordPaymentDialog } from "./record-payment-dialog";
 import { MetricCard } from "@/components/metric-card";
 import { PageIntro } from "@/components/page-intro";
@@ -94,6 +95,8 @@ export default async function CustomersPage({
           </>
         }
       />
+
+      <CustomersPlusNav />
 
       <div className="grid grid-cols-3 gap-2 sm:gap-3">
         <MetricCard

@@ -36,6 +36,7 @@ function readFloat(storeId: number): string {
 /** Mounted only while the dialog is open, so the counts start fresh every time. */
 function DrawerBody({ storeId, storeName, tally }: { storeId: number; storeName: string; tally: CashTally }) {
   const t = useTranslations("DashboardDesktop");
+  const th = useTranslations("DashboardHome");
   const [float, setFloat] = useState(() => readFloat(storeId));
   const [counts, setCounts] = useState<Record<number, string>>({});
   const [other, setOther] = useState("");
@@ -117,7 +118,7 @@ function DrawerBody({ storeId, storeName, tally }: { storeId: number; storeName:
             status === "idle" && "border-border bg-card text-muted-foreground",
             status === "match" && "border-primary/30 bg-primary/10 text-primary",
             status === "short" && "border-destructive/30 bg-destructive/10 text-destructive",
-            status === "over" && "border-amber-200 dark:border-amber-400/30 bg-amber-100 dark:bg-amber-400/15 text-warning",
+            status === "over" && "border-amber-200 dark:border-amber-400/30 bg-amber-100 dark:bg-amber-400/15 text-amber-800 dark:text-amber-300",
           )}
           aria-live="polite"
         >
@@ -132,7 +133,21 @@ function DrawerBody({ storeId, storeName, tally }: { storeId: number; storeName:
       </div>
 
       <div className="flex flex-col gap-2">
-        <span className="text-xs font-semibold">{t("drawerCount")}</span>
+        <div className="flex items-center justify-between">
+          <span className="text-xs font-semibold">{t("drawerCount")}</span>
+          {touched ? (
+            <button
+              type="button"
+              className="text-xs text-muted-foreground underline-offset-2 hover:underline"
+              onClick={() => {
+                setCounts({});
+                setOther("");
+              }}
+            >
+              {th("tallyClear")}
+            </button>
+          ) : null}
+        </div>
         {DENOMINATIONS.map((d) => (
           <div key={d} className="flex items-center gap-2">
             <span className="w-14 shrink-0 text-sm font-semibold tabular-nums">₹{d}</span>

@@ -6,6 +6,7 @@ import { getLocale, getMessages } from "next-intl/server";
 import { Toaster } from "@/components/ui/sonner";
 import { NavigationProgress } from "@/components/navigation-progress";
 import { ThemeProvider } from "@/components/theme-provider";
+import { ScrollToTop } from "@/components/scroll-to-top";
 import "./globals.css";
 
 const bricolage = Bricolage_Grotesque({
@@ -65,6 +66,9 @@ export default async function RootLayout({
             </Suspense>
             {children}
             <Toaster />
+            <Suspense fallback={null}>
+              <ScrollToTop />
+            </Suspense>
           </ThemeProvider>
         </NextIntlClientProvider>
       </body>
