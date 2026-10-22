@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { formatCurrency, cn } from "@/lib/utils";
@@ -16,7 +17,96 @@ const pillTone: Record<Tone, string> = {
   neutral: "border-border bg-muted text-muted-foreground",
 };
 
-function Card({ title, pill, tone, children, footer, onClick, href }: {
+const dotTone: Record<Tone, React.ReactNode> = {
+  good: <span className="mr-1.5 inline-block size-1.5 shrink-0 rounded-full bg-primary" aria-hidden />,
+  warn: <span className="mr-1.5 inline-block size-1.5 shrink-0 rounded-full bg-amber-500 animate-pulse" aria-hidden />,
+  bad: <span className="mr-1.5 inline-block size-1.5 shrink-0 rounded-full bg-destructive animate-pulse" aria-hidden />,
+  neutral: null,
+};
+
+function ActionLabel({ text }: { text: string }) {
+  if (text.includes("→")) {
+    const [label] = text.split("→");
+    return (
+      <span className="inline-flex items-center gap-1 font-semibold text-primary">
+        <span>{label.trim()}</span>
+        <span className="inline-block transition-transform duration-200 group-hover:translate-x-1" aria-hidden>
+          →
+        </span>
+      </span>
+    );
+  }
+  return <strong className="shrink-0 font-semibold text-primary">{text}</strong>;
+}
+
+/** Smooth counter that animates numbers from 0 to value on entrance with ease-out cubic curve. */
+function AnimatedNumber({
+  value,
+  format = (n) => String(Math.round(n)),
+  duration = 900,
+  inView = true,
+}: {
+  value: number;
+  format?: (n: number) => string;
+  duration?: number;
+  inView?: boolean;
+}) {
+  const [displayValue, setDisplayValue] = useState(value);
+
+  useEffect(() => {
+    if (!inView) return;
+
+    if (
+      typeof window !== "undefined" &&
+      window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches
+    ) {
+      setDisplayValue(value);
+      return;
+    }
+
+    if (value === 0) {
+      setDisplayValue(0);
+      return;
+    }
+
+    const startValue = 0;
+    const targetValue = value;
+    let startTime: number | null = null;
+    let animId: number;
+
+    const step = (timestamp: number) => {
+      if (!startTime) startTime = timestamp;
+      const elapsed = timestamp - startTime;
+      const progress = Math.min(elapsed / duration, 1);
+      const ease = 1 - Math.pow(1 - progress, 3);
+      const current = startValue + (targetValue - startValue) * ease;
+      setDisplayValue(current);
+
+      if (progress < 1) {
+        animId = requestAnimationFrame(step);
+      } else {
+        setDisplayValue(targetValue);
+      }
+    };
+
+    animId = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(animId);
+  }, [value, inView, duration]);
+
+  return <>{format(displayValue)}</>;
+}
+
+function Card({
+  title,
+  pill,
+  tone,
+  children,
+  footer,
+  onClick,
+  href,
+  delayMs = 0,
+  inView = true,
+}: {
   title: string;
   pill: string;
   tone: Tone;
@@ -24,25 +114,64 @@ function Card({ title, pill, tone, children, footer, onClick, href }: {
   footer: React.ReactNode;
   onClick?: () => void;
   href?: string;
+  delayMs?: number;
+  inView?: boolean;
 }) {
-  const className =
-    "flex flex-col justify-between gap-3 rounded-xl border border-border bg-card p-5 text-left shadow-[0_1px_3px_rgba(15,23,42,0.05)] transition-all";
+  const isInteractive = Boolean(href || onClick);
+  const className = cn(
+    "group flex flex-col justify-between gap-3 rounded-xl border border-border bg-card p-5 text-left shadow-[0_1px_3px_rgba(15,23,42,0.05)] transition-all duration-300 ease-out",
+    "rx-card",
+    inView && "rx-play",
+    isInteractive &&
+      "hover:-translate-y-1 hover:border-foreground/20 hover:shadow-[0_12px_24px_-6px_rgba(15,23,42,0.08)] dark:hover:border-slate-700 dark:hover:shadow-[0_12px_24px_-6px_rgba(0,0,0,0.35)] active:scale-[0.99] active:translate-y-0 cursor-pointer"
+  );
+  const style = { "--rx-delay": `${delayMs}ms` } as React.CSSProperties;
+
   const inner = (
     <>
       <div className="flex items-center justify-between gap-2 whitespace-nowrap min-w-0">
-        <span className="truncate text-[0.8125rem] font-semibold text-muted-foreground">{title}</span>
-        <span className={cn("shrink-0 rounded-full border px-2 py-0.5 text-[0.6875rem] font-bold", pillTone[tone])}>{pill}</span>
+        <span className="truncate text-[0.8125rem] font-semibold text-muted-foreground transition-colors group-hover:text-foreground">
+          {title}
+        </span>
+        <span
+          className={cn(
+            "inline-flex items-center shrink-0 rounded-full border px-2 py-0.5 text-[0.6875rem] font-bold transition-transform duration-200 group-hover:scale-105",
+            pillTone[tone]
+          )}
+        >
+          {dotTone[tone]}
+          {pill}
+        </span>
       </div>
       {children}
-      <div className="flex items-center justify-between gap-2 border-t border-border pt-2.5 text-xs text-muted-foreground">{footer}</div>
+      <div className="flex items-center justify-between gap-2 border-t border-border pt-2.5 text-xs text-muted-foreground">
+        {footer}
+      </div>
     </>
   );
-  if (href) return <Link href={href} className={cn(className, "hover:border-foreground/20 hover:shadow-[0_8px_20px_-3px_rgba(15,23,42,0.08)]")}>{inner}</Link>;
-  if (onClick) return <button type="button" onClick={onClick} className={cn(className, "hover:border-foreground/20 hover:shadow-[0_8px_20px_-3px_rgba(15,23,42,0.08)]")}>{inner}</button>;
-  return <div className={className}>{inner}</div>;
+
+  if (href) {
+    return (
+      <Link href={href} style={style} className={className}>
+        {inner}
+      </Link>
+    );
+  }
+  if (onClick) {
+    return (
+      <button type="button" onClick={onClick} style={style} className={className}>
+        {inner}
+      </button>
+    );
+  }
+  return (
+    <div style={style} className={className}>
+      {inner}
+    </div>
+  );
 }
 
-/** Four equal headline cards: sales (with a 7-day sparkline), stock, expiry/return window, and udhaar. */
+/** Four equal headline cards: sales (with an animated 7-day sparkline), stock, expiry/return window, and udhaar. */
 export function KpiRibbon({
   totalSales,
   billCount,
@@ -68,15 +197,31 @@ export function KpiRibbon({
 }) {
   const t = useTranslations("DashboardDesktop");
   const { setTab } = useHubTab();
-  const [ref, inView] = useInView<HTMLElement>(0.2);
+  const [ref, inView] = useInView<HTMLElement>(0.15);
   const jump = (tab: HubTab) => () => {
     setTab(tab);
     document.getElementById("desktop-ops-hub")?.scrollIntoView({ behavior: "smooth", block: "center" });
   };
 
   const salesPill =
-    changePct === null ? t("noYesterday") : changePct >= 0 ? t("vsYesterdayUp", { pct: changePct }) : t("vsYesterdayDown", { pct: Math.abs(changePct) });
+    changePct === null
+      ? t("noYesterday")
+      : changePct >= 0
+        ? t("vsYesterdayUp", { pct: changePct })
+        : t("vsYesterdayDown", { pct: Math.abs(changePct) });
+
   const spark = sparklinePoints(last7, 80, 30);
+  const pointsList = spark ? spark.trim().split(/\s+/) : [];
+  const lastPair = pointsList.length > 0 ? pointsList[pointsList.length - 1].split(",") : null;
+  const lastPoint =
+    lastPair && lastPair.length === 2 && !isNaN(Number(lastPair[0])) && !isNaN(Number(lastPair[1]))
+      ? { x: Number(lastPair[0]), y: Number(lastPair[1]) }
+      : null;
+
+  const formatCurrencySmooth = (target: number) => (current: number) => {
+    if (Math.abs(current - target) < 0.5) return formatCurrency(target);
+    return formatCurrency(Math.round(current));
+  };
 
   return (
     <section ref={ref} className="grid grid-cols-2 gap-4 @[60rem]:grid-cols-4 @[60rem]:gap-[18px] [&>*]:min-w-0">
@@ -85,19 +230,47 @@ export function KpiRibbon({
         pill={salesPill}
         tone={changePct === null ? "neutral" : changePct >= 0 ? "good" : "warn"}
         href="/dashboard/daily-collection"
+        delayMs={0}
+        inView={inView}
         footer={
           <>
             <span className="truncate">{t("kpiSalesSub")}</span>
-            <strong className="shrink-0 font-semibold text-foreground">{t("billsCount", { count: billCount })}</strong>
+            <strong className="shrink-0 font-semibold text-foreground">
+              {t("billsCount", { count: billCount })}
+            </strong>
           </>
         }
       >
         <div className="flex items-baseline justify-between gap-2">
-          <span className="font-heading text-[1.7rem] font-extrabold leading-none tracking-tight tabular-nums">{formatCurrency(totalSales)}</span>
+          <span className="font-heading text-[1.7rem] font-extrabold leading-none tracking-tight tabular-nums">
+            <AnimatedNumber
+              value={totalSales}
+              inView={inView}
+              format={formatCurrencySmooth(totalSales)}
+            />
+          </span>
           {spark ? (
-            <svg className="h-7 w-[72px] shrink-0 text-primary" viewBox="0 0 80 30" fill="none" aria-hidden>
-              <polyline points={spark} pathLength={1} stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={cn("rx-line", inView && "rx-play")} />
-            </svg>
+            <div className="relative h-7 w-[72px] shrink-0">
+              <svg className="size-full overflow-visible text-primary" viewBox="0 0 80 30" fill="none" aria-hidden>
+                <polyline
+                  points={spark}
+                  pathLength={1}
+                  stroke="currentColor"
+                  strokeWidth="2.25"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  className={cn("rx-line", inView && "rx-play")}
+                  style={{ "--rx-draw-ms": "1200ms" } as React.CSSProperties}
+                />
+                {lastPoint ? (
+                  <g className={cn("rx-fade", inView && "rx-play")} style={{ "--rx-delay": "900ms" } as React.CSSProperties}>
+                    <circle cx={lastPoint.x} cy={lastPoint.y} r="4" className="fill-primary/25 animate-ping" />
+                    <circle cx={lastPoint.x} cy={lastPoint.y} r="2.75" className="fill-primary" />
+                    <circle cx={lastPoint.x} cy={lastPoint.y} r="1.25" className="fill-card" />
+                  </g>
+                ) : null}
+              </svg>
+            </div>
           ) : null}
         </div>
       </Card>
@@ -107,33 +280,37 @@ export function KpiRibbon({
         pill={lowStockCount > 0 ? t("statusReorder") : t("statusAllStocked")}
         tone={lowStockCount > 0 ? "warn" : "good"}
         onClick={lowStockCount > 0 ? jump("lowStock") : undefined}
+        delayMs={80}
+        inView={inView}
         footer={
           <>
             <span className="truncate">{t("kpiStockSub")}</span>
-            {lowStockCount > 0 ? <strong className="shrink-0 font-semibold text-primary">{t("openList")}</strong> : null}
+            {lowStockCount > 0 ? <ActionLabel text={t("openList")} /> : null}
           </>
         }
       >
-        <span className="font-heading text-[1.7rem] font-extrabold leading-none tracking-tight tabular-nums">{lowStockCount}</span>
+        <span className="font-heading text-[1.7rem] font-extrabold leading-none tracking-tight tabular-nums">
+          <AnimatedNumber value={lowStockCount} inView={inView} />
+        </span>
       </Card>
 
       <Card
         title={t("kpiExpiry")}
         pill={expiring30 > 0 ? t("statusActNow") : t("statusSafe30")}
         tone={expiring30 > 0 ? "bad" : "good"}
-        // Batches already inside 30 days need action now, so open the full expiry report; otherwise the card leads to the
-        // 31-90 day return window in the Operations Hub.
         href={expiring30 > 0 ? "/dashboard/reports?tab=expiring" : undefined}
         onClick={expiring30 === 0 && returnWindowCount > 0 ? jump("returns") : undefined}
+        delayMs={160}
+        inView={inView}
         footer={
           <>
             <span className="truncate">{t("kpiExpirySub", { count: returnWindowCount })}</span>
-            {expiring30 > 0 || returnWindowCount > 0 ? <strong className="shrink-0 font-semibold text-primary">{t("openList")}</strong> : null}
+            {expiring30 > 0 || returnWindowCount > 0 ? <ActionLabel text={t("openList")} /> : null}
           </>
         }
       >
         <span className="font-heading text-[1.7rem] font-extrabold leading-none tracking-tight tabular-nums">
-          {expiring30}
+          <AnimatedNumber value={expiring30} inView={inView} />
           <span className="ml-1.5 text-sm font-medium text-muted-foreground">{t("kpiExpiryUnit")}</span>
         </span>
       </Card>
@@ -143,14 +320,22 @@ export function KpiRibbon({
         pill={t("accounts", { count: udhaarAccounts })}
         tone={udhaarAccounts > 0 ? "warn" : "good"}
         href="/dashboard/outstanding"
+        delayMs={240}
+        inView={inView}
         footer={
           <>
             <span className="truncate">{t("kpiUdhaarSub")}</span>
-            {udhaarAccounts > 0 ? <strong className="shrink-0 font-semibold text-primary">{t("collect")}</strong> : null}
+            {udhaarAccounts > 0 ? <ActionLabel text={t("collect")} /> : null}
           </>
         }
       >
-        <span className="font-heading text-[1.7rem] font-extrabold leading-none tracking-tight tabular-nums">{formatCurrency(udhaarTotal)}</span>
+        <span className="font-heading text-[1.7rem] font-extrabold leading-none tracking-tight tabular-nums">
+          <AnimatedNumber
+            value={udhaarTotal}
+            inView={inView}
+            format={formatCurrencySmooth(udhaarTotal)}
+          />
+        </span>
       </Card>
     </section>
   );

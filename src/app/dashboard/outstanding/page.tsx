@@ -49,21 +49,27 @@ export default async function OutstandingPage() {
     const CHUNK = 100;
     const chunks: number[][] = [];
     for (let i = 0; i < debtors.length; i += CHUNK) chunks.push(debtors.slice(i, i + CHUNK).map((c) => c.id));
-    const results = await Promise.all(
-      chunks.map((ids) =>
-        fetchAllRows((from, to) =>
-          supabase
-            .from("customer_credit_transactions")
-            .select("id, customer_id, amount, created_at, is_opening")
-            .eq("store_id", profile.store_id as number)
-            .in("customer_id", ids)
-            .order("id")
-            .range(from, to),
-        ),
-      ),
-    );
+    // A few chunks at a time, so thousands of debtors don't fire dozens of paginated loops at once.
+    const results: Awaited<ReturnType<typeof fetchAllRows<LedgerRow & { customer_id: number }>>>[] = [];
+    for (let i = 0; i < chunks.length; i += 4) {
+      results.push(
+        ...(await Promise.all(
+          chunks.slice(i, i + 4).map((ids) =>
+            fetchAllRows<LedgerRow & { customer_id: number }>((from, to) =>
+              supabase
+                .from("customer_credit_transactions")
+                .select("id, customer_id, amount, created_at, is_opening")
+                .eq("store_id", profile.store_id as number)
+                .in("customer_id", ids)
+                .order("id")
+                .range(from, to),
+            ),
+          ),
+        )),
+      );
+    }
     for (const res of results) {
-      for (const row of res.data as (LedgerRow & { customer_id: number })[]) {
+      for (const row of res.data) {
         const list = ledgerByCustomer.get(row.customer_id) ?? [];
         list.push(row);
         ledgerByCustomer.set(row.customer_id, list);

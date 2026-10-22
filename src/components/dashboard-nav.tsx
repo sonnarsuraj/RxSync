@@ -482,7 +482,7 @@ export function DashboardNav({
         <div className="relative flex items-center gap-2.5 px-2 pb-3">
           {!isCollapsed ? (
             <div className="min-w-0 flex-1">
-              <BrandLogo size="md" iconSize={26} />
+              <BrandLogo size="md" showIcon={false} />
               {storeName ? (
                 <p className="truncate text-[0.65625rem] text-muted-foreground mt-1">{storeName}</p>
               ) : null}
