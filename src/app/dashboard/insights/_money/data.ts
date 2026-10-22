@@ -12,7 +12,7 @@ export type SaleLineRow = {
   discount_percent: number | null;
   gst_percent: number | null;
   medicines: { name: string; company: string | null; category: string | null } | null;
-  sales: { sale_date: string };
+  sales: { sale_date: string; total: number | string; discount_amount: number | string };
 };
 
 /** Every line of every completed bill of the store in [startISO, endISO). Paged past PostgREST's 1000-row cap. */
@@ -23,7 +23,7 @@ export async function loadSaleLines(supabase: SupabaseClient, storeId: number, s
       .select(
         opts
           ? "id, sales!inner(status, store_id, sale_date)"
-          : "id, sale_id, batch_id, quantity, free_quantity, unit_price, discount_percent, gst_percent, medicines(name, company, category), sales!inner(sale_date, status, store_id)",
+          : "id, sale_id, batch_id, quantity, free_quantity, unit_price, discount_percent, gst_percent, medicines(name, company, category), sales!inner(sale_date, status, store_id, total, discount_amount)",
         opts,
       )
       .eq("sales.store_id", storeId)

@@ -78,4 +78,7 @@ eq("exactly 10% is not low", mg.groupMargins([{ group: "x", taxable: 100, cost: 
 const tm = mg.totalMargin(rows);
 eq("total revenue", tm.revenue, 1750);
 eq("total margin", tm.marginPct, 25.8);
+eq("billFactor with a 100 invoice discount", Math.round(pl.billFactor({ total: 1020, discount_amount: 100 }) * 1e6) / 1e6, Math.round((1020 / 1120) * 1e6) / 1e6);
+eq("billFactor without discount", pl.billFactor({ total: 500, discount_amount: 0 }), 1);
 done();
+

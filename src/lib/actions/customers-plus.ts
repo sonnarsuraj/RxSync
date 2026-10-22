@@ -121,6 +121,7 @@ export async function addHealthService(input: z.input<typeof healthSchema>): Pro
     console.error("addHealthService failed:", error);
     return { success: false, error: "saveFailed" };
   }
+  await logAuditEvent({ actorId: m.profile.id, storeId: m.storeId, action: "customer.health_service_add", targetId: String(data.id), details: { service_type: d.serviceType } });
   revalidatePath("/dashboard/customers/health-services");
   return { success: true, id: data.id };
 }

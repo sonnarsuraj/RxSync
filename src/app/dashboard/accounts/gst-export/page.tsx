@@ -4,7 +4,7 @@ import { getCurrentProfile } from "@/lib/auth/get-profile";
 import { createClient } from "@/lib/supabase/server";
 import { fetchAllRows } from "@/lib/supabase/fetch-all";
 import { addMonths, currentMonthKeyIST, isMonthKey, monthRangeIST } from "@/lib/month-utils";
-import { buildSummary, purchaseRegisterRows, purchaseTotals, purchasesByRate, salesByRate, salesRegisterRows, salesTotals, type PurchaseHeader, type PurchaseLine, type SaleHeader, type SaleLine } from "@/lib/gst-summary";
+import { buildSummary, creditNotesByRate, netOfCreditNotes, purchaseRegisterRows, purchaseTotals, purchasesByRate, salesByRate, salesRegisterRows, salesTotals, type PurchaseHeader, type PurchaseLine, type SaleHeader, type SaleLine } from "@/lib/gst-summary";
 import { GstExportClient } from "./client";
 
 type SaleRow = SaleHeader & { sale_items: Omit<SaleLine, "sale_id">[] | null };
@@ -24,7 +24,8 @@ export default async function GstExportPage({ searchParams }: { searchParams: Pr
   const firstDay = `${month}-01`;
   const nextFirstDay = `${addMonths(month, 1)}-01`;
 
-  const [salesRes, purchRes] = await Promise.all([
+  type CreditRow = { refund_amount: number; sale_items: { gst_percent: number | null; sales: { igst_amount: number | null } | null } | null };
+  const [salesRes, purchRes, creditRes] = await Promise.all([
     fetchAllRows<SaleRow>((from, to) =>
       supabase
         .from("sales")
@@ -46,18 +47,32 @@ export default async function GstExportPage({ searchParams }: { searchParams: Pr
         .order("id")
         .range(from, to) as unknown as PromiseLike<{ data: PurchaseRow[] | null; error: { message: string } | null }>,
     ),
+    fetchAllRows<CreditRow>((from, to) =>
+      supabase
+        .from("sale_return_items")
+        .select("refund_amount, sale_items(gst_percent, sales(igst_amount)), sale_returns!inner(store_id, return_date)")
+        .eq("sale_returns.store_id", storeId)
+        .gte("sale_returns.return_date", start.toISOString())
+        .lt("sale_returns.return_date", end.toISOString())
+        .order("id")
+        .range(from, to) as unknown as PromiseLike<{ data: CreditRow[] | null; error: { message: string } | null }>,
+    ),
   ]);
 
   const sales: SaleHeader[] = salesRes.data;
   const saleLines: SaleLine[] = salesRes.data.flatMap((s) => (s.sale_items ?? []).map((l) => ({ ...l, sale_id: s.id })));
   const purchases: PurchaseHeader[] = purchRes.data;
   const purchaseLines: PurchaseLine[] = purchRes.data.flatMap((p) => (p.purchase_items ?? []).map((l) => ({ ...l, purchase_id: p.id })));
-  const summary = buildSummary(salesByRate(sales, saleLines), purchasesByRate(purchases, purchaseLines));
+  // Credit notes (sale returns) take their tax back, so the summary is net of them.
+  const credits = creditNotesByRate(
+    creditRes.data.map((c) => ({ refund_amount: c.refund_amount, gst_percent: c.sale_items?.gst_percent ?? 0, igst: Number(c.sale_items?.sales?.igst_amount ?? 0) > 0 })),
+  );
+  const summary = buildSummary(netOfCreditNotes(salesByRate(sales, saleLines), credits), purchasesByRate(purchases, purchaseLines));
 
   return (
     <div className="flex flex-col gap-4">
       <PageIntro title={t("gstExport")} description={t("gstExportDesc")} />
-      {salesRes.error || purchRes.error ? (
+      {salesRes.error || purchRes.error || creditRes.error ? (
         <p className="rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:bg-amber-400/10 dark:text-amber-200">{t("loadFailed")}</p>
       ) : null}
       <GstExportClient month={month} maxMonth={thisMonth} storeName={profile.store?.name ?? ""} salesRows={salesRegisterRows(sales)} purchaseRows={purchaseRegisterRows(purchases)} salesTotals={salesTotals(sales)} purchaseTotals={purchaseTotals(purchases)} summary={summary} />

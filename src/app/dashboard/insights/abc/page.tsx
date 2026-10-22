@@ -7,6 +7,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { createClient } from "@/lib/supabase/server";
 import { getCurrentProfile, canViewPurchaseCost } from "@/lib/auth/get-profile";
 import { computeLineGst } from "@/lib/gst-calculations";
+import { billFactor } from "@/lib/profit-loss";
 import { cn, formatCurrency } from "@/lib/utils";
 import { abcSummary, classifyAbc, istDaysAgoStart, round2, type AbcClass } from "@/lib/stock-insights";
 import { loadBatchCosts, loadMedicines, loadSaleLines } from "../_shared/stock-data";
@@ -67,8 +68,9 @@ export default async function AbcPage({ searchParams }: { searchParams: Promise<
     );
     const cost = canCost && l.batch_id != null ? (l.quantity + (l.free_quantity || 0)) * (costByBatch.get(l.batch_id) ?? 0) : 0;
     const cur = agg.get(l.medicine_id) ?? { revenue: 0, profit: 0 };
-    cur.revenue += lineTaxable;
-    cur.profit += lineTaxable - cost;
+    const net = lineTaxable * billFactor(sale);
+    cur.revenue += net;
+    cur.profit += net - cost;
     agg.set(l.medicine_id, cur);
   }
 

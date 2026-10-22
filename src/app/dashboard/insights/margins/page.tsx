@@ -9,6 +9,7 @@ import { createClient } from "@/lib/supabase/server";
 import { getCurrentProfile, canViewPurchaseCost } from "@/lib/auth/get-profile";
 import { getStartOfTodayIST } from "@/lib/date-utils";
 import { computeLineGst } from "@/lib/gst-calculations";
+import { billFactor } from "@/lib/profit-loss";
 import { groupMargins, totalMargin, LOW_MARGIN_PCT, type MarginLine } from "@/lib/margins";
 import { cn, formatCurrency } from "@/lib/utils";
 import { CsvButton } from "../_shared/csv-button";
@@ -83,7 +84,7 @@ export default async function MarginsPage({ searchParams }: { searchParams: Prom
         : by === "company"
           ? (l.medicines?.company?.trim() || unspecified)
           : ((l.batch_id !== null ? supplierByBatch.get(l.batch_id) : undefined) ?? m("unknownSupplier"));
-    return { group, taxable: lineTaxable, cost: (l.quantity + l.free_quantity) * (unit ?? 0), costKnown: unit !== undefined };
+    return { group, taxable: lineTaxable * billFactor(l.sales), cost: (l.quantity + l.free_quantity) * (unit ?? 0), costKnown: unit !== undefined };
   });
   const rows = groupMargins(marginLines);
   const total = totalMargin(rows);

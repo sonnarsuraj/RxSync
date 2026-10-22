@@ -64,6 +64,15 @@ export async function createShortbookEntry(input: ShortbookInput): Promise<Order
   if (v.notifyWhenAvailable && !v.customerPhone) return { error: "phoneNeededForNotify" };
 
   const supabase = await createClient();
+  // RLS only checks store_id, so make sure the linked medicine / customer belong to this store too.
+  if (v.medicineId) {
+    const { data: med } = await supabase.from("medicines").select("id").eq("id", v.medicineId).eq("store_id", profile.store_id).maybeSingle();
+    if (!med) return { error: "invalidInput" };
+  }
+  if (v.customerId) {
+    const { data: cust } = await supabase.from("customers").select("id").eq("id", v.customerId).eq("store_id", profile.store_id).maybeSingle();
+    if (!cust) return { error: "invalidInput" };
+  }
   const { data, error } = await supabase
     .from("shortbook_entries")
     .insert({

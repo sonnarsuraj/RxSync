@@ -61,7 +61,7 @@ export function dayFigures(input: {
     .filter((r) => r.sales && r.sales.customer_id === null && r.sales.status !== "cancelled")
     .reduce((t, r) => t + Number(r.total_refund), 0);
   const cashExpenses = input.expenses.filter((e) => e.payment_mode === "cash").reduce((t, e) => t + Number(e.amount), 0);
-  const udhaarCollected = input.udhaarPayments.reduce((t, p) => t + Math.abs(Number(p.amount)), 0);
+  const udhaarCollected = Math.max(0, input.udhaarPayments.reduce((t, p) => t - Number(p.amount), 0));
   return {
     cashSales: round2(cashSales),
     cashRefunds: round2(cashRefunds),

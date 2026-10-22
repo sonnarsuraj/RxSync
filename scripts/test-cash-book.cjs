@@ -39,6 +39,7 @@ const f = c.dayFigures({
 eq("cash sales: 500 + 100 + 50", f.cashSales, 650);
 eq("cash refunds only walk-in not cancelled", f.cashRefunds, 40);
 eq("cash expenses only cash", f.cashExpenses, 60);
+eq("reversed payment nets out", c.dayFigures({ sales: [], returns: [], expenses: [], udhaarPayments: [{ amount: -500 }, { amount: 500 }] }).udhaarCollected, 0);
 eq("udhaar magnitude", f.udhaarCollected, 350.5);
 eq("expected without udhaar", c.expectedCash(f, 1000, false), 1550); // 1000+650-40-60
 eq("expected with udhaar", c.expectedCash(f, 1000, true), 1900.5);

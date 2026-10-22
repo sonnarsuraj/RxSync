@@ -1,3 +1,4 @@
+import { istDateKey } from "@/lib/stock-insights";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getTranslations } from "next-intl/server";
@@ -37,7 +38,7 @@ async function loadShortbook(supabase: Supabase, storeId: number) {
         .gt("quantity_on_hand", 0)
         .in("medicine_id", medicineIds),
     ]);
-    const today = new Date().toISOString().slice(0, 10);
+    const today = istDateKey(new Date());
     for (const m of meds ?? []) info.set(m.id as number, { price: Number(m.selling_price), unit: (m.unit_label as string | null) ?? null, onHand: 0 });
     for (const b of batches ?? []) {
       if ((b.expiry_date as string) < today) continue; // expired stock cannot be sold
@@ -69,7 +70,7 @@ async function loadShortbook(supabase: Supabase, storeId: number) {
 
 async function loadReorder(supabase: Supabase, storeId: number) {
   const sinceIso = new Date(Date.now() - 60 * 86_400_000).toISOString();
-  const today = new Date().toISOString().slice(0, 10);
+  const today = istDateKey(new Date());
   let failed = false;
 
   // Completed-sale lines of the last 60 days, newest first, read page by page.

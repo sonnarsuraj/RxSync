@@ -55,7 +55,7 @@ export async function loadDigest(supabase: SupabaseClient, storeId: number, now:
         .order("id")
         .range(from, to),
     ),
-    supabase.from("customer_credit_transactions").select("amount").eq("store_id", storeId).eq("type", "payment").gte("created_at", startIso),
+    supabase.from("customer_credit_transactions").select("amount").eq("store_id", storeId).or("type.eq.payment,and(type.eq.adjustment,reversal_of.not.is.null,amount.gt.0)").gte("created_at", startIso),
     fetchAllRows<{ sale_id: number; discount_percent: number | string | null; quantity: number; medicines: { name: string } | null; sales: { status: string; sale_date: string } | null }>((from, to) =>
       page(
         supabase
@@ -104,7 +104,7 @@ export async function loadDigest(supabase: SupabaseClient, storeId: number, now:
   const cb = cashRes.error ? null : cashRes.data;
   if (cb) cashVariance = { date: today, expected: Number(cb.expected_cash), counted: Number(cb.counted_cash) };
 
-  const udhaarCollected = (udhaarRes.data ?? []).reduce((s, r) => s + Math.abs(Number(r.amount)), 0);
+  const udhaarCollected = (udhaarRes.data ?? []).reduce((s, r) => s - Number(r.amount), 0);
 
   return buildDigest({
     date: today,

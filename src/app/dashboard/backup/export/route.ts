@@ -35,6 +35,16 @@ export async function GET() {
   const canCost = canViewPurchaseCost(profile.role);
   const supabase = await createClient();
 
+  // One export per minute per store: it reads up to 100k rows per table.
+  const { data: recent } = await supabase
+    .from("audit_logs")
+    .select("id")
+    .eq("store_id", storeId)
+    .eq("action", "backup.export")
+    .gte("created_at", new Date(Date.now() - 60_000).toISOString())
+    .limit(1);
+  if (recent && recent.length > 0) return new Response("Please wait a minute before exporting again.", { status: 429 });
+
   const since = new Date();
   since.setMonth(since.getMonth() - MONTHS_BACK);
   const sinceIso = since.toISOString();

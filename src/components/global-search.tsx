@@ -63,7 +63,15 @@ export function GlobalSearch() {
       if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === "k") {
         e.preventDefault();
         setOpen(true);
-      } else if (e.key === "/" && !e.ctrlKey && !e.metaKey && !e.altKey && !isTypingTarget(e.target)) {
+      } else if (
+        e.key === "/" &&
+        !e.ctrlKey &&
+        !e.metaKey &&
+        !e.altKey &&
+        !isTypingTarget(e.target) &&
+        // Billing uses "/" to focus its own medicine search; Ctrl/Cmd+K still opens this one there.
+        !window.location.pathname.startsWith("/dashboard/billing")
+      ) {
         e.preventDefault();
         setOpen(true);
       }

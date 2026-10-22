@@ -74,7 +74,7 @@ export type SaleLine = {
   unit_price: number;
   discount_percent: number | null;
   gst_percent: number | null;
-  sales: { sale_date: string } | { sale_date: string }[];
+  sales: { sale_date: string; total?: number | string; discount_amount?: number | string } | { sale_date: string; total?: number | string; discount_amount?: number | string }[];
 };
 
 /** Completed-bill lines since `sinceIso` (the bill's date decides, not the line's created_at). */
@@ -82,7 +82,7 @@ export function loadSaleLines(supabase: SupabaseClient, storeId: number, sinceIs
   const base = (opts?: { count: "exact"; head: true }) =>
     supabase
       .from("sale_items")
-      .select("id, medicine_id, batch_id, quantity, free_quantity, unit_price, discount_percent, gst_percent, sales!inner(sale_date, status, store_id)", opts)
+      .select("id, medicine_id, batch_id, quantity, free_quantity, unit_price, discount_percent, gst_percent, sales!inner(sale_date, status, store_id, total, discount_amount)", opts)
       .eq("sales.store_id", storeId)
       .eq("sales.status", "completed")
       .gte("sales.sale_date", sinceIso);

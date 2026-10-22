@@ -13,14 +13,25 @@ export type SaleItemInput = {
   gst_percent: number | null;
 };
 
+/**
+ * Share of a line's value that survives the invoice-level discount. Line rows are stored before that discount, while
+ * sales.total is after it, so the bill's real value is total / (total + discount). 1 when the bill had no discount.
+ */
+export function billFactor(sale: { total?: number | string | null; discount_amount?: number | string | null } | null | undefined): number {
+  const d = Number(sale?.discount_amount ?? 0);
+  const t = Number(sale?.total ?? 0);
+  if (!(d > 0) || !(t + d > 0)) return 1;
+  return t / (t + d);
+}
+
 export type PnlLine = { taxable: number; cost: number; costKnown: boolean };
 
 /** One sold line -> ex-GST revenue and cost. Every unit that left the shelf (paid + free) carries cost. */
-export function saleLine(item: SaleItemInput, saleDate: string, costByBatch: Map<number, number>): PnlLine {
+export function saleLine(item: SaleItemInput, saleDate: string, costByBatch: Map<number, number>, factor = 1): PnlLine {
   const { lineTaxable } = computeLineGst(item, saleDate);
   const unitCost = item.batch_id !== null ? costByBatch.get(item.batch_id) : undefined;
   return {
-    taxable: lineTaxable,
+    taxable: lineTaxable * factor,
     cost: (item.quantity + item.free_quantity) * (unitCost ?? 0),
     costKnown: unitCost !== undefined,
   };

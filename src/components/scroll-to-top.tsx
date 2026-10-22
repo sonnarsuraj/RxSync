@@ -81,18 +81,25 @@ export function ScrollToTop() {
   }, []);
 
   const scrollToTop = useCallback(() => {
-    window.scrollTo({ top: 0, behavior: "smooth" });
-    document.documentElement.scrollTo({ top: 0, behavior: "smooth" });
-    document.body.scrollTo({ top: 0, behavior: "smooth" });
+    const prefersReducedMotion =
+      typeof window !== "undefined" &&
+      window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
+    const behavior: ScrollBehavior = prefersReducedMotion ? "auto" : "smooth";
+
+    window.scrollTo({ top: 0, behavior });
+    document.documentElement.scrollTo({ top: 0, behavior });
+    document.body.scrollTo({ top: 0, behavior });
 
     const mains = document.querySelectorAll("main, [data-scroll-container]");
     mains.forEach((el) => {
       try {
-        el.scrollTo({ top: 0, behavior: "smooth" });
+        el.scrollTo({ top: 0, behavior });
       } catch {
         el.scrollTop = 0;
       }
     });
+
+    (document.activeElement as HTMLElement)?.blur?.();
   }, []);
 
   const label = t("scrollToTop");
@@ -133,19 +140,21 @@ export function ScrollToTop() {
           cy="18"
           r="16"
           fill="none"
+          stroke="currentColor"
           strokeWidth="2.25"
-          className="stroke-border/40"
+          className="text-border/40"
         />
         <circle
           cx="18"
           cy="18"
           r="16"
           fill="none"
+          stroke="currentColor"
           strokeWidth="2.25"
           strokeDasharray={CIRCUMFERENCE}
           strokeDashoffset={strokeDashoffset}
           strokeLinecap="round"
-          className="stroke-primary transition-[stroke-dashoffset] duration-150 ease-out"
+          className="text-primary transition-[stroke-dashoffset] duration-150 ease-out"
         />
       </svg>
 

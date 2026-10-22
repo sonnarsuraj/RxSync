@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link, { useLinkStatus } from "next/link";
 import { usePathname } from "next/navigation";
 import { useTranslations } from "next-intl";
@@ -223,7 +223,7 @@ export function DashboardNav({
   const [quickPayment, setQuickPayment] = useState<QuickPaymentKind | null>(null);
   const [expandedOverrides, setExpandedOverrides] = useState<Record<string, boolean>>({});
   const [signOutOpen, setSignOutOpen] = useState(false);
-  const [badges, setBadges] = useState<NavBadges>({ lowStock: 0, outstanding: 0 });
+  const [badges, setBadges] = useState<NavBadges>({ lowStock: 0, outstanding: 0, openOrders: 0, chequesDue: 0, promisesDue: 0 });
   const isOwner = roleLabel === "owner";
   const visibleSections = navSections.map((sec) => ({
     ...sec,
@@ -238,11 +238,19 @@ export function DashboardNav({
   }, []);
 
   // Live counts for the menu, fetched after first paint so they never delay a page.
+  // Refreshed at most once a minute while navigating (it runs several queries), and a failed or offline call is ignored.
+  const badgesAt = useRef(0);
   useEffect(() => {
+    if (Date.now() - badgesAt.current < 60_000) return;
+    badgesAt.current = Date.now();
     let alive = true;
-    getNavBadges().then((b) => {
-      if (alive) setBadges(b);
-    });
+    getNavBadges()
+      .then((b) => {
+        if (alive) setBadges(b);
+      })
+      .catch(() => {
+        badgesAt.current = 0;
+      });
     return () => {
       alive = false;
     };
@@ -253,6 +261,12 @@ export function DashboardNav({
       <NavBadge kind="warn">{badges.lowStock} Low</NavBadge>
     ) : key === "outstanding" && badges.outstanding > 0 ? (
       <NavBadge kind="warn">{formatCurrency(badges.outstanding).replace(/\.00$/, "")}</NavBadge>
+    ) : key === "orders" && badges.openOrders > 0 ? (
+      <NavBadge kind="warn">{badges.openOrders} Open</NavBadge>
+    ) : key === "accounts" && badges.chequesDue > 0 ? (
+      <NavBadge kind="warn">{badges.chequesDue} Due</NavBadge>
+    ) : key === "customers" && badges.promisesDue > 0 ? (
+      <NavBadge kind="warn">{badges.promisesDue} Due</NavBadge>
     ) : null;
 
   useEffect(() => {

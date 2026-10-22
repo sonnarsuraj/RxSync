@@ -129,6 +129,39 @@ export function salesByRate(sales: SaleHeader[], lines: SaleLine[]): Map<number,
   return out;
 }
 
+export type CreditNoteLine = { refund_amount: number | string; gst_percent: number | string | null; igst?: boolean };
+
+/** Tax taken back by credit notes (sale returns), per rate. Refunds are GST-inclusive, like the bill lines. */
+export function creditNotesByRate(lines: CreditNoteLine[]): Map<number, Amounts> {
+  const out = new Map<number, Amounts>();
+  for (const l of lines) {
+    const rate = n(l.gst_percent);
+    const refund = n(l.refund_amount);
+    const taxable = refund / (1 + rate / 100);
+    const tax = refund - taxable;
+    const cur = out.get(rate) ?? zero();
+    cur.taxable += taxable;
+    if (l.igst) cur.igst += tax;
+    else {
+      cur.cgst += tax / 2;
+      cur.sgst += tax / 2;
+    }
+    out.set(rate, cur);
+  }
+  return out;
+}
+
+/** sales minus credit notes, rate by rate (a rate only present in credit notes goes negative, as it should). */
+export function netOfCreditNotes(sales: Map<number, Amounts>, credits: Map<number, Amounts>): Map<number, Amounts> {
+  const out = new Map<number, Amounts>();
+  for (const [rate, a] of sales) out.set(rate, { ...a });
+  for (const [rate, c] of credits) {
+    const cur = out.get(rate) ?? zero();
+    out.set(rate, { taxable: cur.taxable - c.taxable, cgst: cur.cgst - c.cgst, sgst: cur.sgst - c.sgst, igst: cur.igst - c.igst });
+  }
+  return out;
+}
+
 export function purchasesByRate(purchases: PurchaseHeader[], lines: PurchaseLine[]): Map<number, Amounts> {
   const incl = new Map(purchases.map((p) => [p.id, p.is_gst_inclusive !== false]));
   const linesByPurchase = new Map<number, LineAmt[]>();

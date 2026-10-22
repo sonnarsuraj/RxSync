@@ -280,6 +280,36 @@ export async function recordPayment(
 
   if (error || !insertedTx) return { error: "saveFailed", fields };
 
+  // A payment settles the customer's pending promises to pay, oldest first (best effort).
+  try {
+    const { data: pending } = await supabase
+      .from("customer_promises")
+      .select("id, promised_amount")
+      .eq("store_id", customer.store_id)
+      .eq("customer_id", customerId)
+      .eq("status", "pending")
+      .order("promised_on")
+      .order("id");
+    let left = parsed.data.amount;
+    const kept: number[] = [];
+    for (const p of pending ?? []) {
+      const need = Number(p.promised_amount);
+      if (left + 0.005 < need) break;
+      left -= need;
+      kept.push(p.id as number);
+    }
+    if (kept.length > 0) {
+      await supabase
+        .from("customer_promises")
+        .update({ status: "kept", resolved_at: new Date().toISOString() })
+        .eq("store_id", customer.store_id)
+        .in("id", kept);
+      revalidatePath("/dashboard/customers/promises");
+    }
+  } catch {
+    // ignore: the payment itself is already recorded
+  }
+
   revalidatePath("/dashboard/customers");
   revalidatePath(`/dashboard/customers/${customerId}`);
   return {

@@ -530,6 +530,8 @@ export function BillingClient({
     function handleKeyDown(e: KeyboardEvent) {
       const activeEl = document.activeElement;
       const isTyping = activeEl instanceof HTMLInputElement || activeEl instanceof HTMLTextAreaElement;
+      // A dialog (add customer, shortbook...) is open: its fields own the keyboard, so billing shortcuts stay quiet.
+      if (e.target instanceof Element && e.target.closest('[role="dialog"]')) return;
 
       // F2 or '/' to focus medicine search input
       if ((e.key === "F2" || (e.key === "/" && !isTyping)) && activeEl !== document.getElementById("search-input")) {

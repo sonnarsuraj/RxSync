@@ -4,7 +4,7 @@ import { PageIntro } from "@/components/page-intro";
 import { createClient } from "@/lib/supabase/server";
 import { getCurrentProfile, canViewPurchaseCost } from "@/lib/auth/get-profile";
 import { addMonths, currentMonthKeyIST, isMonthKey, monthRangeIST } from "@/lib/month-utils";
-import { buildPnl, returnLine, saleLine, type Pnl } from "@/lib/profit-loss";
+import { billFactor, buildPnl, returnLine, saleLine, type Pnl } from "@/lib/profit-loss";
 import { loadBatchCosts, loadSaleLines } from "../_money/data";
 import { ProfitLossClient } from "./client";
 
@@ -50,7 +50,7 @@ export default async function ProfitLossPage({ searchParams }: { searchParams: P
     const batchIds = [...lines.data.map((l) => l.batch_id), ...returnItems.map((r) => r.batch_id)].filter((id): id is number => id !== null);
     const costs = await loadBatchCosts(supabase, batchIds);
     return buildPnl({
-      sales: lines.data.map((l) => saleLine(l, l.sales.sale_date, costs)),
+      sales: lines.data.map((l) => saleLine(l, l.sales.sale_date, costs, billFactor(l.sales))),
       returns: returnItems.map((r) => returnLine({ ...r, gst_percent: r.sale_items?.gst_percent ?? 0 }, costs)),
       expenses: expRes.data ?? [],
       billCount: new Set(lines.data.map((l) => l.sale_id)).size,

@@ -62,7 +62,11 @@ export function H1AuditModal({ open, onOpenChange, audit }: { open: boolean; onO
             ) : null}
             <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-2 text-xs text-muted-foreground">
               {audit.missing.length > 12 ? <span>{t("rxMore", { count: audit.missing.length - 12 })}</span> : <span />}
-              <Link href="/dashboard/compliance" className="font-semibold text-primary hover:underline">
+              <Link
+                href="/dashboard/compliance"
+                onClick={() => onOpenChange(false)}
+                className="font-semibold text-primary hover:underline"
+              >
                 {t("openCompliance")}
               </Link>
             </div>

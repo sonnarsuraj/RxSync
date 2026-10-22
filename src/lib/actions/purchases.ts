@@ -114,6 +114,22 @@ export async function createPurchase(
   }
   if (!purchaseId) return { error: "saveFailed" };
 
+  // Stock arrived: close the shortbook requests for these medicines (best effort, never blocks the purchase).
+  try {
+    const medicineIds = [...new Set(items.filter((i) => i.quantity + i.freeQuantity > 0).map((i) => i.medicineId))];
+    if (medicineIds.length > 0) {
+      await supabase
+        .from("shortbook_entries")
+        .update({ status: "fulfilled", updated_at: new Date().toISOString() })
+        .eq("store_id", profile.store_id)
+        .in("status", ["open", "ordered"])
+        .in("medicine_id", medicineIds);
+      revalidatePath("/dashboard/orders");
+    }
+  } catch {
+    // ignore: the purchase itself is already saved
+  }
+
   revalidateStockAffectedPaths(supplierId);
   return { purchaseId: purchaseId as number };
 }

@@ -69,4 +69,11 @@ eq("rate csv width", g.rateCsvRows(s)[0].length, g.RATE_CSV_HEADER.length);
 eq("sales totals", g.salesTotals([sale1, sale2]), { count: 2, taxable: 290, cgst: 8.5, sgst: 8.5, igst: 10.8, total: 318 });
 eq("purchase totals", g.purchaseTotals([p1]).total, 112);
 
+{
+  // a Rs 1120 return on a 12% item takes back 1000 taxable + 120 tax (60 + 60)
+  const cn = g.creditNotesByRate([{ refund_amount: 1120, gst_percent: 12 }]);
+  const net = g.netOfCreditNotes(new Map([[12, { taxable: 2000, cgst: 120, sgst: 120, igst: 0 }]]), cn);
+  eq("credit note nets tax", [Math.round(net.get(12).taxable), Math.round(net.get(12).cgst), Math.round(net.get(12).sgst)], [1000, 60, 60]);
+}
+
 done();

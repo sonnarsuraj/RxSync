@@ -18,7 +18,7 @@ export async function loadDayFigures(supabase: SupabaseClient, storeId: number, 
       supabase.from("expenses").select("amount, payment_mode").eq("store_id", storeId).gte("expense_date", start).lt("expense_date", end).order("id").range(from, to),
     ),
     fetchAllRows<CashPayment>((from, to) =>
-      supabase.from("customer_credit_transactions").select("amount").eq("store_id", storeId).eq("type", "payment").gte("created_at", start).lt("created_at", end).order("id").range(from, to),
+      supabase.from("customer_credit_transactions").select("amount").eq("store_id", storeId).or("type.eq.payment,and(type.eq.adjustment,reversal_of.not.is.null,amount.gt.0)").gte("created_at", start).lt("created_at", end).order("id").range(from, to),
     ),
   ]);
   const error = sales.error ?? returns.error ?? expenses.error ?? payments.error;

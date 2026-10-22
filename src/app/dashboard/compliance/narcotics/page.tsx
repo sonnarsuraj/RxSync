@@ -16,6 +16,7 @@ type SaleLine = {
   medicine_batches: { batch_no: string } | null;
   sales: { id: number; sale_number: string; sale_date: string; doctor_name: string | null; doctor_reg_no: string | null; customers: { name: string; phone: string | null } | null };
 };
+type ReturnLine = { medicine_id: number; quantity: number; sale_returns: { return_date: string } };
 type PurchaseLine = {
   id: number;
   quantity: number;
@@ -60,9 +61,10 @@ export default async function NarcoticsPage({ searchParams }: { searchParams: Pr
   const ids = (meds ?? []).map((m) => m.id as number);
   let sales: SaleLine[] = [];
   let purchases: PurchaseLine[] = [];
+  let returned: ReturnLine[] = [];
   let failed = false;
   if (ids.length > 0) {
-    const [s, p] = await Promise.all([
+    const [s, p, r] = await Promise.all([
       fetchAllRows<SaleLine>(
         (from, to) =>
           supabase
@@ -86,10 +88,22 @@ export default async function NarcoticsPage({ searchParams }: { searchParams: Pr
             .order("id")
             .range(from, to) as unknown as Page<PurchaseLine>,
       ),
+      fetchAllRows<ReturnLine>(
+        (from, to) =>
+          supabase
+            .from("sale_return_items")
+            .select("medicine_id, quantity, sale_returns!inner(return_date, store_id)")
+            .in("medicine_id", ids)
+            .eq("sale_returns.store_id", storeId)
+            .gte("sale_returns.return_date", period.fromIso)
+            .order("id")
+            .range(from, to) as unknown as Page<ReturnLine>,
+      ),
     ]);
+    returned = r.data;
     sales = s.data;
     purchases = p.data;
-    failed = !!s.error || !!p.error;
+    failed = !!s.error || !!p.error || !!r.error;
   }
 
   const q = (r: { quantity: number; free_quantity: number | null }) => Number(r.quantity) + Number(r.free_quantity ?? 0);
@@ -97,15 +111,18 @@ export default async function NarcoticsPage({ searchParams }: { searchParams: Pr
   const rows: NarcoticMedicine[] = (meds ?? []).map((m) => {
     const mySales = sales.filter((x) => x.medicine_id === m.id);
     const myBuys = purchases.filter((x) => x.medicine_id === m.id);
+    const myReturns = returned.filter((x) => x.medicine_id === m.id);
+    const returnedSince = myReturns.reduce((a, x) => a + Number(x.quantity), 0);
+    const returnedIn = myReturns.filter((x) => x.sale_returns.return_date <= period.toIso).reduce((a, x) => a + Number(x.quantity), 0);
     const salesIn = mySales.filter((x) => x.sales.sale_date <= period.toIso);
     const buysIn = myBuys.filter((x) => x.purchases.purchase_date <= period.toKey);
     const stock = ((m.medicine_batches as { quantity_on_hand: number }[] | null) ?? []).reduce((a, b) => a + Number(b.quantity_on_hand), 0);
     const bal = narcoticsBalance({
       currentStock: stock,
       receivedSinceStart: myBuys.reduce((a, x) => a + q(x), 0),
-      soldSinceStart: mySales.reduce((a, x) => a + q(x), 0),
+      soldSinceStart: mySales.reduce((a, x) => a + q(x), 0) - returnedSince,
       receivedInPeriod: buysIn.reduce((a, x) => a + q(x), 0),
-      soldInPeriod: salesIn.reduce((a, x) => a + q(x), 0),
+      soldInPeriod: salesIn.reduce((a, x) => a + q(x), 0) - returnedIn,
     });
     return {
       id: m.id as number,
