@@ -56,6 +56,7 @@ type Medicine = {
   rack_location?: string | null;
   reorder_level: number;
   prescription_required: boolean;
+  drug_schedule?: string | null;
 };
 
 const initialState: MedicineFormState = {};
@@ -585,6 +586,26 @@ export function MedicineFormDialog({
                 defaultChecked={medicine?.prescription_required ?? false}
                 className="h-5 w-5 rounded border-input text-primary focus:ring-primary/40 cursor-pointer shrink-0"
               />
+            </div>
+
+            {/* Drug schedule (feeds the Compliance registers) */}
+            <div className="rounded-xl border border-border/80 bg-card/60 p-3.5 flex items-center justify-between gap-3 shadow-xs">
+              <div className="flex flex-col">
+                <Label htmlFor="drugSchedule" className="text-xs font-bold text-foreground">{t("drugSchedule")}</Label>
+                <span className="text-[0.6875rem] text-muted-foreground">{t("drugScheduleHint")}</span>
+              </div>
+              <select
+                id="drugSchedule"
+                name="drugSchedule"
+                defaultValue={medicine?.drug_schedule ?? ""}
+                className="h-10 min-w-[7rem] rounded-md border border-input bg-background px-2 text-sm"
+              >
+                <option value="">{t("drugScheduleNone")}</option>
+                <option value="H">Schedule H</option>
+                <option value="H1">Schedule H1</option>
+                <option value="X">Schedule X</option>
+                <option value="NDPS">NDPS</option>
+              </select>
             </div>
 
             {state.error ? (

@@ -12,6 +12,10 @@ Full original functional/nonfunctional requirements and AI-assisted build plan: 
 
 Newest first. Each entry: date, decision, why.
 
+### 2026-10-22 — Night build 1: insights, ageing, orders/shortbook, compliance registers
+
+Decision: shipped the feature groups that need no outside service (no WhatsApp API, keys or hardware): stock/money insights, outstanding ageing, shortbook + smart reorder + purchase orders, and the compliance registers, with additive-only migrations applied to the shared live DB through a guarded script. Why: highest owner value for the least regression risk. Dead-stock bug found in QA (recently sold items listed as dead) fixed with a regression test. Deferred: accounts, customer upgrades, owner tools, billing/purchasing extras, offline billing, multi-branch, home delivery, anything needing paid APIs. Parallel build agents hit the account usage limit once; work was saved on disk and resumed.
+
 ### 2026-10-22 — Admin gets the same hamburger drawer (no horizontal tabs)
 
 Decision: the admin panel's horizontal chip strip was replaced by the shared header hamburger opening a grouped right-hand drawer below md (sidebar stays at md+). Why: the hamburger fired an event only the main app listened to (dead in admin) and the owner dislikes horizontal tab menus. The in-page "All stores" link was removed: the header arrow already goes back to wherever the admin came from.

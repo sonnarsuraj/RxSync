@@ -3,7 +3,7 @@
 import { Fragment, useEffect, useRef, useState, useSyncExternalStore, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { ChevronDown, Keyboard, PauseCircle, Plus, ScanLine, Search, Sparkles, Zap } from "lucide-react";
+import { BookmarkPlus, ChevronDown, Keyboard, PauseCircle, Plus, ScanLine, Search, Sparkles, Zap } from "lucide-react";
 import { toast } from "sonner";
 import { CustomerFormDialog } from "@/app/dashboard/customers/customer-form-dialog";
 import { SearchableCustomerSelect } from "@/components/searchable-customer-select";
@@ -19,6 +19,7 @@ import { scanFeedback } from "@/lib/scan-feedback";
 import { useIsMobileDevice } from "@/hooks/use-is-mobile-device";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { ShortbookQuickAdd } from "@/components/shortbook-quick-add";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { checkout } from "@/lib/actions/billing";
@@ -126,6 +127,7 @@ export function BillingClient({
 }) {
   const t = useTranslations("Billing");
   const tCommon = useTranslations("Common");
+  const tOrders = useTranslations("Orders");
   const tc = useTranslations("Corrections");
   const tp = useTranslations("BillingPos");
   const router = useRouter();
@@ -134,6 +136,8 @@ export function BillingClient({
 
   const [query, setQuery] = useState("");
   const [scannerOpen, setScannerOpen] = useState(false);
+  // Name typed in the search box when the owner chose "Add to shortbook" (dialog is mounted outside the dropdown).
+  const [shortbookName, setShortbookName] = useState<string | null>(null);
   // A scanned barcode with no matching medicine: opens the "link it to a medicine" dialog.
   const [unknownBarcode, setUnknownBarcode] = useState<string | null>(null);
   const [addMedicineBarcode, setAddMedicineBarcode] = useState<string | null>(null);
@@ -1364,6 +1368,20 @@ export function BillingClient({
                           <span>{t("noResultSubstitutes")}</span>
                         </button>
                         )}
+                        {looksLikeBarcode(query.trim()) ? null : (
+                          <button
+                            type="button"
+                            onMouseDown={(event) => event.preventDefault()}
+                            onClick={() => {
+                              setShortbookName(query.trim());
+                              setIsFocused(false);
+                            }}
+                            className="flex min-h-11 w-full cursor-pointer items-center gap-2 rounded-md px-3 text-left text-sm font-medium text-amber-700 transition-colors hover:bg-accent dark:text-amber-400"
+                          >
+                            <BookmarkPlus className="size-4 shrink-0" />
+                            <span>{tOrders("shortbook.addButton")}</span>
+                          </button>
+                        )}
                       </>
                     ) : null}
                   </div>
@@ -1442,6 +1460,10 @@ export function BillingClient({
               </div>
             ) : null}
           </div>
+
+          {shortbookName !== null ? (
+            <ShortbookQuickAdd key={shortbookName} hideTrigger open onOpenChange={(next) => { if (!next) setShortbookName(null); }} defaultItemName={shortbookName} />
+          ) : null}
 
           <div className="flex flex-wrap items-center gap-1.5">
             <button

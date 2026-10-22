@@ -47,7 +47,7 @@ export default async function InventoryPage({
   let query = supabase
     .from("medicines")
     .select(
-      "id, name, generic_name, company, category, hsn_code, gst_percent, pack_size, unit_label, secondary_pack_size, secondary_unit_label, selling_price, barcode, rack_location, reorder_level, prescription_required, metadata_needs_review, medicine_batches(quantity_on_hand)",
+      "id, name, generic_name, company, category, hsn_code, gst_percent, pack_size, unit_label, secondary_pack_size, secondary_unit_label, selling_price, barcode, rack_location, reorder_level, prescription_required, drug_schedule, metadata_needs_review, medicine_batches(quantity_on_hand)",
     )
     .eq("is_active", !showInactive)
     .order("name");
@@ -215,6 +215,7 @@ export default async function InventoryPage({
                           {medicine.rack_location ? <span className="text-xs text-muted-foreground">· {t("rackColumn")} {medicine.rack_location}</span> : null}
                           {isLowStock ? <Badge variant="warning">{t("lowStock")}</Badge> : null}
                           {medicine.prescription_required ? <Badge variant="secondary">{t("rxRequired")}</Badge> : null}
+                          {medicine.drug_schedule ? <Badge variant="warning">{medicine.drug_schedule === "NDPS" ? "NDPS" : `Sch ${medicine.drug_schedule}`}</Badge> : null}
                         </div>
                       </TableCell>
                       <TableCell className="hidden sm:table-cell">{formatOptionalText(medicine.company)}</TableCell>
@@ -228,6 +229,7 @@ export default async function InventoryPage({
                         {medicine.prescription_required ? (
                           <Badge variant="secondary">{t("rxRequired")}</Badge>
                         ) : null}
+                        {medicine.drug_schedule ? <Badge variant="warning">{medicine.drug_schedule === "NDPS" ? "NDPS" : `Sch ${medicine.drug_schedule}`}</Badge> : null}
                         {medicine.metadata_needs_review ? (
                           <Badge variant="outline" title={t("metadataNeedsReviewHint")}>
                             {t("metadataNeedsReview")}

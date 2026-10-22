@@ -12,6 +12,13 @@
     "test:opening-actions": "node scripts/test-opening-actions.cjs",
     "test:dashboard-counter": "node scripts/test-dashboard-counter.cjs",
     "test:dashboard-desktop": "node scripts/test-dashboard-desktop.cjs",
+    "test:stock-insights": "node scripts/test-stock-insights.cjs",
+    "test:compliance": "node scripts/test-compliance.cjs",
+    "test:reorder": "node scripts/test-reorder.cjs",
+    "test:ageing": "node scripts/test-ageing.cjs",
+    "test:profit-loss": "node scripts/test-profit-loss.cjs",
+    "test:doctors": "node scripts/test-doctors.cjs",
+    "test:expense-trends": "node scripts/test-expense-trends.cjs",
     "test:billing-helpers": "node scripts/test-billing-helpers.cjs",
     "test:split-roundoff": "node scripts/test-split-roundoff.cjs",
     "test:checkout-split": "node scripts/test-checkout-split-roundoff.cjs"

@@ -24,6 +24,9 @@ import {
   Banknote,
   ReceiptText,
   BellRing,
+  ClipboardList,
+  Lightbulb,
+  ShieldCheck,
   MessageCircle,
   X,
 } from "lucide-react";
@@ -67,6 +70,7 @@ const navSections: NavSection[] = [
       { href: "/dashboard/billing", key: "billing", icon: Receipt },
       { href: "/dashboard/inventory", key: "inventory", icon: Package },
       { href: "/dashboard/purchases", key: "purchases", icon: ShoppingCart },
+      { href: "/dashboard/orders", key: "orders", icon: ClipboardList },
     ],
   },
   {
@@ -86,6 +90,8 @@ const navSections: NavSection[] = [
       { href: "/dashboard/expenses", key: "expenses", icon: ReceiptText },
       { href: "/dashboard/outstanding", key: "outstanding", icon: Wallet },
       { href: "/dashboard/ledger", key: "ledger", icon: BookOpen },
+      { href: "/dashboard/insights", key: "insights", icon: Lightbulb },
+      { href: "/dashboard/compliance", key: "compliance", icon: ShieldCheck },
     ],
   },
 ];

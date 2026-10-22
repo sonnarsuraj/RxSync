@@ -14,6 +14,7 @@ import { DashboardTrendCard, type TrendPoint } from "@/components/dashboard/dash
 import { DashboardActivityStream, type ActivityRow } from "@/components/dashboard/dashboard-activity-stream";
 import { DashboardRefillStrip } from "@/components/dashboard/dashboard-refill-strip";
 import { DashboardMarginChip } from "@/components/dashboard/dashboard-margin-chip";
+import { LicenceReminderCard } from "@/components/licence-reminder-card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { DashboardSmartStrip } from "@/components/dashboard/dashboard-smart-strip";
 import { DashboardInsightsCard } from "@/components/dashboard/dashboard-insights-card";
@@ -422,6 +423,9 @@ export default async function DashboardPage() {
       {/* ======= Desktop & laptop (>= 1024px): the new multi-chart dashboard ======= */}
       <div className="hidden lg:block">
         {checklistCard ? <div className="mb-5">{checklistCard}</div> : null}
+        <Suspense fallback={null}>
+          <LicenceReminderCard />
+        </Suspense>
         <DesktopDashboardClient
           storeId={storeId ?? 0}
           storeName={profile?.store?.name ?? ""}

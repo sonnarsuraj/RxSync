@@ -7,6 +7,7 @@ import { medicineSchema, firstZodErrorCode, type MedicineInput } from "@/lib/val
 import { normalizeText } from "@/lib/import/medicine-import-fields";
 import { requireInventoryEditor } from "@/lib/auth/get-profile";
 import { logAuditEvent } from "@/lib/audit";
+import { isDrugSchedule } from "@/lib/compliance";
 import { contributeToCatalog } from "@/lib/catalog-contribute";
 
 /**
@@ -21,8 +22,16 @@ function uniqueViolationField(error: { code?: string; message?: string } | null)
   return null;
 }
 
-function toMedicineRow(d: MedicineInput) {
+/** Schedule H / H1 / X / NDPS flag from the form. undefined = field not posted (leave unchanged); "" = cleared. */
+function parseDrugSchedule(formData: FormData): string | null | undefined {
+  if (!formData.has("drugSchedule")) return undefined;
+  const v = String(formData.get("drugSchedule") ?? "").trim();
+  return isDrugSchedule(v) ? v : null;
+}
+
+function toMedicineRow(d: MedicineInput, drugSchedule?: string | null) {
   return {
+    ...(drugSchedule === undefined ? {} : { drug_schedule: drugSchedule }),
     name: d.name,
     generic_name: d.genericName || null,
     company: d.company || null,
@@ -87,7 +96,7 @@ export async function createMedicine(
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("medicines")
-    .insert(toMedicineRow(d))
+    .insert(toMedicineRow(d, parseDrugSchedule(formData)))
     .select("id, name, unit_label, gst_percent")
     .single();
 
@@ -178,7 +187,7 @@ export async function updateMedicine(
   const supabase = await createClient();
   const { error } = await supabase
     .from("medicines")
-    .update(toMedicineRow(d))
+    .update(toMedicineRow(d, parseDrugSchedule(formData)))
     .eq("id", medicineId)
     .eq("store_id", profile.store_id);
 

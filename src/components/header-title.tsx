@@ -23,6 +23,17 @@ const ROUTE_KEYS: Array<[string, string]> = [
   ["/dashboard/customers", "customers"],
   ["/dashboard/suppliers", "suppliers"],
   ["/dashboard/reports", "reports"],
+  ["/dashboard/orders", "orders"],
+  ["/dashboard/insights/profit-loss", "insightProfitLoss"],
+  ["/dashboard/insights/margins", "insightMargins"],
+  ["/dashboard/insights/doctors", "insightDoctors"],
+  ["/dashboard/insights/expense-trends", "insightExpenseTrends"],
+  ["/dashboard/insights/dead-stock", "insightDeadStock"],
+  ["/dashboard/insights/abc", "insightAbc"],
+  ["/dashboard/insights/valuation", "insightValuation"],
+  ["/dashboard/insights/expiry-markdown", "insightExpiryMarkdown"],
+  ["/dashboard/insights", "insights"],
+  ["/dashboard/compliance", "compliance"],
 ];
 
 // Admin section is intentionally plain-English, not localized — matches
