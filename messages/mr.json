@@ -825,7 +825,17 @@
     "rxMore": "+{count} आणखी, दाखवलेली नाहीत",
     "rxNoDoctorShort": "डॉक्टरांची माहिती पूर्ण",
     "returnsShort": "मुदत संपण्यापासून 31–90 दिवसांचे बॅच",
-    "openCompliance": "अनुपालन नोंदवही उघडा →"
+    "openCompliance": "अनुपालन नोंदवही उघडा →",
+    "revPrev": "मागील {days} दिवस",
+    "revTrimmed": "सामान्य दिवस स्पष्ट दिसावा म्हणून अक्ष लहान केला आहे",
+    "noBillsYet": "अजून बिल नाही",
+    "chequesText": "{count, plural, one {# धनादेश देय} other {# धनादेश देय}}",
+    "promisesText": "{count, plural, one {# भरण्याचे वचन देय} other {# भरण्याची वचने देय}}",
+    "licencesText": "{count, plural, one {# परवाना संपत आहे} other {# परवाने संपत आहेत}}",
+    "pillCheques": "धनादेश",
+    "pillPromises": "वचने",
+    "pillLicences": "परवाने",
+    "mixReconciledHint": "विभागणी या कालावधीच्या एकूण बिलाशी जुळते"
   },
   "Dashboard": {
     "welcomeTitle": "स्वागत आहे, {name}",

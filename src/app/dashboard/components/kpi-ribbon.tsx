@@ -129,13 +129,13 @@ function Card({
 
   const inner = (
     <>
-      <div className="flex items-center justify-between gap-2 whitespace-nowrap min-w-0">
-        <span className="truncate text-[0.8125rem] font-semibold text-muted-foreground transition-colors group-hover:text-foreground">
+      <div className="flex items-start justify-between gap-2 min-w-0">
+        <span className="line-clamp-2 min-w-0 text-[0.8125rem] leading-tight font-semibold text-muted-foreground transition-colors group-hover:text-foreground">
           {title}
         </span>
         <span
           className={cn(
-            "inline-flex items-center shrink-0 rounded-full border px-2 py-0.5 text-[0.6875rem] font-bold transition-transform duration-200 group-hover:scale-105",
+            "inline-flex items-center shrink-0 whitespace-nowrap rounded-full border px-2 py-0.5 text-[0.6875rem] font-bold transition-transform duration-200 group-hover:scale-105",
             pillTone[tone]
           )}
         >
@@ -204,7 +204,9 @@ export function KpiRibbon({
   };
 
   const salesPill =
-    changePct === null
+    billCount === 0
+      ? t("noBillsYet")
+      : changePct === null
       ? t("noYesterday")
       : changePct >= 0
         ? t("vsYesterdayUp", { pct: changePct })
@@ -228,13 +230,13 @@ export function KpiRibbon({
       <Card
         title={t("kpiSales")}
         pill={salesPill}
-        tone={changePct === null ? "neutral" : changePct >= 0 ? "good" : "warn"}
+        tone={billCount === 0 || changePct === null ? "neutral" : changePct >= 0 ? "good" : "warn"}
         href="/dashboard/daily-collection"
         delayMs={0}
         inView={inView}
         footer={
           <>
-            <span className="truncate">{t("kpiSalesSub")}</span>
+            <span className="line-clamp-2 leading-snug">{t("kpiSalesSub")}</span>
             <strong className="shrink-0 font-semibold text-foreground">
               {t("billsCount", { count: billCount })}
             </strong>
@@ -264,8 +266,8 @@ export function KpiRibbon({
                 />
                 {lastPoint ? (
                   <g className={cn("rx-fade", inView && "rx-play")} style={{ "--rx-delay": "900ms" } as React.CSSProperties}>
-                    <circle cx={lastPoint.x} cy={lastPoint.y} r="4" className="fill-primary/25 animate-ping" />
-                    <circle cx={lastPoint.x} cy={lastPoint.y} r="2.75" className="fill-primary" />
+                    <circle cx={lastPoint.x} cy={lastPoint.y} r="4.5" className="fill-primary/30 rx-spark-halo" />
+                    <circle cx={lastPoint.x} cy={lastPoint.y} r="2.75" className="fill-primary rx-spark-dot" />
                     <circle cx={lastPoint.x} cy={lastPoint.y} r="1.25" className="fill-card" />
                   </g>
                 ) : null}
@@ -284,7 +286,7 @@ export function KpiRibbon({
         inView={inView}
         footer={
           <>
-            <span className="truncate">{t("kpiStockSub")}</span>
+            <span className="line-clamp-2 leading-snug">{t("kpiStockSub")}</span>
             {lowStockCount > 0 ? <ActionLabel text={t("openList")} /> : null}
           </>
         }
@@ -304,7 +306,7 @@ export function KpiRibbon({
         inView={inView}
         footer={
           <>
-            <span className="truncate">{t("kpiExpirySub", { count: returnWindowCount })}</span>
+            <span className="line-clamp-2 leading-snug">{t("kpiExpirySub", { count: returnWindowCount })}</span>
             {expiring30 > 0 || returnWindowCount > 0 ? <ActionLabel text={t("openList")} /> : null}
           </>
         }
@@ -324,7 +326,7 @@ export function KpiRibbon({
         inView={inView}
         footer={
           <>
-            <span className="truncate">{t("kpiUdhaarSub")}</span>
+            <span className="line-clamp-2 leading-snug">{t("kpiUdhaarSub")}</span>
             {udhaarAccounts > 0 ? <ActionLabel text={t("collect")} /> : null}
           </>
         }

@@ -16,6 +16,7 @@ import { DashboardRefillStrip } from "@/components/dashboard/dashboard-refill-st
 import { DashboardMarginChip } from "@/components/dashboard/dashboard-margin-chip";
 import { LicenceReminderCard } from "@/components/licence-reminder-card";
 import { BusinessPulse } from "@/components/business-pulse";
+import { loadFollowUps, NO_FOLLOW_UPS } from "@/lib/follow-ups";
 import { Skeleton } from "@/components/ui/skeleton";
 import { DashboardSmartStrip } from "@/components/dashboard/dashboard-smart-strip";
 import { DashboardInsightsCard } from "@/components/dashboard/dashboard-insights-card";
@@ -418,6 +419,7 @@ export default async function DashboardPage() {
     qty: item.quantity_on_hand,
   }));
   const refillsReady = !!storeId && hasSale;
+  const followUps = storeId ? await loadFollowUps(supabase, storeId) : NO_FOLLOW_UPS;
 
   return (
     <div className="flex flex-col gap-3.5">
@@ -449,21 +451,22 @@ export default async function DashboardPage() {
           returnItems={returnItems}
           tally={{ cashSales: counter.cash, cashRefunds, cashExpenses: cashExpensesTotal, udhaarCollected }}
           rxAudit={rxAudit}
+          followUps={followUps}
           pulseSlot={
-            <Suspense fallback={null}>
+            <Suspense key="business-pulse" fallback={null}>
               <BusinessPulse />
             </Suspense>
           }
           refillsText={
             refillsReady ? (
-              <Suspense fallback={null}>
+              <Suspense key="refills-text" fallback={null}>
                 <RefillsAttentionText storeId={storeId} />
               </Suspense>
             ) : null
           }
           refillsPill={
             refillsReady ? (
-              <Suspense fallback={null}>
+              <Suspense key="refills-pill" fallback={null}>
                 <RefillsAttentionPill storeId={storeId} />
               </Suspense>
             ) : null

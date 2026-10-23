@@ -400,7 +400,7 @@ export function DashboardNav({
                               >
                                 <NavLinkFeedback>
                                   {child.label}
-                                  {child.href === "/dashboard/billing" ? <NavBadge kind="live">Live</NavBadge> : null}
+                                  
                                 </NavLinkFeedback>
                               </Link>
                             ) : (
@@ -551,7 +551,7 @@ export function DashboardNav({
                         {children.map((child) =>
                           child.kind === "link" ? (
                             <DropdownMenuItem key={child.href} render={<Link href={child.href} />}>
-                              <NavLinkFeedback>{child.label}{child.href === "/dashboard/billing" ? <NavBadge kind="live">Live</NavBadge> : null}</NavLinkFeedback>
+                              <NavLinkFeedback>{child.label}</NavLinkFeedback>
                             </DropdownMenuItem>
                           ) : (
                             <DropdownMenuItem key={child.quickPayment} onClick={() => setQuickPayment(child.quickPayment)}>
@@ -604,7 +604,7 @@ export function DashboardNav({
                                   : "text-muted-foreground hover:text-foreground"
                               )}
                             >
-                              <NavLinkFeedback>{child.label}{child.href === "/dashboard/billing" ? <NavBadge kind="live">Live</NavBadge> : null}</NavLinkFeedback>
+                              <NavLinkFeedback>{child.label}</NavLinkFeedback>
                             </Link>
                           ) : (
                             <button
@@ -628,7 +628,7 @@ export function DashboardNav({
                     href={link.href}
                     title={isCollapsed ? t(link.key) : undefined}
                     className={cn(
-                      "flex items-center rounded-lg py-1.5 font-medium transition-colors",
+                      "flex items-center rounded-lg py-1.5 font-medium transition-colors outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-primary/50",
                       isCollapsed ? "justify-center px-0" : "gap-2.5 px-3",
                       isActive
                         ? "bg-accent text-accent-foreground font-semibold"

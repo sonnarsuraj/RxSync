@@ -91,7 +91,17 @@ export function RevenueAnalyticsChart({ series }: { series: DayPoint[] }) {
   const hasSales = max > 0;
 
   const xOf = (i: number) => (n > 1 ? PAD_X + (i / (n - 1)) * (W - 2 * PAD_X) : W / 2);
-  const yOf = (v: number) => (max > 0 ? BASELINE - (v / max) * (BASELINE - PAD_TOP) : BASELINE);
+  // One huge day would flatten every other day: when the peak is far above a typical busy day, trim the axis and let
+  // the peak touch the top (its real value still shows in the header and tooltip).
+  const sorted = data.map((p) => p.total).filter((v) => v > 0).sort((a, b) => a - b);
+  const p90 = sorted.length > 0 ? sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * 0.9))] : 0;
+  const trimmed = p90 > 0 && max > p90 * 2.5;
+  const scaleMax = trimmed ? p90 * 1.6 : max;
+  const yOf = (v: number) => (scaleMax > 0 ? Math.max(PAD_TOP, BASELINE - (v / scaleMax) * (BASELINE - PAD_TOP)) : BASELINE);
+  // The same number of days just before this period, drawn faint so up or down is visible at a glance.
+  const prevData = series.slice(-2 * range, -range);
+  const prevTotal = prevData.reduce((s, p) => s + p.total, 0);
+  const prevLine = view === "area" && prevData.length === n && prevTotal > 0 ? monotonePath(prevData.map((p, i) => ({ x: xOf(i), y: yOf(p.total) }))) : "";
   const points: Pt[] = data.map((p, i) => ({ x: xOf(i), y: yOf(p.total) }));
   const line = monotonePath(points);
   const area = n > 0 ? `${line} L ${points[n - 1].x},${BASELINE} L ${points[0].x},${BASELINE} Z` : "";
@@ -191,6 +201,7 @@ export function RevenueAnalyticsChart({ series }: { series: DayPoint[] }) {
           ))}
           <line x1="0" x2={W} y1={BASELINE} y2={BASELINE} stroke="var(--border)" />
 
+          {prevLine ? <path d={prevLine} fill="none" stroke="var(--muted-foreground)" strokeOpacity="0.45" strokeWidth="1.5" strokeDasharray="4 4" strokeLinecap="round" /> : null}
           {view === "area" ? (
             <g key={playKey}>
               <path d={area} fill="url(#deskRevFill)" className={cn("rx-fade", play)} style={{ "--rx-delay": "1300ms" } as React.CSSProperties} />
@@ -284,6 +295,18 @@ export function RevenueAnalyticsChart({ series }: { series: DayPoint[] }) {
 
         {!hasSales ? <p className="absolute inset-0 flex items-center justify-center text-sm text-muted-foreground">{t("revEmpty")}</p> : null}
       </div>
+
+      {prevLine || trimmed ? (
+        <p className="-mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-[0.6875rem] text-muted-foreground">
+          {prevLine ? (
+            <span className="inline-flex items-center gap-1.5">
+              <svg width="16" height="4" aria-hidden><line x1="0" x2="16" y1="2" y2="2" stroke="currentColor" strokeWidth="1.5" strokeDasharray="4 3" /></svg>
+              {t("revPrev", { days: range })}
+            </span>
+          ) : null}
+          {trimmed ? <span>{t("revTrimmed")}</span> : null}
+        </p>
+      ) : null}
 
       <div className="flex justify-between gap-2 border-t border-border pt-2 text-[0.6875rem] text-muted-foreground tabular-nums">
         {ticks.map((i, k) => (

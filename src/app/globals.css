@@ -653,10 +653,20 @@ body {
 .rx-ring.rx-play { animation: rx-ring 2s ease-out var(--rx-delay, 0ms) infinite; }
 .rx-card { opacity: 0; transform: translateY(12px); }
 .rx-card.rx-play { animation: rx-card-rise 500ms cubic-bezier(0.16, 1, 0.3, 1) var(--rx-delay, 0ms) both; }
+@keyframes rx-spark-dot-blink {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.2; }
+}
+@keyframes rx-spark-halo-pulse {
+  0%, 100% { opacity: 0.65; }
+  50% { opacity: 0.08; }
+}
+.rx-spark-dot { animation: rx-spark-dot-blink 1.4s ease-in-out infinite; }
+.rx-spark-halo { animation: rx-spark-halo-pulse 1.4s ease-in-out infinite; }
 @media (prefers-reduced-motion: reduce) {
   .rx-line { stroke-dashoffset: 0; }
-  .rx-fade, .rx-bar, .rx-dot, .rx-card { opacity: 1; transform: none; }
-  .rx-line.rx-play, .rx-fade.rx-play, .rx-bar.rx-play, .rx-dot.rx-play, .rx-ring.rx-play, .rx-card.rx-play { animation: none; }
+  .rx-fade, .rx-bar, .rx-dot, .rx-card, .rx-spark-dot, .rx-spark-halo { opacity: 1; transform: none; }
+  .rx-line.rx-play, .rx-fade.rx-play, .rx-bar.rx-play, .rx-dot.rx-play, .rx-ring.rx-play, .rx-card.rx-play, .rx-spark-dot, .rx-spark-halo { animation: none; }
   .rx-ring { display: none; }
 }
 

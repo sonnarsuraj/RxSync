@@ -825,7 +825,17 @@
     "rxMore": "+{count} more not shown",
     "rxNoDoctorShort": "Doctor details complete",
     "returnsShort": "Batches 31–90 days from expiry",
-    "openCompliance": "Open compliance register →"
+    "openCompliance": "Open compliance register →",
+    "revPrev": "Previous {days} days",
+    "revTrimmed": "Axis trimmed so a typical day stays readable",
+    "noBillsYet": "No bills yet",
+    "chequesText": "{count, plural, one {# cheque due} other {# cheques due}}",
+    "promisesText": "{count, plural, one {# promise to pay due} other {# promises to pay due}}",
+    "licencesText": "{count, plural, one {# licence expiring} other {# licences expiring}}",
+    "pillCheques": "Cheques",
+    "pillPromises": "Promises",
+    "pillLicences": "Licences",
+    "mixReconciledHint": "The split adds up to the total billed for this period"
   },
   "Dashboard": {
     "welcomeTitle": "Welcome, {name}",

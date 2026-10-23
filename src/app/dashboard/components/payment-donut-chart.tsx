@@ -51,7 +51,7 @@ export function PaymentDonutChart({
           <p className="mt-0.5 text-xs text-muted-foreground">{t("mixSub")}</p>
         </div>
         {reconciled ? (
-          <span className="shrink-0 whitespace-nowrap rounded-full border border-chart-2/30 bg-chart-2/10 px-2 py-0.5 text-[0.6875rem] font-bold text-chart-2">
+          <span title={t("mixReconciledHint")} className="shrink-0 cursor-help whitespace-nowrap rounded-full border border-chart-2/30 bg-chart-2/10 px-2 py-0.5 text-[0.6875rem] font-bold text-chart-2">
             {t("mixReconciled")}
           </span>
         ) : null}

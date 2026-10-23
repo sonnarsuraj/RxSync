@@ -825,7 +825,17 @@
     "rxMore": "+{count} और, दिखाए नहीं गए",
     "rxNoDoctorShort": "डॉक्टर की जानकारी पूरी",
     "returnsShort": "एक्सपायरी से 31–90 दिन दूर बैच",
-    "openCompliance": "अनुपालन रजिस्टर खोलें →"
+    "openCompliance": "अनुपालन रजिस्टर खोलें →",
+    "revPrev": "पिछले {days} दिन",
+    "revTrimmed": "सामान्य दिन साफ़ दिखें, इसलिए अक्ष छोटा किया गया है",
+    "noBillsYet": "अभी कोई बिल नहीं",
+    "chequesText": "{count, plural, one {# चेक देय} other {# चेक देय}}",
+    "promisesText": "{count, plural, one {# भुगतान वादा देय} other {# भुगतान वादे देय}}",
+    "licencesText": "{count, plural, one {# लाइसेंस समाप्त होने वाला} other {# लाइसेंस समाप्त होने वाले}}",
+    "pillCheques": "चेक",
+    "pillPromises": "वादे",
+    "pillLicences": "लाइसेंस",
+    "mixReconciledHint": "विभाजन इस अवधि के कुल बिल से मेल खाता है"
   },
   "Dashboard": {
     "welcomeTitle": "स्वागत है, {name}",

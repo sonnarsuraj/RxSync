@@ -109,6 +109,7 @@ export function ScrollToTop() {
     <button
       type="button"
       data-scroll-to-top
+      suppressHydrationWarning
       onClick={scrollToTop}
       aria-label={label}
       title={label}

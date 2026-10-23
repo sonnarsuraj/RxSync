@@ -47,6 +47,7 @@ export type DesktopDashboardProps = {
   refillsText: ReactNode;
   refillsPill: ReactNode;
   refillsPanel: ReactNode;
+  followUps: { cheques: number; promises: number; licences: number };
 };
 
 /**
@@ -78,6 +79,7 @@ export function DesktopDashboardClient(props: DesktopDashboardProps) {
           returnWindowCount={props.returnWindowCount}
           refillsText={props.refillsText}
           refillsPill={props.refillsPill}
+          followUps={props.followUps}
         />
 
         <KpiRibbon

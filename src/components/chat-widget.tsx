@@ -1037,7 +1037,7 @@ export function ChatWidget({
       {/* Hidden on touch devices (phones, tablets, iPads): it covered buttons and lists there. The
           header button (assistant-trigger.tsx) opens the assistant instead; desktop is unchanged. */}
       {!(open && isDocked) && (
-        <div className="flex items-center select-none max-md:hidden [@media(pointer:coarse)]:hidden">
+        <div suppressHydrationWarning className="flex items-center select-none max-md:hidden [@media(pointer:coarse)]:hidden">
           <div className="relative">
             <Button
               type="button"

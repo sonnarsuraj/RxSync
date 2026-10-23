@@ -196,7 +196,7 @@ export default async function DashboardLayout({
           <AppHeader assistant />
         </div>
         <main className="flex-1 overflow-y-auto bg-background p-4 pb-28 sm:p-5 sm:pb-28 lg:p-6 lg:pb-28 print:p-0 print:overflow-visible">
-          <div className="mx-auto max-w-[1140px] print:max-w-none">
+          <div className="mx-auto max-w-[1140px] min-[1700px]:max-w-[1400px] print:max-w-none">
             {children}
           </div>
         </main>
