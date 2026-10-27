@@ -590,6 +590,10 @@ body {
     z-index: 40;
     height: 2.5rem;
   }
+  /* Anything shown above the greeting (the install banner) must start below those floating controls. */
+  body:has([data-dashboard-home]) [data-install-banner] {
+    margin-top: 3rem;
+  }
   [data-dashboard-home] [data-menu-pill] {
     display: none;
   }

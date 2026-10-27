@@ -1,7 +1,6 @@
 import "server-only";
 import { createAdminClient } from "@/lib/supabase/admin";
-
-const TRIAL_DAYS = 14;
+import { TRIAL_DAYS } from "@/lib/trial-clock";
 
 // Shared by signup.ts (password signup, creates the auth user itself first)
 // and onboarding.ts (Google signup, the auth user already exists) — the

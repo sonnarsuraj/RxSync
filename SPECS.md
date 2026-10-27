@@ -12,6 +12,14 @@ Full original functional/nonfunctional requirements and AI-assisted build plan: 
 
 Newest first. Each entry: date, decision, why.
 
+### 2026-10-27 — Fairer trial clock, install prompt
+
+Decision: the free trial's 14 days start at the first bill (capped at day 7 after signup) instead of at signup, and returning phone users get a one-time "put RxSync on your phone" banner. Why: stores that sign up one day and load data days later were losing trial days before they had billed once; an icon on the home screen is the cheapest way to bring an owner back daily without a paid messaging API. Not done: web push (needs a service worker, which the app deliberately does not have).
+
+### 2026-10-27 — Onboarding: required phone, three ways to start
+
+Decision: made the owner's mobile number required at signup and first-time setup (existing stores untouched), and gave the empty-store checklist three ways in: import, add by hand, or have us set it up over WhatsApp. Why: stores that stall right after signup cannot be reached without a number; the "set it up for you" path lets you do the import yourself for stores that do not know how. Kept confirm-password (not part of this change); the free-trial clock was already in the header badge, so only a plain-words line was added to the checklist.
+
 ### 2026-10-27 — Retention: show the month, do not rebuild the e-mail
 
 Decision: kept the existing daily summary e-mail (verified live) and added an in-app "This month with RxSync" card (sales vs the same stretch of last month, bills and days billed, udhaar collected, new customers). Why: owners keep a tool that visibly earns its fee; the same-stretch comparison avoids a misleading "down 80%" on the 5th. Not done: automatic e-mails to stores with no sales (outward-facing, shares the Gmail daily cap; the admin Store Health nudge by WhatsApp covers it by hand).

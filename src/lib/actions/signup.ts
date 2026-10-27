@@ -5,7 +5,7 @@ import { headers } from "next/headers";
 import { z } from "zod";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { provisionOwnerStore } from "@/lib/store-provisioning";
-import { phoneSchema, strongPasswordSchema, firstZodErrorCode } from "@/lib/validators";
+import { requiredPhoneSchema, strongPasswordSchema, firstZodErrorCode } from "@/lib/validators";
 import { logAuditEvent } from "@/lib/audit";
 import { findAuthUserByEmail } from "@/lib/auth/find-user";
 import { issueEmailCode } from "@/lib/auth/email-codes";
@@ -16,7 +16,7 @@ const signUpSchema = z
     storeName: z.string().trim().min(1),
     ownerFullName: z.string().trim().min(1),
     ownerEmail: z.string().trim().email(),
-    phone: phoneSchema,
+    phone: requiredPhoneSchema,
     password: strongPasswordSchema,
     confirmPassword: z.string(),
   })
@@ -92,7 +92,7 @@ export async function signUp(_prevState: SignUpState, formData: FormData): Promi
     storeName: formData.get("storeName"),
     ownerFullName: formData.get("ownerFullName"),
     ownerEmail: formData.get("ownerEmail"),
-    phone: formData.get("phone") || undefined,
+    phone: formData.get("phone") ?? "",
     password: formData.get("password"),
     confirmPassword: formData.get("confirmPassword"),
   });

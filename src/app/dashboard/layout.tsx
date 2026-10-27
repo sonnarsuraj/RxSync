@@ -10,6 +10,7 @@ import { formatCurrency } from "@/lib/utils";
 import { getSubscriptionDisplay } from "@/lib/subscription-status";
 import { AppHeader } from "@/components/app-header";
 import { DashboardNav } from "@/components/dashboard-nav";
+import { InstallPrompt } from "@/components/install-prompt";
 import { TrialBottomBanner } from "@/components/trial-bottom-banner";
 import { TextSizeProvider } from "@/components/text-size-provider";
 import { parseTextSize, TEXT_SIZE_COOKIE } from "@/lib/text-size";
@@ -197,6 +198,7 @@ export default async function DashboardLayout({
         </div>
         <main className="flex-1 overflow-y-auto bg-background p-4 pb-28 sm:p-5 sm:pb-28 lg:p-6 lg:pb-28 print:p-0 print:overflow-visible">
           <div className="mx-auto max-w-[1140px] min-[1700px]:max-w-[1400px] print:max-w-none">
+            <InstallPrompt />
             {children}
           </div>
         </main>

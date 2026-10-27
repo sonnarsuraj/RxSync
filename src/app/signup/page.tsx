@@ -3,6 +3,7 @@ import Link from "next/link";
 import { ShieldCheck, ArrowLeft } from "lucide-react";
 import { LanguageSwitcher } from "@/components/language-switcher";
 import { BrandLogo } from "@/components/brand-logo";
+import { SupportWhatsAppLink } from "@/components/support-whatsapp";
 import { SignupForm } from "./signup-form";
 
 export default async function SignupPage() {
@@ -31,7 +32,9 @@ export default async function SignupPage() {
           >
             <ArrowLeft className="h-3.5 w-3.5" /> {t("signupBackToHome")}
           </Link>
-          <div className="flex items-center gap-1">
+          <div className="flex items-center gap-2">
+            <SupportWhatsAppLink variant="text" note="I am having trouble signing up." className="max-sm:hidden" />
+            <SupportWhatsAppLink variant="icon" note="I am having trouble signing up." className="sm:hidden" />
             <LanguageSwitcher compact />
           </div>
         </div>

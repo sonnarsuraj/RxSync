@@ -29,6 +29,8 @@ const errorKeys: Record<string, string> = {
   passwordTooShort: "errorPasswordTooShort",
   passwordWeak: "errorPasswordWeak",
   passwordsDoNotMatch: "errorPasswordsDoNotMatch",
+  phoneRequired: "errorPhoneRequired",
+  invalidPhone: "errorInvalidPhone",
   emailInUse: "errorEmailInUse",
   emailInUseAsStaff: "errorEmailInUseAsStaffDesc",
   emailInUseAsOwner: "errorEmailInUseAsOwnerDesc",
@@ -73,7 +75,8 @@ export function SignupForm() {
   const storeNameValid = storeName.trim().length > 0;
   const ownerFullNameValid = ownerFullName.trim().length > 0;
   const emailValid = EMAIL_RE.test(ownerEmail.trim());
-  const phoneValid = phone === "" || PHONE_REGEX.test(phone);
+  const phoneValid = PHONE_REGEX.test(phone);
+  const phoneShowError = touched.phone && !phoneValid;
   const confirmTouched = touched.confirmPassword || confirmPasswordVal.length > 0;
   const passwordsMatch = confirmPasswordVal.length > 0 && confirmPasswordVal === passwordVal;
 
@@ -176,7 +179,9 @@ export function SignupForm() {
         ) : null}
       </div>
       <div className="flex flex-col gap-2">
-        <Label htmlFor="phone">{t("phoneLabelOptional")}</Label>
+        <Label htmlFor="phone">
+          {t("phoneLabelRequired")} <span className="text-destructive">*</span>
+        </Label>
         <div className="relative">
           <Phone className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
           <Input
@@ -189,17 +194,19 @@ export function SignupForm() {
             value={phone}
             onChange={(e) => setPhone(e.target.value.replace(/\D/g, "").slice(0, 10))}
             onBlur={() => markTouched("phone")}
-            aria-invalid={touched.phone && phone.length > 0 && !phoneValid}
+            required
+            aria-invalid={phoneShowError}
+            aria-describedby="phone-help"
             className="h-11 pl-9 pr-9"
           />
-          {phone.length > 0 && phoneValid ? (
+          {phoneValid ? (
             <Check className="absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-success" />
-          ) : touched.phone && phone.length > 0 && !phoneValid ? (
+          ) : phoneShowError ? (
             <AlertCircle className="absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-destructive" />
           ) : null}
         </div>
-        <p className={cn("text-xs", touched.phone && phone.length > 0 && !phoneValid ? "text-destructive" : "text-muted-foreground")}>
-          {t("phoneHint")}
+        <p id="phone-help" className={cn("text-xs", phoneShowError ? "text-destructive" : "text-muted-foreground")}>
+          {phoneShowError ? (phone.length === 0 ? t("errorPhoneRequired") : t("errorInvalidPhone")) : t("phoneWhy")}
         </p>
       </div>
       <div className="flex flex-col gap-2">

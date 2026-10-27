@@ -69,7 +69,12 @@
     "supportChat": "Chat with support",
     "supportChatSub": "Instant help on WhatsApp",
     "supportReport": "Report this on WhatsApp",
-    "supportSetup": "Need help setting up? Chat with us"
+    "supportSetup": "Need help setting up? Chat with us",
+    "installTitle": "Put RxSync on your phone",
+    "installBody": "Opens in one tap from your home screen, full screen, no browser bar.",
+    "installIosHint": "Tap the Share button in Safari, then “Add to Home Screen”.",
+    "installButton": "Install",
+    "installLater": "Not now"
   },
   "Payments": {
     "package6m": "6-month package",
@@ -375,7 +380,11 @@
     "orDivider": "OR",
     "errorOAuthFailed": "Google sign-in failed. Please try again.",
     "invalidCredentialsGoogleHint": "If you originally signed up with Google, use \"Continue with Google\" above instead.",
-    "errorOAuthTimeout": "This is taking longer than expected. If Google already confirmed your sign-in, try refreshing this page — you may already be signed in."
+    "errorOAuthTimeout": "This is taking longer than expected. If Google already confirmed your sign-in, try refreshing this page — you may already be signed in.",
+    "phoneLabelRequired": "Mobile number",
+    "phoneWhy": "10-digit mobile number. We use it only to WhatsApp you help if you get stuck.",
+    "errorPhoneRequired": "Enter your mobile number so we can help you on WhatsApp if you get stuck.",
+    "errorInvalidPhone": "Enter a valid 10-digit mobile number starting with 6, 7, 8 or 9."
   },
   "Onboarding": {
     "title": "One last step",
@@ -895,7 +904,10 @@
     "checklistCustomersTip": "Already keep an udhaar notebook? Bring your customers and what each one owes over from Excel in one go.",
     "checklistImportCustomers": "Import customers",
     "checklistOpeningStock": "Enter opening stock for your medicines",
-    "checklistProgress": "{done} of {total} steps done"
+    "checklistProgress": "{done} of {total} steps done",
+    "checklistSetupForMe": "Set it up for me (WhatsApp)",
+    "checklistSetupMsg": "Hi RxSync, please help me set up my store {store}. My medicine list is in: Excel / old billing software / on paper.",
+    "checklistTrial": "Your free trial: {days, plural, =0 {ends today} one {# day left} other {# days left}}."
   },
   "Suppliers": {
     "title": "Suppliers",

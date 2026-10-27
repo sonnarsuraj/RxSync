@@ -5,13 +5,13 @@ import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { provisionOwnerStore } from "@/lib/store-provisioning";
-import { phoneSchema, firstZodErrorCode } from "@/lib/validators";
+import { requiredPhoneSchema, firstZodErrorCode } from "@/lib/validators";
 import { logAuditEvent } from "@/lib/audit";
 
 const onboardingSchema = z.object({
   storeName: z.string().trim().min(1),
   ownerFullName: z.string().trim().min(1),
-  phone: phoneSchema,
+  phone: requiredPhoneSchema,
 });
 
 export type OnboardingState = {
@@ -34,7 +34,7 @@ export async function completeOnboarding(
   const parsed = onboardingSchema.safeParse({
     storeName: formData.get("storeName"),
     ownerFullName: formData.get("ownerFullName"),
-    phone: formData.get("phone") || undefined,
+    phone: formData.get("phone") ?? "",
   });
 
   if (!parsed.success) {

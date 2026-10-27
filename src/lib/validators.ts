@@ -42,6 +42,7 @@ export const medicineSchema = z.object({
 export type MedicineInput = z.infer<typeof medicineSchema>;
 
 const KNOWN_FIELD_ERROR_CODES = [
+  "phoneRequired",
   "invalidPhone",
   "invalidGstin",
   "invalidGstPercent",
@@ -97,6 +98,18 @@ export const phoneSchema = z
     message: "invalidPhone",
   })
   .optional();
+
+/**
+ * The owner's own mobile number at signup / first-time setup: required, so support can reach a store that gets stuck
+ * (WhatsApp check-ins use it). Same format as phoneSchema; "missing" and "wrong" are separate codes so the form can say
+ * which. Customer, supplier and settings forms keep using the optional phoneSchema above.
+ */
+export const requiredPhoneSchema = z
+  .string()
+  .trim()
+  .transform((v) => v.replace(/[\s-]/g, ""))
+  .refine((v) => v !== "", { message: "phoneRequired" })
+  .refine((v) => v === "" || PHONE_REGEX.test(v), { message: "invalidPhone" });
 
 /**
  * Official Indian GSTIN Validation:

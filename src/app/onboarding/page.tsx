@@ -5,6 +5,7 @@ import { getCurrentProfile } from "@/lib/auth/get-profile";
 import { createClient } from "@/lib/supabase/server";
 import { LanguageSwitcher } from "@/components/language-switcher";
 import { BrandLogo } from "@/components/brand-logo";
+import { SupportWhatsAppLink } from "@/components/support-whatsapp";
 import { signOut } from "@/lib/actions/auth";
 import { OnboardingForm } from "./onboarding-form";
 
@@ -43,7 +44,11 @@ export default async function OnboardingPage() {
 
       <header className="w-full max-w-5xl flex items-center justify-between z-20 pb-4 border-b border-border/40">
         <BrandLogo size="md" priority />
-        <LanguageSwitcher compact />
+        <div className="flex items-center gap-2">
+          <SupportWhatsAppLink variant="text" note="I am setting up my store." className="max-sm:hidden" />
+          <SupportWhatsAppLink variant="icon" note="I am setting up my store." className="sm:hidden" />
+          <LanguageSwitcher compact />
+        </div>
       </header>
 
       <main className="my-auto w-full max-w-[420px] flex flex-col gap-6 z-20 pt-4 pb-6">

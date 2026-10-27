@@ -69,7 +69,12 @@
     "supportChat": "सपोर्ट से चैट करें",
     "supportChatSub": "WhatsApp पर तुरंत मदद",
     "supportReport": "WhatsApp पर इसकी सूचना दें",
-    "supportSetup": "सेटअप में मदद चाहिए? हमसे चैट करें"
+    "supportSetup": "सेटअप में मदद चाहिए? हमसे चैट करें",
+    "installTitle": "RxSync को अपने फ़ोन पर रखें",
+    "installBody": "होम स्क्रीन से एक टैप में खुलता है, फ़ुल स्क्रीन, बिना ब्राउज़र बार के।",
+    "installIosHint": "Safari में Share बटन दबाएँ, फिर “Add to Home Screen” चुनें।",
+    "installButton": "इंस्टॉल करें",
+    "installLater": "अभी नहीं"
   },
   "Payments": {
     "package6m": "6 महीने का पैकेज",
@@ -375,7 +380,11 @@
     "orDivider": "या",
     "errorOAuthFailed": "Google साइन-इन विफल रहा। कृपया फिर से प्रयास करें।",
     "invalidCredentialsGoogleHint": "अगर आपने पहले Google से साइन अप किया था, तो ऊपर दिए \"Google से जारी रखें\" का उपयोग करें।",
-    "errorOAuthTimeout": "इसमें अपेक्षा से अधिक समय लग रहा है। अगर Google ने आपका साइन-इन पहले ही पूरा कर लिया है, तो इस पेज को रीफ्रेश करके देखें — हो सकता है आप पहले से साइन इन हों।"
+    "errorOAuthTimeout": "इसमें अपेक्षा से अधिक समय लग रहा है। अगर Google ने आपका साइन-इन पहले ही पूरा कर लिया है, तो इस पेज को रीफ्रेश करके देखें — हो सकता है आप पहले से साइन इन हों।",
+    "phoneLabelRequired": "मोबाइल नंबर",
+    "phoneWhy": "10 अंकों का मोबाइल नंबर। हम इसे केवल तब WhatsApp पर मदद के लिए इस्तेमाल करते हैं जब आप अटक जाएँ।",
+    "errorPhoneRequired": "अपना मोबाइल नंबर भरें ताकि अटकने पर हम WhatsApp पर आपकी मदद कर सकें।",
+    "errorInvalidPhone": "6, 7, 8 या 9 से शुरू होने वाला सही 10 अंकों का मोबाइल नंबर भरें।"
   },
   "Onboarding": {
     "title": "आखिरी कदम",
@@ -895,7 +904,10 @@
     "checklistCustomersTip": "क्या आप उधार की कॉपी रखते हैं? अपने ग्राहक और हर एक का बकाया Excel से एक साथ ले आएँ।",
     "checklistImportCustomers": "ग्राहक इम्पोर्ट करें",
     "checklistOpeningStock": "अपनी दवाओं का शुरुआती स्टॉक भरें",
-    "checklistProgress": "{total} में से {done} चरण पूरे"
+    "checklistProgress": "{total} में से {done} चरण पूरे",
+    "checklistSetupForMe": "मेरे लिए सेटअप करें (WhatsApp)",
+    "checklistSetupMsg": "नमस्ते RxSync, कृपया मेरा स्टोर {store} सेटअप करने में मदद करें। मेरी दवाओं की सूची: Excel / पुराने बिलिंग सॉफ़्टवेयर / कागज़ पर है।",
+    "checklistTrial": "आपका मुफ़्त ट्रायल: {days, plural, =0 {आज खत्म होता है} one {# दिन बाकी} other {# दिन बाकी}}।"
   },
   "Suppliers": {
     "title": "आपूर्तिकर्ता",

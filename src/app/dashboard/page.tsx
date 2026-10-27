@@ -17,7 +17,9 @@ import { DashboardMarginChip } from "@/components/dashboard/dashboard-margin-chi
 import { LicenceReminderCard } from "@/components/licence-reminder-card";
 import { BusinessPulse } from "@/components/business-pulse";
 import { loadFollowUps, NO_FOLLOW_UPS } from "@/lib/follow-ups";
-import { SupportWhatsAppLink } from "@/components/support-whatsapp";
+import { SupportWhatsAppLink, WhatsAppIcon } from "@/components/support-whatsapp";
+import { buildWhatsAppShareUrl, SUPPORT_WHATSAPP_NUMBER } from "@/lib/whatsapp";
+import { getSubscriptionDisplay } from "@/lib/subscription-status";
 import { Skeleton } from "@/components/ui/skeleton";
 import { DashboardSmartStrip } from "@/components/dashboard/dashboard-smart-strip";
 import { DashboardInsightsCard } from "@/components/dashboard/dashboard-insights-card";
@@ -299,8 +301,25 @@ export default async function DashboardPage() {
       done: hasMedicine,
       actions: canEdit ? (
         <div className="flex flex-col gap-2">
-          <MedicineFormDialog trigger={<Button size="sm" className="w-full">{t("quickActionInventory")}</Button>} />
-          <ImportMedicinesDialog trigger={<Button size="sm" variant="outline" className="w-full">{tInv("importMedicines")}</Button>} />
+          {/* Three ways in. Import first: a store with a real medicine list gets there in one go. */}
+          <ImportMedicinesDialog trigger={<Button size="sm" className="w-full">{tInv("importMedicines")}</Button>} />
+          <MedicineFormDialog trigger={<Button size="sm" variant="outline" className="w-full">{t("quickActionInventory")}</Button>} />
+          <Button
+            size="sm"
+            variant="outline"
+            render={
+              <a
+                href={buildWhatsAppShareUrl(SUPPORT_WHATSAPP_NUMBER, t("checklistSetupMsg", { store: profile?.store?.name ?? "" }))}
+                target="_blank"
+                rel="noopener noreferrer"
+              />
+            }
+            nativeButton={false}
+            className="w-full gap-2 border-[#25D366]/50 text-[#128C7E] hover:bg-[#25D366]/10 dark:text-[#25D366]"
+          >
+            <WhatsAppIcon className="size-4 shrink-0" />
+            <span className="truncate">{t("checklistSetupForMe")}</span>
+          </Button>
         </div>
       ) : (
         startLink("/dashboard/inventory")
@@ -336,6 +355,10 @@ export default async function DashboardPage() {
     },
   ];
 
+  // Free trial clock, said plainly where a new owner is looking (the header badge has the detail).
+  const trialDisplay = profile?.store ? getSubscriptionDisplay(profile.store) : null;
+  const trialDaysLeft = trialDisplay?.isTrial && trialDisplay.daysRemaining !== null ? trialDisplay.daysRemaining : null;
+
   const activeStepIndex = steps.findIndex(s => !s.done);
   const stepsDone = steps.filter((s) => s.done).length;
   // Optional tip (not a step, so it never blocks the checklist): a store that already runs an udhaar notebook can bring
@@ -363,6 +386,7 @@ export default async function DashboardPage() {
           </form>
         </CardHeader>
         <CardContent>
+          {trialDaysLeft !== null ? <p className="mb-3 text-xs font-medium text-muted-foreground">{t("checklistTrial", { days: trialDaysLeft })}</p> : null}
           <div className="mb-4 flex items-center gap-3" role="progressbar" aria-valuemin={0} aria-valuemax={steps.length} aria-valuenow={stepsDone} aria-label={t("checklistProgress", { done: stepsDone, total: steps.length })}>
             <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-primary/15">
               <div className="h-full rounded-full bg-primary transition-all" style={{ width: `${Math.round((stepsDone / steps.length) * 100)}%` }} />

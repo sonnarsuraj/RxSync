@@ -33,6 +33,8 @@ function load(rel) {
   const localRequire = (id) => {
     if (id === "zod") return req("zod");
     if (id === "next/cache") return { revalidatePath: () => {} };
+    // `after` only exists inside a real request: here the callback just runs (errors swallowed, like a failed background task).
+    if (id === "next/server") return { after: (fn) => { Promise.resolve().then(fn).catch(() => {}); } };
     if (id === "@/lib/supabase/server") return { createClient: async () => state.client };
     if (id === "@/lib/supabase/admin") return { createAdminClient: () => state.admin };
     if (id === "@/lib/auth/get-profile") return { getCurrentProfile: async () => state.profile, canEditInventory: () => true };

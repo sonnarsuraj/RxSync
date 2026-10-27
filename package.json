@@ -31,6 +31,8 @@
     "test:targets": "node scripts/test-targets.cjs",
     "test:opening-stock": "node scripts/test-opening-stock.cjs",
     "test:month-review": "node scripts/test-month-review.cjs",
+    "test:required-phone": "node scripts/test-required-phone.cjs",
+    "test:trial-clock": "node scripts/test-trial-clock.cjs",
     "test:billing-helpers": "node scripts/test-billing-helpers.cjs",
     "test:split-roundoff": "node scripts/test-split-roundoff.cjs",
     "test:checkout-split": "node scripts/test-checkout-split-roundoff.cjs"

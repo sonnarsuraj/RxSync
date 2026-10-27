@@ -26,7 +26,8 @@ export async function AuthShell({
           <BrandLogo size="md" priority />
         </Link>
         <div className="flex items-center gap-3">
-          <SupportWhatsAppLink variant="text" className="max-sm:hidden" />
+          <SupportWhatsAppLink variant="text" note="I am stuck on a sign-in step." className="max-sm:hidden" />
+          <SupportWhatsAppLink variant="icon" note="I am stuck on a sign-in step." className="sm:hidden" />
           <LanguageSwitcher compact />
         </div>
       </header>

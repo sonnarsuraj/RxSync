@@ -3,6 +3,7 @@ import Link from "next/link";
 import { ShieldCheck, Zap, ArrowLeft, CheckCircle2, Store } from "lucide-react";
 import { LanguageSwitcher } from "@/components/language-switcher";
 import { BrandLogo } from "@/components/brand-logo";
+import { SupportWhatsAppLink } from "@/components/support-whatsapp";
 import { LoginForm } from "./login-form";
 
 export default async function LoginPage({
@@ -36,7 +37,9 @@ export default async function LoginPage({
           >
             <ArrowLeft className="h-3.5 w-3.5" /> Back to Home
           </Link>
-          <div className="flex items-center gap-1">
+          <div className="flex items-center gap-2">
+            <SupportWhatsAppLink variant="text" note="I am having trouble logging in." className="max-sm:hidden" />
+            <SupportWhatsAppLink variant="icon" note="I am having trouble logging in." className="sm:hidden" />
             <LanguageSwitcher compact />
           </div>
         </div>

@@ -2,7 +2,9 @@
 
 import { z } from "zod";
 import { revalidatePath } from "next/cache";
+import { after } from "next/server";
 import { createClient } from "@/lib/supabase/server";
+import { startTrialClockOnFirstBill } from "@/lib/trial-first-bill";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getCurrentProfile, canEditInventory } from "@/lib/auth/get-profile";
 
@@ -123,6 +125,10 @@ export async function checkout(input: CheckoutInput): Promise<CheckoutResult> {
   }
 
   const { data: saleRow } = await supabase.from("sales").select("total, sale_number").eq("id", saleId).single();
+
+  // A store's first bill starts its free-trial clock (14 days from the bill, never later than day 7). After the response,
+  // so the counter never waits for it; it does nothing for paying stores or any later bill, and never throws.
+  after(() => startTrialClockOnFirstBill(createAdminClient(), Number(storeId)));
 
   revalidatePath("/dashboard/inventory");
   revalidatePath("/dashboard/customers");
