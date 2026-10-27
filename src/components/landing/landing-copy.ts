@@ -58,6 +58,8 @@ export type LandingCopy = {
   login: string;
   startTrial: string;
   menu: { open: string; tagline: string; support: string; whatsapp: string };
+  /** One-tap WhatsApp chat entry points: short labels plus the message each one pre-fills. */
+  wa: { chat: string; talk: string; ask: string; msgGeneral: string; msgDemo: string; msgPricing: string; msgFaq: string };
   hero: {
     chip: string;
     title: string;
@@ -229,6 +231,15 @@ const en: LandingCopy = {
     tagline: "Billing, stock, expiry, Udhaar & GST for Indian medical stores",
     support: "Support",
     whatsapp: "WhatsApp",
+  },
+  wa: {
+    chat: "Chat with us on WhatsApp",
+    talk: "Prefer to talk first? Chat with us on WhatsApp",
+    ask: "Ask us on WhatsApp",
+    msgGeneral: "Hi, I would like to know more about RxSync.",
+    msgDemo: "Hi, I run a pharmacy and would like a quick demo of RxSync.",
+    msgPricing: "Hi, I have a question about RxSync pricing.",
+    msgFaq: "Hi, I have a question about RxSync.",
   },
   hero: {
     chip: "14-day free trial · No card needed",
@@ -640,6 +651,15 @@ const hi: LandingCopy = {
     support: "सपोर्ट",
     whatsapp: "WhatsApp",
   },
+  wa: {
+    chat: "WhatsApp पर हमसे बात करें",
+    talk: "पहले बात करना चाहते हैं? WhatsApp पर हमसे चैट करें",
+    ask: "WhatsApp पर पूछें",
+    msgGeneral: "नमस्ते, मुझे RxSync के बारे में और जानकारी चाहिए।",
+    msgDemo: "नमस्ते, मेरा मेडिकल स्टोर है और मुझे RxSync का एक छोटा डेमो चाहिए।",
+    msgPricing: "नमस्ते, मुझे RxSync की कीमत के बारे में एक सवाल है।",
+    msgFaq: "नमस्ते, मुझे RxSync के बारे में एक सवाल है।",
+  },
   hero: {
     chip: "14 दिन मुफ़्त ट्रायल · कार्ड की ज़रूरत नहीं",
     title: "अपना मेडिकल स्टोर एक ही स्क्रीन से चलाएँ।",
@@ -1049,6 +1069,15 @@ const mr: LandingCopy = {
     tagline: "भारतीय मेडिकल स्टोअरसाठी बिलिंग, स्टॉक, एक्स्पायरी, उधारी आणि GST",
     support: "सपोर्ट",
     whatsapp: "WhatsApp",
+  },
+  wa: {
+    chat: "WhatsApp वर आमच्याशी बोला",
+    talk: "आधी बोलायचे आहे? WhatsApp वर आमच्याशी चॅट करा",
+    ask: "WhatsApp वर विचारा",
+    msgGeneral: "नमस्कार, मला RxSync बद्दल अधिक माहिती हवी आहे.",
+    msgDemo: "नमस्कार, माझे मेडिकल स्टोअर आहे आणि मला RxSync चा एक छोटा डेमो हवा आहे.",
+    msgPricing: "नमस्कार, मला RxSync च्या किमतीबद्दल एक प्रश्न आहे.",
+    msgFaq: "नमस्कार, मला RxSync बद्दल एक प्रश्न आहे.",
   },
   hero: {
     chip: "14 दिवस मोफत ट्रायल · कार्ड नको",

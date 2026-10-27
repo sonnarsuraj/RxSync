@@ -5,6 +5,7 @@ export function MetricCard({
   label,
   value,
   hint,
+  hintOnMobile = false,
   tone = "default",
   onClick,
   className,
@@ -12,6 +13,8 @@ export function MetricCard({
   label: string;
   value: ReactNode;
   hint?: string;
+  /** Show the small caption under the value on phones too (hidden below sm by default to keep tiles compact). */
+  hintOnMobile?: boolean;
   tone?: "default" | "warning" | "success" | "destructive";
   onClick?: () => void;
   className?: string;
@@ -38,7 +41,7 @@ export function MetricCard({
       >
         {value}
       </p>
-      {hint ? <p className="mt-0.5 hidden text-[0.6875rem] text-muted-foreground sm:block">{hint}</p> : null}
+      {hint ? <p className={cn("mt-0.5 text-[0.6875rem] leading-snug text-muted-foreground", !hintOnMobile && "hidden sm:block")}>{hint}</p> : null}
     </Comp>
   );
 }

@@ -80,6 +80,17 @@ export default async function InventoryPage({
     gstReviewCount = count ?? 0;
   }
 
+  // A brand-new store that loaded its medicines but no stock cannot bill anything yet: show the way forward, but only
+  // until its first sale so an established store is never nagged about items it simply sold out of.
+  let needsOpeningStock = false;
+  if (canEdit && !q && !showInactive && profile?.store_id && (medicines?.length ?? 0) > 0) {
+    const { count: saleCount } = await supabase.from("sales").select("id", { count: "exact", head: true }).eq("store_id", profile.store_id);
+    if ((saleCount ?? 0) === 0) {
+      // Exact, from the batches already loaded with each medicine: any medicine with nothing on hand.
+      needsOpeningStock = (medicines ?? []).some((m) => m.medicine_batches.reduce((sum, b) => sum + b.quantity_on_hand, 0) <= 0);
+    }
+  }
+
   const totalMedicines = medicines?.length ?? 0;
   const lowStockCount =
     medicines?.filter((medicine) => {
@@ -114,6 +125,19 @@ export default async function InventoryPage({
           ) : null
         }
       />
+
+      {needsOpeningStock ? (
+        <Link
+          href="/dashboard/inventory/opening-stock"
+          className="flex flex-col gap-2 rounded-xl border border-primary/25 bg-primary/5 p-3 text-sm transition-colors hover:bg-primary/10 sm:flex-row sm:items-start sm:justify-between sm:gap-3"
+        >
+          <span className="min-w-0">
+            <span className="line-clamp-2 block font-semibold">{t("openingBannerTitle")}</span>
+            <span className="line-clamp-2 block text-xs text-muted-foreground">{t("openingBannerText")}</span>
+          </span>
+          <span className="shrink-0 whitespace-nowrap text-xs font-semibold text-primary">{t("openingBannerAction")} →</span>
+        </Link>
+      ) : null}
 
       {gstReviewCount > 0 ? (
         <Link

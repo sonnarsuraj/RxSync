@@ -312,7 +312,12 @@ export default async function DashboardPage() {
       done: hasStock,
       actions: canEdit ? (
         <div className="flex flex-col gap-2">
-          <Button size="sm" render={<Link href="/dashboard/purchases/new" />} nativeButton={false} className="w-full">
+          {hasMedicine ? (
+            <Button size="sm" render={<Link href="/dashboard/inventory/opening-stock" />} nativeButton={false} className="w-full">
+              {t("checklistOpeningStock")}
+            </Button>
+          ) : null}
+          <Button size="sm" variant={hasMedicine ? "outline" : "default"} render={<Link href="/dashboard/purchases/new" />} nativeButton={false} className="w-full">
             {t("quickActionPurchase")}
           </Button>
           <Button size="sm" variant="outline" render={<Link href="/dashboard/suppliers" />} nativeButton={false} className="w-full">
@@ -332,6 +337,7 @@ export default async function DashboardPage() {
   ];
 
   const activeStepIndex = steps.findIndex(s => !s.done);
+  const stepsDone = steps.filter((s) => s.done).length;
   // Optional tip (not a step, so it never blocks the checklist): a store that already runs an udhaar notebook can bring
   // its customers and balances over in one go. Shown only while it has no customers yet.
   const showCustomerImportTip = (customerCount ?? 0) === 0 && !!profile && canSetOpeningBalance(profile.role);
@@ -357,6 +363,12 @@ export default async function DashboardPage() {
           </form>
         </CardHeader>
         <CardContent>
+          <div className="mb-4 flex items-center gap-3" role="progressbar" aria-valuemin={0} aria-valuemax={steps.length} aria-valuenow={stepsDone} aria-label={t("checklistProgress", { done: stepsDone, total: steps.length })}>
+            <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-primary/15">
+              <div className="h-full rounded-full bg-primary transition-all" style={{ width: `${Math.round((stepsDone / steps.length) * 100)}%` }} />
+            </div>
+            <span className="shrink-0 text-xs font-medium text-muted-foreground">{t("checklistProgress", { done: stepsDone, total: steps.length })}</span>
+          </div>
           <div className="flex flex-col gap-4 md:flex-row md:items-start md:gap-6">
             {steps.map((item, index) => {
               const isActive = index === activeStepIndex;

@@ -1,5 +1,6 @@
 import Image from "next/image";
-import { SUPPORT_WHATSAPP_NUMBER } from "@/lib/whatsapp";
+import { buildWhatsAppShareUrl, SUPPORT_WHATSAPP_NUMBER } from "@/lib/whatsapp";
+import { WhatsAppIcon } from "@/components/support-whatsapp";
 import Link from "next/link";
 import { Newsreader, Plus_Jakarta_Sans } from "next/font/google";
 import {
@@ -60,9 +61,8 @@ const TESTIMONIALS: { quote: string; name: string; store: string }[] = [];
 const serif = Newsreader({ subsets: ["latin"], weight: ["400", "500", "600", "700"], display: "swap" });
 const sans = Plus_Jakarta_Sans({ subsets: ["latin"], weight: ["400", "500", "600", "700"], display: "swap" });
 
-const contactHref = WHATSAPP_NUMBER
-  ? `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent("Hi, I would like to know more about RxSync.")}`
-  : `mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent("RxSync enquiry")}`;
+/** A wa.me chat link with the visitor's message pre-filled (no WhatsApp API involved). */
+const waLink = (message: string) => buildWhatsAppShareUrl(SUPPORT_WHATSAPP_NUMBER, message);
 
 // ---------------------------------------------------------------------------
 // Small building blocks
@@ -144,6 +144,10 @@ const ROLE_ICONS = [Store, Stethoscope, Landmark, UserRound];
 // ---------------------------------------------------------------------------
 export async function LandingPage() {
   const c = getLandingCopy(await getLocale());
+  // Where the single "contact" buttons go: WhatsApp when a number is set, otherwise e-mail.
+  const contactHref = WHATSAPP_NUMBER
+    ? waLink(c.wa.msgGeneral)
+    : `mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent("RxSync enquiry")}`;
   const NAV = [
     { href: "#features", label: c.nav.features },
     { href: "#how-it-works", label: c.nav.howItWorks },
@@ -233,6 +237,17 @@ export async function LandingPage() {
                   </li>
                 ))}
               </ul>
+              {WHATSAPP_NUMBER ? (
+                <a
+                  href={waLink(c.wa.msgDemo)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 text-sm font-medium text-[#128C7E] underline-offset-2 hover:underline"
+                >
+                  <WhatsAppIcon className="size-4 shrink-0" />
+                  <span>{c.wa.talk}</span>
+                </a>
+              ) : null}
             </div>
 
             <div className="relative lg:col-span-5">
@@ -775,6 +790,15 @@ export async function LandingPage() {
             <p className="mt-3 text-center text-sm text-muted-foreground">
               {c.pricing.questions}{" "}
               <a href={`mailto:${SUPPORT_EMAIL}`} className="font-semibold text-primary underline">{SUPPORT_EMAIL}</a>
+              {WHATSAPP_NUMBER ? (
+                <>
+                  {" · "}
+                  <a href={waLink(c.wa.msgPricing)} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 font-semibold text-[#128C7E] underline">
+                    <WhatsAppIcon className="size-3.5 shrink-0" />
+                    {c.wa.ask}
+                  </a>
+                </>
+              ) : null}
             </p>
           </div>
         </section>
@@ -796,6 +820,15 @@ export async function LandingPage() {
             </div>
             <p className="mt-8 text-center text-sm text-muted-foreground">
               {c.faq.morePre} <Link href="/faq" className="font-semibold text-primary underline">{c.faq.moreLink}</Link>.
+              {WHATSAPP_NUMBER ? (
+                <>
+                  {" "}
+                  <a href={waLink(c.wa.msgFaq)} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 font-semibold text-[#128C7E] underline">
+                    <WhatsAppIcon className="size-3.5 shrink-0" />
+                    {c.wa.ask}
+                  </a>
+                </>
+              ) : null}
             </p>
           </div>
         </section>
@@ -872,7 +905,12 @@ export async function LandingPage() {
               <h4 className="mb-1 text-[13px] font-semibold uppercase tracking-wider text-foreground">{c.footer.contact}</h4>
               <a href={`mailto:${SUPPORT_EMAIL}`} className="text-sm text-foreground hover:underline">{SUPPORT_EMAIL}</a>
               {WHATSAPP_NUMBER ? (
-                <a href={`https://wa.me/${WHATSAPP_NUMBER}`} className="text-sm text-foreground hover:underline">{c.footer.whatsappUs}</a>
+                <a href={waLink(c.wa.msgGeneral)} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 text-sm text-foreground hover:underline">
+                  <WhatsAppIcon className="size-4 shrink-0 text-[#25D366]" />
+                  <span>
+                    {c.footer.whatsappUs}: +91 {SUPPORT_WHATSAPP_NUMBER.slice(0, 5)} {SUPPORT_WHATSAPP_NUMBER.slice(5)}
+                  </span>
+                </a>
               ) : null}
               <Link href="/login" className="text-sm text-muted-foreground transition-colors hover:text-foreground">{c.login}</Link>
             </div>
@@ -894,10 +932,12 @@ export async function LandingPage() {
         <div className="mx-auto flex max-w-md items-center gap-2 px-4 py-2.5">
           <a
             href={contactHref}
-            aria-label={WHATSAPP_NUMBER ? c.menu.whatsapp : c.menu.support}
-            className="flex size-12 shrink-0 items-center justify-center rounded-full bg-muted text-foreground"
+            target={WHATSAPP_NUMBER ? "_blank" : undefined}
+            rel={WHATSAPP_NUMBER ? "noopener noreferrer" : undefined}
+            aria-label={WHATSAPP_NUMBER ? c.wa.chat : c.menu.support}
+            className={cn("flex size-12 shrink-0 items-center justify-center rounded-full", WHATSAPP_NUMBER ? "bg-[#25D366] text-white shadow-sm" : "bg-muted text-foreground")}
           >
-            {WHATSAPP_NUMBER ? <MessageCircle className="size-6" aria-hidden /> : <Mail className="size-6" aria-hidden />}
+            {WHATSAPP_NUMBER ? <WhatsAppIcon className="size-6" /> : <Mail className="size-6" aria-hidden />}
           </a>
           <Link
             href="/signup"
@@ -908,6 +948,25 @@ export async function LandingPage() {
           </Link>
         </div>
       </div>
+
+      {/* Desktop: one floating WhatsApp button, bottom right. Sits below the scroll-to-top button (which rises to about
+          5.25rem on fine-pointer screens) so the two never overlap; hidden on phones, which have the bottom bar above. */}
+      {WHATSAPP_NUMBER ? (
+        <a
+          href={waLink(c.wa.msgGeneral)}
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-label={c.wa.chat}
+          className="group fixed bottom-5 right-6 z-40 hidden h-12 items-center overflow-hidden rounded-full bg-[#25D366] text-white shadow-lg transition-[width,transform] duration-200 hover:scale-[1.03] active:scale-95 lg:inline-flex"
+        >
+          <span className="flex size-12 shrink-0 items-center justify-center">
+            <WhatsAppIcon className="size-6" />
+          </span>
+          <span className="max-w-0 overflow-hidden whitespace-nowrap text-sm font-semibold opacity-0 transition-all duration-200 group-hover:max-w-[16rem] group-hover:pr-4 group-hover:opacity-100 group-focus-visible:max-w-[16rem] group-focus-visible:pr-4 group-focus-visible:opacity-100">
+            {c.wa.chat}
+          </span>
+        </a>
+      ) : null}
     </div>
   );
 }

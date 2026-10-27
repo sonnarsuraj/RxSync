@@ -9,6 +9,8 @@ import { createClient } from "@/lib/supabase/server";
 import { getCurrentProfile } from "@/lib/auth/get-profile";
 import { formatCurrency, formatDate, cn } from "@/lib/utils";
 import { loadDigest, loadHealth, loadTargetProgress } from "@/lib/owner-data";
+import { loadMonthReview } from "@/lib/month-review-data";
+import { MonthReviewCard } from "@/components/month-review-card";
 import { formatDelta, formatDigestText, type Digest, type DigestLabels } from "@/lib/digest";
 import type { Anomaly } from "@/lib/anomalies";
 import { DigestActions } from "./digest-actions";
@@ -60,7 +62,12 @@ export default async function DigestPage() {
       </div>
     );
   }
-  const [health, target] = await Promise.all([loadHealth(supabase, profile.store_id), loadTargetProgress(supabase, profile.store_id)]);
+  // The month card is a nice-to-have: if its reads fail the rest of the digest still shows.
+  const [health, target, monthReview] = await Promise.all([
+    loadHealth(supabase, profile.store_id),
+    loadTargetProgress(supabase, profile.store_id),
+    loadMonthReview(supabase, profile.store_id).catch(() => null),
+  ]);
   const canSetTarget = profile.role === "owner" || profile.role === "accountant";
 
   const anomalyText = (a: Anomaly): string => {
@@ -128,6 +135,8 @@ export default async function DigestPage() {
         <MetricCard label={t("udhaarCollected")} value={formatCurrency(digest.udhaarCollected)} className="tabular-nums" />
       </section>
       {digest.deltas.sales === null ? <p className="-mt-2 text-xs text-muted-foreground">{t("noLastWeek")}</p> : <p className="-mt-2 text-xs text-muted-foreground">{vs}</p>}
+
+      {monthReview ? <MonthReviewCard review={monthReview} /> : null}
 
       <div className="grid gap-4 lg:grid-cols-2">
         <Card>

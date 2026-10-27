@@ -29,6 +29,8 @@
     "test:digest": "node scripts/test-digest.cjs",
     "test:health-score": "node scripts/test-health-score.cjs",
     "test:targets": "node scripts/test-targets.cjs",
+    "test:opening-stock": "node scripts/test-opening-stock.cjs",
+    "test:month-review": "node scripts/test-month-review.cjs",
     "test:billing-helpers": "node scripts/test-billing-helpers.cjs",
     "test:split-roundoff": "node scripts/test-split-roundoff.cjs",
     "test:checkout-split": "node scripts/test-checkout-split-roundoff.cjs"

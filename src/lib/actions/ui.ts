@@ -7,7 +7,8 @@ export async function dismissOnboarding() {
   const cookieStore = await cookies();
   cookieStore.set("rxsync_skip_onboarding", "1", {
     path: "/",
-    maxAge: 60 * 60 * 24 * 365, // 1 year
+    // Skip only pauses the setup checklist: a store that has not finished setting up sees it again after 3 days.
+    maxAge: 60 * 60 * 24 * 3,
   });
   
   revalidatePath("/dashboard");

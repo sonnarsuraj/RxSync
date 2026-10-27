@@ -893,7 +893,9 @@
     "expired": "Expired",
     "daysLeft": "{days}d left",
     "checklistCustomersTip": "Already keep an udhaar notebook? Bring your customers and what each one owes over from Excel in one go.",
-    "checklistImportCustomers": "Import customers"
+    "checklistImportCustomers": "Import customers",
+    "checklistOpeningStock": "Enter opening stock for your medicines",
+    "checklistProgress": "{done} of {total} steps done"
   },
   "Suppliers": {
     "title": "Suppliers",
@@ -1142,7 +1144,10 @@
     "drugSchedule": "Drug schedule",
     "drugScheduleHint": "Feeds the Schedule and Narcotics registers (Compliance)",
     "drugScheduleNone": "None",
-    "gstOption12": "12% — Older slab"
+    "gstOption12": "12% — Older slab",
+    "openingBannerTitle": "Add stock so you can start billing",
+    "openingBannerText": "Some of your medicines have no stock yet, so they cannot be sold. Enter quantities in one sheet.",
+    "openingBannerAction": "Add opening stock"
   },
   "Purchases": {
     "scanToAdd": "Scan to add a line",
@@ -3336,5 +3341,60 @@
     "overdueBy": "Overdue {count} days",
     "inDays": "in {count} days",
     "payablesNote": "Oldest unpaid is worked out by matching payments to the oldest bills first. Set credit days per supplier to see due dates."
+  },
+  "OpeningStock": {
+    "title": "Add opening stock",
+    "subtitle": "Type how many you have for each medicine, check the price and expiry, and save. You can bill them right after.",
+    "searchLabel": "Find a medicine",
+    "searchPlaceholder": "Name or company",
+    "expiryAll": "Expiry for all (month and year)",
+    "expiryAllHint": "Used for every row that has no expiry of its own.",
+    "qty": "Quantity ({unit})",
+    "mrp": "MRP / price",
+    "cost": "Cost (optional)",
+    "expiry": "Expiry",
+    "sameAsAll": "Same as above",
+    "costHint": "Cost is optional. Without it, profit reports treat these items as all profit until you record a purchase.",
+    "moreHidden": "Showing the first {shown} of {total} medicines without stock. Save these, then come back for the rest.",
+    "noMatch": "No medicine matches that search.",
+    "showMore": "Show {count} more",
+    "fillHint": "Fill in a quantity for the medicines you have. Leave the rest empty.",
+    "ready": "{count, plural, one {# medicine ready to save} other {# medicines ready to save}}",
+    "later": "Do it later",
+    "saving": "Saving…",
+    "save": "{count, plural, =0 {Save stock} one {Save stock for # medicine} other {Save stock for # medicines}}",
+    "nothingToSave": "Enter a quantity for at least one medicine.",
+    "fixRows": "{count, plural, one {# row needs attention} other {# rows need attention}}",
+    "added": "{count, plural, one {Stock added for # medicine} other {Stock added for # medicines}}",
+    "alreadyStocked": "{count, plural, one {# medicine already had stock and was left as it was} other {# medicines already had stock and were left as they were}}",
+    "notAllowed": "You do not have permission to add stock.",
+    "saveFailed": "Could not save. Check your connection and try again.",
+    "problem_badQuantity": "Enter a whole number greater than 0.",
+    "problem_badPrice": "Enter an MRP above 0 (numbers only).",
+    "problem_badExpiry": "Set an expiry month, here or in the box at the top.",
+    "problem_expired": "That expiry date has already passed.",
+    "problem_saveFailed": "Could not save this one. Try again.",
+    "loadFailed": "Could not load your medicines. Refresh the page.",
+    "noMedicines": "Add your medicines first, then come back to enter their stock.",
+    "goAddMedicines": "Add medicines",
+    "allStocked": "Every medicine already has stock. You are ready to bill.",
+    "startBilling": "Start billing",
+    "backToInventory": "Back to inventory"
+  },
+  "MonthReview": {
+    "title": "This month with RxSync",
+    "period": "{month}, first {days} days",
+    "sales": "Sales",
+    "bills": "Bills",
+    "udhaar": "Udhaar collected",
+    "newCustomers": "New customers",
+    "vsUp": "Up {pct}% on the same days last month",
+    "vsDown": "Down {pct}% on the same days last month",
+    "noCompare": "No bills in the same days last month",
+    "compareNote": "Compared with the same stretch of last month, not the whole month.",
+    "daysBilled": "Billed on {days} of {elapsed} days",
+    "udhaarHint": "Payments received from customers, reversed ones taken out",
+    "newCustomersHint": "Added this month",
+    "empty": "No bills yet this month. Your month will show up here as soon as you make a bill."
   }
 }
