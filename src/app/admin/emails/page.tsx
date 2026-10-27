@@ -23,6 +23,7 @@ const KIND_LABEL: Record<string, string> = {
   admin_digest: "Admin brief",
   verify: "Verify code",
   reset: "Reset code",
+  welcome: "Welcome",
 };
 
 const TRIGGER_LABEL: Record<string, string> = {
@@ -31,6 +32,7 @@ const TRIGGER_LABEL: Record<string, string> = {
   admin_test: "Admin test",
   admin_resend: "Resent",
   owner_sample: "Owner sample",
+  signup: "On signup",
 };
 
 const LANG_LABEL: Record<string, string> = { en: "English", hi: "हिन्दी", mr: "मराठी" };

@@ -1,7 +1,10 @@
 "use server";
 
 import { redirect } from "next/navigation";
+import { after } from "next/server";
+import { getLocale } from "next-intl/server";
 import { z } from "zod";
+import { sendWelcomeEmail } from "@/lib/welcome-email";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { logAuditEvent } from "@/lib/audit";
@@ -59,6 +62,15 @@ export async function verifyEmailCode(_prevState: VerifyState, formData: FormDat
     details: { email },
     ipAddress: ip,
   });
+
+  // First time this owner gets in: one welcome email (at most once per store, and only for a new store; it never
+  // throws, so it can never get in the way of signing in). Sent after the response so the redirect is not delayed.
+  const { data: ownerProfile } = await admin.from("profiles").select("store_id, role").eq("id", data.user.id).maybeSingle();
+  if (ownerProfile?.role === "owner" && ownerProfile.store_id) {
+    const storeId = Number(ownerProfile.store_id);
+    const locale = await getLocale();
+    after(() => sendWelcomeEmail(storeId, email, locale));
+  }
 
   redirect("/dashboard");
 }

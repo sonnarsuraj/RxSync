@@ -1,7 +1,10 @@
 "use server";
 
 import { redirect } from "next/navigation";
+import { after } from "next/server";
+import { getLocale } from "next-intl/server";
 import { z } from "zod";
+import { sendWelcomeEmail } from "@/lib/welcome-email";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { provisionOwnerStore } from "@/lib/store-provisioning";
@@ -86,6 +89,13 @@ export async function completeOnboarding(
     action: "auth.signup_completed",
     details: { storeName, ownerEmail: user.email, via: "google" },
   });
+
+  // One welcome email for the new owner (at most once per store; never throws), after the response.
+  if (user.email) {
+    const ownerEmail = user.email;
+    const locale = await getLocale();
+    after(() => sendWelcomeEmail(store.id, ownerEmail, locale));
+  }
 
   redirect("/dashboard");
 }
