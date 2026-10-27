@@ -1,4 +1,5 @@
 import { UserNav } from "@/components/user-nav";
+import { SupportWhatsAppLink } from "@/components/support-whatsapp";
 import { AssistantTrigger } from "@/components/assistant-trigger";
 import { MobileMenuButton } from "@/components/mobile-menu-button";
 import { GlobalSearch } from "@/components/global-search";
@@ -52,9 +53,10 @@ export async function AppHeader({ subtitle, assistant = false, menuBelow = "sm" 
           <>
             <GlobalSearch />
             <GlobalSearchButton />
+            <SupportWhatsAppLink variant="icon" storeName={storeName} className="max-lg:hidden" />
           </>
         ) : null}
-        <span className="hidden text-xs text-muted-foreground sm:inline">{today}</span>        {subscription && (
+        <span className="hidden whitespace-nowrap text-xs text-muted-foreground xl:inline">{today}</span>        {subscription && (
           <HeaderTrialBadge
             subscription={subscription}
             storeName={storeName}

@@ -3,6 +3,7 @@ import { getTranslations } from "next-intl/server";
 import { ShieldCheck } from "lucide-react";
 import { LanguageSwitcher } from "@/components/language-switcher";
 import { BrandLogo } from "@/components/brand-logo";
+import { SupportWhatsAppLink } from "@/components/support-whatsapp";
 
 // Page frame shared by the email-verification and password-reset screens; the
 // same glow / header / card / footer treatment as the login and signup pages.
@@ -24,7 +25,10 @@ export async function AuthShell({
         <Link href="/" className="inline-flex items-center">
           <BrandLogo size="md" priority />
         </Link>
-        <LanguageSwitcher compact />
+        <div className="flex items-center gap-3">
+          <SupportWhatsAppLink variant="text" className="max-sm:hidden" />
+          <LanguageSwitcher compact />
+        </div>
       </header>
 
       <main className="my-auto w-full max-w-[450px] flex flex-col gap-5 z-20 pt-4 pb-6">

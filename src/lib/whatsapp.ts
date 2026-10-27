@@ -4,7 +4,11 @@
 // trial-ended page, Settings > Plan & Billing). One shared constant, not a
 // literal repeated per call site — if it ever changes, or a real gateway
 // replaces this path entirely, there's exactly one place to update.
-export const SUPPORT_WHATSAPP_NUMBER = "9272850850";
+export const SUPPORT_WHATSAPP_NUMBER = "9405978098";
+
+// Optional line under the support button, e.g. "Replies 10 am - 7 pm". Left empty on purpose: set it only to hours
+// that are actually kept, then it appears everywhere the support row is shown.
+export const SUPPORT_HOURS_TEXT: string | null = null;
 
 // India-only normalization: a bare 10-digit mobile number gets the 91 country
 // code prefixed; anything else (already has a country code, has a leading 0,

@@ -65,7 +65,11 @@
     "paymentHistory": "पेमेंट इतिहास",
     "announcements": "सूचना",
     "dismiss": "बंद करा",
-    "scrollToTop": "वर स्क्रोल करा"
+    "scrollToTop": "वर स्क्रोल करा",
+    "supportChat": "सपोर्टशी चॅट करा",
+    "supportChatSub": "WhatsApp वर त्वरित मदत",
+    "supportReport": "WhatsApp वर हे कळवा",
+    "supportSetup": "सेटअपमध्ये मदत हवी? आमच्याशी चॅट करा"
   },
   "Payments": {
     "package6m": "6 महिन्यांचे पॅकेज",

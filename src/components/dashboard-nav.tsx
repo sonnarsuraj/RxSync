@@ -51,6 +51,7 @@ import {
   DropdownMenuItem,
 } from "@/components/ui/dropdown-menu";
 import { SignOutDialog } from "@/components/sign-out-dialog";
+import { SupportWhatsAppLink } from "@/components/support-whatsapp";
 import { QuickRecordPaymentDialog } from "@/app/dashboard/customers/quick-record-payment-dialog";
 import { QuickRecordSupplierPaymentDialog } from "@/app/dashboard/suppliers/quick-record-supplier-payment-dialog";
 
@@ -339,6 +340,7 @@ export function DashboardNav({
           </div>
 
           <nav aria-label={t("mobileTitle")} className="flex flex-1 flex-col gap-1 overflow-y-auto overscroll-contain px-3 py-3">
+            <SupportWhatsAppLink variant="row" storeName={storeName} className="mb-1" onClick={() => setOpen(false)} />
             <button
               type="button"
               onClick={() => {
@@ -667,6 +669,7 @@ export function DashboardNav({
         </div>
 
         <div className="mt-auto flex flex-col gap-2 border-t border-sidebar-border pt-3">
+          <SupportWhatsAppLink variant="row" compact={isCollapsed} storeName={storeName} />
           <div className={cn("flex items-center px-1", isCollapsed ? "justify-center" : "gap-2")}>
             <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-sidebar-accent text-[0.6875rem] font-bold text-primary">
               {getInitial(userName)}

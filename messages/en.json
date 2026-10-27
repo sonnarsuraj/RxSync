@@ -65,7 +65,11 @@
     "paymentHistory": "Payment history",
     "announcements": "Announcements",
     "dismiss": "Dismiss",
-    "scrollToTop": "Scroll to top"
+    "scrollToTop": "Scroll to top",
+    "supportChat": "Chat with support",
+    "supportChatSub": "Instant help on WhatsApp",
+    "supportReport": "Report this on WhatsApp",
+    "supportSetup": "Need help setting up? Chat with us"
   },
   "Payments": {
     "package6m": "6-month package",

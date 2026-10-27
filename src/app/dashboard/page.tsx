@@ -17,6 +17,7 @@ import { DashboardMarginChip } from "@/components/dashboard/dashboard-margin-chi
 import { LicenceReminderCard } from "@/components/licence-reminder-card";
 import { BusinessPulse } from "@/components/business-pulse";
 import { loadFollowUps, NO_FOLLOW_UPS } from "@/lib/follow-ups";
+import { SupportWhatsAppLink } from "@/components/support-whatsapp";
 import { Skeleton } from "@/components/ui/skeleton";
 import { DashboardSmartStrip } from "@/components/dashboard/dashboard-smart-strip";
 import { DashboardInsightsCard } from "@/components/dashboard/dashboard-insights-card";
@@ -393,6 +394,9 @@ export default async function DashboardPage() {
               </Button>
             </div>
           ) : null}
+          <div className="mt-3 border-t border-primary/15 pt-3">
+            <SupportWhatsAppLink variant="text" labelKey="supportSetup" storeName={profile?.store?.name ?? ""} note="I need help setting up my store." />
+          </div>
         </CardContent>
       </Card>
     ) : null

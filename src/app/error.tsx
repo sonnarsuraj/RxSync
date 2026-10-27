@@ -6,6 +6,7 @@ import { useTranslations } from "next-intl";
 import { RefreshCw, TriangleAlert } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { reportClientError } from "@/lib/actions/error-log";
+import { SupportWhatsAppLink } from "@/components/support-whatsapp";
 
 /**
  * Friendly fallback for any page that crashes while rendering (sits inside the root layout,
@@ -55,6 +56,7 @@ export default function ErrorPage({
           <Button variant="outline" className="w-full" render={<Link href="/dashboard" />} nativeButton={false}>
             {t("errorHome")}
           </Button>
+          <SupportWhatsAppLink variant="text" labelKey="supportReport" note={error.digest ? `Error ref: ${error.digest}` : "A page crashed."} className="mt-1 justify-center" />
         </div>
       </div>
     </div>

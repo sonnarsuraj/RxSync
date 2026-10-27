@@ -1,4 +1,5 @@
 import Image from "next/image";
+import { SUPPORT_WHATSAPP_NUMBER } from "@/lib/whatsapp";
 import Link from "next/link";
 import { Newsreader, Plus_Jakarta_Sans } from "next/font/google";
 import {
@@ -52,7 +53,7 @@ import { cn } from "@/lib/utils";
 // ---------------------------------------------------------------------------
 const SUPPORT_EMAIL = "support.rxsync@gmail.com";
 /** Set to a real number, e.g. "919800000000", to show WhatsApp buttons. */
-const WHATSAPP_NUMBER: string | null = null;
+const WHATSAPP_NUMBER: string | null = `91${SUPPORT_WHATSAPP_NUMBER}`;
 /** Real customer quotes only. The section stays hidden while this is empty. */
 const TESTIMONIALS: { quote: string; name: string; store: string }[] = [];
 
@@ -60,7 +61,7 @@ const serif = Newsreader({ subsets: ["latin"], weight: ["400", "500", "600", "70
 const sans = Plus_Jakarta_Sans({ subsets: ["latin"], weight: ["400", "500", "600", "700"], display: "swap" });
 
 const contactHref = WHATSAPP_NUMBER
-  ? `https://wa.me/${WHATSAPP_NUMBER}`
+  ? `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent("Hi, I would like to know more about RxSync.")}`
   : `mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent("RxSync enquiry")}`;
 
 // ---------------------------------------------------------------------------
