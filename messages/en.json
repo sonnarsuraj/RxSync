@@ -907,7 +907,11 @@
     "checklistProgress": "{done} of {total} steps done",
     "checklistSetupForMe": "Set it up for me (WhatsApp)",
     "checklistSetupMsg": "Hi RxSync, please help me set up my store {store}. My medicine list is in: Excel / old billing software / on paper.",
-    "checklistTrial": "Your free trial: {days, plural, =0 {ends today} one {# day left} other {# days left}}."
+    "checklistTrial": "Your free trial: {days, plural, =0 {ends today} one {# day left} other {# days left}}.",
+    "firstRunTitle": "Welcome, {name}! Let's get {store} ready",
+    "firstRunTitleNoName": "Welcome! Let's get {store} ready",
+    "firstRunSub": "Three small steps to your first bill. Take your time: you can stop and come back whenever you like.",
+    "firstRunSkip": "Skip for now"
   },
   "Suppliers": {
     "title": "Suppliers",

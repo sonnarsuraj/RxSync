@@ -3,7 +3,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { signInWithPopup, signInWithRedirect, getRedirectResult, GoogleAuthProvider } from "firebase/auth";
-import { Loader2 } from "lucide-react";
 import { firebaseAuth, googleAuthProvider } from "@/lib/firebase/client";
 import { createClient } from "@/lib/supabase/client";
 import { logGoogleSignIn } from "@/lib/actions/auth";
@@ -188,7 +187,8 @@ export function GoogleSignInSection({ next }: { next?: string }) {
         onClick={handleGoogleSignIn}
         disabled={pending}
         className="h-11 w-full gap-2 rounded-xl font-bold text-xs border-border/80 bg-background/60 hover:bg-background cursor-pointer" loading={pending}>
-        {pending ? <Loader2 className="h-4 w-4 animate-spin" /> : <GoogleIcon />}
+        {/* While signing in, the Button's own `loading` spinner is the only one: showing a second spinner here made two. */}
+        {pending ? null : <GoogleIcon />}
         {t("continueWithGoogle")}
       </Button>
 

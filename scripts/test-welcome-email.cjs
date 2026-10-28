@@ -9,28 +9,35 @@ const core = load("src/lib/welcome-email-core.ts");
 // ---- content
 for (const locale of ["en", "hi", "mr"]) {
   const m = c.buildWelcomeEmail({ locale, ownerName: "Suraj Sonnar", storeName: "Kishor Medical", baseUrl: "https://app.example.com/" });
-  eq(`${locale}: subject has the first name only`, m.subject.includes("Suraj") && !m.subject.includes("Sonnar"), true);
+  eq(`${locale}: subject and heading use the first name only`, m.subject.includes("Suraj") && !m.subject.includes("Sonnar") && m.html.includes("Suraj") && !m.html.includes("Sonnar"), true);
   eq(`${locale}: opens the dashboard (trailing slash handled)`, m.html.includes('href="https://app.example.com/dashboard"'), true);
   eq(`${locale}: WhatsApp link goes to the support number`, m.html.includes("wa.me/919405978098"), true);
   eq(`${locale}: has 3 numbered steps`, [1, 2, 3].every((n) => m.text.includes(`${n}. `)), true);
   eq(`${locale}: text version has the dashboard link`, m.text.includes("https://app.example.com/dashboard"), true);
   eq(`${locale}: lang attribute is set`, m.html.includes(`lang="${locale}"`), true);
-  eq(`${locale}: shows the support number, formatted`, m.text.includes("+91 94059 78098"), true);
+  eq(`${locale}: the WhatsApp message in the link is for the support person and names the store`, decodeURIComponent(m.html.split("wa.me/919405978098?text=")[1].split('"')[0]).includes("Kishor Medical"), true);
+  eq(`${locale}: signed by Suraj`, m.text.trimEnd().endsWith("Suraj, RxSync"), true);
+  eq(`${locale}: has the support e-mail address`, m.text.includes("support.rxsync@gmail.com"), true);
 }
 
 // ---- names
 eq("first name", c.firstName("Suraj Sonnar"), "Suraj");
 eq("extra spaces", c.firstName("  Asha   Patil "), "Asha");
-eq("missing name falls back (en)", c.firstName(null), "there");
-eq("missing name falls back (hi)", c.firstName("", "hi"), "जी");
-eq("empty greeting never reads 'Hi ,'", c.buildWelcomeEmail({ locale: "en", ownerName: "", storeName: "S", baseUrl: "https://x" }).text.includes("Hi there,"), true);
+eq("missing name gives an empty string (no fake name)", c.firstName(null), "");
+eq("blank name gives an empty string", c.firstName("   "), "");
+{
+  const nameless = c.buildWelcomeEmail({ locale: "en", ownerName: "", storeName: "S", baseUrl: "https://x" });
+  eq("no name: the heading is still a clean welcome", nameless.text.startsWith("Welcome aboard!"), true);
+  eq("no name: nothing like ', !' or 'undefined' leaks in", /, !|undefined|null/.test(nameless.text + nameless.subject), false);
+}
 
 // ---- hostile input is escaped, never injected as HTML
 const evil = c.buildWelcomeEmail({ locale: "en", ownerName: "<img src=x onerror=alert(1)>", storeName: '"><script>alert(2)</script>', baseUrl: "https://x" });
 eq("no raw <script> from a store name", evil.html.includes("<script>alert(2)"), false);
 eq("no raw <img> from an owner name", evil.html.includes("<img src=x"), false);
-eq("an empty store name falls back to RxSync", c.buildWelcomeEmail({ locale: "en", ownerName: "A", storeName: "   ", baseUrl: "https://x" }).text.includes("RxSync is ready"), true);
-eq("an unknown language falls back to English", c.buildWelcomeEmail({ locale: "fr", ownerName: "A", storeName: "S", baseUrl: "https://x" }).text.includes("Welcome to RxSync"), true);
+eq("an empty store name falls back to 'your pharmacy'", c.buildWelcomeEmail({ locale: "en", ownerName: "A", storeName: "   ", baseUrl: "https://x" }).text.includes("for your pharmacy"), true);
+eq("an unknown language falls back to English", c.buildWelcomeEmail({ locale: "fr", ownerName: "A", storeName: "S", baseUrl: "https://x" }).text.includes("Welcome aboard, A!"), true);
+eq("it opens with a warm welcome before any instructions", c.buildWelcomeEmail({ locale: "en", ownerName: "A", storeName: "S", baseUrl: "https://x" }).text.split("\n")[0], "Welcome aboard, A!");
 
 // ---- the send-once rules (fake database + fake mailer)
 const DAY = 86_400_000;

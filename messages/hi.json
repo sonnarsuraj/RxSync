@@ -907,7 +907,11 @@
     "checklistProgress": "{total} में से {done} चरण पूरे",
     "checklistSetupForMe": "मेरे लिए सेटअप करें (WhatsApp)",
     "checklistSetupMsg": "नमस्ते RxSync, कृपया मेरा स्टोर {store} सेटअप करने में मदद करें। मेरी दवाओं की सूची: Excel / पुराने बिलिंग सॉफ़्टवेयर / कागज़ पर है।",
-    "checklistTrial": "आपका मुफ़्त ट्रायल: {days, plural, =0 {आज खत्म होता है} one {# दिन बाकी} other {# दिन बाकी}}।"
+    "checklistTrial": "आपका मुफ़्त ट्रायल: {days, plural, =0 {आज खत्म होता है} one {# दिन बाकी} other {# दिन बाकी}}।",
+    "firstRunTitle": "स्वागत है, {name}! चलिए {store} को तैयार करते हैं",
+    "firstRunTitleNoName": "स्वागत है! चलिए {store} को तैयार करते हैं",
+    "firstRunSub": "पहले बिल तक तीन छोटे कदम। आराम से करें: जब चाहें रुकें और बाद में लौट आएँ।",
+    "firstRunSkip": "अभी छोड़ें"
   },
   "Suppliers": {
     "title": "आपूर्तिकर्ता",

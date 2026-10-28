@@ -61,6 +61,22 @@ export async function proxy(request: NextRequest) {
   }
 
   if (isAuthenticated && isAuthOnlyPath) {
+    // getClaims only checks the token itself (signature + expiry), so an account that was deleted keeps looking signed in
+    // until the token runs out (up to an hour), and "Start free trial" would bounce to the home page forever. Ask the
+    // server whether the user still exists; if it clearly does not, drop the stale session and show the page.
+    // A temporary outage (no clear "gone" answer) keeps the old behaviour so a real session is never cleared by mistake.
+    try {
+      const { data: userData, error: userError } = await supabase.auth.getUser();
+      const gone =
+        !!userError &&
+        (userError.status === 401 || userError.status === 403 || userError.status === 404 || /not exist|not found|invalid|expired/i.test(userError.message ?? ""));
+      if (gone || (!userError && !userData?.user)) {
+        await supabase.auth.signOut({ scope: "local" });
+        return response;
+      }
+    } catch {
+      /* could not check: fall through to the normal redirect */
+    }
     return NextResponse.redirect(new URL("/", request.url));
   }
 

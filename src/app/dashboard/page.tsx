@@ -280,7 +280,8 @@ export default async function DashboardPage() {
   const hasSale = (totalSalesCount ?? 0) > 0;
 
   const cookieStore = await cookies();
-  const skipOnboarding = cookieStore.get("rxsync_skip_onboarding")?.value === "1";
+  // Per store (an old browser-wide "skip" cookie is deliberately ignored: it used to hide the checklist for every new store).
+  const skipOnboarding = !!storeId && cookieStore.get(`rxsync_skip_onboarding_${storeId}`)?.value === "1";
   const isNewStore = (!hasMedicine || !hasStock || !hasSale) && !skipOnboarding;
 
   // Same gate the Inventory/Purchases pages use for their add/import buttons —
@@ -374,14 +375,22 @@ export default async function DashboardPage() {
   }));
   const expiringList = (expiringItems ?? []).map((item) => ({ batchId: item.batch_id, name: item.medicine_name, days: item.days_to_expiry }));
 
+  const ownerFirstName = (profile?.full_name ?? "").trim().split(/\s+/)[0] ?? "";
+  const storeLabel = profile?.store?.name?.trim() || "your store";
+
   const checklistCard = (
     isNewStore ? (
       <Card className="border-primary/20 bg-primary/5 relative">
-        <CardHeader className="pb-3 flex flex-row items-center justify-between">
-          <CardTitle className="text-base text-primary font-bold tracking-tight">{t("checklistWelcome")}</CardTitle>
-          <form action={dismissOnboarding}>
+        <CardHeader className="flex flex-row items-start justify-between gap-3 pb-3">
+          <div className="min-w-0">
+            <CardTitle className="text-lg font-bold leading-snug tracking-tight sm:text-xl">
+              {ownerFirstName ? t("firstRunTitle", { name: ownerFirstName, store: storeLabel }) : t("firstRunTitleNoName", { store: storeLabel })}
+            </CardTitle>
+            <p className="mt-1 text-sm text-muted-foreground">{t("firstRunSub")}</p>
+          </div>
+          <form action={dismissOnboarding} className="shrink-0">
             <Button type="submit" variant="ghost" size="sm" className="h-8 text-xs text-muted-foreground hover:text-foreground">
-              {t("checklistSkip")}
+              {t("firstRunSkip")}
             </Button>
           </form>
         </CardHeader>
@@ -412,10 +421,11 @@ export default async function DashboardPage() {
                       {t(item.key)}
                     </span>
                   </div>
-                  {isActive && (
+                  {/* Every step says what it is, so the whole path is visible from the start; only the current one has buttons. */}
+                  {!isPast && (
                     <div className="pl-7 pr-2">
-                      <p className="text-xs text-muted-foreground mb-3">{t(item.descKey)}</p>
-                      {item.actions}
+                      <p className="mb-3 text-xs text-muted-foreground">{t(item.descKey)}</p>
+                      {isActive ? item.actions : null}
                     </div>
                   )}
                 </div>
@@ -460,6 +470,22 @@ export default async function DashboardPage() {
   }));
   const refillsReady = !!storeId && hasSale;
   const followUps = storeId ? await loadFollowUps(supabase, storeId) : NO_FOLLOW_UPS;
+
+  // A store that has never made a bill sees a focused welcome and the three first steps, not a wall of empty charts.
+  // Only for a store with no sale at all (a store that merely ran out of stock keeps its normal dashboard); "Skip for
+  // now" brings the normal dashboard back.
+  if (isNewStore && !hasSale && checklistCard) {
+    return (
+      <div className="mx-auto flex w-full max-w-4xl flex-col gap-4">
+        {/* Phones: the same collapsed header as the normal dashboard home (greeting + floating buttons), so the page title is
+            never squeezed to "D.." between the trial badge and the buttons. Desktop already has room. */}
+        <div className="lg:hidden">
+          <DashboardHeader greeting={t(greetingKey(getISTHour(now)))} userName={profile?.full_name ?? ""} storeName={profile?.store?.name ?? ""} />
+        </div>
+        {checklistCard}
+      </div>
+    );
+  }
 
   return (
     <div className="flex flex-col gap-3.5">

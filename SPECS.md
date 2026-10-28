@@ -12,6 +12,10 @@ Full original functional/nonfunctional requirements and AI-assisted build plan: 
 
 Newest first. Each entry: date, decision, why.
 
+### 2026-10-28 — First-run is a real onboarding; signup must not depend on a stale session
+
+Decision: a never-billed store now opens on a focused welcome screen instead of an empty dashboard, "skip" is remembered per store, and the proxy verifies with the server that a "signed-in" visitor on login/signup still exists. Why: a tester saw "no onboarding" (a browser-wide skip cookie hid the checklist) and could not reach /signup after their account was deleted (token still valid, proxy bounced them to the landing page). Welcome email rewritten to welcome first, then guide.
+
 ### 2026-10-27 — Fairer trial clock, install prompt
 
 Decision: the free trial's 14 days start at the first bill (capped at day 7 after signup) instead of at signup, and returning phone users get a one-time "put RxSync on your phone" banner. Why: stores that sign up one day and load data days later were losing trial days before they had billed once; an icon on the home screen is the cheapest way to bring an owner back daily without a paid messaging API. Not done: web push (needs a service worker, which the app deliberately does not have).
