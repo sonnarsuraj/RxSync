@@ -12,7 +12,17 @@ import { cn } from "@/lib/utils";
 
 const initialState: OnboardingState = {};
 
-export function OnboardingForm({ suggestedName }: { suggestedName?: string }) {
+export interface OnboardingFormProps {
+  suggestedName?: string;
+  onFieldFocus?: (field: "storeName" | "ownerFullName" | "phone" | null) => void;
+  onFieldChange?: (field: "storeName" | "ownerFullName" | "phone", value: string) => void;
+}
+
+export function OnboardingForm({
+  suggestedName,
+  onFieldFocus,
+  onFieldChange,
+}: OnboardingFormProps) {
   const t = useTranslations("Onboarding");
   const tAuth = useTranslations("Auth");
   const tCommon = useTranslations("Common");
@@ -25,6 +35,25 @@ export function OnboardingForm({ suggestedName }: { suggestedName?: string }) {
   const [ownerFullName, setOwnerFullName] = useState(state.fields?.ownerFullName ?? suggestedName ?? "");
   const [phone, setPhone] = useState(state.fields?.phone ?? "");
   const [touched, setTouched] = useState<Record<string, boolean>>({});
+
+  const [prevState, setPrevState] = useState(state);
+  if (state !== prevState) {
+    setPrevState(state);
+    if (state.fields) {
+      if (state.fields.storeName !== undefined) {
+        setStoreName(state.fields.storeName);
+        onFieldChange?.("storeName", state.fields.storeName);
+      }
+      if (state.fields.ownerFullName !== undefined) {
+        setOwnerFullName(state.fields.ownerFullName);
+        onFieldChange?.("ownerFullName", state.fields.ownerFullName);
+      }
+      if (state.fields.phone !== undefined) {
+        setPhone(state.fields.phone);
+        onFieldChange?.("phone", state.fields.phone);
+      }
+    }
+  }
 
   const markTouched = (field: string) => setTouched((prev) => ({ ...prev, [field]: true }));
   const storeNameValid = storeName.trim().length > 0;
@@ -44,8 +73,15 @@ export function OnboardingForm({ suggestedName }: { suggestedName?: string }) {
             id="storeName"
             name="storeName"
             value={storeName}
-            onChange={(e) => setStoreName(e.target.value)}
-            onBlur={() => markTouched("storeName")}
+            onChange={(e) => {
+              setStoreName(e.target.value);
+              onFieldChange?.("storeName", e.target.value);
+            }}
+            onFocus={() => onFieldFocus?.("storeName")}
+            onBlur={() => {
+              markTouched("storeName");
+              onFieldFocus?.(null);
+            }}
             placeholder={tAuth("storeNamePlaceholder")}
             autoFocus
             required
@@ -73,8 +109,15 @@ export function OnboardingForm({ suggestedName }: { suggestedName?: string }) {
             id="ownerFullName"
             name="ownerFullName"
             value={ownerFullName}
-            onChange={(e) => setOwnerFullName(e.target.value)}
-            onBlur={() => markTouched("ownerFullName")}
+            onChange={(e) => {
+              setOwnerFullName(e.target.value);
+              onFieldChange?.("ownerFullName", e.target.value);
+            }}
+            onFocus={() => onFieldFocus?.("ownerFullName")}
+            onBlur={() => {
+              markTouched("ownerFullName");
+              onFieldFocus?.(null);
+            }}
             required
             aria-invalid={touched.ownerFullName && !ownerFullNameValid}
             className="h-11 pl-9 pr-9"
@@ -104,8 +147,16 @@ export function OnboardingForm({ suggestedName }: { suggestedName?: string }) {
             inputMode="numeric"
             maxLength={10}
             value={phone}
-            onChange={(e) => setPhone(e.target.value.replace(/\D/g, "").slice(0, 10))}
-            onBlur={() => markTouched("phone")}
+            onChange={(e) => {
+              const val = e.target.value.replace(/\D/g, "").slice(0, 10);
+              setPhone(val);
+              onFieldChange?.("phone", val);
+            }}
+            onFocus={() => onFieldFocus?.("phone")}
+            onBlur={() => {
+              markTouched("phone");
+              onFieldFocus?.(null);
+            }}
             required
             aria-invalid={phoneShowError}
             aria-describedby="phone-help"

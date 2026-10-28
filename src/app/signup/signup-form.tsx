@@ -13,6 +13,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { PasswordStrengthIndicator } from "@/components/password-strength-indicator";
 import { PHONE_REGEX } from "@/lib/validators";
 import { cn } from "@/lib/utils";
+import type { RegistrationActiveField } from "@/components/auth/registration-motion-art";
 
 // Firebase (for Google sign-in) is ~110KB on its own — split into its own
 // chunk so it loads in parallel instead of blocking the initial parse/exec
@@ -41,7 +42,15 @@ const errorKeys: Record<string, string> = {
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-export function SignupForm() {
+export interface SignupFormProps {
+  onFieldFocus?: (field: RegistrationActiveField) => void;
+  onFieldChange?: (
+    field: "storeName" | "ownerFullName" | "phone" | "ownerEmail",
+    value: string,
+  ) => void;
+}
+
+export function SignupForm({ onFieldFocus, onFieldChange }: SignupFormProps = {}) {
   const t = useTranslations("Auth");
   const [state, formAction, pending] = useActionState(signUp, initialState);
 
@@ -103,8 +112,15 @@ export function SignupForm() {
             id="storeName"
             name="storeName"
             value={storeName}
-            onChange={(e) => setStoreName(e.target.value)}
-            onBlur={() => markTouched("storeName")}
+            onChange={(e) => {
+              setStoreName(e.target.value);
+              onFieldChange?.("storeName", e.target.value);
+            }}
+            onFocus={() => onFieldFocus?.("storeName")}
+            onBlur={() => {
+              markTouched("storeName");
+              onFieldFocus?.(null);
+            }}
             placeholder={t("storeNamePlaceholder")}
             autoFocus
             required
@@ -131,8 +147,15 @@ export function SignupForm() {
             id="ownerFullName"
             name="ownerFullName"
             value={ownerFullName}
-            onChange={(e) => setOwnerFullName(e.target.value)}
-            onBlur={() => markTouched("ownerFullName")}
+            onChange={(e) => {
+              setOwnerFullName(e.target.value);
+              onFieldChange?.("ownerFullName", e.target.value);
+            }}
+            onFocus={() => onFieldFocus?.("ownerFullName")}
+            onBlur={() => {
+              markTouched("ownerFullName");
+              onFieldFocus?.(null);
+            }}
             required
             aria-invalid={touched.ownerFullName && !ownerFullNameValid}
             className="h-11 pl-9 pr-9"
@@ -157,8 +180,15 @@ export function SignupForm() {
             id="ownerEmail"
             name="ownerEmail"
             value={ownerEmail}
-            onChange={(e) => setOwnerEmail(e.target.value)}
-            onBlur={() => markTouched("ownerEmail")}
+            onChange={(e) => {
+              setOwnerEmail(e.target.value);
+              onFieldChange?.("ownerEmail", e.target.value);
+            }}
+            onFocus={() => onFieldFocus?.("ownerEmail")}
+            onBlur={() => {
+              markTouched("ownerEmail");
+              onFieldFocus?.(null);
+            }}
             type="email"
             autoComplete="email"
             placeholder="name@example.com"
@@ -192,8 +222,16 @@ export function SignupForm() {
             inputMode="numeric"
             maxLength={10}
             value={phone}
-            onChange={(e) => setPhone(e.target.value.replace(/\D/g, "").slice(0, 10))}
-            onBlur={() => markTouched("phone")}
+            onChange={(e) => {
+              const val = e.target.value.replace(/\D/g, "").slice(0, 10);
+              setPhone(val);
+              onFieldChange?.("phone", val);
+            }}
+            onFocus={() => onFieldFocus?.("phone")}
+            onBlur={() => {
+              markTouched("phone");
+              onFieldFocus?.(null);
+            }}
             required
             aria-invalid={phoneShowError}
             aria-describedby="phone-help"
@@ -223,7 +261,11 @@ export function SignupForm() {
             placeholder="••••••••"
             value={passwordVal}
             onChange={(e) => setPasswordVal(e.target.value)}
-            onBlur={() => markTouched("password")}
+            onFocus={() => onFieldFocus?.("password")}
+            onBlur={() => {
+              markTouched("password");
+              onFieldFocus?.(null);
+            }}
             required
             aria-invalid={touched.password && passwordVal.length === 0}
             className="h-11 pl-9 pr-10"
@@ -256,7 +298,11 @@ export function SignupForm() {
             placeholder="••••••••"
             value={confirmPasswordVal}
             onChange={(e) => setConfirmPasswordVal(e.target.value)}
-            onBlur={() => markTouched("confirmPassword")}
+            onFocus={() => onFieldFocus?.("confirmPassword")}
+            onBlur={() => {
+              markTouched("confirmPassword");
+              onFieldFocus?.(null);
+            }}
             required
             aria-invalid={confirmTouched && (confirmPasswordVal.length === 0 || !passwordsMatch)}
             className="h-11 pl-9 pr-10"

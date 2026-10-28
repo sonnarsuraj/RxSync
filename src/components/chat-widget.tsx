@@ -253,7 +253,7 @@ export function ChatWidget({
     return () => window.removeEventListener("rxsync:open-assistant", openFromHeader);
   }, []);
 
-  // Global Keyboard Shortcuts: Alt + C or Ctrl + / to toggle; Esc to close
+  // Global Keyboard Shortcuts: Alt + A or Ctrl + / to toggle; Esc to close
   useEffect(() => {
     function handleGlobalKeyDown(e: KeyboardEvent) {
       if (e.key === "Escape" && open) {
@@ -271,10 +271,10 @@ export function ChatWidget({
           target.isContentEditable);
       if (isEditableTarget) return;
 
-      const isAltC = e.altKey && (e.key === "c" || e.key === "C" || e.code === "KeyC");
+      const isAltA = e.altKey && (e.key === "a" || e.key === "A" || e.code === "KeyA");
       const isSlash = (e.ctrlKey || e.metaKey) && (e.key === "/" || e.code === "Slash");
 
-      if (isAltC || isSlash) {
+      if (isAltA || isSlash) {
         e.preventDefault();
         setOpen((prev) => {
           const next = !prev;
@@ -761,7 +761,8 @@ export function ChatWidget({
             type: "text",
             text:
               "**💊 RxSync Counter Shortcuts & Tips**\n\n" +
-              "• **Alt + C** or **Ctrl + /** — Toggle this assistant\n" +
+              "• **Alt + A** or **Ctrl + /** — Toggle this assistant\n" +
+              "• **Alt + C** — Select customer at POS billing\n" +
               "• **Alt + H** — Hold / Park current bill at POS billing\n" +
               "• **Alt + N** — Focus medicine search / scan barcode\n" +
               "• **Esc** — Close assistant or open dialogs\n\n" +

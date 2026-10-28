@@ -39,7 +39,7 @@ export function OperationsHub({
   ];
 
   return (
-    <section id="desktop-ops-hub" className="flex scroll-mt-20 flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-[0_1px_3px_rgba(15,23,42,0.05)]">
+    <section id="desktop-ops-hub" className="flex h-full scroll-mt-20 flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-[0_1px_3px_rgba(15,23,42,0.05)]">
       <div className="border-b border-border px-5 pt-3.5">
         <h3 className="font-heading text-base font-bold tracking-tight">{t("hubTitle")}</h3>
         <div
@@ -85,9 +85,11 @@ export function OperationsHub({
         </div>
       </div>
 
-      <div id="hub-panel-lowStock" role="tabpanel" aria-labelledby="hub-tab-lowStock" hidden={tab !== "lowStock"}>
+      <div id="hub-panel-lowStock" role="tabpanel" aria-labelledby="hub-tab-lowStock" hidden={tab !== "lowStock"} className={cn(tab === "lowStock" && "flex flex-1 flex-col")}>
         {lowItems.length === 0 ? (
-          <p className="px-5 py-8 text-center text-sm text-muted-foreground">{t("lowEmpty")}</p>
+          <div className="flex flex-1 items-center justify-center p-8 text-center text-sm text-muted-foreground">
+            {t("lowEmpty")}
+          </div>
         ) : (
           <>
             <ul>
@@ -116,14 +118,16 @@ export function OperationsHub({
         )}
       </div>
 
-      <div id="hub-panel-refills" role="tabpanel" aria-labelledby="hub-tab-refills" hidden={tab !== "refills"}>
+      <div id="hub-panel-refills" role="tabpanel" aria-labelledby="hub-tab-refills" hidden={tab !== "refills"} className={cn(tab === "refills" && "flex flex-1 flex-col")}>
         {refillsPanel}
       </div>
 
-      <div id="hub-panel-returns" role="tabpanel" aria-labelledby="hub-tab-returns" hidden={tab !== "returns"}>
+      <div id="hub-panel-returns" role="tabpanel" aria-labelledby="hub-tab-returns" hidden={tab !== "returns"} className={cn(tab === "returns" && "flex flex-1 flex-col")}>
         <p className="border-b border-border bg-muted/50 px-5 py-2.5 text-xs text-muted-foreground">{t("returnsIntro")}</p>
         {returnItems.length === 0 ? (
-          <p className="px-5 py-8 text-center text-sm text-muted-foreground">{t("returnsEmpty")}</p>
+          <div className="flex flex-1 items-center justify-center p-8 text-center text-sm text-muted-foreground">
+            {t("returnsEmpty")}
+          </div>
         ) : (
           <>
             <ul>

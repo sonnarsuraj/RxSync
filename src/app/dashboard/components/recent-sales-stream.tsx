@@ -35,7 +35,7 @@ export function RecentSalesStream({ rows, storeName }: { rows: ActivityRow[]; st
   const modeLabel = (mode: ActivityRow["mode"]) => ({ upi: th("tagUpi"), cash: th("tagCash"), card: th("tagCard"), credit: th("tagCredit") })[mode];
 
   return (
-    <section className="flex flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-[0_1px_3px_rgba(15,23,42,0.05)]">
+    <section className="flex h-full flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-[0_1px_3px_rgba(15,23,42,0.05)]">
       <div className="flex items-center justify-between border-b border-border px-5 py-3.5">
         <h3 className="font-heading text-base font-bold tracking-tight">{th("recentSales")}</h3>
         <Link href="/dashboard/reports?tab=invoices" className="whitespace-nowrap text-xs font-semibold text-primary hover:underline">
@@ -44,7 +44,9 @@ export function RecentSalesStream({ rows, storeName }: { rows: ActivityRow[]; st
       </div>
 
       {rows.length === 0 ? (
-        <p className="px-5 py-10 text-center text-sm text-muted-foreground">{th("noSales")}</p>
+        <div className="flex flex-1 items-center justify-center p-8 text-center text-sm text-muted-foreground">
+          {th("noSales")}
+        </div>
       ) : (
         <div className="overflow-x-auto">
           <table className="w-full text-sm">

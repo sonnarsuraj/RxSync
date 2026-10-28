@@ -50,7 +50,10 @@ export default async function CustomersPage({
       .order("name")
       .order("id");
     if (profile?.store_id) query = query.eq("store_id", profile.store_id);
-    if (q) query = query.ilike("name", `%${q}%`);
+    if (q) {
+      const term = q.replace(/[,()%*\\"']/g, " ").trim();
+      if (term) query = query.or(`name.ilike."%${term}%",phone.ilike."%${term}%"`);
+    }
     return query.range(from, to);
   });
 

@@ -1,9 +1,7 @@
-import { getTranslations } from "next-intl/server";
 import Link from "next/link";
-import { ShieldCheck, Zap, ArrowLeft, CheckCircle2, Store } from "lucide-react";
-import { LanguageSwitcher } from "@/components/language-switcher";
-import { BrandLogo } from "@/components/brand-logo";
-import { SupportWhatsAppLink } from "@/components/support-whatsapp";
+import { getTranslations } from "next-intl/server";
+import { ShieldCheck, Zap, CheckCircle2, Store } from "lucide-react";
+import { AuthHeader } from "@/components/auth-header";
 import { LoginForm } from "./login-form";
 
 export default async function LoginPage({
@@ -20,30 +18,8 @@ export default async function LoginPage({
       <div className="pointer-events-none absolute -top-24 left-1/2 -translate-x-1/2 h-96 w-[600px] rounded-full bg-emerald-500/10 blur-3xl" />
       <div className="pointer-events-none absolute bottom-0 right-0 h-80 w-80 rounded-full bg-primary/5 blur-3xl" />
 
-      {/* Top Floating Navbar */}
-      <header className="w-full max-w-5xl flex items-center justify-between z-20 pb-4 border-b border-border/40">
-        <Link href="/" className="flex items-center gap-2.5 group">
-          <BrandLogo size="md" priority />
-          <span className="hidden sm:inline-flex items-center gap-1 rounded-full bg-emerald-500/10 px-2.5 py-0.5 text-[10px] font-extrabold text-emerald-700 dark:text-emerald-400 border border-emerald-500/20">
-            <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
-            POS ERP
-          </span>
-        </Link>
-
-        <div className="flex items-center gap-3">
-          <Link
-            href="/"
-            className="hidden sm:inline-flex items-center gap-1 text-xs font-semibold text-muted-foreground hover:text-foreground transition-colors"
-          >
-            <ArrowLeft className="h-3.5 w-3.5" /> Back to Home
-          </Link>
-          <div className="flex items-center gap-2">
-            <SupportWhatsAppLink variant="text" note="I am having trouble logging in." className="max-sm:hidden" />
-            <SupportWhatsAppLink variant="icon" note="I am having trouble logging in." className="sm:hidden" />
-            <LanguageSwitcher compact />
-          </div>
-        </div>
-      </header>
+      {/* Top bar: shared with sign up / setup / verify e-mail so every signed-out page looks the same */}
+      <AuthHeader backLabel={t("signupBackToHome")} supportNote="I am having trouble logging in." />
 
       {/* Main Glassmorphic Login Card */}
       <main className="my-auto w-full max-w-[420px] flex flex-col gap-6 z-20 pt-4 pb-6">

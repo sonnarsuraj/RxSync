@@ -36,7 +36,7 @@ export async function BusinessPulse() {
     <section className="overflow-hidden rounded-2xl border border-border bg-card shadow-[0_1px_3px_rgba(15,23,42,0.05)]" aria-label={t("health.title")}>
       <div className={cn("grid divide-y divide-border", showTarget && "@[50rem]:grid-cols-2 @[50rem]:divide-x @[50rem]:divide-y-0")}>
         {showTarget ? (
-          <div className="flex flex-col justify-between gap-3 p-5">
+          <div className="flex flex-col gap-3 p-5">
             <div className="flex items-center justify-between gap-2">
               <h2 className={eyebrow}>{t("target.title")}</h2>
               <Link href="/dashboard/digest#target" className={linkClass}>
@@ -45,7 +45,7 @@ export async function BusinessPulse() {
             </div>
 
             {target ? (
-              <>
+              <div className="flex flex-1 flex-col justify-between gap-3">
                 <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
                   <p className="font-heading text-2xl font-bold tabular-nums tracking-tight">{formatCurrency(target.progress.achieved)}</p>
                   <p className="text-xs text-muted-foreground tabular-nums">
@@ -87,9 +87,11 @@ export async function BusinessPulse() {
                     · {t("target.projected")} <span className="font-medium text-foreground">{formatCurrency(target.progress.projected)}</span>
                   </span>
                 </p>
-              </>
+              </div>
             ) : (
-              <p className="text-sm text-muted-foreground">{t("target.noTarget")}</p>
+              <div className="flex flex-1 items-center">
+                <p className="text-sm text-muted-foreground">{t("target.noTarget")}</p>
+              </div>
             )}
           </div>
         ) : null}

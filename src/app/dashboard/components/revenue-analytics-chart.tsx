@@ -204,17 +204,19 @@ export function RevenueAnalyticsChart({ series }: { series: DayPoint[] }) {
           {prevLine ? <path d={prevLine} fill="none" stroke="var(--muted-foreground)" strokeOpacity="0.45" strokeWidth="1.5" strokeDasharray="4 4" strokeLinecap="round" /> : null}
           {view === "area" ? (
             <g key={playKey}>
-              <path d={area} fill="url(#deskRevFill)" className={cn("rx-fade", play)} style={{ "--rx-delay": "1300ms" } as React.CSSProperties} />
-              <path
-                d={line}
-                pathLength={1}
-                fill="none"
-                stroke="var(--primary)"
-                strokeWidth="2.5"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                className={cn("rx-line", play)}
-              />
+              {hasSales ? <path d={area} fill="url(#deskRevFill)" className={cn("rx-fade", play)} style={{ "--rx-delay": "1300ms" } as React.CSSProperties} /> : null}
+              {hasSales ? (
+                <path
+                  d={line}
+                  pathLength={1}
+                  fill="none"
+                  stroke="var(--primary)"
+                  strokeWidth="2.5"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  className={cn("rx-line", play)}
+                />
+              ) : null}
               {peak && peakIndex !== n - 1 ? (
                 <circle
                   cx={peak.x}
@@ -293,7 +295,11 @@ export function RevenueAnalyticsChart({ series }: { series: DayPoint[] }) {
           </>
         ) : null}
 
-        {!hasSales ? <p className="absolute inset-0 flex items-center justify-center text-sm text-muted-foreground">{t("revEmpty")}</p> : null}
+        {!hasSales ? (
+          <div className="absolute inset-0 flex items-center justify-center text-center">
+            <p className="text-sm text-muted-foreground">{t("revEmpty")}</p>
+          </div>
+        ) : null}
       </div>
 
       {prevLine || trimmed ? (

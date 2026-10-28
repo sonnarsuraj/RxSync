@@ -103,7 +103,7 @@ export function DesktopDashboardClient(props: DesktopDashboardProps) {
 
         {props.pulseSlot}
 
-        <div className="grid grid-cols-1 items-start gap-5 @[56rem]:grid-cols-[1.8fr_1.3fr] [&>*]:min-w-0">
+        <div className="grid grid-cols-1 items-stretch gap-5 @[56rem]:grid-cols-[1.8fr_1.3fr] [&>*]:min-w-0">
           <RecentSalesStream rows={props.activityRows} storeName={props.storeName} />
           <OperationsHub
             canEdit={props.canEdit}

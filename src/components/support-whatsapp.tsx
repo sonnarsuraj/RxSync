@@ -14,7 +14,7 @@ export function WhatsAppIcon({ className }: { className?: string }) {
   );
 }
 
-type Variant = "row" | "icon" | "text";
+type Variant = "row" | "icon" | "text" | "pill";
 
 /**
  * One-tap chat with RxSync support on WhatsApp. The message is pre-filled with the store and the page the user is on,
@@ -63,6 +63,24 @@ export function SupportWhatsAppLink({
         )}
       >
         <WhatsAppIcon className="size-[1.15rem]" />
+      </a>
+    );
+  }
+
+  // Header pill: icon + label from sm up, a round icon on phones (label stays for screen readers).
+  if (variant === "pill") {
+    return (
+      <a
+        {...common}
+        aria-label={t("supportChat")}
+        title={`${t("supportChat")} · ${t("supportChatSub")}`}
+        className={cn(
+          "inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full border border-[#25D366]/40 bg-[#25D366]/10 px-2.5 text-xs font-semibold text-[#128C7E] transition-colors hover:bg-[#25D366]/20 dark:text-[#25D366] sm:px-3",
+          className,
+        )}
+      >
+        <WhatsAppIcon className="size-4 shrink-0" />
+        <span className="max-sm:sr-only">{t("supportChat")}</span>
       </a>
     );
   }

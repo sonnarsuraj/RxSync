@@ -43,8 +43,8 @@ export async function HubRefillsPanel({ storeId, storeName }: { storeId: number;
   const t = await getTranslations("DashboardDesktop");
   const tr = await getTranslations("Refills");
 
-  if (failed) return <p className="px-5 py-8 text-center text-sm text-destructive">{tr("loadFailed")}</p>;
-  if (due.length === 0) return <p className="px-5 py-8 text-center text-sm text-muted-foreground">{t("refillsEmpty")}</p>;
+  if (failed) return <div className="flex flex-1 items-center justify-center p-8 text-center text-sm text-destructive">{tr("loadFailed")}</div>;
+  if (due.length === 0) return <div className="flex flex-1 items-center justify-center p-8 text-center text-sm text-muted-foreground">{t("refillsEmpty")}</div>;
 
   const dueLabel = (days: number) => (days === 0 ? tr("dueToday") : days < 0 ? tr("dueIn", { days: -days }) : tr("lateBy", { days }));
 

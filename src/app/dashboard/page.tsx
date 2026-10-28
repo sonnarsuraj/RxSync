@@ -551,7 +551,7 @@ export default async function DashboardPage() {
                 <HubRefillsPanel storeId={storeId} storeName={profile?.store?.name ?? ""} />
               </Suspense>
             ) : (
-              <p className="px-5 py-8 text-center text-sm text-muted-foreground">{tDesk("refillsEmpty")}</p>
+              <div className="flex flex-1 items-center justify-center p-8 text-center text-sm text-muted-foreground">{tDesk("refillsEmpty")}</div>
             )
           }
         />

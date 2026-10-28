@@ -44,7 +44,7 @@ export function PaymentDonutChart({
   // Where each slice starts along the ring (running total of the slices before it).
   const starts = mix.slices.map((_, i) => mix.slices.slice(0, i).reduce((sum, p) => sum + p.pct, 0));
   return (
-    <section ref={ref} className="flex flex-col gap-4 rounded-2xl border border-border bg-card p-5 shadow-[0_1px_3px_rgba(15,23,42,0.05)]">
+    <section ref={ref} className="flex h-full flex-col gap-4 rounded-2xl border border-border bg-card p-5 shadow-[0_1px_3px_rgba(15,23,42,0.05)]">
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
           <h3 className="font-heading text-base font-bold tracking-tight">{t("mixTitle")}</h3>
@@ -58,7 +58,9 @@ export function PaymentDonutChart({
       </div>
 
       {mix.total === 0 ? (
-        <p className="py-10 text-center text-sm text-muted-foreground">{t("mixEmpty")}</p>
+        <div className="flex flex-1 flex-col items-center justify-center p-6 text-center">
+          <p className="text-sm text-muted-foreground">{t("mixEmpty")}</p>
+        </div>
       ) : (
         <div className="flex flex-col items-center gap-4">
           <div className="relative size-[150px]">

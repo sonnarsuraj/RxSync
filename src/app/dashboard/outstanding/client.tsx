@@ -61,7 +61,7 @@ export function OutstandingClient({
   const totalOutstandingStockist = outstandingSuppliers.reduce((s, sup) => s + sup.payable_balance, 0);
 
   const q = search.trim().toLowerCase();
-  const searchedCustomers = q ? outstandingCustomers.filter((c) => c.name.toLowerCase().includes(q)) : outstandingCustomers;
+  const searchedCustomers = q ? outstandingCustomers.filter((c) => c.name.toLowerCase().includes(q) || (c.phone && c.phone.includes(q))) : outstandingCustomers;
   // Cheap enough to compute every render; a memo here depended on a value that is itself recomputed each render.
   const filteredCustomers = (() => {
     const byBucket = bucketFilter
@@ -74,7 +74,7 @@ export function OutstandingClient({
         : defaulterScore(b.credit_balance, b.ageDays) - defaulterScore(a.credit_balance, a.ageDays) || b.credit_balance - a.credit_balance,
     );
   })();
-  const filteredSuppliers = q ? outstandingSuppliers.filter((s) => s.name.toLowerCase().includes(q)) : outstandingSuppliers;
+  const filteredSuppliers = q ? outstandingSuppliers.filter((s) => s.name.toLowerCase().includes(q) || (s.phone && s.phone.includes(q))) : outstandingSuppliers;
   const filteredRows = outstandingView === "party" ? filteredCustomers : filteredSuppliers;
   const filteredTotal =
     outstandingView === "party"

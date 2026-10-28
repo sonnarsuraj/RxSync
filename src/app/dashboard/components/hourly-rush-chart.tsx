@@ -22,18 +22,22 @@ export function HourlyRushChart({ hours }: { hours: HourBucket[] }) {
           <h3 className="font-heading text-base font-bold tracking-tight">{t("rushTitle")}</h3>
           <p className="mt-0.5 text-xs text-muted-foreground">{t("rushSub")}</p>
         </div>
-        <div className="flex items-center gap-3 whitespace-nowrap text-xs">
-          <span className="flex items-center gap-1.5 text-foreground">
-            <span className="size-2 rounded-sm bg-primary" /> {t("rushPeak")}
-          </span>
-          <span className="flex items-center gap-1.5 text-muted-foreground">
-            <span className="size-2 rounded-sm bg-border" /> {t("rushStandard")}
-          </span>
-        </div>
+        {total > 0 ? (
+          <div className="flex items-center gap-3 whitespace-nowrap text-xs">
+            <span className="flex items-center gap-1.5 text-foreground">
+              <span className="size-2 rounded-sm bg-primary" /> {t("rushPeak")}
+            </span>
+            <span className="flex items-center gap-1.5 text-muted-foreground">
+              <span className="size-2 rounded-sm bg-border" /> {t("rushStandard")}
+            </span>
+          </div>
+        ) : null}
       </div>
 
       {total === 0 ? (
-        <p className="py-6 text-center text-sm text-muted-foreground">{t("rushEmpty")}</p>
+        <div className="flex items-center justify-center py-8 text-center">
+          <p className="text-sm text-muted-foreground">{t("rushEmpty")}</p>
+        </div>
       ) : (
         <div role="img" aria-label={t("rushAria")}>
           <div className="flex h-[84px] items-end gap-2 border-b border-border pt-3">
