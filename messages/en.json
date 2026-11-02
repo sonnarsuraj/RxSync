@@ -74,7 +74,18 @@
     "installBody": "Opens in one tap from your home screen, full screen, no browser bar.",
     "installIosHint": "Tap the Share button in Safari, then “Add to Home Screen”.",
     "installButton": "Install",
-    "installLater": "Not now"
+    "installLater": "Not now",
+    "statusActive": "Active",
+    "statusOffline": "Offline",
+    "statusOfflineHint": "Reconnect before saving a bill",
+    "alertsTitle": "Needs your attention",
+    "alertsTitleCount": "{count} things need your attention",
+    "alertsNone": "All clear. Nothing needs you right now.",
+    "alertLowStock": "{count} items low on stock",
+    "alertOrders": "{count} customer requests to order",
+    "alertOutstanding": "{amount} to collect from customers",
+    "alertCheques": "{count} cheques due or bounced",
+    "alertPromises": "{count} promised payments due"
   },
   "Payments": {
     "package6m": "6-month package",
@@ -1249,7 +1260,55 @@
     "boxCount": "Number of {unit}",
     "boxPrice": "Price per {unit} (₹)",
     "boxCalcPreview": "= {quantity} {unit} @ {cost} each",
-    "applyBoxCalc": "Fill in quantity & cost"
+    "applyBoxCalc": "Fill in quantity & cost",
+    "import": {
+      "button": "Import from Excel",
+      "title": "Import a supplier bill",
+      "description": "Upload the bill as an Excel or CSV file. Check the lines, then save it as one purchase.",
+      "pick": "Choose an Excel or CSV file",
+      "columnsHint": "Needs columns for medicine name, batch, expiry, quantity and purchase rate.",
+      "change": "Change file",
+      "supplier": "Supplier",
+      "chooseSupplier": "Choose supplier",
+      "invoice": "Invoice number",
+      "date": "Purchase date",
+      "mapMissing": "We couldn't find these columns. Choose them from your file:",
+      "chooseColumn": "Choose column",
+      "ready": "{count} lines ready",
+      "skipped": "{count} lines skipped",
+      "total": "Bill total about {amount} before GST",
+      "skippedNote": "These lines will not be imported. Fix them in your file, or add them later by hand.",
+      "row": "Row",
+      "reason": "Problem",
+      "more": "and {count} more lines",
+      "cancel": "Cancel",
+      "save": "Save {count} lines",
+      "saving": "Saving...",
+      "done": "Purchase saved with {count} lines.",
+      "field": {
+        "medicine": "Medicine",
+        "batch": "Batch",
+        "expiry": "Expiry",
+        "qty": "Quantity",
+        "rate": "Purchase rate"
+      },
+      "problem": {
+        "unknownMedicine": "Medicine not in your list",
+        "missingBatch": "Batch number missing",
+        "badExpiry": "Expiry date not understood",
+        "expired": "Already expired",
+        "badQuantity": "Quantity must be a whole number",
+        "badRate": "Purchase rate missing"
+      },
+      "error": {
+        "fileTooLarge": "This file is too large.",
+        "unsupportedFileType": "Use an .xlsx, .xls or .csv file.",
+        "unreadableFile": "We couldn't read this file.",
+        "emptyFile": "This file is empty.",
+        "noDataRows": "No lines found under the heading row.",
+        "tooManyRows": "Too many lines. Split the file into smaller bills."
+      }
+    }
   },
   "Customers": {
     "title": "Customers",

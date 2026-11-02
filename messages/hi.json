@@ -74,7 +74,18 @@
     "installBody": "होम स्क्रीन से एक टैप में खुलता है, फ़ुल स्क्रीन, बिना ब्राउज़र बार के।",
     "installIosHint": "Safari में Share बटन दबाएँ, फिर “Add to Home Screen” चुनें।",
     "installButton": "इंस्टॉल करें",
-    "installLater": "अभी नहीं"
+    "installLater": "अभी नहीं",
+    "statusActive": "सक्रिय",
+    "statusOffline": "ऑफ़लाइन",
+    "statusOfflineHint": "बिल सेव करने से पहले इंटरनेट जोड़ें",
+    "alertsTitle": "आपके ध्यान की ज़रूरत",
+    "alertsTitleCount": "{count} चीज़ों पर ध्यान चाहिए",
+    "alertsNone": "सब ठीक है। अभी कुछ करने की ज़रूरत नहीं।",
+    "alertLowStock": "{count} दवाइयाँ कम स्टॉक में",
+    "alertOrders": "{count} ग्राहक अनुरोध ऑर्डर करने हैं",
+    "alertOutstanding": "ग्राहकों से {amount} वसूलना है",
+    "alertCheques": "{count} चेक देय या बाउंस",
+    "alertPromises": "{count} वादे के भुगतान देय"
   },
   "Payments": {
     "package6m": "6 महीने का पैकेज",
@@ -1249,7 +1260,55 @@
     "lineTotal": "लाइन कुल",
     "metricPurchasesHint": "सिस्टम में दर्ज की गई खरीद प्रविष्टियाँ।",
     "metricTotalSpendHint": "अब तक दर्ज कुल स्टॉक खरीद व्यय।",
-    "metricMonthSpendHint": "चालू कैलेंडर माह में दर्ज व्यय।"
+    "metricMonthSpendHint": "चालू कैलेंडर माह में दर्ज व्यय।",
+    "import": {
+      "button": "Excel से इम्पोर्ट करें",
+      "title": "सप्लायर का बिल इम्पोर्ट करें",
+      "description": "बिल को Excel या CSV फ़ाइल में अपलोड करें। लाइनें जाँचें, फिर एक खरीद के रूप में सेव करें।",
+      "pick": "Excel या CSV फ़ाइल चुनें",
+      "columnsHint": "दवा का नाम, बैच, एक्सपायरी, मात्रा और खरीद दर के कॉलम चाहिए।",
+      "change": "फ़ाइल बदलें",
+      "supplier": "सप्लायर",
+      "chooseSupplier": "सप्लायर चुनें",
+      "invoice": "इनवॉइस नंबर",
+      "date": "खरीद की तारीख",
+      "mapMissing": "ये कॉलम नहीं मिले। अपनी फ़ाइल से चुनें:",
+      "chooseColumn": "कॉलम चुनें",
+      "ready": "{count} लाइनें तैयार",
+      "skipped": "{count} लाइनें छोड़ी गईं",
+      "total": "बिल का कुल लगभग {amount} (GST से पहले)",
+      "skippedNote": "ये लाइनें इम्पोर्ट नहीं होंगी। अपनी फ़ाइल में सुधारें, या बाद में हाथ से जोड़ें।",
+      "row": "पंक्ति",
+      "reason": "समस्या",
+      "more": "और {count} लाइनें",
+      "cancel": "रद्द करें",
+      "save": "{count} लाइनें सेव करें",
+      "saving": "सेव हो रहा है...",
+      "done": "{count} लाइनों के साथ खरीद सेव हो गई।",
+      "field": {
+        "medicine": "दवा",
+        "batch": "बैच",
+        "expiry": "एक्सपायरी",
+        "qty": "मात्रा",
+        "rate": "खरीद दर"
+      },
+      "problem": {
+        "unknownMedicine": "दवा आपकी सूची में नहीं है",
+        "missingBatch": "बैच नंबर नहीं है",
+        "badExpiry": "एक्सपायरी तारीख समझ नहीं आई",
+        "expired": "पहले ही एक्सपायर हो चुकी है",
+        "badQuantity": "मात्रा पूरी संख्या होनी चाहिए",
+        "badRate": "खरीद दर नहीं है"
+      },
+      "error": {
+        "fileTooLarge": "यह फ़ाइल बहुत बड़ी है।",
+        "unsupportedFileType": ".xlsx, .xls या .csv फ़ाइल इस्तेमाल करें।",
+        "unreadableFile": "यह फ़ाइल पढ़ी नहीं जा सकी।",
+        "emptyFile": "यह फ़ाइल खाली है।",
+        "noDataRows": "हेडिंग पंक्ति के नीचे कोई लाइन नहीं मिली।",
+        "tooManyRows": "बहुत ज़्यादा लाइनें हैं। फ़ाइल को छोटे बिलों में बाँटें।"
+      }
+    }
   },
   "Customers": {
     "title": "ग्राहक",

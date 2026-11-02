@@ -5530,3 +5530,6 @@ contents here; consult a specific skill file only when doing work it covers.
   whole-file reads on large files (SPECS.md, migrations, this file once it's large).
 - When this file itself needs updating, Edit the stale lines — don't Read-then-rewrite
   the whole document if only a status line or one file entry changed.
+
+- **Purchase import from Excel/CSV (2026-11-02):** `src/app/dashboard/purchases/import-purchase-dialog.tsx` (button on Purchases page, owner/inventory editors only). Auto-maps columns, matches medicines by exact normalized name, skips bad lines with a reason, saves via `createPurchase`. i18n under `Purchases.import.*`. Landing FAQ gained a "switching from Marg/Busy" answer. Support WhatsApp number is `SUPPORT_WHATSAPP_NUMBER` (9405978098); migration 20261022150000 (hardening) is applied to the live DB.
+- **Smart header (2026-11-02):** `src/components/header-live.tsx` — `HeaderStatus` (Active/Offline chip from browser online events + live date/time, xl+) and `HeaderAlerts` (bell popover: low stock, open orders, outstanding, cheques, promises; sm+). Both sidebar and bell share `src/lib/use-nav-badges.ts` (one fetch, 60s cache). Support row in sidebar toned down to a quiet ghost row.

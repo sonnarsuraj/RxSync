@@ -32,7 +32,8 @@ export function LanguageSwitcher({ compact = false }: { compact?: boolean }) {
       <SelectTrigger
         className={
           compact
-            ? "w-9 h-9 justify-center gap-0 rounded-full border-none bg-transparent p-0 [&>svg]:hidden"
+            ? // data-[size=default]:h-9 is needed: the select's own data-[size=default]:h-10 beats a plain h-9, which left this 40px tall.
+              "w-9 h-9 data-[size=default]:h-9 justify-center gap-0 rounded-full border-none bg-transparent p-0 [&>svg]:hidden"
             : "w-[7.5rem]"
         }
         aria-label="Language"

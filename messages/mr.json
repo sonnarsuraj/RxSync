@@ -74,7 +74,18 @@
     "installBody": "होम स्क्रीनवरून एका टॅपमध्ये उघडते, फुल स्क्रीन, ब्राउझर बार नाही.",
     "installIosHint": "Safari मध्ये Share बटण दाबा, मग “Add to Home Screen” निवडा.",
     "installButton": "इन्स्टॉल करा",
-    "installLater": "आत्ता नको"
+    "installLater": "आत्ता नको",
+    "statusActive": "सक्रिय",
+    "statusOffline": "ऑफलाइन",
+    "statusOfflineHint": "बिल सेव्ह करण्यापूर्वी इंटरनेट जोडा",
+    "alertsTitle": "तुमच्या लक्षाची गरज",
+    "alertsTitleCount": "{count} गोष्टींकडे लक्ष हवे",
+    "alertsNone": "सर्व ठीक आहे. आत्ता काही करायची गरज नाही.",
+    "alertLowStock": "{count} औषधे कमी साठ्यात",
+    "alertOrders": "{count} ग्राहक विनंत्या ऑर्डर करायच्या आहेत",
+    "alertOutstanding": "ग्राहकांकडून {amount} वसूल करायचे आहेत",
+    "alertCheques": "{count} धनादेश देय किंवा बाउन्स",
+    "alertPromises": "{count} वचन दिलेली देयके देय"
   },
   "Payments": {
     "package6m": "6 महिन्यांचे पॅकेज",
@@ -1249,7 +1260,55 @@
     "lineTotal": "ओळ एकूण",
     "metricPurchasesHint": "सिस्टममध्ये नोंदवलेल्या खरेदी नोंदी.",
     "metricTotalSpendHint": "आतापर्यंत नोंदवलेला एकूण स्टॉक खरेदी खर्च.",
-    "metricMonthSpendHint": "चालू कॅलेंडर महिन्यात नोंदवलेला खर्च."
+    "metricMonthSpendHint": "चालू कॅलेंडर महिन्यात नोंदवलेला खर्च.",
+    "import": {
+      "button": "Excel मधून इम्पोर्ट करा",
+      "title": "पुरवठादाराचे बिल इम्पोर्ट करा",
+      "description": "बिल Excel किंवा CSV फाइलमध्ये अपलोड करा. ओळी तपासा, मग एक खरेदी म्हणून सेव्ह करा.",
+      "pick": "Excel किंवा CSV फाइल निवडा",
+      "columnsHint": "औषधाचे नाव, बॅच, एक्सपायरी, प्रमाण आणि खरेदी दर यांचे कॉलम हवेत.",
+      "change": "फाइल बदला",
+      "supplier": "पुरवठादार",
+      "chooseSupplier": "पुरवठादार निवडा",
+      "invoice": "इनव्हॉइस क्रमांक",
+      "date": "खरेदीची तारीख",
+      "mapMissing": "हे कॉलम सापडले नाहीत. तुमच्या फाइलमधून निवडा:",
+      "chooseColumn": "कॉलम निवडा",
+      "ready": "{count} ओळी तयार",
+      "skipped": "{count} ओळी वगळल्या",
+      "total": "बिलाची एकूण रक्कम सुमारे {amount} (GST आधी)",
+      "skippedNote": "या ओळी इम्पोर्ट होणार नाहीत. तुमच्या फाइलमध्ये दुरुस्त करा, किंवा नंतर हाताने जोडा.",
+      "row": "ओळ",
+      "reason": "समस्या",
+      "more": "आणि {count} ओळी",
+      "cancel": "रद्द करा",
+      "save": "{count} ओळी सेव्ह करा",
+      "saving": "सेव्ह होत आहे...",
+      "done": "{count} ओळींसह खरेदी सेव्ह झाली.",
+      "field": {
+        "medicine": "औषध",
+        "batch": "बॅच",
+        "expiry": "एक्सपायरी",
+        "qty": "प्रमाण",
+        "rate": "खरेदी दर"
+      },
+      "problem": {
+        "unknownMedicine": "औषध तुमच्या यादीत नाही",
+        "missingBatch": "बॅच क्रमांक नाही",
+        "badExpiry": "एक्सपायरी तारीख समजली नाही",
+        "expired": "आधीच एक्सपायर झाले आहे",
+        "badQuantity": "प्रमाण पूर्ण संख्या असावे",
+        "badRate": "खरेदी दर नाही"
+      },
+      "error": {
+        "fileTooLarge": "ही फाइल खूप मोठी आहे.",
+        "unsupportedFileType": ".xlsx, .xls किंवा .csv फाइल वापरा.",
+        "unreadableFile": "ही फाइल वाचता आली नाही.",
+        "emptyFile": "ही फाइल रिकामी आहे.",
+        "noDataRows": "हेडिंग ओळीखाली एकही ओळ सापडली नाही.",
+        "tooManyRows": "खूप ओळी आहेत. फाइल लहान बिलांमध्ये विभागा."
+      }
+    }
   },
   "Customers": {
     "title": "ग्राहक",

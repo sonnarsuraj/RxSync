@@ -100,7 +100,7 @@ export function SupportWhatsAppLink({
         {...common}
         aria-label={t("supportChat")}
         title={t("supportChat")}
-        className={cn("mx-auto inline-flex size-9 items-center justify-center rounded-lg bg-[#25D366] text-white transition-transform hover:scale-105", className)}
+        className={cn("mx-auto inline-flex size-9 items-center justify-center rounded-lg text-[#128C7E] transition-colors hover:bg-muted dark:text-[#25D366]", className)}
       >
         <WhatsAppIcon className="size-[1.15rem]" />
       </a>
@@ -111,15 +111,15 @@ export function SupportWhatsAppLink({
     <a
       {...common}
       className={cn(
-        "flex min-h-12 w-full items-center gap-3 rounded-xl border border-[#25D366]/40 bg-[#25D366]/10 px-3 py-2 text-left transition-colors hover:bg-[#25D366]/15 active:scale-[0.98]",
+        "flex min-h-11 w-full items-center gap-3 rounded-lg px-3 py-1.5 text-left transition-colors hover:bg-muted active:scale-[0.98]",
         className,
       )}
     >
-      <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-[#25D366] text-white">
-        <WhatsAppIcon className="size-[1.1rem]" />
+      <span className="flex size-7 shrink-0 items-center justify-center rounded-md bg-[#25D366]/15 text-[#128C7E] dark:text-[#25D366]">
+        <WhatsAppIcon className="size-4" />
       </span>
       <span className="min-w-0 leading-tight">
-        <span className="block text-[0.875rem] font-semibold">{t("supportChat")}</span>
+        <span className="block text-[0.8125rem] font-medium text-foreground">{t("supportChat")}</span>
         <span className="block truncate text-xs text-muted-foreground">{SUPPORT_HOURS_TEXT ?? t("supportChatSub")}</span>
       </span>
     </a>

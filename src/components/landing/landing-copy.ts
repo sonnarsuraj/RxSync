@@ -564,6 +564,10 @@ const en: LandingCopy = {
         a: "Yes. Upload your Excel or CSV file and RxSync matches the columns for you. You can also add medicines one by one.",
       },
       {
+        q: "Already using Marg, Busy or another billing software?",
+        a: "Export your medicine list, your customers and your suppliers to Excel from your old software, then upload them to RxSync. You can also upload a supplier bill from Excel as a purchase. Run both side by side during the free trial before you switch.",
+      },
+      {
         q: "Does it handle GST and Schedule H medicines?",
         a: "Yes. HSN codes, the 0/5/18% GST slabs, CGST/SGST/IGST, credit notes and the Schedule H/H1 register are built in.",
       },
@@ -983,6 +987,10 @@ const hi: LandingCopy = {
         a: "हाँ। अपनी Excel या CSV फ़ाइल अपलोड करें और RxSync कॉलम मिला देता है। दवाइयाँ एक-एक करके भी जोड़ सकते हैं।",
       },
       {
+        q: "क्या आप Marg, Busy या कोई और बिलिंग सॉफ़्टवेयर इस्तेमाल करते हैं?",
+        a: "अपने पुराने सॉफ़्टवेयर से दवाइयों, ग्राहकों और सप्लायरों की सूची Excel में निकालें और RxSync में अपलोड करें। सप्लायर का बिल भी Excel से खरीद के रूप में अपलोड कर सकते हैं। बदलने से पहले मुफ़्त ट्रायल में दोनों साथ चलाकर देखें।",
+      },
+      {
         q: "क्या यह GST और Schedule H दवाओं को संभालता है?",
         a: "हाँ। HSN कोड, 0/5/18% GST स्लैब, CGST/SGST/IGST, क्रेडिट नोट और Schedule H/H1 रजिस्टर पहले से मौजूद हैं।",
       },
@@ -1400,6 +1408,10 @@ const mr: LandingCopy = {
       {
         q: "माझी सध्याची औषधांची यादी इम्पोर्ट करता येते का?",
         a: "हो. तुमची Excel किंवा CSV फाइल अपलोड करा आणि RxSync कॉलम जुळवून देते. औषधे एक-एक करूनही जोडता येतात.",
+      },
+      {
+        q: "तुम्ही Marg, Busy किंवा दुसरे बिलिंग सॉफ्टवेअर वापरता का?",
+        a: "जुन्या सॉफ्टवेअरमधून औषधे, ग्राहक आणि पुरवठादारांची यादी Excel मध्ये काढा आणि RxSync मध्ये अपलोड करा. पुरवठादाराचे बिलही Excel मधून खरेदी म्हणून अपलोड करता येते. बदलण्यापूर्वी मोफत ट्रायलमध्ये दोन्ही सोबत चालवून पहा.",
       },
       {
         q: "हे GST आणि Schedule H औषधे सांभाळते का?",

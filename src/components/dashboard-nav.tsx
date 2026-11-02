@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import Link, { useLinkStatus } from "next/link";
 import { usePathname } from "next/navigation";
 import { useTranslations } from "next-intl";
@@ -36,7 +36,7 @@ import {
 import { cn, formatCurrency } from "@/lib/utils";
 import { OPEN_ASSISTANT_EVENT } from "@/components/assistant-trigger";
 import { OPEN_MENU_EVENT } from "@/lib/menu-events";
-import { getNavBadges, type NavBadges } from "@/lib/actions/nav-badges";
+import { useNavBadges } from "@/lib/use-nav-badges";
 import {
   Sheet,
   SheetClose,
@@ -224,7 +224,6 @@ export function DashboardNav({
   const [quickPayment, setQuickPayment] = useState<QuickPaymentKind | null>(null);
   const [expandedOverrides, setExpandedOverrides] = useState<Record<string, boolean>>({});
   const [signOutOpen, setSignOutOpen] = useState(false);
-  const [badges, setBadges] = useState<NavBadges>({ lowStock: 0, outstanding: 0, openOrders: 0, chequesDue: 0, promisesDue: 0 });
   const isOwner = roleLabel === "owner";
   const visibleSections = navSections.map((sec) => ({
     ...sec,
@@ -240,22 +239,7 @@ export function DashboardNav({
 
   // Live counts for the menu, fetched after first paint so they never delay a page.
   // Refreshed at most once a minute while navigating (it runs several queries), and a failed or offline call is ignored.
-  const badgesAt = useRef(0);
-  useEffect(() => {
-    if (Date.now() - badgesAt.current < 60_000) return;
-    badgesAt.current = Date.now();
-    let alive = true;
-    getNavBadges()
-      .then((b) => {
-        if (alive) setBadges(b);
-      })
-      .catch(() => {
-        badgesAt.current = 0;
-      });
-    return () => {
-      alive = false;
-    };
-  }, [pathname]);
+  const badges = useNavBadges(pathname);
 
   const badgeFor = (key: string) =>
     key === "inventory" && badges.lowStock > 0 ? (

@@ -3,6 +3,8 @@ import { getTranslations } from "next-intl/server";
 import { MetricCard } from "@/components/metric-card";
 import { PageIntro } from "@/components/page-intro";
 import { PurchasesClient } from "./purchases-client";
+import { ImportPurchaseDialog } from "./import-purchase-dialog";
+import { fetchAllRows } from "@/lib/supabase/fetch-all";
 import { Button } from "@/components/ui/button";
 import { getCurrentProfile, canEditInventory } from "@/lib/auth/get-profile";
 import { createClient } from "@/lib/supabase/server";
@@ -34,6 +36,27 @@ export default async function PurchasesPage() {
     }[]
   >();
 
+  // Only the people who can record purchases need the lists behind the Excel import.
+  let importSuppliers: { id: number; name: string }[] = [];
+  let importMedicines: { id: number; name: string; gst_percent: number | null }[] = [];
+  if (canEdit && profile?.store_id) {
+    const storeId = profile.store_id;
+    const [{ data: supplierRows }, medicineRows] = await Promise.all([
+      supabase.from("suppliers").select("id, name").eq("store_id", storeId).order("name"),
+      fetchAllRows<{ id: number; name: string; gst_percent: number | null }>((from, to) =>
+        supabase
+          .from("medicines")
+          .select("id, name, gst_percent")
+          .eq("store_id", storeId)
+          .eq("is_active", true)
+          .order("id")
+          .range(from, to),
+      ),
+    ]);
+    importSuppliers = (supplierRows ?? []) as { id: number; name: string }[];
+    importMedicines = medicineRows.data;
+  }
+
   const totalPurchases = purchases?.length ?? 0;
   const totalSpend = purchases?.reduce((sum, purchase) => sum + purchase.total, 0) ?? 0;
   const thisMonthSpend =
@@ -52,9 +75,16 @@ export default async function PurchasesPage() {
         description={t("subtitle")}
         action={
           canEdit ? (
-            <Button render={<Link href="/dashboard/purchases/new" />} nativeButton={false}>
-              {t("newPurchase")}
-            </Button>
+            <div className="flex flex-wrap items-center gap-2">
+              <ImportPurchaseDialog
+                suppliers={importSuppliers}
+                medicines={importMedicines}
+                trigger={<Button variant="outline">{t("import.button")}</Button>}
+              />
+              <Button render={<Link href="/dashboard/purchases/new" />} nativeButton={false}>
+                {t("newPurchase")}
+              </Button>
+            </div>
           ) : null
         }
       />
