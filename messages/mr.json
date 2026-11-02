@@ -67,7 +67,7 @@
     "dismiss": "बंद करा",
     "scrollToTop": "वर स्क्रोल करा",
     "supportChat": "सपोर्टशी चॅट करा",
-    "supportChatSub": "WhatsApp वर त्वरित मदत",
+    "supportChatSub": "त्वरित मदत",
     "supportReport": "WhatsApp वर हे कळवा",
     "supportSetup": "सेटअपमध्ये मदत हवी? आमच्याशी चॅट करा",
     "installTitle": "RxSync तुमच्या फोनवर ठेवा",
@@ -999,7 +999,12 @@
     "openingKindAdvance": "पुरवठादाराने द्यायचे",
     "openingReplaceHint": "येथे टाकलेली रक्कम संपूर्ण जुनी बाकी मानली जाईल, ती वर जोडली जाणार नाही. बदल खात्यात वेगळी नोंद आणि ऑडिट लॉगमध्ये दिसतो.",
     "openingSaved": "जुनी बाकी सेव्ह झाली",
-    "openingUnchanged": "जुनी बाकी आधीच अशीच आहे, काही बदल नाही"
+    "openingUnchanged": "जुनी बाकी आधीच अशीच आहे, काही बदल नाही",
+    "paymentMode": "पेमेंट पद्धत",
+    "modeCash": "ड्रॉवरमधून रोख",
+    "modeUpi": "UPI",
+    "modeBank": "बँक ट्रान्सफर किंवा धनादेश",
+    "modeOther": "इतर"
   },
   "Inventory": {
     "title": "इन्व्हेंटरी",
@@ -1307,7 +1312,11 @@
         "emptyFile": "ही फाइल रिकामी आहे.",
         "noDataRows": "हेडिंग ओळीखाली एकही ओळ सापडली नाही.",
         "tooManyRows": "खूप ओळी आहेत. फाइल लहान बिलांमध्ये विभागा."
-      }
+      },
+      "gstInclusive": "दरांमध्ये GST समाविष्ट आहे",
+      "gstInclusiveHint": "फाइलमधील दर GST आधीचे असतील तर टिक काढा.",
+      "unpaid": "अजून पेमेंट झालेले नाही",
+      "unpaidHint": "संपूर्ण बिल या पुरवठादाराला देय रकमेत जोडले जाईल."
     }
   },
   "Customers": {

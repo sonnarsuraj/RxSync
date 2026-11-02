@@ -47,7 +47,8 @@ export function RecordSupplierPaymentDialog({
           amount={amount}
           onAmountChange={setAmount}
           currentBalance={currentBalance}
-          balanceLabel={t("outstandingBalance")}
+          paymentModes
+      balanceLabel={t("outstandingBalance")}
           t={t}
           tCommon={tCommon}
           onCancel={() => handleOpenChange(false)}

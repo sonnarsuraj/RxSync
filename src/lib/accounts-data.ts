@@ -7,7 +7,7 @@ import type { PaidSale } from "@/lib/payment-split";
 /** Reads one Indian calendar day's cash movements with the same filters as the Daily Collection page. */
 export async function loadDayFigures(supabase: SupabaseClient, storeId: number, day: string): Promise<{ figures: DayFigures; error: string | null }> {
   const { start, end } = dayBoundsIST(day);
-  const [sales, returns, expenses, payments] = await Promise.all([
+  const [sales, returns, expenses, payments, supplierPaid] = await Promise.all([
     fetchAllRows<PaidSale>((from, to) =>
       supabase.from("sales").select("total, amount_paid, payment_mode, cash_portion").eq("store_id", storeId).eq("status", "completed").gte("sale_date", start).lt("sale_date", end).order("id").range(from, to),
     ),
@@ -20,7 +20,13 @@ export async function loadDayFigures(supabase: SupabaseClient, storeId: number, 
     fetchAllRows<CashPayment>((from, to) =>
       supabase.from("customer_credit_transactions").select("amount").eq("store_id", storeId).or("type.eq.payment,and(type.eq.adjustment,reversal_of.not.is.null,amount.gt.0)").gte("created_at", start).lt("created_at", end).order("id").range(from, to),
     ),
+    // Cash paid to suppliers. Tolerates the column not existing yet (migration not applied): then nothing is deducted.
+    fetchAllRows<{ amount: number | string }>((from, to) =>
+      supabase.from("supplier_payable_transactions").select("amount").eq("store_id", storeId).or("type.eq.payment,and(type.eq.adjustment,reversal_of.not.is.null)").eq("payment_mode", "cash").gte("created_at", start).lt("created_at", end).order("id").range(from, to),
+    ),
   ]);
   const error = sales.error ?? returns.error ?? expenses.error ?? payments.error;
-  return { figures: dayFigures({ sales: sales.data, returns: returns.data, expenses: expenses.data, udhaarPayments: payments.data }), error };
+  // Payments are stored negative and reversals positive, so the net cash out is minus the sum.
+  const supplierCash = supplierPaid.error ? [] : [{ amount: -supplierPaid.data.reduce((t, p) => t + Number(p.amount), 0), payment_mode: "cash" }];
+  return { figures: dayFigures({ sales: sales.data, returns: returns.data, expenses: [...expenses.data, ...supplierCash], udhaarPayments: payments.data }), error };
 }

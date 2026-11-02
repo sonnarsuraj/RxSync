@@ -13,7 +13,8 @@ import { DataExportCard } from "./data-export-card";
 import { getPlanLimits } from "@/lib/plans";
 import type { EmailReportSettings } from "./email-reports-form";
 
-export default async function SettingsPage() {
+export default async function SettingsPage({ searchParams }: { searchParams: Promise<{ tab?: string }> }) {
+  const { tab } = await searchParams;
   const t = await getTranslations("Settings");
   const profile = await getCurrentProfile();
   if (!profile) redirect("/login");
@@ -60,7 +61,7 @@ export default async function SettingsPage() {
   const currentStore = await getCurrentStore();
   if (currentStore) subscription = getSubscriptionDisplay(currentStore);
 
-  const teamMembers = profile.store_id ? await getStoreTeamMembers() : [];
+  const teamMembers = profile.store_id ? await getStoreTeamMembers({ withInsights: tab === "team" }) : [];
   const staffLoginsAllowed = getPlanLimits(currentStore).staffLogins;
 
   // Daily sales email settings (owner only). No row yet = defaults. The last

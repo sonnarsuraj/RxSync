@@ -100,9 +100,9 @@ export function SupportWhatsAppLink({
         {...common}
         aria-label={t("supportChat")}
         title={t("supportChat")}
-        className={cn("mx-auto inline-flex size-9 items-center justify-center rounded-lg text-[#128C7E] transition-colors hover:bg-muted dark:text-[#25D366]", className)}
+        className={cn("mx-auto inline-flex size-10 shrink-0 items-center justify-center rounded-xl text-[#128C7E] transition-colors hover:bg-muted dark:text-[#25D366]", className)}
       >
-        <WhatsAppIcon className="size-[1.15rem]" />
+        <WhatsAppIcon className="size-[1.25rem]" />
       </a>
     );
   }

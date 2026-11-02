@@ -690,3 +690,14 @@ body {
 [data-scroll-to-top] {
   transition: right 300ms ease, opacity 200ms ease, transform 200ms ease;
 }
+
+/* A scrolling list that shows a soft shadow on whichever edge has more content beyond it (pure CSS, no script). Used by the
+   collapsed sidebar rail, whose scrollbar is hidden so the icons stay centred: the shadow is the hint that more icons are
+   out of view. The two "local" layers are cover plates that hide the shadow once you have scrolled to that end. */
+.rx-scroll-shadow {
+  background:
+    linear-gradient(var(--sidebar) 30%, transparent) 0 0 / 100% 28px no-repeat local,
+    linear-gradient(transparent, var(--sidebar) 70%) 0 100% / 100% 28px no-repeat local,
+    radial-gradient(farthest-side at 50% 0, rgb(15 23 42 / 0.18), transparent) 0 0 / 100% 10px no-repeat scroll,
+    radial-gradient(farthest-side at 50% 100%, rgb(15 23 42 / 0.18), transparent) 0 100% / 100% 10px no-repeat scroll;
+}

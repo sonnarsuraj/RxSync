@@ -23,15 +23,18 @@ export function EditTeamMemberDialog({
   memberId,
   fullName,
   role,
+  phone,
 }: {
   memberId: string;
   fullName: string;
   role: EditableRole;
+  phone: string | null;
 }) {
   const [open, setOpen] = useState(false);
   const [name, setName] = useState(fullName);
   const [nextRole, setNextRole] = useState<EditableRole>(role);
   const [password, setPassword] = useState("");
+  const [nextPhone, setNextPhone] = useState(phone ?? "");
   const [error, setError] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
 
@@ -41,6 +44,7 @@ export function EditTeamMemberDialog({
       setName(fullName);
       setNextRole(role);
       setPassword("");
+      setNextPhone(phone ?? "");
       setError(null);
     }
   }
@@ -48,9 +52,9 @@ export function EditTeamMemberDialog({
   function handleSave() {
     setError(null);
     startTransition(async () => {
-      const res = await updateTeamMember({ memberId, fullName: name, role: nextRole });
+      const res = await updateTeamMember({ memberId, fullName: name, role: nextRole, phone: nextPhone });
       if (res.error) {
-        setError(res.error);
+        setError(res.error === "invalidPhone" ? "Enter a valid 10-digit mobile number." : res.error);
         return;
       }
       if (password) {
@@ -78,7 +82,7 @@ export function EditTeamMemberDialog({
         <DialogHeader>
           <DialogTitle>Edit team member</DialogTitle>
           <DialogDescription>
-            Change the name or access level. A role change applies from their next page load.
+            Change the name, phone or access level. A role change applies from their next page load.
           </DialogDescription>
         </DialogHeader>
 
@@ -86,6 +90,10 @@ export function EditTeamMemberDialog({
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="edit-member-name" className="text-xs font-bold">Full name</Label>
             <Input id="edit-member-name" value={name} maxLength={100} onChange={(e) => setName(e.target.value)} />
+          </div>
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor="edit-member-phone" className="text-xs font-bold">Mobile phone</Label>
+            <Input id="edit-member-phone" value={nextPhone} inputMode="tel" maxLength={15} placeholder="9876543210" onChange={(e) => setNextPhone(e.target.value)} />
           </div>
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="edit-member-role" className="text-xs font-bold">Store Role & Access Level</Label>

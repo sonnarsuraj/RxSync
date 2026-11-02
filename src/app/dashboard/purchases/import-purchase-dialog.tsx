@@ -124,6 +124,8 @@ export function ImportPurchaseDialog({
   const [supplierId, setSupplierId] = useState("");
   const [invoiceNumber, setInvoiceNumber] = useState("");
   const [purchaseDate, setPurchaseDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [gstInclusive, setGstInclusive] = useState(true);
+  const [unpaid, setUnpaid] = useState(false);
   const [mapping, setMapping] = useState<Partial<Record<FieldKey, string>>>({});
   const [pending, startTransition] = useTransition();
 
@@ -188,6 +190,8 @@ export function ImportPurchaseDialog({
     setFileName("");
     setMapping({});
     setInvoiceNumber("");
+    setGstInclusive(true);
+    setUnpaid(false);
   }
 
   async function onFile(file: File | undefined) {
@@ -209,8 +213,9 @@ export function ImportPurchaseDialog({
         supplierId: Number(supplierId),
         invoiceNumber: invoiceNumber.trim(),
         purchaseDate,
-        isGstInclusive: true,
-        amountPaid: null,
+        isGstInclusive: gstInclusive,
+        // null = paid in full; 0 = nothing paid yet, so the whole bill is added to what you owe this supplier.
+        amountPaid: unpaid ? 0 : null,
         items: good.map((l) => ({
           medicineId: l.medicineId as number,
           batchNo: l.batchNo,
@@ -304,6 +309,23 @@ export function ImportPurchaseDialog({
                   <Label htmlFor="imp-date">{t("import.date")}</Label>
                   <Input id="imp-date" type="date" value={purchaseDate} onChange={(e) => setPurchaseDate(e.target.value)} />
                 </div>
+              </div>
+
+              <div className="grid gap-2 sm:grid-cols-2">
+                <label className="flex items-start gap-2 text-sm">
+                  <input type="checkbox" className="mt-1" checked={gstInclusive} onChange={(e) => setGstInclusive(e.target.checked)} />
+                  <span>
+                    {t("import.gstInclusive")}
+                    <span className="block text-xs text-muted-foreground">{t("import.gstInclusiveHint")}</span>
+                  </span>
+                </label>
+                <label className="flex items-start gap-2 text-sm">
+                  <input type="checkbox" className="mt-1" checked={unpaid} onChange={(e) => setUnpaid(e.target.checked)} />
+                  <span>
+                    {t("import.unpaid")}
+                    <span className="block text-xs text-muted-foreground">{t("import.unpaidHint")}</span>
+                  </span>
+                </label>
               </div>
 
               {missingRequired.length > 0 ? (

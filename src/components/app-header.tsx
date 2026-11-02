@@ -78,7 +78,7 @@ export async function AppHeader({
             <GlobalSearchButton />
 
             {/* Alerts bell (low stock, cheques, orders, promises). Phones get the same counts in the menu. */}
-            <HeaderAlerts className="max-sm:hidden" />
+            {profile.role !== "staff" ? <HeaderAlerts className="max-sm:hidden" /> : null}
 
             {/* The main action, always one tap away (hidden while already on the billing page) */}
             <HeaderNewBillButton />

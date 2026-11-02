@@ -34,6 +34,7 @@ export function PaymentFormFields({
   tCommon,
   onCancel,
   headerExtra,
+  paymentModes = false,
 }: {
   formKey: string | number;
   formAction: (formData: FormData) => void;
@@ -47,6 +48,8 @@ export function PaymentFormFields({
   tCommon: Translator;
   onCancel: () => void;
   headerExtra?: React.ReactNode;
+  /** Ask how the money was paid (suppliers: cash paid comes out of the cash drawer). */
+  paymentModes?: boolean;
 }) {
   const balance = currentBalance ?? 0;
   const enteredAmount = Number(amount) || 0;
@@ -121,6 +124,23 @@ export function PaymentFormFields({
           </p>
         ) : null}
       </div>
+
+      {paymentModes ? (
+        <div className="flex flex-col gap-2">
+          <Label htmlFor="paymentMode">{t("paymentMode")}</Label>
+          <select
+            id="paymentMode"
+            name="paymentMode"
+            defaultValue="cash"
+            className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm"
+          >
+            <option value="cash">{t("modeCash")}</option>
+            <option value="upi">{t("modeUpi")}</option>
+            <option value="bank">{t("modeBank")}</option>
+            <option value="other">{t("modeOther")}</option>
+          </select>
+        </div>
+      ) : null}
 
       <div className="flex flex-col gap-2">
         <Label htmlFor="note">{t("note")}</Label>

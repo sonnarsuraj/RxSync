@@ -50,6 +50,7 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
 } from "@/components/ui/dropdown-menu";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { SignOutDialog } from "@/components/sign-out-dialog";
 import { SupportWhatsAppLink } from "@/components/support-whatsapp";
 import { QuickRecordPaymentDialog } from "@/app/dashboard/customers/quick-record-payment-dialog";
@@ -166,6 +167,38 @@ function getInitial(name?: string) {
 // takes — this is the immediate "yes, got it" feedback; loading.tsx files
 // per-route handle the rest of the wait once navigation is underway.
 // `display: contents` keeps this invisible to the parent's flex layout.
+/**
+ * The collapsed sidebar is a rail of identical 40px icon squares, centred in the 64px column, so every icon, the support
+ * button, the avatar and sign out line up on one axis. Labels come from an instant tooltip (the browser's own `title` waits
+ * about a second), and an item that has something to look at shows a small amber dot instead of its text badge.
+ */
+// 40px squares; on short screens (under 760px tall) 36px, so more of the ~20 icons fit without scrolling.
+const RAIL_ITEM = "mx-auto flex size-10 shrink-0 items-center justify-center rounded-xl transition-colors outline-none focus-visible:ring-1 focus-visible:ring-primary/50 [@media(max-height:760px)]:size-9";
+const railState = (active: boolean) => (active ? "bg-accent text-accent-foreground" : "text-muted-foreground hover:bg-sidebar-accent hover:text-foreground");
+
+function RailIcon({ icon: Icon, dot = false }: { icon: React.ElementType; dot?: boolean }) {
+  return (
+    <span className="relative flex items-center justify-center">
+      <Icon className="size-[1.125rem] shrink-0" />
+      {dot ? <span className="absolute -right-1 -top-1 size-2 rounded-full bg-amber-500 ring-2 ring-sidebar" aria-hidden /> : null}
+    </span>
+  );
+}
+
+function RailTip({ label, extra, render, children }: { label: string; extra?: React.ReactNode; render: React.ReactElement; children: React.ReactNode }) {
+  return (
+    <Tooltip>
+      <TooltipTrigger render={render}>{children}</TooltipTrigger>
+      <TooltipContent side="right">
+        <span className="flex items-center gap-2">
+          {label}
+          {extra}
+        </span>
+      </TooltipContent>
+    </Tooltip>
+  );
+}
+
 function NavLinkFeedback({ children }: { children: React.ReactNode }) {
   const { pending } = useLinkStatus();
   return (
@@ -255,16 +288,40 @@ export function DashboardNav({
     ) : null;
 
   useEffect(() => {
-    // Read after mount: localStorage doesn't exist while the server renders.
-    const saved = localStorage.getItem("sidebar-collapsed");
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    if (saved === "true") setIsCollapsed(true);
+    // Read after mount: localStorage and the screen size do not exist while the server renders.
+    // A choice the person made (the arrow button) always wins. Without one, the sidebar follows the screen: the icon rail
+    // on tablets, the full sidebar from laptops (1024px) up, and it flips live when the window is resized or rotated.
+    const hasChoice = () => {
+      try {
+        const v = localStorage.getItem("sidebar-collapsed");
+        return v === "true" || v === "false" ? v : null;
+      } catch {
+        return null;
+      }
+    };
+    const saved = hasChoice();
+    if (saved !== null) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setIsCollapsed(saved === "true");
+      return;
+    }
+    const wide = window.matchMedia("(min-width: 1024px)");
+    setIsCollapsed(!wide.matches);
+    const onChange = (e: MediaQueryListEvent) => {
+      if (hasChoice() === null) setIsCollapsed(!e.matches);
+    };
+    wide.addEventListener("change", onChange);
+    return () => wide.removeEventListener("change", onChange);
   }, []);
 
   function toggleCollapse() {
     const nextState = !isCollapsed;
     setIsCollapsed(nextState);
-    localStorage.setItem("sidebar-collapsed", nextState.toString());
+    try {
+      localStorage.setItem("sidebar-collapsed", nextState.toString());
+    } catch {
+      /* storage blocked: the choice just is not remembered */
+    }
   }
 
   return (
@@ -458,14 +515,18 @@ export function DashboardNav({
         </SheetContent>
       </Sheet>
 
-      {/* Desktop Sidebar */}
+      {/* Desktop Sidebar. The sidebar itself never scrolls (the list inside does), so there is no second scrollbar to
+          push the icons off-centre, and nothing can make a horizontal scrollbar appear. */}
+      <TooltipProvider delay={120}>
       <nav
         className={cn(
-          "hidden sm:flex h-dvh shrink-0 sticky top-0 flex-col overflow-y-auto border-r border-sidebar-border bg-sidebar py-4 text-sidebar-foreground transition-all duration-300",
-          isCollapsed ? "w-16 px-2 text-center" : "w-56 px-3"
+          "hidden sm:flex h-dvh shrink-0 sticky top-0 flex-col overflow-hidden border-r border-sidebar-border bg-sidebar py-4 text-sidebar-foreground transition-all duration-300",
+          isCollapsed ? "w-16 px-2" : "w-56 px-3"
         )}
       >
-        <div className="relative flex items-center gap-2.5 px-2 pb-3">
+        {/* Expanded: store name on the left, the collapse arrow on the edge. Collapsed: logo, then the expand arrow
+            directly under it, both centred (the arrow no longer pokes out past the 64px edge and gets clipped). */}
+        <div className={cn("relative flex shrink-0 pb-3", isCollapsed ? "flex-col items-center gap-2 px-0" : "items-center gap-2.5 px-2")}>
           {!isCollapsed ? (
             <div className="min-w-0 flex-1">
               <BrandLogo size="md" showIcon={false} />
@@ -474,31 +535,32 @@ export function DashboardNav({
               ) : null}
             </div>
           ) : (
-            <div className="mx-auto flex items-center justify-center py-0.5" title="RxSync">
-              <BrandLogo size="sm" iconSize={24} iconOnly />
+            <div className="flex size-10 items-center justify-center" title={storeName ? `RxSync · ${storeName}` : "RxSync"}>
+              <BrandLogo size="sm" iconSize={28} iconOnly />
             </div>
           )}
 
           <button
             onClick={toggleCollapse}
             className={cn(
-              "absolute top-1 right-[-12px] flex h-6 w-6 items-center justify-center rounded-full border border-sidebar-border bg-sidebar shadow-sm text-muted-foreground hover:text-foreground hover:bg-sidebar-accent transition-colors z-10",
-              isCollapsed && "right-[-12px]"
+              "flex items-center justify-center rounded-full border border-sidebar-border bg-sidebar text-muted-foreground shadow-sm transition-colors hover:bg-sidebar-accent hover:text-foreground z-10",
+              isCollapsed ? "size-7" : "absolute right-[-12px] top-1 size-6"
             )}
             title={isCollapsed ? tCommon("expand") : tCommon("collapse")}
             aria-label={isCollapsed ? tCommon("expand") : tCommon("collapse")}
             aria-expanded={!isCollapsed}
           >
-            {isCollapsed ? <ChevronRight className="h-3 w-3" /> : <ChevronLeft className="h-3 w-3" />}
+            {isCollapsed ? <ChevronRight className="h-3.5 w-3.5" /> : <ChevronLeft className="h-3 w-3" />}
           </button>
         </div>
 
-        {/* Collapsed mode needs more clearance than expanded: the expand/collapse
-            toggle is an absolutely-positioned circle poking out of the header's
-            bottom-right corner, and at the 64px collapsed width it visually
-            crowds the first (often active/colored) nav icon with only mt-1 —
-            confirmed via a real screenshot, not just spacing math. */}
-        <div className={cn("flex flex-1 flex-col gap-3 overflow-y-auto text-[0.8125rem]", isCollapsed ? "mt-4" : "mt-1")}>
+        {/* The list is the only scroller. Collapsed, its scrollbar is hidden (it was taking 12px of a 64px rail). */}
+        <div
+          className={cn(
+            "flex min-h-0 flex-1 flex-col overflow-y-auto overflow-x-hidden text-[0.8125rem]",
+            isCollapsed ? "rx-scroll-shadow mt-1 gap-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" : "mt-1 gap-3",
+          )}
+        >
           {visibleSections.map((sec, secIdx) => (
             <div key={sec.categoryKey} className="flex flex-col gap-0.5">
               {!isCollapsed ? (
@@ -506,7 +568,7 @@ export function DashboardNav({
                   {t(sec.categoryKey)}
                 </p>
               ) : secIdx > 0 ? (
-                <div className="my-1.5 mx-2 border-t border-sidebar-border/60" />
+                <div className="mx-3 mb-1 mt-0.5 border-t border-sidebar-border" />
               ) : null}
 
               {sec.items.map((link) => {
@@ -517,23 +579,19 @@ export function DashboardNav({
                 if (children && isCollapsed) {
                   return (
                     <DropdownMenu key={link.href}>
-                      <DropdownMenuTrigger
+                      <RailTip
+                        label={t(link.key)}
+                        extra={badgeFor(link.key)}
                         render={
-                          <button
-                            type="button"
-                            title={t(link.key)}
-                            className={cn(
-                              "flex items-center justify-center rounded-lg py-2 px-0 font-medium transition-colors",
-                              isActive
-                                ? "bg-accent text-accent-foreground font-semibold"
-                                : "text-muted-foreground hover:bg-sidebar-accent hover:text-foreground"
-                            )}
+                          <DropdownMenuTrigger
+                            render={<button type="button" aria-label={t(link.key)} className={cn(RAIL_ITEM, railState(isActive))} />}
                           />
                         }
                       >
-                        <Icon className="h-4 w-4 shrink-0" />
-                      </DropdownMenuTrigger>
+                        <RailIcon icon={Icon} dot={badgeFor(link.key) !== null} />
+                      </RailTip>
                       <DropdownMenuContent side="right" align="start">
+                        <p className="px-2 pb-1 pt-1.5 text-[0.6875rem] font-semibold uppercase tracking-wider text-muted-foreground">{t(link.key)}</p>
                         {children.map((child) =>
                           child.kind === "link" ? (
                             <DropdownMenuItem key={child.href} render={<Link href={child.href} />}>
@@ -608,14 +666,27 @@ export function DashboardNav({
                   );
                 }
 
+                if (isCollapsed) {
+                  return (
+                    <RailTip
+                      key={link.href}
+                      label={t(link.key)}
+                      extra={badgeFor(link.key)}
+                      render={<Link href={link.href} aria-label={t(link.key)} aria-current={isActive ? "page" : undefined} className={cn(RAIL_ITEM, railState(isActive))} />}
+                    >
+                      <NavLinkFeedback>
+                        <RailIcon icon={Icon} dot={badgeFor(link.key) !== null} />
+                      </NavLinkFeedback>
+                    </RailTip>
+                  );
+                }
+
                 return (
                   <Link
                     key={link.href}
                     href={link.href}
-                    title={isCollapsed ? t(link.key) : undefined}
                     className={cn(
-                      "flex items-center rounded-lg py-1.5 font-medium transition-colors outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-primary/50",
-                      isCollapsed ? "justify-center px-0" : "gap-2.5 px-3",
+                      "flex items-center gap-2.5 rounded-lg px-3 py-1.5 font-medium transition-colors outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-primary/50",
                       isActive
                         ? "bg-accent text-accent-foreground font-semibold"
                         : "text-muted-foreground hover:bg-sidebar-accent hover:text-foreground"
@@ -623,8 +694,8 @@ export function DashboardNav({
                   >
                     <NavLinkFeedback>
                       <Icon className="h-4 w-4 shrink-0" />
-                      {!isCollapsed && t(link.key)}
-                      {!isCollapsed && badgeFor(link.key)}
+                      {t(link.key)}
+                      {badgeFor(link.key)}
                     </NavLinkFeedback>
                   </Link>
                 );
@@ -632,52 +703,87 @@ export function DashboardNav({
             </div>
           ))}
 
-          <div className="pt-2 border-t border-sidebar-border/60">
-            <Link
-              href="/dashboard/settings"
-              title={isCollapsed ? tCommon("settings") : undefined}
-              className={cn(
-                "flex items-center rounded-lg py-1.5 font-medium transition-colors",
-                isCollapsed ? "justify-center px-0" : "gap-2.5 px-3",
-                pathname === "/dashboard/settings"
-                  ? "bg-accent text-accent-foreground font-semibold"
-                  : "text-muted-foreground hover:bg-sidebar-accent hover:text-foreground"
-              )}
-            >
-              <NavLinkFeedback>
-                <Settings className="h-4 w-4 shrink-0" />
-                {!isCollapsed && tCommon("settings")}
-              </NavLinkFeedback>
-            </Link>
+          <div className={cn("pt-2", !isCollapsed && "border-t border-sidebar-border/60")}>
+            {isCollapsed ? (
+              <>
+                <div className="mx-3 mb-2 border-t border-sidebar-border" />
+                <RailTip
+                  label={tCommon("settings")}
+                  render={<Link href="/dashboard/settings" aria-label={tCommon("settings")} aria-current={pathname === "/dashboard/settings" ? "page" : undefined} className={cn(RAIL_ITEM, railState(pathname === "/dashboard/settings"))} />}
+                >
+                  <NavLinkFeedback>
+                    <RailIcon icon={Settings} />
+                  </NavLinkFeedback>
+                </RailTip>
+              </>
+            ) : (
+              <Link
+                href="/dashboard/settings"
+                className={cn(
+                  "flex items-center gap-2.5 rounded-lg px-3 py-1.5 font-medium transition-colors",
+                  pathname === "/dashboard/settings"
+                    ? "bg-accent text-accent-foreground font-semibold"
+                    : "text-muted-foreground hover:bg-sidebar-accent hover:text-foreground"
+                )}
+              >
+                <NavLinkFeedback>
+                  <Settings className="h-4 w-4 shrink-0" />
+                  {tCommon("settings")}
+                </NavLinkFeedback>
+              </Link>
+            )}
           </div>
         </div>
 
-        <div className="mt-auto flex flex-col gap-2 border-t border-sidebar-border pt-3">
+        {/* Bottom block: always in view (the list above scrolls, this never does). Collapsed, it is the same 40px rail:
+            support, avatar, sign out. */}
+        <div className={cn("mt-auto flex shrink-0 flex-col border-t border-sidebar-border pt-3", isCollapsed ? "gap-1.5" : "gap-2")}>
           <SupportWhatsAppLink variant="row" compact={isCollapsed} storeName={storeName} />
-          <div className={cn("flex items-center px-1", isCollapsed ? "justify-center" : "gap-2")}>
-            <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-sidebar-accent text-[0.6875rem] font-bold text-primary">
-              {getInitial(userName)}
-            </div>
-            {!isCollapsed && (
+          {isCollapsed ? (
+            <RailTip
+              label={userName ?? ""}
+              extra={<span className="capitalize opacity-70">{roleLabel}</span>}
+              render={<div role="img" aria-label={`${userName ?? ""}, ${roleLabel}`} className="mx-auto flex size-10 items-center justify-center" />}
+            >
+              <span className="flex size-8 items-center justify-center rounded-full bg-sidebar-accent text-xs font-bold text-primary">{getInitial(userName)}</span>
+            </RailTip>
+          ) : (
+            <div className="flex items-center gap-2 px-1">
+              <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-sidebar-accent text-[0.6875rem] font-bold text-primary">
+                {getInitial(userName)}
+              </div>
               <div className="min-w-0">
                 <p className="truncate text-xs font-semibold leading-tight">{userName}</p>
                 <p className="truncate text-[0.625rem] capitalize text-muted-foreground">{roleLabel}</p>
               </div>
-            )}
-          </div>
-          <button
-            type="button"
-            onClick={() => setSignOutOpen(true)}
-            title={isCollapsed ? tCommon("signOut") : undefined}
-            className={cn(
-              "rounded-lg border border-sidebar-border py-1.5 transition-colors hover:bg-sidebar-accent hover:text-foreground flex items-center justify-center gap-1.5",
-              isCollapsed ? "px-0 text-muted-foreground" : "text-[0.71875rem] font-semibold text-muted-foreground"
-            )}
-          >
-            {isCollapsed ? <LogOut className="h-4 w-4" /> : tCommon("signOut")}
-          </button>
+            </div>
+          )}
+          {isCollapsed ? (
+            <RailTip
+              label={tCommon("signOut")}
+              render={
+                <button
+                  type="button"
+                  onClick={() => setSignOutOpen(true)}
+                  aria-label={tCommon("signOut")}
+                  className={cn(RAIL_ITEM, "border border-sidebar-border text-muted-foreground hover:bg-sidebar-accent hover:text-foreground")}
+                />
+              }
+            >
+              <LogOut className="size-[1.125rem]" />
+            </RailTip>
+          ) : (
+            <button
+              type="button"
+              onClick={() => setSignOutOpen(true)}
+              className="flex items-center justify-center gap-1.5 rounded-lg border border-sidebar-border py-1.5 text-[0.71875rem] font-semibold text-muted-foreground transition-colors hover:bg-sidebar-accent hover:text-foreground"
+            >
+              {tCommon("signOut")}
+            </button>
+          )}
         </div>
       </nav>
+      </TooltipProvider>
 
       <SignOutDialog open={signOutOpen} onOpenChange={setSignOutOpen} />
       <QuickRecordPaymentDialog

@@ -8,6 +8,7 @@ import { getCurrentProfile, getCurrentStore } from "@/lib/auth/get-profile";
 import { logAuditEvent } from "@/lib/audit";
 import { phoneSchema, strongPasswordSchema, firstZodErrorCode } from "@/lib/validators";
 import { getPlanLimits } from "@/lib/plans";
+import { fetchAllRows } from "@/lib/supabase/fetch-all";
 
 const addTeamMemberSchema = z.object({
   fullName: z.string().trim().min(1, "Name is required"),
@@ -143,7 +144,9 @@ export async function toggleTeamMemberStatus(memberId: string, currentStatus: bo
   return { success: true };
 }
 
-export async function getStoreTeamMembers() {
+// `withInsights` (owner only) adds last sign-in, login email and today's bills. It costs one auth lookup per person plus
+// a sales query, so only the Team tab asks for it, not every Settings page.
+export async function getStoreTeamMembers({ withInsights: wantInsights = false }: { withInsights?: boolean } = {}) {
   const caller = await getCurrentProfile();
   if (!caller || !caller.store_id) return [];
 
@@ -154,13 +157,65 @@ export async function getStoreTeamMembers() {
     .eq("store_id", caller.store_id)
     .order("full_name", { ascending: true });
 
-  return data || [];
+  const members = data || [];
+  const withInsights = wantInsights && (caller.role === "owner" || caller.role === "platform_admin");
+  if (!withInsights || members.length === 0) {
+    return members.map((m) => ({ ...m, email: null as string | null, lastSignIn: null as string | null, todayBills: 0, todaySales: 0 }));
+  }
+
+  // Owner-only extras: the login email and last sign-in (from the auth records) and what each person billed today.
+  // Every lookup is best effort: if one fails the card simply shows less, it never blocks the list.
+  const istNow = new Date(Date.now() + 5.5 * 3600 * 1000);
+  const todayStartUtc = new Date(Date.parse(`${istNow.toISOString().slice(0, 10)}T00:00:00Z`) - 5.5 * 3600 * 1000).toISOString();
+  const admin = createAdminClient();
+  const storeId = caller.store_id;
+  const [authInfo, sales] = await Promise.all([
+    Promise.all(
+      members.map(async (m) => {
+        try {
+          const { data: u } = await admin.auth.admin.getUserById(m.id);
+          return [m.id, { email: u.user?.email ?? null, lastSignIn: u.user?.last_sign_in_at ?? null }] as const;
+        } catch {
+          return [m.id, { email: null, lastSignIn: null }] as const;
+        }
+      }),
+    ),
+    fetchAllRows<{ user_id: string; total: number }>((from, to) =>
+      supabase
+        .from("sales")
+        .select("user_id, total")
+        .eq("store_id", storeId)
+        .eq("status", "completed")
+        .gte("sale_date", todayStartUtc)
+        .order("id")
+        .range(from, to),
+    ).catch(() => ({ data: [] as { user_id: string; total: number }[], error: null })),
+  ]);
+
+  const auth = new Map(authInfo);
+  const byUser = new Map<string, { bills: number; total: number }>();
+  for (const s of sales.data) {
+    const cur = byUser.get(s.user_id) ?? { bills: 0, total: 0 };
+    cur.bills += 1;
+    cur.total += Number(s.total) || 0;
+    byUser.set(s.user_id, cur);
+  }
+
+  return members.map((m) => ({
+    ...m,
+    email: auth.get(m.id)?.email ?? null,
+    lastSignIn: auth.get(m.id)?.lastSignIn ?? null,
+    todayBills: byUser.get(m.id)?.bills ?? 0,
+    todaySales: byUser.get(m.id)?.total ?? 0,
+  }));
 }
 
 const updateTeamMemberSchema = z.object({
   memberId: z.string().uuid(),
   fullName: z.string().trim().min(1, "Name is required").max(100),
   role: z.enum(["pharmacist", "accountant", "staff"]),
+  // Blank clears the number; leaving it out keeps what is saved.
+  phone: phoneSchema,
 });
 
 // Owner-only, same gate as toggleTeamMemberStatus. Never touches an owner
@@ -178,7 +233,11 @@ export async function updateTeamMember(input: z.infer<typeof updateTeamMemberSch
   const admin = createAdminClient();
   const { data, error } = await admin
     .from("profiles")
-    .update({ full_name: parsed.data.fullName, role: parsed.data.role })
+    .update({
+      full_name: parsed.data.fullName,
+      role: parsed.data.role,
+      ...(parsed.data.phone !== undefined ? { phone: parsed.data.phone || null } : {}),
+    })
     .eq("id", parsed.data.memberId)
     .eq("store_id", caller.store_id)
     .neq("role", "owner")

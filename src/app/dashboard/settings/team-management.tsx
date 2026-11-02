@@ -1,7 +1,11 @@
 "use client";
 
-import { useState, useActionState } from "react";
+import { useState, useActionState, useTransition } from "react";
+import { toast } from "sonner";
 import { Users, UserPlus, Crown, Syringe, Calculator, UserRound, Check, X, ShieldAlert, KeyRound, Lock } from "lucide-react";
+import { WhatsAppIcon } from "@/components/support-whatsapp";
+import { buildWhatsAppShareUrl, isPlausiblePhone } from "@/lib/whatsapp";
+import { formatCurrency } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -22,7 +26,55 @@ type TeamMember = {
   phone: string | null;
   role: "owner" | "pharmacist" | "accountant" | "staff" | "platform_admin";
   is_active: boolean;
+  // Owner-only extras (empty for other roles).
+  email?: string | null;
+  lastSignIn?: string | null;
+  todayBills?: number;
+  todaySales?: number;
 };
+
+// What each role can do, taken from the role checks the app really enforces (inventory, expenses, cost prices,
+// opening balances, staff management). Billing is open to every role.
+const PERMISSION_ROWS = [
+  { label: "Make bills and take payments", roles: ["pharmacist", "accountant", "staff"] },
+  { label: "See purchase cost and profit", roles: ["pharmacist", "accountant"] },
+  { label: "Add and edit stock, purchases", roles: ["pharmacist"] },
+  { label: "Record expenses", roles: ["accountant"] },
+  { label: "Set customers' opening balances", roles: ["pharmacist", "accountant"] },
+  { label: "Manage staff and store settings", roles: [] as string[] },
+];
+
+function RolePreview({ role }: { role: string }) {
+  return (
+    <ul className="grid gap-1 rounded-xl border border-border bg-muted/40 p-3">
+      {PERMISSION_ROWS.map((row) => {
+        const allowed = row.roles.includes(role);
+        return (
+          <li key={row.label} className="flex items-center gap-2 text-[0.6875rem]">
+            {allowed ? <Check className="h-3.5 w-3.5 shrink-0 text-success" /> : <X className="h-3.5 w-3.5 shrink-0 text-muted-foreground/60" />}
+            <span className={allowed ? "text-foreground" : "text-muted-foreground"}>{row.label}</span>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+function timeAgo(iso: string): string {
+  const mins = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 60000));
+  if (mins < 2) return "just now";
+  if (mins < 60) return `${mins} min ago`;
+  const hours = Math.round(mins / 60);
+  if (hours < 24) return `${hours} h ago`;
+  const days = Math.round(hours / 24);
+  return days === 1 ? "yesterday" : `${days} days ago`;
+}
+
+/** 9999999999, 1234567890, a repeated digit: a number typed to get past the form, not a real one. */
+function looksFake(phone: string): boolean {
+  const d = phone.replace(/\D/g, "").slice(-10);
+  return d.length === 10 && (/^(\d)\1+$/.test(d) || d === "1234567890" || d === "0123456789");
+}
 
 const ROLE_BADGES = {
   owner: { label: "Owner (Full Access)", icon: Crown, color: "bg-primary text-primary-foreground" },
@@ -31,6 +83,59 @@ const ROLE_BADGES = {
   staff: { label: "Sales Staff (Sales Only)", icon: UserRound, color: "bg-blue-500/10 text-blue-700 dark:text-blue-300 border border-blue-500/20" },
   platform_admin: { label: "Platform Admin", icon: Crown, color: "bg-purple-500/10 text-purple-700 dark:text-purple-300" },
 };
+
+/** Activate right away; deactivating asks first, because it signs the person out and blocks their login at once. */
+function ToggleMemberButton({ memberId, name, isActive }: { memberId: string; name: string; isActive: boolean }) {
+  const [open, setOpen] = useState(false);
+  const [pending, startTransition] = useTransition();
+
+  function run() {
+    startTransition(async () => {
+      const res = await toggleTeamMemberStatus(memberId, isActive);
+      if (res && "error" in res && res.error) {
+        toast.error(res.error);
+        return;
+      }
+      setOpen(false);
+    });
+  }
+
+  const buttonClass = "text-[0.6875rem] font-bold h-7 px-2.5 cursor-pointer";
+  if (!isActive) {
+    return (
+      <Button type="button" variant="outline" size="sm" onClick={run} disabled={pending} className={buttonClass}>
+        Activate
+      </Button>
+    );
+  }
+  return (
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogTrigger
+        render={
+          <Button type="button" variant="outline" size="sm" className={buttonClass}>
+            Deactivate
+          </Button>
+        }
+      />
+      <DialogContent className="sm:max-w-sm">
+        <DialogHeader>
+          <DialogTitle>Deactivate {name}?</DialogTitle>
+          <DialogDescription className="text-xs">
+            {name} will be signed out and can't log in until you activate the login again. Their past bills stay as they are.
+          </DialogDescription>
+        </DialogHeader>
+        <div className="flex justify-end gap-2 pt-2">
+          <Button type="button" variant="outline" size="sm" onClick={() => setOpen(false)} disabled={pending}>
+            Cancel
+          </Button>
+          <Button type="button" size="sm" variant="destructive" onClick={run} disabled={pending}>
+            {pending ? "Deactivating..." : "Deactivate"}
+          </Button>
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}
 
 export function TeamManagement({
   members,
@@ -43,6 +148,7 @@ export function TeamManagement({
   staffLoginsAllowed: boolean;
 }) {
   const [open, setOpen] = useState(false);
+  const [newRole, setNewRole] = useState("pharmacist");
   const [state, formAction, isPending] = useActionState(
     async (prevState: AddTeamMemberState, formData: FormData) => {
       const res = await addTeamMember(prevState, formData);
@@ -120,13 +226,15 @@ export function TeamManagement({
                     id="role"
                     name="role"
                     required
-                    defaultValue={state.fields?.role || "pharmacist"}
+                    value={newRole}
+                    onChange={(e) => setNewRole(e.target.value)}
                     className="flex h-9 w-full rounded-xl border border-input bg-background px-3 py-1 text-xs font-semibold shadow-xs focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
                   >
                     <option value="pharmacist">Pharmacist (Counter Floor: Billing, Stock & Expiry)</option>
                     <option value="accountant">Accountant (Reports & GST Exports)</option>
                     <option value="staff">Sales Staff (Sales Counter Checkout Only)</option>
                   </select>
+                  <RolePreview role={newRole} />
                 </div>
 
                 <div className="flex flex-col gap-1.5">
@@ -190,7 +298,18 @@ export function TeamManagement({
                   </div>
                   <span className="text-xs text-muted-foreground font-mono">
                     {member.phone || "No phone registered"}
+                    {member.phone && looksFake(member.phone) ? (
+                      <span className="ml-2 font-sans font-semibold text-warning">Check this number</span>
+                    ) : null}
                   </span>
+                  {isOwnerOrAdmin ? (
+                    <span className="text-[0.6875rem] text-muted-foreground" suppressHydrationWarning>
+                      {member.lastSignIn ? `Last seen ${timeAgo(member.lastSignIn)}` : "Never signed in"}
+                      {member.role !== "platform_admin" && (member.todayBills ?? 0) > 0
+                        ? ` · Today: ${member.todayBills} bill${member.todayBills === 1 ? "" : "s"}, ${formatCurrency(member.todaySales ?? 0)}`
+                        : ""}
+                    </span>
+                  ) : null}
                 </div>
               </div>
 
@@ -202,19 +321,26 @@ export function TeamManagement({
                   {member.is_active ? "Active Login" : "Disabled"}
                 </span>
 
-                {isOwnerOrAdmin && member.role !== "owner" && member.role !== "platform_admin" && (
-                  <EditTeamMemberDialog memberId={member.id} fullName={member.full_name} role={member.role} />
-                )}
-                {isOwnerOrAdmin && member.role !== "owner" && (
+                {isOwnerOrAdmin && member.role !== "owner" && member.role !== "platform_admin" && member.is_active && member.phone && isPlausiblePhone(member.phone) && member.email && (
                   <Button
                     type="button"
                     variant="outline"
                     size="sm"
-                    onClick={() => toggleTeamMemberStatus(member.id, member.is_active)}
-                    className="text-[0.6875rem] font-bold h-7 px-2.5 cursor-pointer"
+                    onClick={() => {
+                      const text = `Hi ${member.full_name}, I've added you to our pharmacy on RxSync.\nOpen ${window.location.origin} and sign in with ${member.email}.\nI'll give you the password separately.`;
+                      window.open(buildWhatsAppShareUrl(member.phone as string, text), "_blank", "noopener,noreferrer");
+                    }}
+                    className="h-7 gap-1 px-2.5 text-[0.6875rem] font-bold cursor-pointer"
                   >
-                    {member.is_active ? "Deactivate" : "Activate"}
+                    <WhatsAppIcon className="h-3.5 w-3.5 text-[#128C7E]" />
+                    Invite
                   </Button>
+                )}
+                {isOwnerOrAdmin && member.role !== "owner" && member.role !== "platform_admin" && (
+                  <EditTeamMemberDialog memberId={member.id} fullName={member.full_name} role={member.role} phone={member.phone} />
+                )}
+                {isOwnerOrAdmin && member.role !== "owner" && (
+                  <ToggleMemberButton memberId={member.id} name={member.full_name} isActive={member.is_active} />
                 )}
               </div>
             </div>

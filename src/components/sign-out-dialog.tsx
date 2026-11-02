@@ -11,6 +11,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { signOut } from "@/lib/actions/auth";
+import { clearNavBadgesCache } from "@/lib/use-nav-badges";
 import { cn } from "@/lib/utils";
 
 const HELD_BILLS_PREFIX = "rxsync_held_bills:";
@@ -106,7 +107,10 @@ export function SignOutDialog({
             autoFocus
             disabled={pending}
             loading={pending}
-            onClick={() => startTransition(() => signOut())}
+            onClick={() => {
+              clearNavBadgesCache();
+              startTransition(() => signOut());
+            }}
             className="sm:min-w-36"
           >
             {pending ? t("signOutBusy") : t("signOut")}

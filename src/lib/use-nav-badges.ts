@@ -11,6 +11,11 @@ const MAX_AGE_MS = 60_000;
 let cached: { at: number; value: NavBadges } | null = null;
 let inflight: Promise<NavBadges> | null = null;
 
+/** Forget the shared numbers, e.g. on sign-out, so the next person to sign in on this browser never sees them. */
+export function clearNavBadgesCache() {
+  cached = null;
+}
+
 function loadBadges(): Promise<NavBadges> {
   if (cached && Date.now() - cached.at < MAX_AGE_MS) return Promise.resolve(cached.value);
   if (!inflight) {

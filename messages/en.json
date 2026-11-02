@@ -67,7 +67,7 @@
     "dismiss": "Dismiss",
     "scrollToTop": "Scroll to top",
     "supportChat": "Chat with support",
-    "supportChatSub": "Instant help on WhatsApp",
+    "supportChatSub": "Instant help",
     "supportReport": "Report this on WhatsApp",
     "supportSetup": "Need help setting up? Chat with us",
     "installTitle": "Put RxSync on your phone",
@@ -999,7 +999,12 @@
     "openingKindAdvance": "supplier owes you",
     "openingReplaceHint": "The amount you enter is the WHOLE opening balance, not an addition. A change is saved as a separate ledger entry and in the audit log; nothing is overwritten.",
     "openingSaved": "Opening balance saved",
-    "openingUnchanged": "Opening balance is already this amount, nothing changed"
+    "openingUnchanged": "Opening balance is already this amount, nothing changed",
+    "paymentMode": "Paid by",
+    "modeCash": "Cash from the drawer",
+    "modeUpi": "UPI",
+    "modeBank": "Bank transfer or cheque",
+    "modeOther": "Other"
   },
   "Inventory": {
     "title": "Inventory",
@@ -1307,7 +1312,11 @@
         "emptyFile": "This file is empty.",
         "noDataRows": "No lines found under the heading row.",
         "tooManyRows": "Too many lines. Split the file into smaller bills."
-      }
+      },
+      "gstInclusive": "Rates include GST",
+      "gstInclusiveHint": "Untick if the rates in your file are before GST.",
+      "unpaid": "Not paid yet",
+      "unpaidHint": "The whole bill is added to what you owe this supplier."
     }
   },
   "Customers": {

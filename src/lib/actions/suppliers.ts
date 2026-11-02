@@ -207,6 +207,7 @@ export async function deleteSupplier(supplierId: number) {
 const supplierPaymentSchema = z.object({
   amount: z.coerce.number().positive(),
   note: z.string().trim().optional(),
+  paymentMode: z.enum(["cash", "upi", "bank", "other"]).default("cash"),
 });
 
 export type SupplierPaymentFormState = { error?: string; success?: boolean; fields?: any };
@@ -221,6 +222,7 @@ export async function recordSupplierPayment(
   const parsed = supplierPaymentSchema.safeParse({
     amount: formData.get("amount"),
     note: formData.get("note") || undefined,
+    paymentMode: formData.get("paymentMode") || undefined,
   });
   if (!parsed.success) return { error: firstZodErrorCode(parsed.error), fields };
 
@@ -238,14 +240,20 @@ export async function recordSupplierPayment(
     .single();
   if (!supplier || supplier.store_id !== profile.store_id) return { error: "saveFailed", fields };
 
-  const { error } = await supabase.from("supplier_payable_transactions").insert({
+  const row = {
     store_id: supplier.store_id,
     supplier_id: supplierId,
-    type: "payment",
+    type: "payment" as const,
     amount: -parsed.data.amount,
     note: parsed.data.note || null,
     created_by: profile.id,
-  });
+  };
+  let { error } = await supabase.from("supplier_payable_transactions").insert({ ...row, payment_mode: parsed.data.paymentMode });
+  // The payment_mode column arrives with migration 20261102120000. Until it is applied, save the payment without it
+  // rather than failing.
+  if (error && /payment_mode/.test(error.message)) {
+    ({ error } = await supabase.from("supplier_payable_transactions").insert(row));
+  }
 
   if (error) return { error: "saveFailed", fields };
 

@@ -40,6 +40,7 @@ function SupplierPaymentStep({
       amount={amount}
       onAmountChange={setAmount}
       currentBalance={currentBalance}
+      paymentModes
       balanceLabel={t("outstandingBalance")}
       t={t}
       tCommon={tCommon}
