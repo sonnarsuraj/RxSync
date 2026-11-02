@@ -17,19 +17,21 @@ export function GlobalSearchButton() {
         type="button"
         onClick={openSearch}
         aria-label={t("title")}
-        className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground lg:hidden"
+        className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-border/60 bg-muted/30 text-muted-foreground hover:bg-muted hover:text-foreground md:hidden transition-colors cursor-pointer"
       >
-        <Search className="h-5 w-5" aria-hidden />
+        <Search className="size-4" aria-hidden />
       </button>
       <button
         type="button"
         onClick={openSearch}
         aria-label={t("title")}
-        className="hidden h-9 shrink-0 items-center gap-2 whitespace-nowrap rounded-md border border-border bg-card px-3 text-sm text-muted-foreground hover:bg-muted lg:inline-flex"
+        className="hidden h-8 shrink-0 items-center gap-2 whitespace-nowrap rounded-lg border border-border/80 bg-muted/30 px-2.5 text-xs text-muted-foreground hover:bg-muted hover:border-border hover:text-foreground md:inline-flex transition-all cursor-pointer shadow-2xs"
       >
-        <Search className="h-4 w-4" aria-hidden />
-        <span>{t("buttonLabel")}</span>
-        <kbd className="rounded border border-border px-1.5 py-0.5 text-[0.6875rem]">Ctrl K</kbd>
+        <Search className="size-3.5 text-muted-foreground" aria-hidden />
+        <span className="font-normal">{t("buttonLabel")}</span>
+        <kbd className="rounded border border-border bg-background px-1.5 py-0.5 text-[0.625rem] font-medium font-mono text-muted-foreground">
+          Ctrl K
+        </kbd>
       </button>
     </>
   );

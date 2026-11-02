@@ -23,7 +23,8 @@ export function HeaderStorePill({
   const [open, setOpen] = useState(false);
 
   const roleLabel = role === "owner" ? "Store Owner" : role === "pharmacist" ? "Pharmacist" : "Staff";
-  const planLabel = subscription ? subscription.tierLabel : "Active Store";
+  // SubscriptionDisplay has planLabel ("Pro" / "Free"); there is no tierLabel, which failed the type-check and the build.
+  const planLabel = subscription ? subscription.planLabel : "Active Store";
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
