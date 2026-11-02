@@ -1,5 +1,4 @@
 import { UserNav } from "@/components/user-nav";
-import { SupportWhatsAppLink } from "@/components/support-whatsapp";
 import { AssistantTrigger } from "@/components/assistant-trigger";
 import { MobileMenuButton } from "@/components/mobile-menu-button";
 import { GlobalSearch } from "@/components/global-search";
@@ -64,36 +63,29 @@ export async function AppHeader({
         ) : null}
       </div>
 
-      {/* Middle & Right zone: Smart Counter Shortcuts, Alerts, Clock & Tools */}
+      {/* Right zone, left to right: the quiet clock (and an Offline chip only when the connection drops), then the
+          tools. Support chat is deliberately NOT here: it already lives in the sidebar and the phone menu. */}
       <div className="ml-auto flex items-center gap-2 sm:gap-2.5 shrink-0">
+        <HeaderLiveTime />
+
         {profile?.store_id ? (
           <>
-            {/* 1. Fast POS New Bill Action */}
-            <HeaderNewBillButton />
-
-            {/* 2. Dynamic Parked/Held Bills Counter */}
+            {/* Held bills: appears only while a bill is parked at the counter */}
             <HeaderHeldBills storeId={profile.store_id} />
 
-            {/* 3. Global Command Search (Ctrl+K) */}
+            {/* Search (Ctrl+K): an icon until there is room for the wide field */}
             <GlobalSearch />
             <GlobalSearchButton />
 
-            {/* 4. Smart Alerts Hub (Low stock, cheques, orders) */}
-            <HeaderAlerts />
+            {/* Alerts bell (low stock, cheques, orders, promises). Phones get the same counts in the menu. */}
+            <HeaderAlerts className="max-sm:hidden" />
 
-            {/* 5. Support WhatsApp */}
-            <SupportWhatsAppLink
-              variant="icon"
-              storeName={storeName}
-              className="max-lg:hidden"
-            />
+            {/* The main action, always one tap away (hidden while already on the billing page) */}
+            <HeaderNewBillButton />
           </>
         ) : null}
 
-        {/* 6. Dynamic Live IST Digital Clock & Cloud Sync Dot */}
-        <HeaderLiveTime />
-
-        {/* 7. Trial Badge (if applicable) */}
+        {/* Free-trial days left (only for stores on a trial) */}
         {subscription && (
           <HeaderTrialBadge
             subscription={subscription}
@@ -103,14 +95,14 @@ export async function AppHeader({
           />
         )}
 
-        {/* 8. Assistant Trigger (Touch/Tablet) */}
+        {/* Assistant (touch / tablet) */}
         {assistant ? (
           <span className="inline-flex max-sm:hidden">
             <AssistantTrigger />
           </span>
         ) : null}
 
-        {/* 9. User Profile & Navigation */}
+        {/* Profile menu */}
         {profile && (
           <UserNav
             profile={profile}
@@ -119,7 +111,7 @@ export async function AppHeader({
           />
         )}
 
-        {/* 10. Mobile Menu Button */}
+        {/* Phone menu (hamburger) */}
         <MobileMenuButton below={menuBelow} />
       </div>
     </header>

@@ -18,7 +18,7 @@ export function HeaderHeldBills({ storeId }: { storeId?: number | null }) {
       <button
         type="button"
         onClick={() => setSheetOpen(true)}
-        className="hidden sm:inline-flex items-center gap-1.5 rounded-lg border border-amber-500/30 bg-amber-500/10 px-2.5 py-1 text-xs font-semibold text-amber-700 dark:text-amber-400 hover:bg-amber-500/20 transition-all cursor-pointer animate-in fade-in"
+        className="hidden h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border border-amber-500/30 bg-amber-500/10 px-2.5 text-xs font-semibold text-amber-700 transition-colors hover:bg-amber-500/20 sm:inline-flex cursor-pointer animate-in fade-in dark:text-amber-400"
         title={`${bills.length} suspended bill${bills.length > 1 ? "s" : ""} at counter. Click to resume.`}
       >
         <PauseCircle className="size-3.5 text-amber-600 dark:text-amber-400" aria-hidden="true" />

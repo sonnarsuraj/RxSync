@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { Store, ShieldCheck, Settings, FileText, ChevronDown, CheckCircle2, Sparkles } from "lucide-react";
+import { Store, ShieldCheck, Settings, FileText, ChevronDown, CheckCircle2 } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import type { SubscriptionDisplay } from "@/lib/subscription-status";
 import { cn } from "@/lib/utils";
@@ -29,19 +29,14 @@ export function HeaderStorePill({
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger
-        className="hidden lg:inline-flex items-center gap-2 rounded-xl border border-border/80 bg-card/80 px-2.5 py-1 text-xs font-semibold text-foreground shadow-2xs hover:bg-muted/70 hover:border-border transition-all cursor-pointer select-none"
+        className="hidden h-9 items-center gap-2 rounded-lg border border-border/70 bg-transparent px-2.5 text-xs font-semibold text-foreground transition-colors hover:bg-muted lg:inline-flex cursor-pointer select-none"
         aria-label={`Store: ${storeName}. Click for pharmacy details.`}
       >
         <div className="flex size-5 shrink-0 items-center justify-center rounded-md bg-primary/10 text-primary">
           <Store className="size-3" aria-hidden="true" />
         </div>
+        {/* Just the name: a permanent "Counter Active" chip said nothing (it was always on). Offline is flagged separately. */}
         <span className="max-w-[12rem] truncate font-medium">{storeName}</span>
-        
-        {/* Subtle status indicator */}
-        <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 text-[10px] font-medium text-emerald-700 dark:text-emerald-400">
-          <span className="size-1.5 rounded-full bg-emerald-500 animate-pulse" />
-          <span>Counter Active</span>
-        </span>
 
         <ChevronDown className={cn("size-3 text-muted-foreground transition-transform duration-200", open && "rotate-180")} aria-hidden="true" />
       </PopoverTrigger>

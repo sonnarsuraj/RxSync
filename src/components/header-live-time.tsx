@@ -1,80 +1,70 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { Clock, Wifi, WifiOff } from "lucide-react";
+import { useEffect, useState, useSyncExternalStore } from "react";
+import { WifiOff } from "lucide-react";
+
+function subscribeOnline(onChange: () => void) {
+  window.addEventListener("online", onChange);
+  window.addEventListener("offline", onChange);
+  return () => {
+    window.removeEventListener("online", onChange);
+    window.removeEventListener("offline", onChange);
+  };
+}
 
 /**
- * Live updating real-time Indian Standard Time (IST • UTC+5:30) clock and network sync indicator.
- * Mounts client-side to prevent SSR hydration mismatch, updating every minute.
+ * The header's quiet clock. Normally it is just grey text with today's date and time in India time ("Mon, 2 Nov · 12:29 pm"),
+ * shown only where there is room (xl and up). Status is shown only when it matters: if the connection drops, an amber
+ * "Offline" chip appears at every width (a cloud billing app cannot save a bill without a connection) and disappears again
+ * when it comes back. Nothing pulses or says "Live" when everything is fine.
+ *
+ * The time is filled in after the page loads (the server does not know the visitor's clock) and refreshes every 30 seconds.
  */
 export function HeaderLiveTime() {
-  const [mounted, setMounted] = useState(false);
-  const [timeStr, setTimeStr] = useState("");
-  const [isOnline, setIsOnline] = useState(true);
+  const [timeStr, setTimeStr] = useState<string | null>(null);
+  // Browser online/offline state read the supported way (no setState in an effect); the server always renders "online".
+  const isOnline = useSyncExternalStore(subscribeOnline, () => navigator.onLine, () => true);
 
   useEffect(() => {
-    setMounted(true);
-    setIsOnline(typeof navigator !== "undefined" ? navigator.onLine : true);
-
     function updateTime() {
-      const now = new Date();
-      // Format as "Mon, 2 Nov · 12:15 PM" in Indian local time
-      const formatted = now.toLocaleDateString("en-IN", {
+      const formatted = new Date().toLocaleDateString("en-IN", {
         weekday: "short",
         day: "numeric",
         month: "short",
         hour: "numeric",
         minute: "2-digit",
         hour12: true,
+        timeZone: "Asia/Kolkata",
       });
-      // Replace comma after month with middle dot separator
+      // "Mon, 2 Nov, 12:29 pm" -> "Mon, 2 Nov · 12:29 pm"
       setTimeStr(formatted.replace(/, (?=[0-9]+:[0-9]+)/, " · "));
     }
 
     updateTime();
-    const interval = setInterval(updateTime, 1000 * 30); // 30s precision
-
-    const handleOnline = () => setIsOnline(true);
-    const handleOffline = () => setIsOnline(false);
-
-    window.addEventListener("online", handleOnline);
-    window.addEventListener("offline", handleOffline);
-
-    return () => {
-      clearInterval(interval);
-      window.removeEventListener("online", handleOnline);
-      window.removeEventListener("offline", handleOffline);
-    };
+    const interval = setInterval(updateTime, 30_000);
+    return () => clearInterval(interval);
   }, []);
 
-  if (!mounted) {
-    return (
-      <span className="hidden whitespace-nowrap text-xs text-muted-foreground xl:inline">
-        Loading...
-      </span>
-    );
-  }
-
   return (
-    <div
-      className="hidden xl:inline-flex items-center gap-1.5 rounded-lg border border-border/60 bg-muted/30 px-2.5 py-1 text-xs text-muted-foreground transition-colors hover:bg-muted/70 cursor-default select-none"
-      title={isOnline ? "Live IST Counter Clock (UTC+5:30) • Cloud Synced" : "Offline Mode • Bills queued locally"}
-    >
-      <Clock className="size-3 text-muted-foreground" aria-hidden="true" />
-      <span className="tabular-nums font-medium text-foreground">{timeStr}</span>
-      <span className="mx-0.5 text-border" aria-hidden="true">|</span>
-      {isOnline ? (
-        <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-emerald-600 dark:text-emerald-400">
-          <span className="size-1.5 rounded-full bg-emerald-500 animate-pulse" />
-          <span className="max-2xl:hidden">Live</span>
+    <>
+      {!isOnline ? (
+        <span
+          role="status"
+          title="No internet connection: a bill cannot be saved until it is back."
+          className="inline-flex h-7 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-amber-500/40 bg-amber-500/10 px-2.5 text-xs font-semibold text-amber-700 max-sm:hidden dark:text-amber-400"
+        >
+          <WifiOff className="size-3.5" aria-hidden="true" />
+          Offline
+        </span>
+      ) : null}
+      {/* The placeholder keeps the header from jumping when the time appears after load. */}
+      {timeStr ? (
+        <span className="hidden whitespace-nowrap text-xs tabular-nums text-muted-foreground xl:inline" suppressHydrationWarning>
+          {timeStr}
         </span>
       ) : (
-        <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-amber-600 dark:text-amber-400">
-          <WifiOff className="size-3 text-amber-500" />
-          <span>Offline</span>
-        </span>
+        <span className="hidden h-4 w-[8.5rem] xl:inline-block" aria-hidden="true" />
       )}
-    </div>
+    </>
   );
 }
-
