@@ -33,3 +33,4 @@ export function HeaderHeldBills({ storeId }: { storeId?: number | null }) {
     </>
   );
 }
+
