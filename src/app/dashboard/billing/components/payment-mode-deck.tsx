@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { AlertTriangle, Banknote, BookOpen, CreditCard, GitMerge, QrCode, Smartphone, UserPlus } from "lucide-react";
+import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -266,6 +267,14 @@ export function PaymentModeDeck({
 
       {activeTab === "upi" || activeTab === "card" ? (
         <div className="flex flex-col gap-2 rounded-2xl border border-border bg-background p-3">
+          {activeTab === "upi" && !hasQr ? (
+            <p className="text-xs text-muted-foreground">
+              {tb("qrMissingHint")}{" "}
+              <Link href="/dashboard/settings?tab=payments" target="_blank" rel="noopener noreferrer" className="font-semibold text-primary underline underline-offset-2">
+                {tb("qrMissingLink")}
+              </Link>
+            </p>
+          ) : null}
           {activeTab === "upi" && hasQr ? (
             <Button type="button" variant="outline" disabled={cartEmpty} onClick={onShowQr} className="h-11 gap-2 rounded-xl border-primary/40 font-medium text-primary">
               <QrCode className="h-4 w-4" strokeWidth={1.75} />

@@ -33,7 +33,7 @@ import { getStartOfTodayIST, getISTHour } from "@/lib/date-utils";
 import { percentChange, summarizeCounter, type CounterSale } from "@/lib/dashboard-counter";
 import { buildDailySeries, buildHourlyRush, summarizeRxRegister, type RxAudit, type RxBill } from "@/lib/dashboard-desktop";
 import { cookies } from "next/headers";
-import { dismissOnboarding } from "@/lib/actions/ui";
+import { dismissBillPrompt, dismissOnboarding, dismissQrPrompt } from "@/lib/actions/ui";
 
 function greetingKey(hour: number) {
   if (hour < 12) return "greetingMorning";
@@ -478,6 +478,51 @@ export default async function DashboardPage() {
   const refillsReady = !!storeId && hasSale;
   const followUps = storeId ? await loadFollowUps(supabase, storeId) : NO_FOLLOW_UPS;
 
+  // An owner who already bills but has no payment QR saved: bills print without one and nothing says so. A gentle,
+  // dismissible banner (14 days) that opens the right Settings screen.
+  let qrPrompt: React.ReactNode = null;
+  if (storeId && hasSale && profile?.role === "owner") {
+    const billDismissed = cookieStore.get(`rxsync_bill_prompt_${storeId}`)?.value === "1";
+    const qrDismissed = cookieStore.get(`rxsync_qr_prompt_${storeId}`)?.value === "1";
+    if (!billDismissed || !qrDismissed) {
+      const { data: setup } = await supabase
+        .from("stores")
+        .select("gstin, drug_license_no, address, upi_qr_payload, upi_qr_image")
+        .eq("id", storeId)
+        .maybeSingle<{ gstin: string | null; drug_license_no: string | null; address: string | null; upi_qr_payload: string | null; upi_qr_image: string | null }>();
+      if (setup) {
+        const tc = await getTranslations("Common");
+        // Printed on every bill, so this comes first. One banner at a time: the QR one follows once these are filled in.
+        const missingBill = [
+          !setup.drug_license_no?.trim() ? tc("billMissingLicence") : null,
+          !setup.gstin?.trim() ? tc("billMissingGstin") : null,
+          !setup.address?.trim() ? tc("billMissingAddress") : null,
+        ].filter((x): x is string => Boolean(x));
+        const banner = (title: string, text: string, addLabel: string, href: string, dismiss: () => Promise<void>) => (
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border border-border bg-card px-4 py-3 shadow-xs">
+            <div className="min-w-0 flex-1">
+              <p className="text-sm font-semibold">{title}</p>
+              <p className="text-xs text-muted-foreground">{text}</p>
+            </div>
+            <Button size="sm" render={<Link href={href} />} nativeButton={false}>
+              {addLabel}
+            </Button>
+            <form action={dismiss}>
+              <Button type="submit" variant="ghost" size="sm" className="text-xs text-muted-foreground">
+                {tc("qrBannerLater")}
+              </Button>
+            </form>
+          </div>
+        );
+        if (missingBill.length > 0 && !billDismissed) {
+          qrPrompt = banner(tc("billBannerTitle"), tc("billBannerText", { items: missingBill.join(", ") }), tc("billBannerAdd"), "/dashboard/settings?tab=store", dismissBillPrompt);
+        } else if (!setup.upi_qr_payload && !setup.upi_qr_image && !qrDismissed) {
+          qrPrompt = banner(tc("qrBannerTitle"), tc("qrBannerText"), tc("qrBannerAdd"), "/dashboard/settings?tab=payments", dismissQrPrompt);
+        }
+      }
+    }
+  }
+
   // A store that has never made a bill sees a focused welcome and the three first steps, not a wall of empty charts.
   // Only for a store with no sale at all (a store that merely ran out of stock keeps its normal dashboard); "Skip for
   // now" brings the normal dashboard back.
@@ -496,6 +541,7 @@ export default async function DashboardPage() {
 
   return (
     <div className="flex flex-col gap-3.5">
+      {qrPrompt}
       {/* ======= Desktop & laptop (>= 1024px): the new multi-chart dashboard ======= */}
       <div className="hidden lg:block">
         {checklistCard ? <div className="mb-5">{checklistCard}</div> : null}

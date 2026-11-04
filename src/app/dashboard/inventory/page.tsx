@@ -4,6 +4,7 @@ import { InventorySearch } from "./inventory-search";
 import { MedicineFormDialog } from "./medicine-form-dialog";
 import { MedicineRowActions } from "./medicine-row-actions";
 import { ImportMedicinesDialog } from "./import-medicines-dialog";
+import { SuggestReorderDialog } from "./suggest-reorder-dialog";
 import { ExportInventory } from "./export-inventory";
 import { BulkActionBar, BulkSelectionProvider, RowSelectCheckbox, SelectAllCheckbox } from "./bulk-selection";
 import { InactiveMedicineActions } from "./inactive-medicine-actions";
@@ -119,6 +120,7 @@ export default async function InventoryPage({
                 <Tags className="h-4 w-4 shrink-0" />
                 <span className="truncate">{tLabels("title")}</span>
               </Button>
+              <SuggestReorderDialog trigger={<Button variant="outline" className="max-sm:order-5"><span className="truncate">{t("reorderButton")}</span></Button>} />
               <ImportMedicinesDialog trigger={<Button variant="outline" className="max-sm:order-2"><span className="truncate">{t("importMedicines")}</span></Button>} />
               <MedicineFormDialog trigger={<Button className="max-sm:order-1"><span className="truncate">{t("addMedicine")}</span></Button>} />
             </div>

@@ -85,7 +85,19 @@
     "alertOrders": "{count} ग्राहक अनुरोध ऑर्डर करने हैं",
     "alertOutstanding": "ग्राहकों से {amount} वसूलना है",
     "alertCheques": "{count} चेक देय या बाउंस",
-    "alertPromises": "{count} वादे के भुगतान देय"
+    "alertPromises": "{count} वादे के भुगतान देय",
+    "qrSetupHint": "इस बिल पर पेमेंट QR नहीं है क्योंकि अभी कोई सेव नहीं है।",
+    "qrSetupLink": "अपना UPI QR जोड़ें",
+    "qrBannerTitle": "अपना पेमेंट QR जोड़ें",
+    "qrBannerText": "फिर ग्राहक आपके बिल से सीधे स्कैन करके UPI से पेमेंट कर सकेंगे। इसमें करीब एक मिनट लगता है।",
+    "qrBannerAdd": "QR जोड़ें",
+    "qrBannerLater": "अभी नहीं",
+    "billBannerTitle": "अपने बिल की जानकारी पूरी करें",
+    "billBannerText": "आपके बिल इनके बिना छप रहे हैं: {items}। फ़ार्मेसी बिल पर ग्राहक और निरीक्षक इन्हें देखना चाहते हैं।",
+    "billBannerAdd": "जानकारी जोड़ें",
+    "billMissingLicence": "ड्रग लाइसेंस नंबर",
+    "billMissingGstin": "GSTIN",
+    "billMissingAddress": "दुकान का पता"
   },
   "Payments": {
     "package6m": "6 महीने का पैकेज",
@@ -1179,7 +1191,20 @@
     "gstOption12": "12% — पुराना स्लैब",
     "openingBannerTitle": "बिलिंग शुरू करने के लिए स्टॉक जोड़ें",
     "openingBannerText": "कुछ दवाओं में अभी स्टॉक नहीं है, इसलिए वे बिक नहीं सकतीं। एक शीट में मात्रा भरें।",
-    "openingBannerAction": "शुरुआती स्टॉक जोड़ें"
+    "openingBannerAction": "शुरुआती स्टॉक जोड़ें",
+    "reorderButton": "रीऑर्डर लेवल सुझाएँ",
+    "reorderTitle": "सुझाए गए रीऑर्डर लेवल",
+    "reorderDescription": "इन दवाइयों का रीऑर्डर लेवल नहीं है, इसलिए ये कभी कम स्टॉक में नहीं दिखतीं। सुझाव आपकी पिछले 30 दिनों की बिक्री के एक हफ़्ते के बराबर है। कोई भी संख्या बदलें, फिर लागू करें।",
+    "reorderLoading": "आपकी बिक्री से सुझाव तैयार हो रहे हैं...",
+    "reorderNone": "कोई सुझाव नहीं। पिछले 30 दिनों में बिकी हर दवा का रीऑर्डर लेवल पहले से है।",
+    "reorderMedicine": "दवा",
+    "reorderSold": "30 दिनों में बिकी",
+    "reorderLevelCol": "रीऑर्डर लेवल",
+    "reorderCancel": "रद्द करें",
+    "reorderApply": "{count} लेवल सेट करें",
+    "reorderSaved": "{count} दवाइयों का रीऑर्डर लेवल सेट हो गया।",
+    "reorderLoadFailed": "सुझाव तैयार नहीं हो सके। कृपया फिर कोशिश करें।",
+    "reorderSaveFailed": "सेव नहीं हो सका। कृपया फिर कोशिश करें।"
   },
   "Purchases": {
     "scanToAdd": "स्कैन करके लाइन जोड़ें",
@@ -1999,7 +2024,9 @@
     "editPaymentReasonPlaceholder": "जैसे: कैश में बिल हुआ, ग्राहक ने UPI से दिया",
     "customerSearchPlaceholder": "नाम या फ़ोन से खोजें",
     "customerNoResults": "कोई ग्राहक नहीं मिला",
-    "customerKeepTyping": "{total} में से {shown} दिख रहे हैं। छोटा करने के लिए और टाइप करें।"
+    "customerKeepTyping": "{total} में से {shown} दिख रहे हैं। छोटा करने के लिए और टाइप करें।",
+    "qrMissingHint": "अभी कोई पेमेंट QR सेव नहीं है, इसलिए ग्राहक को दिखाने के लिए कुछ नहीं है।",
+    "qrMissingLink": "सेटिंग्स में अपना QR जोड़ें"
   },
   "Reports": {
     "tabGrossProfit": "सकल लाभ",
@@ -2327,7 +2354,12 @@
     "removeConfirm": "बिलों से पेमेंट QR हटाएँ?",
     "removed": "पेमेंट QR हटा दिया गया",
     "cancel": "रद्द करें",
-    "cannotOpen": "यह फ़ोटो नहीं खुल सकी। कृपया JPG या PNG इस्तेमाल करें, या QR का स्क्रीनशॉट लें।"
+    "cannotOpen": "यह फ़ोटो नहीं खुल सकी। कृपया JPG या PNG इस्तेमाल करें, या QR का स्क्रीनशॉट लें।",
+    "stepsTitle": "कैसे जोड़ें",
+    "step1": "GPay, PhonePe या Paytm खोलें और अपनी प्रोफ़ाइल में अपना QR कोड ढूँढें।",
+    "step2": "उसका स्क्रीनशॉट लें।",
+    "step3": "नीचे QR फ़ोटो अपलोड करें दबाएँ और वह स्क्रीनशॉट चुनें।",
+    "stepsOr": "स्क्रीनशॉट नहीं है? अपनी UPI ID टाइप करें। इसमें 10 सेकंड लगते हैं।"
   },
   "Branding": {
     "title": "इनवॉइस ब्रांडिंग",

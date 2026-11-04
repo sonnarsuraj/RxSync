@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { toast } from "sonner";
+import { SupportWhatsAppLink } from "@/components/support-whatsapp";
 import Cropper, { type Area } from "react-easy-crop";
 import { Camera, Keyboard, QrCode, ScanLine, ShieldCheck, Trash2 } from "lucide-react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -306,6 +307,16 @@ export function PaymentQrCard({ storeName, saved }: { storeName: string; saved: 
                 </div>
               </div>
             ) : (
+              <>
+              <div className="rounded-xl border border-border bg-muted/40 p-4">
+                <p className="text-sm font-semibold">{t("stepsTitle")}</p>
+                <ol className="mt-2 list-decimal space-y-1 pl-5 text-sm text-muted-foreground">
+                  <li>{t("step1")}</li>
+                  <li>{t("step2")}</li>
+                  <li>{t("step3")}</li>
+                </ol>
+                <p className="mt-2 text-xs text-muted-foreground">{t("stepsOr")}</p>
+              </div>
               <div className="grid gap-3 sm:grid-cols-2">
                 <button
                   type="button"
@@ -326,6 +337,8 @@ export function PaymentQrCard({ storeName, saved }: { storeName: string; saved: 
                   <span className="text-xs text-muted-foreground">{t("typeUpiHint")}</span>
                 </button>
               </div>
+              <SupportWhatsAppLink variant="text" labelKey="supportSetup" note="I need help adding my payment QR." />
+              </>
             )}
             {hasSaved ? modeChooser : null}
           </>

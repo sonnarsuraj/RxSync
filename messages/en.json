@@ -85,7 +85,19 @@
     "alertOrders": "{count} customer requests to order",
     "alertOutstanding": "{amount} to collect from customers",
     "alertCheques": "{count} cheques due or bounced",
-    "alertPromises": "{count} promised payments due"
+    "alertPromises": "{count} promised payments due",
+    "qrSetupHint": "This bill has no payment QR because none is saved yet.",
+    "qrSetupLink": "Add your UPI QR",
+    "qrBannerTitle": "Add your payment QR",
+    "qrBannerText": "Customers can then scan and pay by UPI straight from your bill. It takes about a minute.",
+    "qrBannerAdd": "Add QR",
+    "qrBannerLater": "Not now",
+    "billBannerTitle": "Complete your bill details",
+    "billBannerText": "Your bills are printing without: {items}. Customers and inspectors expect these on a pharmacy bill.",
+    "billBannerAdd": "Add details",
+    "billMissingLicence": "drug licence number",
+    "billMissingGstin": "GSTIN",
+    "billMissingAddress": "shop address"
   },
   "Payments": {
     "package6m": "6-month package",
@@ -1179,7 +1191,20 @@
     "gstOption12": "12% — Older slab",
     "openingBannerTitle": "Add stock so you can start billing",
     "openingBannerText": "Some of your medicines have no stock yet, so they cannot be sold. Enter quantities in one sheet.",
-    "openingBannerAction": "Add opening stock"
+    "openingBannerAction": "Add opening stock",
+    "reorderButton": "Suggest reorder levels",
+    "reorderTitle": "Suggested reorder levels",
+    "reorderDescription": "These medicines have no reorder level, so they never show as low stock. The suggestion covers one week of your last 30 days of sales. Change any number, then apply.",
+    "reorderLoading": "Working out suggestions from your sales...",
+    "reorderNone": "Nothing to suggest. Every medicine that sold in the last 30 days already has a reorder level.",
+    "reorderMedicine": "Medicine",
+    "reorderSold": "Sold in 30 days",
+    "reorderLevelCol": "Reorder level",
+    "reorderCancel": "Cancel",
+    "reorderApply": "Set {count} levels",
+    "reorderSaved": "Reorder level set for {count} medicines.",
+    "reorderLoadFailed": "Could not work out suggestions. Please try again.",
+    "reorderSaveFailed": "Could not save. Please try again."
   },
   "Purchases": {
     "scanToAdd": "Scan to add a line",
@@ -1999,7 +2024,9 @@
     "editPaymentReasonPlaceholder": "e.g. billed as cash, customer paid by UPI",
     "customerSearchPlaceholder": "Search name or phone",
     "customerNoResults": "No customer found",
-    "customerKeepTyping": "Showing {shown} of {total}. Keep typing to narrow it down."
+    "customerKeepTyping": "Showing {shown} of {total}. Keep typing to narrow it down.",
+    "qrMissingHint": "No payment QR saved yet, so there is nothing to show the customer.",
+    "qrMissingLink": "Add your QR in Settings"
   },
   "Reports": {
     "tabGrossProfit": "Gross Profit",
@@ -2327,7 +2354,12 @@
     "removeConfirm": "Remove the payment QR from your bills?",
     "removed": "Payment QR removed",
     "cancel": "Cancel",
-    "cannotOpen": "We couldn't open this photo. Please use a JPG or PNG, or take a screenshot of the QR."
+    "cannotOpen": "We couldn't open this photo. Please use a JPG or PNG, or take a screenshot of the QR.",
+    "stepsTitle": "How to add it",
+    "step1": "Open GPay, PhonePe or Paytm and go to your profile to find your QR code.",
+    "step2": "Take a screenshot of it.",
+    "step3": "Tap Upload QR photo below and choose that screenshot.",
+    "stepsOr": "No screenshot handy? Type your UPI ID instead. It takes 10 seconds."
   },
   "Branding": {
     "title": "Invoice branding",

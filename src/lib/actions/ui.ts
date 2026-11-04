@@ -19,3 +19,21 @@ export async function dismissOnboarding() {
   
   revalidatePath("/dashboard");
 }
+
+/** "Not now" on the add-your-payment-QR banner: hidden for 14 days for this store in this browser. */
+export async function dismissQrPrompt() {
+  const profile = await getCurrentProfile();
+  if (!profile?.store_id) return;
+  const cookieStore = await cookies();
+  cookieStore.set(`rxsync_qr_prompt_${profile.store_id}`, "1", { path: "/", maxAge: 60 * 60 * 24 * 14 });
+  revalidatePath("/dashboard");
+}
+
+/** "Not now" on the complete-your-bill banner: hidden for 7 days for this store in this browser. */
+export async function dismissBillPrompt() {
+  const profile = await getCurrentProfile();
+  if (!profile?.store_id) return;
+  const cookieStore = await cookies();
+  cookieStore.set(`rxsync_bill_prompt_${profile.store_id}`, "1", { path: "/", maxAge: 60 * 60 * 24 * 7 });
+  revalidatePath("/dashboard");
+}

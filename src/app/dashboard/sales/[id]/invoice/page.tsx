@@ -467,8 +467,21 @@ export default async function InvoicePage(props: {
       itemNames={Object.fromEntries(itemNameById)}
     />
   );
+  // Owners with no payment QR saved: bills print without one, and nothing else tells them. On screen only.
+  const tCommonQr = await getTranslations("Common");
+  const storeHasQr = Boolean((store as StorePaymentQr | null)?.upi_qr_payload || (store as StorePaymentQr | null)?.upi_qr_image);
+  const qrSetupHint =
+    profile?.role === "owner" && store && !storeHasQr && !isCancelled ? (
+      <div className="mb-3 flex flex-wrap items-center gap-x-2 gap-y-1 rounded-lg border border-border bg-muted/50 px-3 py-2 text-xs print:hidden">
+        <span className="text-muted-foreground">{tCommonQr("qrSetupHint")}</span>
+        <Link href="/dashboard/settings?tab=payments" className="font-semibold text-primary underline underline-offset-2">
+          {tCommonQr("qrSetupLink")}
+        </Link>
+      </div>
+    ) : null;
   const noticesElement = (
     <>
+      {qrSetupHint}
       {returnsToggle ? <div className="mb-3 print:hidden">{returnsToggle}</div> : null}
       {invoiceNotices}
     </>
