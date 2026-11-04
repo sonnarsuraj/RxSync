@@ -12,4 +12,7 @@ update public.profiles
 set terms_accepted_version = '2026-08-06',
     terms_accepted_at = created_at
 where role = 'owner'
-  and terms_accepted_version is null;
+  and terms_accepted_version is null
+  -- The billing guard on profiles refuses writes for a store whose trial or plan has lapsed, and it is not bypassed
+  -- here. Owners of lapsed stores are left without a record and are asked once when they next sign in.
+  and coalesce((select private.store_in_good_standing(store_id)), false);
