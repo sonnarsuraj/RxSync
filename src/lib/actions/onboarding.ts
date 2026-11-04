@@ -1,6 +1,7 @@
 "use server";
 
 import { redirect } from "next/navigation";
+import { POLICY_VERSION, termsAccepted } from "@/lib/consent";
 import { after } from "next/server";
 import { getLocale } from "next-intl/server";
 import { z } from "zod";
@@ -33,6 +34,8 @@ export async function completeOnboarding(
 ): Promise<OnboardingState> {
   const rawFields = Object.fromEntries(formData.entries());
   const fields = Object.fromEntries(Object.entries(rawFields).filter(([k]) => !k.startsWith("$")));
+
+  if (!termsAccepted(formData)) return { error: "termsRequired", fields };
 
   const parsed = onboardingSchema.safeParse({
     storeName: formData.get("storeName"),
@@ -83,6 +86,16 @@ export async function completeOnboarding(
 
   const store = { id: provisionResult.storeId };
 
+  await admin
+    .from("profiles")
+    .update({ terms_accepted_version: POLICY_VERSION, terms_accepted_at: new Date().toISOString() })
+    .eq("id", user.id);
+  await logAuditEvent({
+    actorId: user.id,
+    storeId: store.id,
+    action: "auth.terms_accepted",
+    details: { version: POLICY_VERSION, via: "google", ownerEmail: user.email },
+  });
   await logAuditEvent({
     actorId: user.id,
     storeId: store.id,

@@ -4,6 +4,7 @@ import { useActionState, useState } from "react";
 import { useTranslations } from "next-intl";
 import { Store, User, Phone, Check, AlertCircle } from "lucide-react";
 import { completeOnboarding, type OnboardingState } from "@/lib/actions/onboarding";
+import { TermsConsent } from "@/components/auth/terms-consent";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -27,6 +28,7 @@ export function OnboardingForm({
   const tAuth = useTranslations("Auth");
   const tCommon = useTranslations("Common");
   const [state, formAction, pending] = useActionState(completeOnboarding, initialState);
+  const [accepted, setAccepted] = useState(false);
 
   const [storeName, setStoreName] = useState(state.fields?.storeName ?? "");
   // Google's name is only a starting point the user can edit or clear — the
@@ -175,11 +177,13 @@ export function OnboardingForm({
 
       {state.error ? (
         <p className="text-sm text-destructive" role="alert">
-          {state.error === "phoneRequired" ? tAuth("errorPhoneRequired") : state.error === "invalidPhone" ? tAuth("errorInvalidPhone") : t("errorOnboardingFailed")}
+          {state.error === "phoneRequired" ? tAuth("errorPhoneRequired") : state.error === "invalidPhone" ? tAuth("errorInvalidPhone") : state.error === "termsRequired" ? tAuth("errorTermsRequired") : t("errorOnboardingFailed")}
         </p>
       ) : null}
 
-      <Button type="submit" className="mt-1 h-11 w-full" disabled={pending} loading={pending}>
+      <TermsConsent checked={accepted} onChange={setAccepted} />
+
+      <Button type="submit" className="mt-1 h-11 w-full" disabled={pending || !accepted} loading={pending}>
         {pending ? tCommon("loading") : t("submitButton")}
       </Button>
     </form>

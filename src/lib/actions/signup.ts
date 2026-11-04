@@ -10,6 +10,7 @@ import { logAuditEvent } from "@/lib/audit";
 import { findAuthUserByEmail } from "@/lib/auth/find-user";
 import { issueEmailCode } from "@/lib/auth/email-codes";
 import { markCodeSent, setPendingEmail } from "@/lib/auth/pending-email";
+import { POLICY_VERSION, termsAccepted } from "@/lib/consent";
 
 const signUpSchema = z
   .object({
@@ -87,6 +88,9 @@ export async function signUp(_prevState: SignUpState, formData: FormData): Promi
   if (formData.get("company_website")) {
     return { error: "signUpFailed", fields };
   }
+
+  // Consent is a clear action by the person: the "I agree" box must be ticked (the form also blocks the button).
+  if (!termsAccepted(formData)) return { error: "termsRequired", fields };
 
   const parsed = signUpSchema.safeParse({
     storeName: formData.get("storeName"),
@@ -221,6 +225,19 @@ export async function signUp(_prevState: SignUpState, formData: FormData): Promi
   // history on demand (check_and_record_login_attempt clears by email OR ip),
   // laundering a brute-force attempt against a real account from the same IP.
   // The real success signal is completing verification — recorded there instead.
+  // Remember it on the owner's profile too, so the sign-in screen does not ask again (best effort: it only asks once more).
+  await admin
+    .from("profiles")
+    .update({ terms_accepted_version: POLICY_VERSION, terms_accepted_at: new Date().toISOString() })
+    .eq("store_id", storeId)
+    .eq("role", "owner");
+  // Proof of consent: what was accepted, and when (the audit log stamps the time and IP).
+  await logAuditEvent({
+    storeId,
+    action: "auth.terms_accepted",
+    details: { version: POLICY_VERSION, via: "email", ownerEmail },
+    ipAddress: clientIp,
+  });
   await logAuditEvent({
     storeId,
     action: "auth.signup_pending_verification",

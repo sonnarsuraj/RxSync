@@ -1,4 +1,6 @@
 import { Suspense } from "react";
+import { needsTermsAcceptance } from "@/lib/consent";
+import { getTermsVersion } from "@/lib/auth/terms-status";
 import { redirect } from "next/navigation";
 import { cookies } from "next/headers";
 import { getCurrentProfile, canEditInventory, canViewPurchaseCost, getCurrentStore } from "@/lib/auth/get-profile";
@@ -166,6 +168,11 @@ export default async function DashboardLayout({
     if (sessionCheck.status === "conflict") redirect("/session-conflict");
     if (sessionCheck.status === "revoked") redirect("/session-conflict?reason=revoked");
     if (sessionCheck.status === "staff_not_allowed") redirect("/session-conflict?reason=plan");
+  }
+
+  // Staff logins, stores set up by the platform admin, and everyone when the policy version changes: accept first.
+  if (!isAdmin && needsTermsAcceptance({ role: profile.role, terms_accepted_version: await getTermsVersion(profile.id) })) {
+    redirect("/accept-terms");
   }
 
   const subscription = store ? getSubscriptionDisplay(store) : null;

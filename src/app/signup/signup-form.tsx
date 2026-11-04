@@ -11,6 +11,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { PasswordStrengthIndicator } from "@/components/password-strength-indicator";
+import { TermsConsent } from "@/components/auth/terms-consent";
 import { PHONE_REGEX } from "@/lib/validators";
 import { cn } from "@/lib/utils";
 import type { RegistrationActiveField } from "@/components/auth/registration-motion-art";
@@ -38,6 +39,7 @@ const errorKeys: Record<string, string> = {
   signUpFailed: "errorSignUpFailed",
   rateLimited: "errorRateLimited",
   verificationEmailFailed: "errorVerificationEmailFailed",
+  termsRequired: "errorTermsRequired",
 };
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -54,6 +56,7 @@ export function SignupForm({ onFieldFocus, onFieldChange }: SignupFormProps = {}
   const t = useTranslations("Auth");
   const [state, formAction, pending] = useActionState(signUp, initialState);
 
+  const [accepted, setAccepted] = useState(false);
   const [storeName, setStoreName] = useState(state.fields?.storeName ?? "");
   const [ownerFullName, setOwnerFullName] = useState(state.fields?.ownerFullName ?? "");
   const [ownerEmail, setOwnerEmail] = useState(state.fields?.ownerEmail ?? "");
@@ -383,21 +386,11 @@ export function SignupForm({ onFieldFocus, onFieldChange }: SignupFormProps = {}
         </div>
       ) : null}
 
-      <Button type="submit" className="mt-1 h-11 w-full" loading={pending}>
+      <TermsConsent checked={accepted} onChange={setAccepted} />
+
+      <Button type="submit" className="mt-1 h-11 w-full" loading={pending} disabled={!accepted || pending}>
         {pending ? t("creatingAccount") : t("createAccountButton")}
       </Button>
-
-      <p className="text-center text-[11px] text-muted-foreground">
-        {t("agreeToTermsPrefix")}{" "}
-        <Link href="/terms" target="_blank" className="underline underline-offset-2 hover:text-foreground">
-          {t("termsLinkText")}
-        </Link>{" "}
-        {t("and")}{" "}
-        <Link href="/privacy" target="_blank" className="underline underline-offset-2 hover:text-foreground">
-          {t("privacyLinkText")}
-        </Link>
-        .
-      </p>
       </form>
     </div>
   );
