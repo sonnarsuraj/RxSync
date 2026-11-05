@@ -155,6 +155,7 @@ export function EditSalePaymentDialog({
   let blocker: string | null = null;
   if (ctx) {
     if (!amountValid) blocker = Number.isFinite(amount) ? t("editPaymentAboveTotal") : t("editPaymentEnterAmount");
+    else if (mode === "credit" && amountValid && newCredit <= 0) blocker = t("editPaymentCreditNeedsDue");
     else if (needsCustomer && effectiveCustomerId === null) blocker = t("customerRequiredForCredit");
     else if (!changed) blocker = t("editPaymentNothingChanged");
     else if (!reason.trim()) blocker = t("editPaymentReasonRequired");
@@ -255,6 +256,11 @@ export function EditSalePaymentDialog({
                     {t("editPaymentNothingPaid")}
                   </button>
                 </div>
+                {mode === "credit" && amountValid && newCredit <= 0 ? (
+                  <p className="text-xs font-medium text-destructive" role="alert">
+                    {t("editPaymentCreditNeedsDue")}
+                  </p>
+                ) : null}
                 {!amountValid ? (
                   <p className="text-xs font-medium text-destructive" role="alert">
                     {Number.isFinite(amount) ? t("editPaymentAboveTotal") : t("editPaymentEnterAmount")}
