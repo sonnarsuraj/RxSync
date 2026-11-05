@@ -105,13 +105,18 @@ async function loadReorder(supabase: Supabase, storeId: number) {
     supabase.from("shortbook_entries").select("id, medicine_id, item_name, quantity").eq("store_id", storeId).eq("status", "open"),
     supabase.from("suppliers").select("id, name").eq("store_id", storeId).order("name"),
     // Newest first: the first row seen for a medicine is its last supplier and last rate.
-    supabase
-      .from("purchase_items")
-      .select("medicine_id, unit_cost, purchases!inner(supplier_id, store_id)")
-      .eq("purchases.store_id", storeId)
-      .order("id", { ascending: false })
-      .limit(5000)
-      .returns<Array<{ medicine_id: number; unit_cost: number; purchases: { supplier_id: number | null } | null }>>(),
+    // Paged (newest first): a plain .limit() stops at 1,000 rows, so older medicines lost their last supplier and rate.
+    fetchAllRows<{ medicine_id: number; unit_cost: number; purchases: { supplier_id: number | null } | null }>(
+      (from, to) =>
+        supabase
+          .from("purchase_items")
+          .select("medicine_id, unit_cost, purchases!inner(supplier_id, store_id)")
+          .eq("purchases.store_id", storeId)
+          .order("id", { ascending: false })
+          .range(from, to)
+          .returns<Array<{ medicine_id: number; unit_cost: number; purchases: { supplier_id: number | null } | null }>>(),
+      { maxRows: 50_000 },
+    ),
   ]);
   if (medsRes.error || batchesRes.error || sbRes.error || supRes.error || purRes.error) failed = true;
 

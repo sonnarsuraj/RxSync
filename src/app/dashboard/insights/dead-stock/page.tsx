@@ -10,6 +10,7 @@ import { getCurrentProfile, canViewPurchaseCost } from "@/lib/auth/get-profile";
 import { formatCurrency, formatDate } from "@/lib/utils";
 import { buildDeadStock, istDaysAgoStart } from "@/lib/stock-insights";
 import { fetchAllParallel, chunk } from "../_shared/fetch";
+import { fetchAllRows } from "@/lib/supabase/fetch-all";
 import { loadMedicines, loadStockBatches } from "../_shared/stock-data";
 import { CsvButton } from "../_shared/csv-button";
 import { PillLinks } from "../_shared/pills";
@@ -72,17 +73,20 @@ export default async function DeadStockPage({ searchParams }: { searchParams: Pr
   const lastSold = new Map<number, string>();
   await Promise.all(
     chunk(candidates, 150).map(async (ids) => {
-      const { data } = await supabase
-        .from("sale_items")
-        .select("id, medicine_id, sales!inner(sale_date, status, store_id)")
-        .in("medicine_id", ids)
-        .eq("sales.store_id", storeId)
-        .eq("sales.status", "completed")
-        .gte("sales.sale_date", lookbackStart)
-        .lt("sales.sale_date", windowStart)
-        .order("id", { ascending: false })
-        .limit(5000)
-        .returns<{ medicine_id: number; sales: { sale_date: string } | { sale_date: string }[] }[]>();
+      // Paged: a plain .limit() stops at 1,000 rows, which could hide a medicine's real last sale date.
+      const { data } = await fetchAllRows<{ medicine_id: number; sales: { sale_date: string } | { sale_date: string }[] }>((from, to) =>
+        supabase
+          .from("sale_items")
+          .select("id, medicine_id, sales!inner(sale_date, status, store_id)")
+          .in("medicine_id", ids)
+          .eq("sales.store_id", storeId)
+          .eq("sales.status", "completed")
+          .gte("sales.sale_date", lookbackStart)
+          .lt("sales.sale_date", windowStart)
+          .order("id", { ascending: false })
+          .range(from, to)
+          .returns<{ medicine_id: number; sales: { sale_date: string } | { sale_date: string }[] }[]>(),
+      );
       for (const r of data ?? []) {
         const sale = Array.isArray(r.sales) ? r.sales[0] : r.sales;
         if (!sale) continue;

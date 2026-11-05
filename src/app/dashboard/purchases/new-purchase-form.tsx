@@ -252,6 +252,8 @@ export type EditingPurchase = {
   items: LineItem[];
   amountPaid: string;
   isGstInclusive: boolean;
+  /** How the amount paid was paid, when recorded (cash / upi / bank / other). */
+  paymentMode?: string | null;
 };
 
 const getLocalToday = () => {
@@ -297,6 +299,9 @@ export function NewPurchaseForm({
   const [amountPaid, setAmountPaid] = useState(editingPurchase?.amountPaid ?? "");
   // When editing, the persisted amount_paid should show as-is (not silently
   // reset to the live total) until the user actually changes it.
+  const [paymentMode, setPaymentMode] = useState<"cash" | "upi" | "bank" | "other">(
+    ((["cash", "upi", "bank", "other"] as string[]).includes(editingPurchase?.paymentMode ?? "") ? editingPurchase?.paymentMode : "cash") as "cash" | "upi" | "bank" | "other",
+  );
   const [amountPaidTouched, setAmountPaidTouched] = useState(!!editingPurchase);
   const [isPending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
@@ -526,6 +531,7 @@ export function NewPurchaseForm({
             items: parsedItems,
             amountPaid: parsedAmountPaid,
             isGstInclusive,
+            paymentMode: effectiveAmountPaid > 0 ? paymentMode : undefined,
           })
         : await createPurchase({
             supplierId: Number(supplierId),
@@ -534,6 +540,7 @@ export function NewPurchaseForm({
             items: parsedItems,
             amountPaid: parsedAmountPaid,
             isGstInclusive,
+            paymentMode: effectiveAmountPaid > 0 ? paymentMode : undefined,
           });
 
       if (result.error) {
@@ -1204,6 +1211,23 @@ export function NewPurchaseForm({
                 {t("outstandingToStockist")}: {formatCurrency(outstanding)}
               </p>
             ) : null}
+          </div>
+
+          <div className="flex flex-col gap-2 sm:w-44">
+            <Label htmlFor="purchasePaymentMode" className="text-xs">
+              {t("paidBy")}
+            </Label>
+            <select
+              id="purchasePaymentMode"
+              value={paymentMode}
+              onChange={(event) => setPaymentMode(event.target.value as "cash" | "upi" | "bank" | "other")}
+              className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm"
+            >
+              <option value="cash">{t("paidByCash")}</option>
+              <option value="upi">{t("paidByUpi")}</option>
+              <option value="bank">{t("paidByBank")}</option>
+              <option value="other">{t("paidByOther")}</option>
+            </select>
           </div>
 
           <Button type="submit" className="w-full sm:w-auto" disabled={isPending} loading={isPending}>

@@ -1350,7 +1350,12 @@
       "gstInclusiveHint": "अगर फ़ाइल की दरें GST से पहले की हैं तो टिक हटाएँ।",
       "unpaid": "अभी भुगतान नहीं हुआ",
       "unpaidHint": "पूरा बिल इस सप्लायर को देय रकम में जुड़ जाएगा।"
-    }
+    },
+    "paidBy": "भुगतान का तरीका",
+    "paidByCash": "दराज़ से नकद",
+    "paidByUpi": "UPI",
+    "paidByBank": "बैंक ट्रांसफ़र या चेक",
+    "paidByOther": "अन्य"
   },
   "Customers": {
     "title": "ग्राहक",

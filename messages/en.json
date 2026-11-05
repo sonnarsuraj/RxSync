@@ -1350,7 +1350,12 @@
       "gstInclusiveHint": "Untick if the rates in your file are before GST.",
       "unpaid": "Not paid yet",
       "unpaidHint": "The whole bill is added to what you owe this supplier."
-    }
+    },
+    "paidBy": "Paid by",
+    "paidByCash": "Cash from the drawer",
+    "paidByUpi": "UPI",
+    "paidByBank": "Bank transfer or cheque",
+    "paidByOther": "Other"
   },
   "Customers": {
     "title": "Customers",

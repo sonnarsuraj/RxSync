@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { fetchAllRows } from "@/lib/supabase/fetch-all";
 import { notFound, redirect } from "next/navigation";
 import { Check, Mail, MessageCircle, Phone, X } from "lucide-react";
 import { MetricCard } from "@/components/metric-card";
@@ -109,14 +110,18 @@ export default async function AdminStoreDetailPage(props: { params: Promise<{ id
   ] = await Promise.all([
     admin.rpc("ops_store_activity"),
     admin.from("profiles").select("id, full_name, role, phone, is_active, created_at").eq("store_id", storeId).order("created_at"),
-    admin
-      .from("sales")
-      .select("sale_date, total")
-      .eq("store_id", storeId)
-      .eq("status", "completed")
-      .gte("sale_date", since30)
-      .limit(20000)
-      .returns<{ sale_date: string; total: number }[]>(),
+    // Paged: one request returns at most 1,000 rows, which would understate a busy store's last 30 days.
+    fetchAllRows<{ sale_date: string; total: number }>((from, to) =>
+      admin
+        .from("sales")
+        .select("sale_date, total")
+        .eq("store_id", storeId)
+        .eq("status", "completed")
+        .gte("sale_date", since30)
+        .order("id")
+        .range(from, to)
+        .returns<{ sale_date: string; total: number }[]>(),
+    ),
     admin
       .from("subscription_payments")
       .select("id, receipt_number, amount, method, paid_on, period_start, period_end, voided_at")

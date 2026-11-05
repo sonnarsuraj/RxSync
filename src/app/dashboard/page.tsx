@@ -33,6 +33,7 @@ import { getStartOfTodayIST, getISTHour } from "@/lib/date-utils";
 import { percentChange, summarizeCounter, type CounterSale } from "@/lib/dashboard-counter";
 import { buildDailySeries, buildHourlyRush, summarizeRxRegister, type RxAudit, type RxBill } from "@/lib/dashboard-desktop";
 import { cookies } from "next/headers";
+import { todayIST } from "@/lib/cash-book";
 import { dismissBillPrompt, dismissOnboarding, dismissQrPrompt } from "@/lib/actions/ui";
 
 function greetingKey(hour: number) {
@@ -134,6 +135,7 @@ export default async function DashboardPage() {
     .gte("return_date", todayISO);
   let cashExpensesQuery = supabase.from("expenses").select("amount").eq("payment_mode", "cash").gte("expense_date", todayISO);
   let supplierCashQuery = supabase.from("supplier_payable_transactions").select("amount").or("type.eq.payment,and(type.eq.adjustment,reversal_of.not.is.null)").eq("payment_mode", "cash").gte("created_at", todayISO);
+  let purchaseCashQuery = supabase.from("purchases").select("amount_paid").eq("payment_mode", "cash").eq("purchase_date", todayIST());
   let udhaarPaymentsQuery = supabase.from("customer_credit_transactions").select("amount").eq("type", "payment").gte("created_at", todayISO);
   let medicineCountQuery = supabase.from("medicines").select("*", { count: "exact", head: true });
   // select("id"), never "*": medicine_batches has column-level grants (RX-006,
@@ -158,6 +160,7 @@ export default async function DashboardPage() {
     cashExpensesQuery = cashExpensesQuery.eq("store_id", storeId);
     udhaarPaymentsQuery = udhaarPaymentsQuery.eq("store_id", storeId);
     supplierCashQuery = supplierCashQuery.eq("store_id", storeId);
+    purchaseCashQuery = purchaseCashQuery.eq("store_id", storeId);
     medicineCountQuery = medicineCountQuery.eq("store_id", storeId);
     stockBatchCountQuery = stockBatchCountQuery.eq("store_id", storeId);
     purchaseCountQuery = purchaseCountQuery.eq("store_id", storeId);
@@ -179,6 +182,7 @@ export default async function DashboardPage() {
     { data: cashExpenses },
     { data: udhaarPayments },
     { data: supplierCashRows },
+    { data: purchaseCashRows },
     { count: medicineCount },
     { count: stockBatchCount },
     { count: purchaseCount },
@@ -201,6 +205,7 @@ export default async function DashboardPage() {
     cashExpensesQuery.returns<{ amount: number }[]>(),
     udhaarPaymentsQuery.returns<{ amount: number }[]>(),
     supplierCashQuery.returns<{ amount: number }[]>(),
+    purchaseCashQuery.returns<{ amount_paid: number }[]>(),
     medicineCountQuery,
     stockBatchCountQuery,
     purchaseCountQuery,
@@ -246,7 +251,8 @@ export default async function DashboardPage() {
   // Cash paid to suppliers leaves the drawer like a cash expense (a failed query, e.g. before the migration, adds 0).
   const cashExpensesTotal =
     (cashExpenses ?? []).reduce((sum, r) => sum + Number(r.amount), 0) +
-    Math.max(0, -(supplierCashRows ?? []).reduce((sum, r) => sum + Number(r.amount), 0));
+    Math.max(0, -(supplierCashRows ?? []).reduce((sum, r) => sum + Number(r.amount), 0)) +
+    (purchaseCashRows ?? []).reduce((sum, r) => sum + Number(r.amount_paid), 0);
   // Payments are stored as a negative delta against the balance.
   const udhaarCollected = (udhaarPayments ?? []).reduce((sum, r) => sum + Math.abs(Number(r.amount)), 0);
 

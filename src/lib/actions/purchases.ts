@@ -42,6 +42,8 @@ const purchaseSchema = z.object({
   // null/undefined = "paid in full" (the RPC defaults to the computed total).
   amountPaid: z.number().min(0).nullable().optional(),
   isGstInclusive: z.boolean().default(true),
+  // How the amount paid was paid (cash comes out of the drawer in the cash book). Omitted = not recorded.
+  paymentMode: z.enum(["cash", "upi", "bank", "other"]).optional(),
 });
 
 // Unlike purchaseItemSchema, this doesn't reject an expiry date already in
@@ -69,6 +71,7 @@ const updatePurchaseSchema = z.object({
   items: z.array(updatePurchaseItemSchema).min(1),
   amountPaid: z.number().min(0).nullable().optional(),
   isGstInclusive: z.boolean().default(true),
+  paymentMode: z.enum(["cash", "upi", "bank", "other"]).optional(),
 });
 
 const updatePurchaseMetadataSchema = z.object({
@@ -86,12 +89,23 @@ export type CreatePurchaseResult = { error?: string; purchaseId?: number };
 export type UpdatePurchaseResult = { error?: string; medicineName?: string };
 export type DeletePurchaseResult = { error?: string; medicineName?: string };
 
+// Saves how the purchase was paid. The payment_mode column arrives with migration 20261105120000; until it is applied
+// this quietly does nothing, and the purchase itself is already saved either way.
+async function savePaymentMode(supabase: Awaited<ReturnType<typeof createClient>>, storeId: number, purchaseId: number, mode: string | undefined) {
+  if (!mode) return;
+  try {
+    await supabase.from("purchases").update({ payment_mode: mode }).eq("id", purchaseId).eq("store_id", storeId);
+  } catch {
+    // ignore
+  }
+}
+
 export async function createPurchase(
   input: CreatePurchaseInput,
 ): Promise<CreatePurchaseResult> {
   const parsed = purchaseSchema.safeParse(input);
   if (!parsed.success) return { error: firstZodErrorCode(parsed.error) };
-  const { supplierId, invoiceNumber, purchaseDate, items, amountPaid, isGstInclusive } = parsed.data;
+  const { supplierId, invoiceNumber, purchaseDate, items, amountPaid, isGstInclusive, paymentMode } = parsed.data;
 
   const profile = await requireInventoryEditor();
   if (!profile?.store_id) return { error: "notAuthorized" };
@@ -113,6 +127,8 @@ export async function createPurchase(
     return { error: "saveFailed" };
   }
   if (!purchaseId) return { error: "saveFailed" };
+
+  await savePaymentMode(supabase, profile.store_id, purchaseId as number, paymentMode);
 
   // Stock arrived: close the shortbook requests for these medicines (best effort, never blocks the purchase).
   try {
@@ -139,7 +155,7 @@ export async function updatePurchase(
 ): Promise<UpdatePurchaseResult> {
   const parsed = updatePurchaseSchema.safeParse(input);
   if (!parsed.success) return { error: firstZodErrorCode(parsed.error) };
-  const { purchaseId, supplierId, invoiceNumber, purchaseDate, items, amountPaid, isGstInclusive } = parsed.data;
+  const { purchaseId, supplierId, invoiceNumber, purchaseDate, items, amountPaid, isGstInclusive, paymentMode } = parsed.data;
 
   const profile = await requireInventoryEditor();
   if (!profile?.store_id) return { error: "notAuthorized" };
@@ -165,6 +181,8 @@ export async function updatePurchase(
     if (error.message.includes("amount paid cannot exceed")) return { error: "amountPaidExceedsTotal" };
     return { error: "saveFailed" };
   }
+
+  await savePaymentMode(supabase, profile.store_id, purchaseId, paymentMode);
 
   await logAuditEvent({
     actorId: profile.id,

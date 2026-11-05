@@ -3,7 +3,7 @@
 import { z } from "zod";
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
-import { getCurrentProfile, canSetOpeningBalance } from "@/lib/auth/get-profile";
+import { getCurrentProfile, canSetOpeningBalance, canEditInventory } from "@/lib/auth/get-profile";
 import { applySupplierOpeningBalances, signedOpeningAmount } from "@/lib/opening-balance";
 import { fetchAllRows } from "@/lib/supabase/fetch-all";
 import { phoneSchema, gstinSchema, firstZodErrorCode } from "@/lib/validators";
@@ -184,6 +184,9 @@ export async function updateSupplier(
 }
 
 export async function deleteSupplier(supplierId: number) {
+  // Same roles the database allows (owner and pharmacist); checked here too so anyone else gets a clear error.
+  const profile = await getCurrentProfile();
+  if (!profile || !canEditInventory(profile.role)) return { error: "notAuthorized" };
   const supabase = await createClient();
 
   // supplier_payable_transactions cascades on supplier delete (purchases

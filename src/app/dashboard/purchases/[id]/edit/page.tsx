@@ -58,6 +58,10 @@ export default async function EditPurchasePage({
 
   if (!purchase) notFound();
 
+  // How it was paid, read on its own so this page still opens before the payment_mode column exists.
+  const { data: modeRow } = await supabase.from("purchases").select("payment_mode").eq("id", purchaseId).maybeSingle<{ payment_mode: string | null }>();
+  const paymentMode = modeRow?.payment_mode ?? null;
+
   const purchaseCostStats = computePurchaseCostStats(purchaseCostHistory ?? []);
   const medicinesWithCostStats = (medicines ?? []).map((medicine) => {
     const stats = purchaseCostStats.get(medicine.id);
@@ -75,6 +79,7 @@ export default async function EditPurchasePage({
     invoiceNumber: purchase.invoice_number ?? "",
     purchaseDate: purchase.purchase_date,
     amountPaid: String(purchase.amount_paid),
+    paymentMode,
     isGstInclusive: purchase.is_gst_inclusive,
     items: (items ?? []).map((item) => ({
       key: String(item.id),
