@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { fetchAllRows } from "@/lib/supabase/fetch-all";
 import { getTranslations } from "next-intl/server";
 import { Banknote, FileSpreadsheet, Landmark, Truck, type LucideIcon } from "lucide-react";
 import { PageIntro } from "@/components/page-intro";
@@ -26,7 +27,10 @@ export default async function AccountsPage() {
     const [{ data: last }, { count }, { data: sups }] = await Promise.all([
       supabase.from("cash_book_days").select("day, variance").eq("store_id", sid).order("day", { ascending: false }).limit(1),
       supabase.from("post_dated_cheques").select("id", { count: "exact", head: true }).eq("store_id", sid).eq("status", "pending").lte("cheque_date", addDays(todayKey(), 7)),
-      supabase.from("suppliers").select("payable_balance").eq("store_id", sid).gt("payable_balance", 0).limit(5000),
+      // Paged: a plain .limit() stops at 1,000 rows, which would understate the total owed.
+      fetchAllRows<{ payable_balance: number | string }>((from, to) =>
+        supabase.from("suppliers").select("payable_balance").eq("store_id", sid).gt("payable_balance", 0).order("id").range(from, to),
+      ),
     ]);
     if (last?.[0]) lastDay = { day: last[0].day, variance: Number(last[0].variance) };
     dueCheques = count ?? 0;

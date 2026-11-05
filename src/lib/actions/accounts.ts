@@ -233,3 +233,55 @@ export async function setSupplierCreditDays(supplierId: number, creditDays: numb
   revalidatePath("/dashboard/accounts/payables");
   return { success: true };
 }
+
+export type ChequePostResult = { success: true; party: string; amount: number } | { success: false; error: "notFound" | "notClearedYet" | "notApplicable" | "noMatch" | "ambiguous" | "alreadyPosted" | "forbidden" | "saveFailed" };
+
+/**
+ * After a cheque is marked cleared, records it as a payment on the matching customer's udhaar (received cheque) or the
+ * matching supplier's payable (issued cheque). The cheque only stores a party NAME, so it is matched by exact name within
+ * the store: zero or several matches record nothing and the owner records it by hand. Posted at most once per cheque.
+ */
+export async function postChequeToLedger(chequeId: number): Promise<ChequePostResult> {
+  const w = await writer();
+  if (!w.ok) return { success: false, error: "forbidden" };
+  const supabase = await createClient();
+  const { data: ch } = await supabase
+    .from("post_dated_cheques")
+    .select("id, direction, party_type, party_name, cheque_no, amount, status")
+    .eq("id", chequeId)
+    .eq("store_id", w.storeId)
+    .maybeSingle<{ id: number; direction: string; party_type: string; party_name: string; cheque_no: string; amount: number | string; status: string }>();
+  if (!ch) return { success: false, error: "notFound" };
+  if (ch.status !== "cleared") return { success: false, error: "notClearedYet" };
+  const customerSide = ch.direction === "received" && ch.party_type === "customer";
+  const supplierSide = ch.direction === "issued" && ch.party_type === "supplier";
+  if (!customerSide && !supplierSide) return { success: false, error: "notApplicable" };
+  const amount = Math.round(Number(ch.amount) * 100) / 100;
+  if (!(amount > 0)) return { success: false, error: "notApplicable" };
+
+  const marker = `Cheque ${ch.cheque_no} cleared (#${ch.id})`;
+  const table = customerSide ? "customer_credit_transactions" : "supplier_payable_transactions";
+  const { count: already } = await supabase.from(table).select("id", { count: "exact", head: true }).eq("store_id", w.storeId).eq("note", marker);
+  if (already && already > 0) return { success: false, error: "alreadyPosted" };
+
+  const partyTable = customerSide ? "customers" : "suppliers";
+  const { data: matches } = await supabase.from(partyTable).select("id, name").eq("store_id", w.storeId).ilike("name", ch.party_name.trim().replace(/[%_]/g, (m) => "\\" + m)).limit(3);
+  const exact = (matches ?? []).filter((m: { name: string }) => m.name.trim().toLowerCase() === ch.party_name.trim().toLowerCase());
+  if (exact.length === 0) return { success: false, error: "noMatch" };
+  if (exact.length > 1) return { success: false, error: "ambiguous" };
+
+  const party = exact[0] as { id: number; name: string };
+  const { error } = customerSide
+    ? await supabase.from("customer_credit_transactions").insert({ store_id: w.storeId, customer_id: party.id, type: "payment", amount: -amount, note: marker, created_by: w.profile.id })
+    : await supabase.from("supplier_payable_transactions").insert({ store_id: w.storeId, supplier_id: party.id, type: "payment", amount: -amount, note: marker, payment_mode: "bank", created_by: w.profile.id });
+  if (error) {
+    console.error("postChequeToLedger failed:", error);
+    return { success: false, error: "saveFailed" };
+  }
+  await audit(w, "accounts.cheque_posted", ch.id, { party: party.name, amount, side: customerSide ? "customer" : "supplier" });
+  revalidatePath("/dashboard/customers");
+  revalidatePath("/dashboard/suppliers");
+  revalidatePath("/dashboard/outstanding");
+  revalidatePath("/dashboard/accounts/cheques");
+  return { success: true, party: party.name, amount };
+}

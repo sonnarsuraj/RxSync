@@ -242,6 +242,16 @@ export async function deactivateMedicine(medicineId: number) {
   if (!profile) return { error: "deleteFailed" };
 
   const supabase = await createClient();
+  // A deactivated medicine disappears from billing, so any stock still on the shelf would be stranded and invisible.
+  const { data: stockRows } = await supabase
+    .from("medicine_batches")
+    .select("quantity_on_hand")
+    .eq("medicine_id", medicineId)
+    .eq("store_id", profile.store_id as number)
+    .gt("quantity_on_hand", 0)
+    .limit(1);
+  if (stockRows && stockRows.length > 0) return { error: "hasStock" };
+
   const { error } = await supabase
     .from("medicines")
     .update({ is_active: false })

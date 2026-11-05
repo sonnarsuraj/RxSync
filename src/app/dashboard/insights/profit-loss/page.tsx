@@ -1,4 +1,5 @@
 import { redirect } from "next/navigation";
+import { fetchAllRows } from "@/lib/supabase/fetch-all";
 import { getTranslations } from "next-intl/server";
 import { PageIntro } from "@/components/page-intro";
 import { createClient } from "@/lib/supabase/server";
@@ -29,22 +30,29 @@ export default async function ProfitLossPage({ searchParams }: { searchParams: P
     const { start, end } = monthRangeIST(key);
     const [lines, expRes, retRes] = await Promise.all([
       loadSaleLines(supabase, storeId as number, start.toISOString(), end.toISOString()),
-      supabase
-        .from("expenses")
-        .select("category, amount")
-        .eq("store_id", storeId as number)
-        .gte("expense_date", start.toISOString())
-        .lt("expense_date", end.toISOString())
-        .limit(20000)
-        .returns<{ category: string; amount: number }[]>(),
-      supabase
-        .from("sale_returns")
-        .select("sale_return_items(quantity, batch_id, refund_amount, sale_items(gst_percent))")
-        .eq("store_id", storeId as number)
-        .gte("return_date", start.toISOString())
-        .lt("return_date", end.toISOString())
-        .limit(20000)
-        .returns<ReturnRow[]>(),
+      // Paged: one request returns at most 1,000 rows, so a busy month would otherwise be cut off silently.
+      fetchAllRows<{ category: string; amount: number }>((from, to) =>
+        supabase
+          .from("expenses")
+          .select("category, amount")
+          .eq("store_id", storeId as number)
+          .gte("expense_date", start.toISOString())
+          .lt("expense_date", end.toISOString())
+          .order("id")
+          .range(from, to)
+          .returns<{ category: string; amount: number }[]>(),
+      ),
+      fetchAllRows<ReturnRow>((from, to) =>
+        supabase
+          .from("sale_returns")
+          .select("sale_return_items(quantity, batch_id, refund_amount, sale_items(gst_percent))")
+          .eq("store_id", storeId as number)
+          .gte("return_date", start.toISOString())
+          .lt("return_date", end.toISOString())
+          .order("id")
+          .range(from, to)
+          .returns<ReturnRow[]>(),
+      ),
     ]);
     const returnItems = (retRes.data ?? []).flatMap((r) => r.sale_return_items ?? []);
     const batchIds = [...lines.data.map((l) => l.batch_id), ...returnItems.map((r) => r.batch_id)].filter((id): id is number => id !== null);

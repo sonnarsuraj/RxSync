@@ -1,4 +1,5 @@
 import { getTranslations } from "next-intl/server";
+import { fetchAllRows } from "@/lib/supabase/fetch-all";
 import { PageIntro } from "@/components/page-intro";
 import { getCurrentProfile } from "@/lib/auth/get-profile";
 import { createClient } from "@/lib/supabase/server";
@@ -13,13 +14,15 @@ export default async function ChequesPage() {
   let failed = false;
   if (profile?.store_id) {
     const supabase = await createClient();
-    const { data, error } = await supabase
-      .from("post_dated_cheques")
-      .select("id, direction, party_type, party_id, party_name, cheque_no, bank, amount, cheque_date, status, notes")
-      .eq("store_id", profile.store_id)
-      .order("cheque_date", { ascending: true })
-      .order("id")
-      .limit(5000);
+    const { data, error } = await fetchAllRows<Record<string, unknown>>((from, to) =>
+      supabase
+        .from("post_dated_cheques")
+        .select("id, direction, party_type, party_id, party_name, cheque_no, bank, amount, cheque_date, status, notes")
+        .eq("store_id", profile.store_id as number)
+        .order("cheque_date", { ascending: true })
+        .order("id")
+        .range(from, to),
+    );
     failed = !!error;
     rows = (data ?? []) as ChequeRow[];
   }

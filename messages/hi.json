@@ -1211,7 +1211,8 @@
     "reorderApply": "{count} लेवल सेट करें",
     "reorderSaved": "{count} दवाइयों का रीऑर्डर लेवल सेट हो गया।",
     "reorderLoadFailed": "सुझाव तैयार नहीं हो सके। कृपया फिर कोशिश करें।",
-    "reorderSaveFailed": "सेव नहीं हो सका। कृपया फिर कोशिश करें।"
+    "reorderSaveFailed": "सेव नहीं हो सका। कृपया फिर कोशिश करें।",
+    "errorDeactivateHasStock": "इस दवा का स्टॉक अभी बाकी है। हटाने से पहले इसे बेचें, या स्टॉक को शून्य करें।"
   },
   "Purchases": {
     "scanToAdd": "स्कैन करके लाइन जोड़ें",
@@ -3464,7 +3465,18 @@
     "days": "{count} दिन",
     "overdueBy": "{count} दिन से देय",
     "inDays": "{count} दिन में",
-    "payablesNote": "सबसे पुराना बकाया इस तरह निकाला गया है कि भुगतान सबसे पुराने बिलों से मिलाए जाते हैं। देय तारीख देखने के लिए हर सप्लायर के उधार के दिन भरें।"
+    "payablesNote": "सबसे पुराना बकाया इस तरह निकाला गया है कि भुगतान सबसे पुराने बिलों से मिलाए जाते हैं। देय तारीख देखने के लिए हर सप्लायर के उधार के दिन भरें।",
+    "chequePostAskCustomer": "चेक क्लियर हो गया। क्या {amount} को {name} के उधार खाते में भुगतान के रूप में दर्ज करें?",
+    "chequePostAskSupplier": "चेक क्लियर हो गया। क्या {amount} को {name} को देय रकम में भुगतान के रूप में दर्ज करें?",
+    "chequePosted": "{name} के लिए {amount} दर्ज हुआ।",
+    "chequePostFail_noMatch": "इसी नाम का कोई ग्राहक या सप्लायर नहीं मिला। भुगतान हाथ से दर्ज करें।",
+    "chequePostFail_ambiguous": "इस नाम के एक से ज़्यादा खाते हैं। भुगतान हाथ से दर्ज करें।",
+    "chequePostFail_alreadyPosted": "यह चेक पहले ही दर्ज हो चुका है।",
+    "chequePostFail_notApplicable": "यह चेक किसी खाते में दर्ज नहीं हो सकता।",
+    "chequePostFail_notFound": "चेक नहीं मिला।",
+    "chequePostFail_notClearedYet": "पहले चेक को क्लियर चिह्नित करें।",
+    "chequePostFail_forbidden": "इसे दर्ज करने की अनुमति आपके पास नहीं है।",
+    "chequePostFail_saveFailed": "दर्ज नहीं हो सका। कृपया फिर कोशिश करें।"
   },
   "OpeningStock": {
     "title": "शुरुआती स्टॉक जोड़ें",

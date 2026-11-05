@@ -1,4 +1,5 @@
 import { redirect } from "next/navigation";
+import { fetchAllRows } from "@/lib/supabase/fetch-all";
 import { getTranslations } from "next-intl/server";
 import { PageIntro } from "@/components/page-intro";
 import { createClient } from "@/lib/supabase/server";
@@ -18,14 +19,17 @@ export default async function GstCheckPage() {
 
   const t = await getTranslations("GstCheck");
   const supabase = await createClient();
-  const { data } = await supabase
-    .from("medicines")
-    .select("id, name, company, hsn_code, gst_percent")
-    .eq("is_active", true)
-    .eq("store_id", profile.store_id)
-    .order("name")
-    .limit(5000)
-    .returns<{ id: number; name: string; company: string | null; hsn_code: string | null; gst_percent: number }[]>();
+  const { data } = await fetchAllRows<{ id: number; name: string; company: string | null; hsn_code: string | null; gst_percent: number }>((from, to) =>
+    supabase
+      .from("medicines")
+      .select("id, name, company, hsn_code, gst_percent")
+      .eq("is_active", true)
+      .eq("store_id", profile.store_id as number)
+      .order("name")
+      .order("id")
+      .range(from, to)
+      .returns<{ id: number; name: string; company: string | null; hsn_code: string | null; gst_percent: number }[]>(),
+  );
 
   const all = data ?? [];
   const counts = { total: all.length, zero: 0, five: 0, eighteen: 0 };

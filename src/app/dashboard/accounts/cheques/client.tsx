@@ -10,7 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { deleteCheque, saveCheque, setChequeStatus } from "@/lib/actions/accounts";
+import { deleteCheque, postChequeToLedger, saveCheque, setChequeStatus } from "@/lib/actions/accounts";
 import {
   CHEQUE_CSV_HEADER,
   chequeCsvRows,
@@ -81,6 +81,15 @@ export function ChequesClient({ rows, today, canWrite }: { rows: ChequeRow[]; to
     startTransition(async () => {
       const res = await setChequeStatus(id, to);
       if (!res.success) return void toast.error(errorText(res.error));
+      // A cleared cheque is money moved: offer to record it on the party's account (never automatic, so a payment the
+      // owner already recorded by hand is not counted twice).
+      const row = rows.find((x) => x.id === id);
+      const relevant = row && to === "cleared" && ((row.direction === "received" && row.party_type === "customer") || (row.direction === "issued" && row.party_type === "supplier"));
+      if (relevant && window.confirm(t(row.direction === "received" ? "chequePostAskCustomer" : "chequePostAskSupplier", { amount: formatCurrency(Number(row.amount)), name: row.party_name }))) {
+        const posted = await postChequeToLedger(id);
+        if (posted.success) toast.success(t("chequePosted", { amount: formatCurrency(posted.amount), name: posted.party }));
+        else toast.error(t(`chequePostFail_${posted.error}` as never));
+      }
       router.refresh();
     });
   const remove = (id: number) => {

@@ -1211,7 +1211,8 @@
     "reorderApply": "Set {count} levels",
     "reorderSaved": "Reorder level set for {count} medicines.",
     "reorderLoadFailed": "Could not work out suggestions. Please try again.",
-    "reorderSaveFailed": "Could not save. Please try again."
+    "reorderSaveFailed": "Could not save. Please try again.",
+    "errorDeactivateHasStock": "This medicine still has stock. Sell it, or adjust the stock to zero, before removing it."
   },
   "Purchases": {
     "scanToAdd": "Scan to add a line",
@@ -3464,7 +3465,18 @@
     "days": "{count} days",
     "overdueBy": "Overdue {count} days",
     "inDays": "in {count} days",
-    "payablesNote": "Oldest unpaid is worked out by matching payments to the oldest bills first. Set credit days per supplier to see due dates."
+    "payablesNote": "Oldest unpaid is worked out by matching payments to the oldest bills first. Set credit days per supplier to see due dates.",
+    "chequePostAskCustomer": "Cheque cleared. Record {amount} as a payment from {name} on their udhaar account?",
+    "chequePostAskSupplier": "Cheque cleared. Record {amount} as a payment to {name} on what you owe them?",
+    "chequePosted": "Recorded {amount} for {name}.",
+    "chequePostFail_noMatch": "No customer or supplier with exactly that name was found. Record the payment by hand.",
+    "chequePostFail_ambiguous": "More than one account has that name. Record the payment by hand.",
+    "chequePostFail_alreadyPosted": "This cheque was already recorded.",
+    "chequePostFail_notApplicable": "This cheque can't be recorded on an account.",
+    "chequePostFail_notFound": "Cheque not found.",
+    "chequePostFail_notClearedYet": "Mark the cheque cleared first.",
+    "chequePostFail_forbidden": "You don't have permission to record this.",
+    "chequePostFail_saveFailed": "Could not record it. Please try again."
   },
   "OpeningStock": {
     "title": "Add opening stock",

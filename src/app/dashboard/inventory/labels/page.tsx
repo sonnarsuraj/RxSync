@@ -1,4 +1,5 @@
 import { redirect } from "next/navigation";
+import { fetchAllRows } from "@/lib/supabase/fetch-all";
 import { getTranslations } from "next-intl/server";
 import { PageIntro } from "@/components/page-intro";
 import { createClient } from "@/lib/supabase/server";
@@ -17,14 +18,17 @@ export default async function LabelsPage() {
 
   const t = await getTranslations("Labels");
   const supabase = await createClient();
-  const { data } = await supabase
-    .from("medicines")
-    .select("id, name, barcode")
-    .eq("is_active", true)
-    .eq("store_id", profile.store_id)
-    .order("name")
-    .limit(5000)
-    .returns<LabelMedicine[]>();
+  const { data } = await fetchAllRows<LabelMedicine>((from, to) =>
+    supabase
+      .from("medicines")
+      .select("id, name, barcode")
+      .eq("is_active", true)
+      .eq("store_id", profile.store_id as number)
+      .order("name")
+      .order("id")
+      .range(from, to)
+      .returns<LabelMedicine[]>(),
+  );
 
   return (
     <div className="mx-auto flex w-full max-w-[1100px] flex-col gap-6">

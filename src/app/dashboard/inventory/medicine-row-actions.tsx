@@ -55,7 +55,7 @@ export function MedicineRowActions({
     startTransition(async () => {
       const result = await deactivateMedicine(medicine.id);
       if (result.error) {
-        toast.error(t("errorDeleteFailed"));
+        toast.error(result.error === "hasStock" ? t("errorDeactivateHasStock") : t("errorDeleteFailed"));
       } else {
         setConfirmOpen(false);
         toast.success(tc("medicineDeactivated"), {
