@@ -2,7 +2,7 @@
 
 import { useLocale } from "next-intl";
 import { useTransition } from "react";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { Languages } from "lucide-react";
 import {
   Select,
@@ -13,17 +13,21 @@ import {
 } from "@/components/ui/select";
 import { locales, localeLabels, type Locale } from "@/i18n/config";
 import { setLocale } from "@/lib/actions/locale";
+import { LANDING_PATH } from "@/lib/seo-paths";
 
 export function LanguageSwitcher({ compact = false }: { compact?: boolean }) {
   const locale = useLocale();
   const router = useRouter();
+  const pathname = usePathname();
   const [isPending, startTransition] = useTransition();
 
   function handleChange(next: string | null) {
     if (!next) return;
     startTransition(async () => {
       await setLocale(next as Locale);
-      router.refresh();
+      // The landing page has one address per language, so go to the chosen one instead of refreshing in place.
+      if (pathname === "/" || pathname === "/hi" || pathname === "/mr") router.push(LANDING_PATH[next as Locale]);
+      else router.refresh();
     });
   }
 

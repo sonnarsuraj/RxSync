@@ -62,6 +62,8 @@ export type LandingCopy = {
   wa: { chat: string; talk: string; ask: string; msgGeneral: string; msgDemo: string; msgPricing: string; msgFaq: string };
   hero: {
     chip: string;
+    /** What the plans cost per month after the trial, built from the real plan prices. */
+    priceLine: string;
     title: string;
     sub: string;
     cta: string;
@@ -145,6 +147,8 @@ export type LandingCopy = {
     cashUpi: string;
   };
   steps: { eyebrow: string; title: string; items: Item[]; cta: string };
+  /** For owners who already use other billing software: bring your lists across. */
+  switching: { eyebrow: string; title: string; sub: string; items: Item[]; bringsTitle: string; brings: string[]; reassure: string; guide: string; note: string; cta: string; help: string; msg: string };
   compare: {
     eyebrow: string;
     title: string;
@@ -243,6 +247,7 @@ const en: LandingCopy = {
   },
   hero: {
     chip: "14-day free trial · No card needed",
+    priceLine: `After the trial, plans work out to about ${inr(Math.min(Math.round(PLAN_PRICE["6m"] / 6), Math.round(PLAN_PRICE["12m"] / 12)))} a month. No card needed to start.`,
     title: "Run your medical store from one screen.",
     sub: "Billing, stock, expiry, Udhaar and GST invoices for Indian pharmacies — fast at the counter, clear for the owner, in English, Hindi and Marathi.",
     cta: "Start your 14-day free trial →",
@@ -473,6 +478,24 @@ const en: LandingCopy = {
     ],
     cta: "Create my store →",
   },
+  switching: {
+    eyebrow: "Switching is easy",
+    title: "Already using Marg, Busy or another software?",
+    sub: "You don't start from zero. Bring your lists across and run both side by side during the free trial.",
+    items: [
+      { title: "Export from your old software", text: "Save your medicine list, customers and suppliers as an Excel or CSV file. Look for an export or report-to-Excel option." },
+      { title: "Upload to RxSync", text: "RxSync matches the columns for you and shows what it will import before anything is saved. Supplier bills can come in from Excel too." },
+      { title: "Check, then switch when you are ready", text: "Bill in both for a few days during the 14-day trial. Move over completely when you are comfortable." },
+    ],
+    bringsTitle: "What comes across",
+    brings: ["Medicines and opening stock","Customers and udhaar balances","Suppliers","Supplier bills"],
+    reassure: "Importing only reads your file. Nothing changes in your old software.",
+    guide: "Read the full guide: what to compare and how to move",
+    note: "Not sure how to export? Message us and we will help you through it.",
+    cta: "Start your free trial",
+    help: "Ask us on WhatsApp",
+    msg: "Hi RxSync, I use another billing software and want to move my data. Can you help?",
+  },
   compare: {
     eyebrow: "Before & after",
     title: "The upgrade at your counter",
@@ -666,6 +689,7 @@ const hi: LandingCopy = {
   },
   hero: {
     chip: "14 दिन मुफ़्त ट्रायल · कार्ड की ज़रूरत नहीं",
+    priceLine: `ट्रायल के बाद प्लान लगभग ${inr(Math.min(Math.round(PLAN_PRICE["6m"] / 6), Math.round(PLAN_PRICE["12m"] / 12)))} प्रति माह पड़ता है। शुरू करने के लिए कार्ड नहीं चाहिए।`,
     title: "अपना मेडिकल स्टोर एक ही स्क्रीन से चलाएँ।",
     sub: "भारतीय फ़ार्मेसी के लिए बिलिंग, स्टॉक, एक्सपायरी, उधार और GST इनवॉइस — काउंटर पर तेज़, मालिक के लिए साफ़, अंग्रेज़ी, हिंदी और मराठी में।",
     cta: "14 दिन का मुफ़्त ट्रायल शुरू करें →",
@@ -896,6 +920,24 @@ const hi: LandingCopy = {
     ],
     cta: "मेरी दुकान बनाएँ →",
   },
+  switching: {
+    eyebrow: "बदलना आसान है",
+    title: "क्या आप Marg, Busy या कोई और सॉफ़्टवेयर इस्तेमाल करते हैं?",
+    sub: "आपको शून्य से शुरू नहीं करना पड़ता। अपनी सूचियाँ साथ लाएँ और मुफ़्त ट्रायल में दोनों साथ चलाकर देखें।",
+    items: [
+      { title: "पुराने सॉफ़्टवेयर से निकालें", text: "अपनी दवाइयों, ग्राहकों और सप्लायरों की सूची Excel या CSV फ़ाइल में सेव करें। एक्सपोर्ट या रिपोर्ट-टू-Excel का विकल्प ढूँढें।" },
+      { title: "RxSync में अपलोड करें", text: "RxSync कॉलम अपने आप मिला देता है और कुछ भी सेव करने से पहले दिखाता है कि क्या इम्पोर्ट होगा। सप्लायर के बिल भी Excel से आ सकते हैं।" },
+      { title: "जाँचें, फिर तैयार होने पर बदलें", text: "14 दिन के ट्रायल में कुछ दिन दोनों में बिल बनाएँ। जब सहज हो जाएँ, तब पूरी तरह बदलें।" },
+    ],
+    bringsTitle: "क्या साथ आता है",
+    brings: ["दवाइयाँ और शुरुआती स्टॉक","ग्राहक और उधार बकाया","सप्लायर","सप्लायर के बिल"],
+    reassure: "इम्पोर्ट सिर्फ़ आपकी फ़ाइल पढ़ता है। आपके पुराने सॉफ़्टवेयर में कुछ नहीं बदलता।",
+    guide: "पूरी गाइड पढ़ें: क्या तुलना करें और कैसे बदलें",
+    note: "एक्सपोर्ट करना नहीं आता? हमें मैसेज करें, हम आपकी मदद करेंगे।",
+    cta: "मुफ़्त ट्रायल शुरू करें",
+    help: "WhatsApp पर पूछें",
+    msg: "नमस्ते RxSync, मैं दूसरा बिलिंग सॉफ़्टवेयर इस्तेमाल करता/करती हूँ और अपना डेटा लाना चाहता/चाहती हूँ। क्या आप मदद कर सकते हैं?",
+  },
   compare: {
     eyebrow: "पहले और अब",
     title: "आपके काउंटर पर बेहतर बदलाव",
@@ -1089,6 +1131,7 @@ const mr: LandingCopy = {
   },
   hero: {
     chip: "14 दिवस मोफत ट्रायल · कार्ड नको",
+    priceLine: `ट्रायलनंतर प्लॅन सुमारे ${inr(Math.min(Math.round(PLAN_PRICE["6m"] / 6), Math.round(PLAN_PRICE["12m"] / 12)))} दरमहा पडतो. सुरू करण्यासाठी कार्ड नको.`,
     title: "तुमचे मेडिकल स्टोअर एकाच स्क्रीनवरून चालवा.",
     sub: "भारतीय फार्मसीसाठी बिलिंग, स्टॉक, एक्स्पायरी, उधारी आणि GST इन्व्हॉइस — काउंटरवर वेगवान, मालकासाठी स्पष्ट, इंग्रजी, हिंदी आणि मराठीत.",
     cta: "14 दिवसांचा मोफत ट्रायल सुरू करा →",
@@ -1318,6 +1361,24 @@ const mr: LandingCopy = {
       { title: "बिलिंग सुरू करा", text: "पहिले औषध स्कॅन करा आणि थर्मल किंवा A4 प्रिंटरवर GST बिल काढा." },
     ],
     cta: "माझे दुकान तयार करा →",
+  },
+  switching: {
+    eyebrow: "बदलणे सोपे आहे",
+    title: "तुम्ही Marg, Busy किंवा दुसरे सॉफ्टवेअर वापरता का?",
+    sub: "तुम्हाला शून्यापासून सुरुवात करावी लागत नाही. तुमच्या याद्या सोबत आणा आणि मोफत ट्रायलमध्ये दोन्ही सोबत चालवून पहा.",
+    items: [
+      { title: "जुन्या सॉफ्टवेअरमधून काढा", text: "तुमची औषधे, ग्राहक आणि पुरवठादारांची यादी Excel किंवा CSV फाइलमध्ये सेव्ह करा. एक्सपोर्ट किंवा रिपोर्ट-टू-Excel पर्याय शोधा." },
+      { title: "RxSync मध्ये अपलोड करा", text: "RxSync कॉलम आपोआप जुळवते आणि काहीही सेव्ह करण्यापूर्वी काय इम्पोर्ट होणार ते दाखवते. पुरवठादाराची बिले देखील Excel मधून येऊ शकतात." },
+      { title: "तपासा, मग तयार झाल्यावर बदला", text: "14 दिवसांच्या ट्रायलमध्ये काही दिवस दोन्हीमध्ये बिल करा. सोयीचे वाटले की पूर्णपणे बदला." },
+    ],
+    bringsTitle: "काय सोबत येते",
+    brings: ["औषधे आणि सुरुवातीचा साठा","ग्राहक आणि उधार बाकी","पुरवठादार","पुरवठादाराची बिले"],
+    reassure: "इम्पोर्ट फक्त तुमची फाइल वाचते. तुमच्या जुन्या सॉफ्टवेअरमध्ये काहीही बदलत नाही.",
+    guide: "पूर्ण मार्गदर्शक वाचा: काय तुलना करावी आणि कसे बदलावे",
+    note: "एक्सपोर्ट कसे करायचे माहीत नाही? आम्हाला मेसेज करा, आम्ही मदत करू.",
+    cta: "मोफत ट्रायल सुरू करा",
+    help: "WhatsApp वर विचारा",
+    msg: "नमस्कार RxSync, मी दुसरे बिलिंग सॉफ्टवेअर वापरतो/वापरते आणि माझा डेटा आणायचा आहे. तुम्ही मदत करू शकता का?",
   },
   compare: {
     eyebrow: "आधी आणि आता",

@@ -11,6 +11,8 @@ import {
   BookOpen,
   Calculator,
   Check,
+  FileSpreadsheet,
+  UploadCloud,
   CheckCircle2,
   ChevronDown,
   History,
@@ -40,6 +42,7 @@ import { LanguageSwitcher } from "@/components/language-switcher";
 import { getLandingCopy } from "@/components/landing/landing-copy";
 import { MobileNav } from "@/components/landing/mobile-nav";
 import { InteractiveShowcase } from "@/components/landing/interactive-showcase";
+import { LandingJsonLd } from "@/components/landing/landing-jsonld";
 import { BrandLogo } from "@/components/brand-logo";
 import { cn } from "@/lib/utils";
 
@@ -143,7 +146,8 @@ const ROLE_ICONS = [Store, Stethoscope, Landmark, UserRound];
 // Page
 // ---------------------------------------------------------------------------
 export async function LandingPage() {
-  const c = getLandingCopy(await getLocale());
+  const locale = await getLocale();
+  const c = getLandingCopy(locale);
   // Where the single "contact" buttons go: WhatsApp when a number is set, otherwise e-mail.
   const contactHref = WHATSAPP_NUMBER
     ? waLink(c.wa.msgGeneral)
@@ -156,6 +160,7 @@ export async function LandingPage() {
   ];
   return (
     <div className={cn(sans.className, "min-h-dvh bg-background text-foreground antialiased selection:bg-primary/20")}>
+      <LandingJsonLd locale={locale} />
       {/* Header */}
       <header className="fixed inset-x-0 top-0 z-50 border-b border-border bg-card/90 backdrop-blur-md">
         <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-3 px-4 sm:h-20 sm:px-8">
@@ -230,6 +235,7 @@ export async function LandingPage() {
                   {c.hero.demo}
                 </a>
               </div>
+              <p className="max-w-lg text-sm text-muted-foreground">{c.hero.priceLine}</p>
               <ul className="flex flex-wrap gap-x-5 gap-y-2 pt-1 text-sm text-muted-foreground">
                 {c.hero.ticks.map((t) => (
                   <li key={t} className="flex items-center gap-1.5">
@@ -570,6 +576,75 @@ export async function LandingPage() {
               <Link href="/signup" className={cn(primaryCta, "px-8")}>
                 {c.steps.cta}
               </Link>
+            </div>
+          </div>
+        </section>
+
+        {/* 10b. Switching from other software */}
+        <section id="switching" className="scroll-mt-24 border-y border-border/70 bg-muted/60 py-10 sm:py-20">
+          <div className="mx-auto max-w-[1200px] px-4 sm:px-8">
+            <SectionTitle eyebrow={c.switching.eyebrow} title={c.switching.title} sub={c.switching.sub} />
+            <div className="relative">
+              {/* A dashed line links the three steps on wider screens */}
+              <div aria-hidden className="absolute left-[17%] right-[17%] top-[2.6rem] hidden border-t-2 border-dashed border-primary/30 md:block" />
+              <ol className="relative grid grid-cols-1 gap-4 md:grid-cols-3 md:gap-6">
+                {c.switching.items.map((step, i) => {
+                  const Icon = [FileSpreadsheet, UploadCloud, CheckCircle2][i] ?? CheckCircle2;
+                  return (
+                    <li key={step.title} className="flex gap-4 rounded-2xl border border-border/70 bg-card p-5 shadow-sm md:flex-col md:items-center md:p-7 md:text-center">
+                      <span className="relative flex size-12 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary ring-4 ring-card md:size-14">
+                        <Icon className="size-6" aria-hidden />
+                        <span className="absolute -right-1 -top-1 flex size-5 items-center justify-center rounded-full bg-primary text-[11px] font-bold text-primary-foreground">
+                          {i + 1}
+                        </span>
+                      </span>
+                      <div>
+                        <h3 className={cn(serif.className, "mb-1.5 text-lg font-medium sm:font-semibold text-foreground")}>{step.title}</h3>
+                        <p className="text-sm leading-relaxed text-muted-foreground">{step.text}</p>
+                      </div>
+                    </li>
+                  );
+                })}
+              </ol>
+            </div>
+
+            <div className="mx-auto mt-8 max-w-3xl rounded-2xl border border-border/70 bg-card p-5 shadow-sm sm:mt-10 sm:p-6">
+              <p className="mb-3 text-center text-xs font-semibold uppercase tracking-[0.12em] text-muted-foreground">{c.switching.bringsTitle}</p>
+              <ul className="flex flex-wrap justify-center gap-2">
+                {c.switching.brings.map((item) => (
+                  <li key={item} className="inline-flex items-center gap-1.5 rounded-full bg-success/10 px-3 py-1.5 text-[13px] font-medium text-success">
+                    <Check className="size-3.5" aria-hidden />
+                    {item}
+                  </li>
+                ))}
+              </ul>
+              <p className="mt-4 flex items-start justify-center gap-2 text-center text-xs text-muted-foreground sm:text-sm">
+                <ShieldCheck className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden />
+                <span>{c.switching.reassure}</span>
+              </p>
+            </div>
+
+            <div className="mt-8 flex flex-col items-center gap-3 text-center sm:mt-10">
+              <p className="text-sm text-muted-foreground">{c.switching.note}</p>
+              <Link href="/marg-alternative" className="text-sm font-medium text-primary underline underline-offset-2">
+                {c.switching.guide}
+              </Link>
+              <div className="flex w-full flex-col items-center gap-3 sm:w-auto sm:flex-row sm:gap-5">
+                <Link href="/signup" className={primaryCta}>
+                  {c.switching.cta}
+                </Link>
+                {WHATSAPP_NUMBER ? (
+                  <a
+                    href={waLink(c.switching.msg)}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 text-sm font-medium text-[#128C7E] underline-offset-2 hover:underline"
+                  >
+                    <WhatsAppIcon className="size-4 shrink-0" />
+                    <span>{c.switching.help}</span>
+                  </a>
+                ) : null}
+              </div>
             </div>
           </div>
         </section>

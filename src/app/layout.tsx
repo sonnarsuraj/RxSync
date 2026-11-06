@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { getAppBaseUrl } from "@/lib/app-url";
 import type { Metadata, Viewport } from "next";
 import { Bricolage_Grotesque, Inter } from "next/font/google";
 import { NextIntlClientProvider } from "next-intl";
@@ -22,6 +23,8 @@ const inter = Inter({
 });
 
 export const metadata: Metadata = {
+  // Every relative address in page metadata (canonical, share image) resolves against this. Set APP_URL on a custom domain.
+  metadataBase: new URL(getAppBaseUrl()),
   title: "RxSync — Pharmacy Management",
   description: "Inventory, billing, and store management for pharmacies.",
   icons: {

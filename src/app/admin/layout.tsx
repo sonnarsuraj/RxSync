@@ -5,6 +5,9 @@ import { AppHeader } from "@/components/app-header";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { AdminMobileNav, AdminSidebar } from "./admin-sidebar";
 
+// Signed-in areas never belong in search results.
+export const metadata = { robots: { index: false, follow: false } };
+
 export default async function AdminLayout({
   children,
 }: {
