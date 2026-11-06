@@ -80,6 +80,9 @@ export function EditSalePaymentDialog({
   const [amountTouched, setAmountTouched] = useState(false);
   const [customerId, setCustomerId] = useState<number | null>(null);
   const [customerQuery, setCustomerQuery] = useState("");
+  // The customer list stays closed until "Change customer" is tapped: a bill that already has a customer keeps it, and a
+  // stray tap while scrolling the list can no longer move the bill to someone else.
+  const [changingCustomer, setChangingCustomer] = useState(false);
   const [reason, setReason] = useState("");
   const [pending, setPending] = useState(false);
 
@@ -97,6 +100,7 @@ export function EditSalePaymentDialog({
         setAmountText(fresh.amountPaid.toFixed(2));
         setAmountTouched(false);
         setCustomerId(fresh.customerId);
+        setChangingCustomer(false);
       }
     });
     return () => {
@@ -168,6 +172,11 @@ export function EditSalePaymentDialog({
 
   async function handleSave() {
     if (!ctx || blocker) return;
+    if (customerChanged && ctx.customerId !== null) {
+      const from = oldCustomer?.name ?? ctx.customerName ?? t("editPaymentWalkIn");
+      const to = newCustomer?.name ?? "";
+      if (!window.confirm(t("editPaymentConfirmMove", { from, to }))) return;
+    }
     setPending(true);
     const result = await updateSalePaymentMode({
       saleId,
@@ -276,6 +285,14 @@ export function EditSalePaymentDialog({
                       {(oldCustomer?.name ?? ctx.customerName ?? t("editPaymentWalkIn"))} — {t("editPaymentCustomerLockedReturns")}
                     </p>
                   ) : (
+                    ctx.customerId !== null && !changingCustomer && !customerChanged ? (
+                      <div className="flex items-center justify-between gap-2 rounded-md border border-border px-3 py-2 text-sm">
+                        <span className="min-w-0 truncate font-medium">{oldCustomer?.name ?? ctx.customerName ?? ""}</span>
+                        <button type="button" className="shrink-0 text-xs font-medium text-primary underline" onClick={() => setChangingCustomer(true)}>
+                          {t("editPaymentChangeCustomer")}
+                        </button>
+                      </div>
+                    ) : (
                     <>
                       <div className="relative">
                         <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
@@ -328,6 +345,7 @@ export function EditSalePaymentDialog({
                         </button>
                       ) : null}
                     </>
+                    )
                   )}
                 </div>
               ) : null}

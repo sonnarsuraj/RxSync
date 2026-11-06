@@ -2040,7 +2040,9 @@
     "customerKeepTyping": "Showing {shown} of {total}. Keep typing to narrow it down.",
     "qrMissingHint": "No payment QR saved yet, so there is nothing to show the customer.",
     "qrMissingLink": "Add your QR in Settings",
-    "editPaymentCreditNeedsDue": "Udhaar means some amount is still due. The amount paid is the full bill, so nothing would be owed. Tap \"Nothing paid\", or enter a smaller amount."
+    "editPaymentCreditNeedsDue": "Udhaar means some amount is still due. The amount paid is the full bill, so nothing would be owed. Tap \"Nothing paid\", or enter a smaller amount.",
+    "editPaymentChangeCustomer": "Change customer",
+    "editPaymentConfirmMove": "Move this bill from {from} to {to}? Any udhaar on it moves to {to}."
   },
   "Reports": {
     "tabGrossProfit": "Gross Profit",

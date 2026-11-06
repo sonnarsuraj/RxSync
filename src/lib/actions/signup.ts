@@ -19,9 +19,9 @@ const signUpSchema = z
     ownerEmail: z.string().trim().email(),
     phone: requiredPhoneSchema,
     password: strongPasswordSchema,
-    confirmPassword: z.string(),
+    confirmPassword: z.string().optional(),
   })
-  .refine((data) => data.password === data.confirmPassword, {
+  .refine((data) => !data.confirmPassword || data.password === data.confirmPassword, {
     message: "passwordsDoNotMatch",
     path: ["confirmPassword"],
   });
@@ -98,7 +98,7 @@ export async function signUp(_prevState: SignUpState, formData: FormData): Promi
     ownerEmail: formData.get("ownerEmail"),
     phone: formData.get("phone") ?? "",
     password: formData.get("password"),
-    confirmPassword: formData.get("confirmPassword"),
+    confirmPassword: formData.get("confirmPassword") || undefined,
   });
 
   if (!parsed.success) {

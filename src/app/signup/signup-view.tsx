@@ -52,7 +52,14 @@ export function SignupView({
         </div>
 
         {/* Right Side: Registration Form Card */}
-        <div className="w-full max-w-[460px] mx-auto lg:max-w-none lg:col-span-5 flex flex-col gap-5">
+        <div className="w-full max-w-[460px] mx-auto lg:max-w-none lg:col-span-5 flex flex-col gap-4">
+          {/* Mobile Trust Chip (visible < lg) */}
+          <div className="lg:hidden flex flex-wrap items-center justify-center gap-2 rounded-full border border-emerald-500/20 bg-emerald-500/10 px-3.5 py-1.5 text-xs font-semibold text-emerald-800 dark:text-emerald-300">
+            <span>14-day free trial</span>
+            <span className="text-emerald-500/40">•</span>
+            <span>No card needed</span>
+          </div>
+
           <div className="rounded-3xl border border-border/80 bg-card p-6 sm:p-8 shadow-xl shadow-primary/5 flex flex-col gap-5 backdrop-blur-md relative overflow-hidden">
             {/* Top Brand Tagline */}
             <div className="flex flex-col items-center gap-2 text-center border-b border-border/60 pb-4">

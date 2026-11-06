@@ -12,6 +12,7 @@ import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { PasswordStrengthIndicator } from "@/components/password-strength-indicator";
 import { TermsConsent } from "@/components/auth/terms-consent";
+import { SupportWhatsAppLink } from "@/components/support-whatsapp";
 import { PHONE_REGEX } from "@/lib/validators";
 import { cn } from "@/lib/utils";
 import type { RegistrationActiveField } from "@/components/auth/registration-motion-art";
@@ -62,9 +63,7 @@ export function SignupForm({ onFieldFocus, onFieldChange }: SignupFormProps = {}
   const [ownerEmail, setOwnerEmail] = useState(state.fields?.ownerEmail ?? "");
   const [phone, setPhone] = useState(state.fields?.phone ?? "");
   const [passwordVal, setPasswordVal] = useState("");
-  const [confirmPasswordVal, setConfirmPasswordVal] = useState("");
   const [showPassword, setShowPassword] = useState(false);
-  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [touched, setTouched] = useState<Record<string, boolean>>({});
 
   // Server round-trip returns the fields the user typed (minus passwords) so
@@ -89,8 +88,6 @@ export function SignupForm({ onFieldFocus, onFieldChange }: SignupFormProps = {}
   const emailValid = EMAIL_RE.test(ownerEmail.trim());
   const phoneValid = PHONE_REGEX.test(phone);
   const phoneShowError = touched.phone && !phoneValid;
-  const confirmTouched = touched.confirmPassword || confirmPasswordVal.length > 0;
-  const passwordsMatch = confirmPasswordVal.length > 0 && confirmPasswordVal === passwordVal;
 
   return (
     <div className="flex flex-col gap-4">
@@ -216,7 +213,10 @@ export function SignupForm({ onFieldFocus, onFieldChange }: SignupFormProps = {}
           {t("phoneLabelRequired")} <span className="text-destructive">*</span>
         </Label>
         <div className="relative">
-          <Phone className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+          <div className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 flex items-center gap-1.5 text-xs font-semibold text-muted-foreground pr-2.5 border-r border-border/80 select-none">
+            <span className="text-sm">🇮🇳</span>
+            <span>+91</span>
+          </div>
           <Input
             id="phone"
             name="phone"
@@ -235,10 +235,11 @@ export function SignupForm({ onFieldFocus, onFieldChange }: SignupFormProps = {}
               markTouched("phone");
               onFieldFocus?.(null);
             }}
+            placeholder="98765 43210"
             required
             aria-invalid={phoneShowError}
             aria-describedby="phone-help"
-            className="h-11 pl-9 pr-9"
+            className="h-11 pl-20 pr-9 font-medium"
           />
           {phoneValid ? (
             <Check className="absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-success" />
@@ -250,6 +251,7 @@ export function SignupForm({ onFieldFocus, onFieldChange }: SignupFormProps = {}
           {phoneShowError ? (phone.length === 0 ? t("errorPhoneRequired") : t("errorInvalidPhone")) : t("phoneWhy")}
         </p>
       </div>
+
       <div className="flex flex-col gap-2">
         <Label htmlFor="password">
           {t("passwordLabel")} <span className="text-destructive">*</span>
@@ -286,47 +288,6 @@ export function SignupForm({ onFieldFocus, onFieldChange }: SignupFormProps = {}
           <p className="text-xs text-destructive">{t("errorRequiredField")}</p>
         ) : null}
         <PasswordStrengthIndicator password={passwordVal} />
-      </div>
-      <div className="flex flex-col gap-2">
-        <Label htmlFor="confirmPassword">
-          {t("confirmPasswordLabel")} <span className="text-destructive">*</span>
-        </Label>
-        <div className="relative">
-          <Lock className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-          <Input
-            id="confirmPassword"
-            name="confirmPassword"
-            type={showConfirmPassword ? "text" : "password"}
-            autoComplete="new-password"
-            placeholder="••••••••"
-            value={confirmPasswordVal}
-            onChange={(e) => setConfirmPasswordVal(e.target.value)}
-            onFocus={() => onFieldFocus?.("confirmPassword")}
-            onBlur={() => {
-              markTouched("confirmPassword");
-              onFieldFocus?.(null);
-            }}
-            required
-            aria-invalid={confirmTouched && (confirmPasswordVal.length === 0 || !passwordsMatch)}
-            className="h-11 pl-9 pr-10"
-          />
-          <button
-            type="button"
-            onClick={() => setShowConfirmPassword((prev) => !prev)}
-            className="absolute right-3 top-3 text-muted-foreground hover:text-foreground transition-colors focus:outline-none"
-            aria-label={showConfirmPassword ? t("hidePassword") : t("showPassword")}
-          >
-            {showConfirmPassword ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
-          </button>
-        </div>
-        {confirmPasswordVal.length > 0 ? (
-          <p className={cn("flex items-center gap-1 text-xs", passwordsMatch ? "text-success" : "text-destructive")}>
-            {passwordsMatch ? <Check className="h-3.5 w-3.5" /> : <AlertCircle className="h-3.5 w-3.5" />}
-            {passwordsMatch ? t("passwordsMatchHint") : t("errorPasswordsDoNotMatch")}
-          </p>
-        ) : touched.confirmPassword ? (
-          <p className="text-xs text-destructive">{t("errorRequiredField")}</p>
-        ) : null}
       </div>
 
       {state.error === "emailInUseAsStaff" ? (
@@ -386,11 +347,24 @@ export function SignupForm({ onFieldFocus, onFieldChange }: SignupFormProps = {}
         </div>
       ) : null}
 
+      {/* Marg / Busy / Excel Migration Reassurance */}
+      <div className="rounded-xl border border-border/80 bg-muted/40 p-3 text-xs flex items-center gap-2.5 text-muted-foreground">
+        <p className="leading-snug">
+          <strong className="text-foreground font-semibold">Switching from Marg, Busy, or Excel?</strong>{" "}
+          Import your medicines, customers and suppliers from an Excel or CSV file.
+        </p>
+      </div>
+
       <TermsConsent checked={accepted} onChange={setAccepted} />
 
       <Button type="submit" className="mt-1 h-11 w-full" loading={pending} disabled={!accepted || pending}>
         {pending ? t("creatingAccount") : t("createAccountButton")}
       </Button>
+
+      {/* Busy at the counter: one tap to WhatsApp support (the shared support number, never a copy of it) */}
+      <div className="flex justify-center pt-0.5">
+        <SupportWhatsAppLink variant="text" labelKey="supportSetup" note="I am busy at my counter and need help setting up." />
+      </div>
       </form>
     </div>
   );
