@@ -209,6 +209,7 @@ const PAYMENT_ERROR_MATCHERS: [RegExp, string][] = [
   [/owner or pharmacist|not authorized/, "editPaymentNotAuthorized"],
   [/reason is required/, "editPaymentReasonRequired"],
   [/more than the bill total/, "editPaymentAboveTotal"],
+  [/credit bill must leave something owed/, "editPaymentCreditNeedsDue"],
   [/negative|valid amount/, "editPaymentInvalidInput"],
   [/nothing changed/, "editPaymentNothingChanged"],
   [/has returns/, "editPaymentHasReturns"],
