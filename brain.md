@@ -133,6 +133,7 @@ onboards store owners as tenants; shared Postgres schema, `store_id` + RLS isola
   Gmail's cap is roughly 500 emails/day.
 
 ## Standing conventions (don't re-decide these)
+- **GST pricing era (2026-11-12):** TS code asks `isOldPricingEra(saleDate)` in `lib/gst-calculations.ts` (cutover 2026-07-16); SQL (create_sale_return, edit_sale, daily_summary_data) still uses the same date literal. No `gst_inclusive` column on purpose (would mean rewriting live money RPCs). Any new money code must branch on this. Payment rules also live in the DB now: `update_sale_payment` refuses mode credit when nothing is owed, and a trigger blocks deactivating a medicine that has stock.
 - New tenant tables always get `store_id DEFAULT private.current_store_id()`.
 - Sale creation only via `public.create_sale` RPC (SECURITY DEFINER, server-priced, FEFO).
 - Purchases go through atomic RPCs (`create_purchase`/`update_purchase`), not multi-step client code.
