@@ -38,11 +38,10 @@ import {
   Zap,
 } from "lucide-react";
 import { getLocale } from "next-intl/server";
-import { LanguageSwitcher } from "@/components/language-switcher";
 import { getLandingCopy } from "@/components/landing/landing-copy";
-import { MobileNav } from "@/components/landing/mobile-nav";
 import { InteractiveShowcase } from "@/components/landing/interactive-showcase";
 import { LandingJsonLd } from "@/components/landing/landing-jsonld";
+import { LandingHeader } from "@/components/landing/landing-header";
 import { BrandLogo } from "@/components/brand-logo";
 import { cn } from "@/lib/utils";
 
@@ -161,48 +160,16 @@ export async function LandingPage() {
   return (
     <div className={cn(sans.className, "min-h-dvh bg-background text-foreground antialiased selection:bg-primary/20")}>
       <LandingJsonLd locale={locale} />
-      {/* Header */}
-      <header className="fixed inset-x-0 top-0 z-50 border-b border-border bg-card/90 backdrop-blur-md">
-        <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-3 px-4 sm:h-20 sm:px-8">
-          <Link href="/" className="flex items-center gap-2" aria-label="RxSync home">
-            <BrandLogo size="md" showIcon={false} priority />
-          </Link>
-          <nav className="hidden items-center gap-1 lg:flex" aria-label="Page sections">
-            {NAV.map((item) => (
-              <a
-                key={item.href}
-                href={item.href}
-                className="rounded-md px-3 py-1.5 text-[13px] font-semibold text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-              >
-                {item.label}
-              </a>
-            ))}
-          </nav>
-          <div className="flex items-center gap-1.5 sm:gap-3">
-            <div className="flex items-center">
-              <LanguageSwitcher compact />
-            </div>
-            <Link
-              href="/login"
-              className="inline-flex min-h-11 items-center rounded-lg px-2.5 text-[13px] font-semibold text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-            >
-              {c.login}
-            </Link>
-            <Link
-              href="/signup"
-              className="hidden items-center justify-center rounded-lg bg-primary px-4 py-2.5 text-[13px] font-semibold text-primary-foreground shadow-[0_2px_0_var(--primary-shadow)] transition-all hover:brightness-105 active:translate-y-px sm:inline-flex"
-            >
-              {c.startTrial}
-            </Link>
-            <MobileNav
-              nav={NAV}
-              contactHref={contactHref}
-              whatsappNumber={WHATSAPP_NUMBER}
-              labels={{ ...c.menu, login: c.login, startTrial: c.startTrial }}
-            />
-          </div>
-        </div>
-      </header>
+      <LandingHeader
+        nav={NAV}
+        contactHref={contactHref}
+        whatsappNumber={WHATSAPP_NUMBER}
+        labels={{
+          login: c.login,
+          startTrial: c.startTrial,
+          menu: c.menu,
+        }}
+      />
 
       <main className="pt-16 pb-24 sm:pt-20 lg:pb-0">
         {/* 1. Hero */}

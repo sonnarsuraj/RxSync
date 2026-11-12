@@ -54,7 +54,7 @@ export type LandingCopy = {
     voucherBalance: string;
     sampleNote: string;
   };
-  nav: { features: string; howItWorks: string; pricing: string; faq: string };
+  nav: { features: string; demo: string; howItWorks: string; pricing: string; faq: string };
   login: string;
   startTrial: string;
   menu: { open: string; tagline: string; support: string; whatsapp: string };
@@ -227,7 +227,7 @@ const en: LandingCopy = {
     voucherBalance: "Balance after payment: ₹4,260",
     sampleNote: "Sample preview",
   },
-  nav: { features: "Features", howItWorks: "How it works", pricing: "Pricing", faq: "FAQ" },
+  nav: { features: "Features", demo: "Live Demo", howItWorks: "How it works", pricing: "Pricing", faq: "FAQ" },
   login: "Log in",
   startTrial: "Start free trial",
   menu: {
@@ -669,7 +669,7 @@ const hi: LandingCopy = {
     voucherBalance: "भुगतान के बाद बकाया: ₹4,260",
     sampleNote: "नमूना प्रीव्यू",
   },
-  nav: { features: "सुविधाएँ", howItWorks: "कैसे काम करता है", pricing: "कीमत", faq: "सवाल-जवाब" },
+  nav: { features: "सुविधाएँ", demo: "लाइव डेमो", howItWorks: "कैसे काम करता है", pricing: "कीमत", faq: "सवाल-जवाब" },
   login: "लॉग इन",
   startTrial: "मुफ़्त ट्रायल शुरू करें",
   menu: {
@@ -1111,7 +1111,7 @@ const mr: LandingCopy = {
     voucherBalance: "पेमेंटनंतर बाकी: ₹4,260",
     sampleNote: "नमुना प्रीव्ह्यू",
   },
-  nav: { features: "वैशिष्ट्ये", howItWorks: "कसे काम करते", pricing: "किंमत", faq: "प्रश्नोत्तरे" },
+  nav: { features: "वैशिष्ट्ये", demo: "लाइव्ह डेमो", howItWorks: "कसे काम करते", pricing: "किंमत", faq: "प्रश्नोत्तरे" },
   login: "लॉग इन",
   startTrial: "मोफत ट्रायल सुरू करा",
   menu: {

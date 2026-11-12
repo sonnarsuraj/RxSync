@@ -73,8 +73,8 @@ export function MobileNav({ nav, contactHref, whatsappNumber, labels }: MobileNa
         <div className="flex flex-col gap-6">
           <SheetHeader className="p-0">
             <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2.5">
-                <BrandLogo size="md" showIcon={false} priority />
+              <div className="flex items-center gap-2">
+                <BrandLogo size="md" showIcon priority />
                 <SheetTitle className="sr-only">RxSync</SheetTitle>
               </div>
             </div>
@@ -85,6 +85,7 @@ export function MobileNav({ nav, contactHref, whatsappNumber, labels }: MobileNa
           <nav className="flex flex-col gap-1.5">
             {nav.map((item) => {
               const Icon = SECTION_ICONS[item.href] || ChevronRight;
+              const isDemo = item.href === "#billing-demo";
               return (
                 <a
                   key={item.href}
@@ -96,7 +97,13 @@ export function MobileNav({ nav, contactHref, whatsappNumber, labels }: MobileNa
                     <Icon className="size-4 text-primary" />
                     {item.label}
                   </span>
-                  <ChevronRight className="size-4 text-muted-foreground" />
+                  {isDemo ? (
+                    <span className="rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-bold text-emerald-700 dark:text-emerald-400">
+                      Live
+                    </span>
+                  ) : (
+                    <ChevronRight className="size-4 text-muted-foreground" />
+                  )}
                 </a>
               );
             })}
