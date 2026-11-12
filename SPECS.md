@@ -12,6 +12,9 @@ Full original functional/nonfunctional requirements and AI-assisted build plan: 
 
 Newest first. Each entry: date, decision, why.
 
+### 2026-11-12 — "Credit" payment mode is enforced in the RPC; email payment table follows the split rule
+`update_sale_payment` now refuses mode `credit` when nothing would be owed (was a dialog-only check). Part payments on cash/UPI/card bills stay valid by design, and the `note is null` ledger filter stays because noted rows are sale-return refunds. The daily summary email moves a split bill's cash share into the cash row in TypeScript (not by rewriting the large `daily_summary_data` SQL function) so it matches the dashboard.
+
 ### 2026-10-28 — First-run is a real onboarding; signup must not depend on a stale session
 
 Decision: a never-billed store now opens on a focused welcome screen instead of an empty dashboard, "skip" is remembered per store, and the proxy verifies with the server that a "signed-in" visitor on login/signup still exists. Why: a tester saw "no onboarding" (a browser-wide skip cookie hid the checklist) and could not reach /signup after their account was deleted (token still valid, proxy bounced them to the landing page). Welcome email rewritten to welcome first, then guide.

@@ -1,4 +1,5 @@
 import { notFound } from "next/navigation";
+import { isOldPricingEra } from "@/lib/gst-calculations";
 import { createClient } from "@/lib/supabase/server";
 import { formatCurrency, formatDate } from "@/lib/utils";
 import { formatVoucherTime } from "@/lib/receipt-utils";
@@ -95,8 +96,7 @@ export default async function ThermalReceiptPage(props: { params: Promise<{ id: 
 
   // Sales before 2026-07-16 stored unit_price EXCLUSIVE of GST — see brain.md
   // "Standing conventions". Mirrors the same branch used on the A4 invoice.
-  const PRICING_FORMULA_CUTOVER = new Date("2026-07-16T00:00:00Z");
-  const isOldEra = new Date(sale.sale_date) < PRICING_FORMULA_CUTOVER;
+  const isOldEra = isOldPricingEra(sale.sale_date);
   const lineNetInclusive = (item: SaleItem) => {
     const gross = item.quantity * item.unit_price * (1 - item.discount_percent / 100);
     return isOldEra ? gross * (1 + item.gst_percent / 100) : gross;

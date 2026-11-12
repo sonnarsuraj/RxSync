@@ -190,6 +190,7 @@ export function CashBookClient({
               <span>{t("includeUdhaar")}</span>
               <Switch checked={includeUdhaar} onCheckedChange={setIncludeUdhaar} disabled={readOnly} aria-label={t("includeUdhaar")} />
             </label>
+            <p className="text-xs text-muted-foreground print:hidden">{t("olderCashNote")}</p>
             <dl className="flex flex-col gap-1.5 border-t border-border pt-3 text-sm max-sm:sticky max-sm:bottom-[calc(4rem+env(safe-area-inset-bottom))] max-sm:z-10 max-sm:bg-card max-sm:pb-2 max-sm:shadow-[0_-6px_10px_-6px_rgba(15,23,42,0.12)]">
               <div className="flex justify-between gap-3">
                 <dt className="text-muted-foreground">{t("expectedCash")}</dt>

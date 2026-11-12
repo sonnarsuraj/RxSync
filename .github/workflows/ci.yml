@@ -1,0 +1,24 @@
+# Runs on every push and pull request. Deliberately needs NO secrets: it only does the TypeScript check and the
+# pure-logic tests. Database checks (npm run db:status, npm run check:integrity) are run by hand because they read
+# the live database.
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Generate Next.js route types (RouteContext etc. do not exist on a fresh checkout)
+        run: npx next typegen
+      - name: TypeScript
+        run: npx tsc --noEmit
+      - name: Pure-logic tests
+        run: npm run test:pure
