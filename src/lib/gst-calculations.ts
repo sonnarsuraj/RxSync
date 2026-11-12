@@ -13,6 +13,14 @@
 // page components) can drift out of sync with create_sale's real math again.
 export const PRICING_FORMULA_CUTOVER = new Date("2026-07-16T00:00:00Z");
 
+/**
+ * True for a sale made before the reverse-GST `create_sale` (unit_price stored EXCLUSIVE of GST). The single TS home
+ * of the era rule; the SQL side uses the same `2026-07-16` literal (returns, edit-sale, daily summary functions).
+ */
+export function isOldPricingEra(saleDate: string | Date): boolean {
+  return new Date(saleDate) < PRICING_FORMULA_CUTOVER;
+}
+
 export type GstLineItem = {
   quantity: number;
   unit_price: number;

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { isOldPricingEra } from "@/lib/gst-calculations";
 import { FilePenLine, History, Receipt, RotateCcw } from "lucide-react";
 import { notFound } from "next/navigation";
 import { cookies } from "next/headers";
@@ -207,7 +208,7 @@ export default async function InvoicePage(props: {
   const returnBill = {
     total: Number(sale.total),
     discountAmount: Number(sale.discount_amount),
-    isOldEra: new Date(sale.sale_date) < new Date("2026-07-16T00:00:00Z"),
+    isOldEra: isOldPricingEra(sale.sale_date),
   };
   const returnableItems = items.map((item) => ({
     saleItemId: item.id,
@@ -341,8 +342,7 @@ export default async function InvoicePage(props: {
   // entirely in both eras, so it can't be used directly for either the
   // per-row Amount or this summary — both must be recomputed net of discount
   // and branched by era, mirroring create_sale/create_sale_return exactly.
-  const PRICING_FORMULA_CUTOVER = new Date("2026-07-16T00:00:00Z");
-  const isOldEra = new Date(sale.sale_date) < PRICING_FORMULA_CUTOVER;
+  const isOldEra = isOldPricingEra(sale.sale_date);
 
   const lineNetInclusive = (item: SaleItem) => {
     const gross = item.quantity * item.unit_price * (1 - item.discount_percent / 100);

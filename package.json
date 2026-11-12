@@ -36,7 +36,8 @@
     "test:welcome-email": "node scripts/test-welcome-email.cjs",
     "test:billing-helpers": "node scripts/test-billing-helpers.cjs",
     "test:split-roundoff": "node scripts/test-split-roundoff.cjs",
-    "test:checkout-split": "node scripts/test-checkout-split-roundoff.cjs"
+    "test:checkout-split": "node scripts/test-checkout-split-roundoff.cjs",
+    "test:daily-summary-split": "node scripts/test-daily-summary-split.cjs"
   },
   "dependencies": {
     "@ai-sdk/google": "^4.0.86",

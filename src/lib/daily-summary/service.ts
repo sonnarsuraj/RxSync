@@ -3,6 +3,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { sendEmail } from "@/lib/email";
 import { getAppBaseUrl } from "@/lib/app-url";
 import { renderDailySummaryEmail } from "./template";
+import { applySplitToModes, type SplitBill } from "./split-modes";
 import type { DailySummaryData, DailySummaryPayload, SummaryLocale } from "./types";
 
 // Daily sales summary orchestration. Everything here runs with the service
@@ -99,8 +100,21 @@ export async function buildSummaryPayload(params: {
     p_to: params.periodEnd.toISOString(),
   });
   if (error || !data) throw new Error(`Could not load summary data: ${error?.message ?? "empty"}`);
+  const summary = data as DailySummaryData;
+  // The RPC buckets a cash+UPI split bill under UPI; move its cash share like every other collections view does.
+  const { data: splitBills, error: splitError } = await createAdminClient()
+    .from("sales")
+    .select("total, payment_mode, cash_portion")
+    .eq("store_id", params.storeId)
+    .eq("status", "completed")
+    .eq("payment_mode", "upi")
+    .gt("cash_portion", 0)
+    .gte("sale_date", params.periodStart.toISOString())
+    .lt("sale_date", params.periodEnd.toISOString());
+  // A read failure keeps the RPC's own grouping instead of failing the whole email.
+  if (!splitError && splitBills?.length) summary.modes = applySplitToModes(summary.modes, splitBills as SplitBill[]);
   return {
-    data: data as DailySummaryData,
+    data: summary,
     meta: {
       storeName: params.storeName,
       reportDate: params.reportDate,

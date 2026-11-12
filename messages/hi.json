@@ -3376,6 +3376,7 @@
     "udhaarCollected": "उधार वसूली",
     "openingFloat": "शुरुआती कैश",
     "floatHint": "कल की गिनती {amount} थी।",
+    "olderCashNote": "भुगतान-मोड शुरू होने से पहले दर्ज सप्लायर भुगतान और खरीद का नकद यहाँ नहीं गिना गया है।",
     "includeUdhaar": "उधार की रकम कैश में ली गई",
     "expectedCash": "अपेक्षित कैश",
     "countedCash": "गिना हुआ कैश",

@@ -3376,6 +3376,7 @@
     "udhaarCollected": "Udhaar collected",
     "openingFloat": "Opening float",
     "floatHint": "Yesterday's count was {amount}.",
+    "olderCashNote": "Cash paid to suppliers or on purchases recorded before payment modes existed is not counted here.",
     "includeUdhaar": "Udhaar payments were taken in cash",
     "expectedCash": "Expected cash",
     "countedCash": "Counted cash",
