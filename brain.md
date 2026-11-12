@@ -577,7 +577,7 @@ reference material — `frontend-design`, `supabase`, `supabase-postgres-best-pr
 contents here; consult a specific skill file only when doing work it covers.
 
 
-- **Pending migration (2026-11-12):** `20261112110000_block_deactivating_stocked_medicines.sql` is WRITTEN and was tested in rolled-back transactions on live data, but NOT applied. It adds trigger `medicines_block_deactivate_with_stock` (blocks is_active true->false while any batch has stock) and makes `bulk_update_medicines('deactivate')` skip stocked medicines and return `skipped_with_stock` (UI toast `Corrections.bulkSkippedStock`). Apply: `node scripts/apply-migration.cjs <file>`; the app works before and after it.
+- **Migration (2026-11-12):** `20261112110000_block_deactivating_stocked_medicines.sql` was tested in rolled-back transactions on live data, then APPLIED live 2026-11-12 (trigger and bulk function verified). It adds trigger `medicines_block_deactivate_with_stock` (blocks is_active true->false while any batch has stock) and makes `bulk_update_medicines('deactivate')` skip stocked medicines and return `skipped_with_stock` (UI toast `Corrections.bulkSkippedStock`). Apply: `node scripts/apply-migration.cjs <file>`; the app works before and after it.
 
 ## Token-saving rules for this project
 - Trust this file for stack/architecture/file-location facts — don't re-verify with Glob/ls.
