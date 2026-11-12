@@ -2233,6 +2233,7 @@
     "apply": "लागू करें",
     "bulkUpdated": "{count} दवाएं अपडेट हुईं",
     "bulkPriceCapped": "{count} कीमतें बैच MRP पर सीमित की गईं",
+    "bulkSkippedStock": "{count} दवाएँ निष्क्रिय नहीं की गईं क्योंकि उनका स्टॉक अभी बाकी है",
     "bulkDeactivateConfirm": "{count} दवाएं निष्क्रिय करें?",
     "clearSelection": "हटाएं",
     "undoAdjustment": "समायोजन पूर्ववत करें",

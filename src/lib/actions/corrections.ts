@@ -272,7 +272,7 @@ const bulkSchema = z.discriminatedUnion("action", [
   }),
 ]);
 
-export type BulkMedicineResult = { error?: string; updated?: number; capped?: number };
+export type BulkMedicineResult = { error?: string; updated?: number; capped?: number; skippedWithStock?: number };
 
 export async function bulkUpdateMedicines(input: z.infer<typeof bulkSchema>): Promise<BulkMedicineResult> {
   const parsed = bulkSchema.safeParse(input);
@@ -291,6 +291,6 @@ export async function bulkUpdateMedicines(input: z.infer<typeof bulkSchema>): Pr
 
   revalidatePath("/dashboard/inventory");
   revalidatePath("/dashboard/billing");
-  const result = (data ?? {}) as { updated?: number; capped?: number };
-  return { updated: result.updated ?? 0, capped: result.capped ?? 0 };
+  const result = (data ?? {}) as { updated?: number; capped?: number; skipped_with_stock?: number };
+  return { updated: result.updated ?? 0, capped: result.capped ?? 0, skippedWithStock: result.skipped_with_stock ?? 0 };
 }

@@ -100,7 +100,8 @@ export function BulkActionBar() {
         toast.error(t.has(`errors.${res.error}`) ? t(`errors.${res.error}`) : t("errors.saveFailed"));
         return;
       }
-      toast.success(t("bulkUpdated", { count: res.updated ?? 0 }));
+      if ((res.updated ?? 0) > 0 || !res.skippedWithStock) toast.success(t("bulkUpdated", { count: res.updated ?? 0 }));
+      if (res.skippedWithStock) toast.warning(t("bulkSkippedStock", { count: res.skippedWithStock }), { duration: 8000 });
       if (res.capped) toast.info(t("bulkPriceCapped", { count: res.capped }), { duration: 8000 });
       setMode(null);
       setPercent("");
