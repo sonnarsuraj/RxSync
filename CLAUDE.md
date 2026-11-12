@@ -13,6 +13,7 @@ routine edits don't.
 
 Other root docs, in order of when to open them:
 - `brain.md` — always, first. Current-state context.
+- `BRAIN_HISTORY.md` — dated change log (the what/why per feature). Large: grep it, never read it whole.
 - `AGENTS.md` — before touching any Next.js API (this Next.js major version has real
   breaking changes from what training data assumes).
 - `SPECS.md` — only when you need the *rationale* behind a past decision, not for
