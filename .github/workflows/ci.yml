@@ -16,6 +16,8 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      - name: Generate Next.js route types (RouteContext etc. do not exist on a fresh checkout)
+        run: npx next typegen
       - name: TypeScript
         run: npx tsc --noEmit
       - name: Pure-logic tests
