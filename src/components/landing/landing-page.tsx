@@ -2,7 +2,7 @@ import Image from "next/image";
 import { buildWhatsAppShareUrl, SUPPORT_WHATSAPP_NUMBER } from "@/lib/whatsapp";
 import { WhatsAppIcon } from "@/components/support-whatsapp";
 import Link from "next/link";
-import { Newsreader, Plus_Jakarta_Sans } from "next/font/google";
+import localFont from "next/font/local";
 import {
   AlertTriangle,
   ArrowDown,
@@ -60,8 +60,8 @@ const WHATSAPP_NUMBER: string | null = `91${SUPPORT_WHATSAPP_NUMBER}`;
 /** Real customer quotes only. The section stays hidden while this is empty. */
 const TESTIMONIALS: { quote: string; name: string; store: string }[] = [];
 
-const serif = Newsreader({ subsets: ["latin"], weight: ["400", "500", "600", "700"], display: "swap" });
-const sans = Plus_Jakarta_Sans({ subsets: ["latin"], weight: ["400", "500", "600", "700"], display: "swap" });
+const serif = localFont({ src: "../../fonts/Newsreader-latin-wght.woff2", weight: "200 800", display: "swap" });
+const sans = localFont({ src: "../../fonts/PlusJakartaSans-latin-wght.woff2", weight: "200 800", display: "swap" });
 
 /** A wa.me chat link with the visitor's message pre-filled (no WhatsApp API involved). */
 const waLink = (message: string) => buildWhatsAppShareUrl(SUPPORT_WHATSAPP_NUMBER, message);

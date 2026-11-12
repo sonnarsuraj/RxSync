@@ -12,6 +12,8 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Local QA scratch scripts (gitignored, throwaway) - not part of the product.
+    ".qa/**",
   ]),
 ]);
 
