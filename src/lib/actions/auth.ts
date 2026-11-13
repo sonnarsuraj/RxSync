@@ -6,7 +6,7 @@ import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { logAuditEvent } from "@/lib/audit";
-import { isSafeRedirectPath } from "@/lib/utils";
+import { isSafeRedirectPath , formFields } from "@/lib/utils";
 import { issueEmailCode } from "@/lib/auth/email-codes";
 import { markCodeSent, secondsUntilResend, setPendingEmail } from "@/lib/auth/pending-email";
 import { isBlocked, recordAttempt } from "@/lib/auth/attempt-limiter";
@@ -19,14 +19,14 @@ const signInSchema = z.object({
 
 export type SignInState = {
   error?: string;
-  fields?: any;
+  fields?: Record<string, string>;
 };
 
 export async function signIn(
   _prevState: SignInState,
   formData: FormData,
 ): Promise<SignInState> {
-  const rawFields = Object.fromEntries(formData.entries());
+  const rawFields = formFields(formData);
   const fields = Object.fromEntries(Object.entries(rawFields).filter(([k]) => !k.startsWith("$")));
   const parsed = signInSchema.safeParse({
     email: formData.get("email"),

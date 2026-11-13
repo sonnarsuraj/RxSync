@@ -90,6 +90,7 @@ export function ExpenseFormDialog({
 
   const defaultDate = expense?.expense_date
     ? new Date(expense.expense_date).toISOString().slice(0, 16)
+    // eslint-disable-next-line react-hooks/purity -- the default time must be current whenever the dialog renders; freezing it at mount would show a stale time on a long-open page
     : new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 16);
 
   return (

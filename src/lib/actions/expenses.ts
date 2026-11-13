@@ -1,5 +1,6 @@
 "use server";
 
+import { formFields } from "@/lib/utils";
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { getCurrentProfile, canManageExpenses } from "@/lib/auth/get-profile";
@@ -8,14 +9,14 @@ import { expenseSchema, firstZodErrorCode } from "@/lib/validators";
 export type ExpenseFormState = {
   error?: string;
   success?: boolean;
-  fields?: Record<string, any>;
+  fields?: Record<string, string>;
 };
 
 export async function createExpense(
   _prevState: ExpenseFormState,
   formData: FormData,
 ): Promise<ExpenseFormState> {
-  const rawFields = Object.fromEntries(formData.entries());
+  const rawFields = formFields(formData);
   const fields = Object.fromEntries(Object.entries(rawFields).filter(([k]) => !k.startsWith("$")));
 
   const parsed = expenseSchema.safeParse({
@@ -63,7 +64,7 @@ export async function updateExpense(
   _prevState: ExpenseFormState,
   formData: FormData,
 ): Promise<ExpenseFormState> {
-  const rawFields = Object.fromEntries(formData.entries());
+  const rawFields = formFields(formData);
   const fields = Object.fromEntries(Object.entries(rawFields).filter(([k]) => !k.startsWith("$")));
 
   const parsed = expenseSchema.safeParse({

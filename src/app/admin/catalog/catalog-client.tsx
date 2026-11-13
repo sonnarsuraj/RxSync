@@ -28,7 +28,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { formatCurrency } from "@/lib/utils";
 
-type MedicineRecord = {
+export type MedicineRecord = {
   id: number;
   name: string;
   generic_name: string | null;

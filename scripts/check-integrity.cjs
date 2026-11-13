@@ -34,6 +34,15 @@ const checks = [
       if (rows.length) { bad += rows.length; console.log(`\nFOUND ${rows.length}  ${title}`); for (const r of rows) console.log("  ", JSON.stringify(r)); }
       else console.log(`ok     ${title}`);
     }
+    // Rows whose foreign key points at nothing (the database forbids this; it only happens when checks were switched off, e.g. by a test-store teardown).
+    const fks = (await pg.query(`select k.conrelid::regclass::text child, a.attname ccol, k.confrelid::regclass::text parent, af.attname pcol from pg_constraint k join pg_attribute a on a.attrelid=k.conrelid and a.attnum=k.conkey[1] join pg_attribute af on af.attrelid=k.confrelid and af.attnum=k.confkey[1] where k.contype='f' and array_length(k.conkey,1)=1 and k.connamespace='public'::regnamespace and k.confrelid::regclass::text not like 'auth.%'`)).rows;
+    const orphans = [];
+    for (const f of fks) {
+      const { rows } = await pg.query(`select ch.id from ${f.child} ch where ch."${f.ccol}" is not null and not exists (select 1 from ${f.parent} p where p."${f.pcol}"=ch."${f.ccol}") limit 20`).catch(() => ({ rows: [] }));
+      for (const r of rows) orphans.push({ table: f.child, id: r.id, column: f.ccol, missing_in: f.parent });
+    }
+    if (orphans.length) { bad += orphans.length; console.log(`\nFOUND ${orphans.length}  Orphaned rows (foreign key points at a row that no longer exists)`); for (const o of orphans) console.log("  ", JSON.stringify(o)); }
+    else console.log(`ok     Orphaned rows (${fks.length} foreign keys scanned)`);
     await pg.query("rollback");
   } finally {
     await pg.end();

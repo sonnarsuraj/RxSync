@@ -27,6 +27,7 @@ export function ScrollToTop() {
 
   // Reset visibility immediately upon client route transitions
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- reset the button on every client route change
     setVisible(false);
     setProgress(0);
   }, [pathname]);

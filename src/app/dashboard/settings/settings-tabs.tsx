@@ -111,7 +111,7 @@ export function SettingsTabs({
   profile: { full_name: string; phone: string | null; role: string };
   userEmail: string;
   store: StoreData;
-  teamMembers: any[];
+  teamMembers: React.ComponentProps<typeof TeamManagement>["members"];
   subscriptionNode: React.ReactNode;
   emailReports: EmailReportSettings | null;
   /** False on the 6-month package: no staff / pharmacist / accountant logins. */

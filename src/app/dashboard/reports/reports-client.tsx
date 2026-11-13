@@ -635,8 +635,8 @@ const VALID_TABS = ["sales", "invoices", "gst", "scheduleH", "companyWise", "bre
       link.click();
       document.body.removeChild(link);
       toast.success("Official GSTR-1 GST3.2.4 JSON exported successfully!");
-    } catch (err: any) {
-      toast.error("Failed to export GSTR-1 JSON: " + (err?.message || "Error"));
+    } catch (err) {
+      toast.error("Failed to export GSTR-1 JSON: " + (err instanceof Error ? err.message : "Error"));
     } finally {
       setIsExportingGSTRJson(false);
     }
@@ -655,8 +655,8 @@ const VALID_TABS = ["sales", "invoices", "gst", "scheduleH", "companyWise", "bre
       link.click();
       document.body.removeChild(link);
       toast.success(`GSTR-1 ${type.toUpperCase()} CSV exported successfully!`);
-    } catch (err: any) {
-      toast.error("Failed to export CSV: " + (err?.message || "Error"));
+    } catch (err) {
+      toast.error("Failed to export CSV: " + (err instanceof Error ? err.message : "Error"));
     } finally {
       setIsExportingGSTRCSV(null);
     }
@@ -666,7 +666,7 @@ const VALID_TABS = ["sales", "invoices", "gst", "scheduleH", "companyWise", "bre
   const [previewModalOpen, setPreviewModalOpen] = useState(false);
   const [previewType, setPreviewType] = useState<"json" | "b2b" | "b2c" | "hsn" | "gstr3b" | "docissue" | null>(null);
   const [previewTitle, setPreviewTitle] = useState("");
-  const [previewData, setPreviewData] = useState<any>(null);
+  const [previewData, setPreviewData] = useState<string | object | null>(null);
   const [isPreviewLoading, setIsPreviewLoading] = useState(false);
   const [isCopied, setIsCopied] = useState(false);
 
@@ -693,8 +693,8 @@ const VALID_TABS = ["sales", "invoices", "gst", "scheduleH", "companyWise", "bre
         const csvStr = await getGSTRReportCSV(type, buildFilingPeriod());
         setPreviewData(csvStr);
       }
-    } catch (err: any) {
-      toast.error("Failed to generate file preview: " + (err?.message || "Error"));
+    } catch (err) {
+      toast.error("Failed to generate file preview: " + (err instanceof Error ? err.message : "Error"));
       setPreviewModalOpen(false);
     } finally {
       setIsPreviewLoading(false);
@@ -2519,7 +2519,7 @@ const VALID_TABS = ["sales", "invoices", "gst", "scheduleH", "companyWise", "bre
               </div>
             ) : (
               <pre className="text-xs font-mono bg-zinc-950 text-zinc-200 p-4 sm:p-5 rounded-xl overflow-x-auto leading-relaxed whitespace-pre selection:bg-primary selection:text-white border border-zinc-800">
-                {previewData}
+                {typeof previewData === "string" ? previewData : JSON.stringify(previewData, null, 2)}
               </pre>
             )}
           </div>

@@ -270,7 +270,7 @@ export function RegistrationMotionArt({
       <div className="flex items-center justify-between px-1 text-[11px] text-muted-foreground">
         <div className="flex items-center gap-1.5 font-medium">
           <Lock className="size-3.5 text-emerald-600 dark:text-emerald-400" />
-          <span>Each store's data kept separate</span>
+          <span>Each store&apos;s data kept separate</span>
         </div>
         <div className="flex items-center gap-1.5 font-medium">
           <Clock className="size-3.5 text-emerald-600 dark:text-emerald-400" />

@@ -1,5 +1,6 @@
 "use server";
 
+import { formFields } from "@/lib/utils";
 import { redirect } from "next/navigation";
 import { headers } from "next/headers";
 import { z } from "zod";
@@ -28,7 +29,7 @@ const signUpSchema = z
 
 export type SignUpState = {
   error?: string;
-  fields?: any;
+  fields?: Record<string, string>;
 };
 
 type NewOwner = {
@@ -77,7 +78,7 @@ async function reclaimUnverifiedAccount(
 }
 
 export async function signUp(_prevState: SignUpState, formData: FormData): Promise<SignUpState> {
-  const rawFields = Object.fromEntries(formData.entries());
+  const rawFields = formFields(formData);
   const fields = Object.fromEntries(
     Object.entries(rawFields).filter(([k]) => !k.startsWith("$") && k !== "password" && k !== "confirmPassword"),
   );

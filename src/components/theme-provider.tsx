@@ -27,6 +27,7 @@ export function ThemeProvider({
 
   React.useEffect(() => {
     const saved = (localStorage.getItem(storageKey) as Theme) || defaultTheme;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- read the saved theme from localStorage after mount to avoid a hydration mismatch
     setThemeState(saved);
   }, [defaultTheme, storageKey]);
 

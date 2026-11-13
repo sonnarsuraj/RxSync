@@ -1,7 +1,7 @@
 import { PageIntro } from "@/components/page-intro";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { CatalogClient } from "./catalog-client";
+import { CatalogClient, type MedicineRecord } from "./catalog-client";
 import { CommunityEntries, type CommunityEntry } from "./community-entries";
 
 export default async function AdminCatalogPage() {
@@ -30,7 +30,8 @@ export default async function AdminCatalogPage() {
       stores (name)
     `)
     .order("name", { ascending: true })
-    .limit(TABLE_ROW_LIMIT);
+    .limit(TABLE_ROW_LIMIT)
+    .returns<MedicineRecord[]>();
 
   const medicines = rawMedicines || [];
 
@@ -59,7 +60,7 @@ export default async function AdminCatalogPage() {
       <CommunityEntries entries={communityRows ?? []} total={communityTotal ?? 0} />
 
       <CatalogClient
-        medicines={medicines as any}
+        medicines={medicines}
         totalSKUs={totalSKUs ?? medicines.length}
         isTruncated={isTruncated}
         tableRowLimit={TABLE_ROW_LIMIT}

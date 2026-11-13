@@ -149,11 +149,11 @@ export default async function AdminDashboardPage() {
     (logProfiles || []).forEach((p) => actorNameMap.set(p.id, p.full_name));
   }
 
-  const formattedRecentLogs = (recentAuditLogs || []).map((log: any) => ({
+  const formattedRecentLogs = (recentAuditLogs || []).map((log) => ({
     id: log.id,
     action: log.action,
     actorName: log.actor_id ? actorNameMap.get(log.actor_id) || "System User" : "System",
-    storeName: log.stores?.name || "Platform",
+    storeName: (log.stores as unknown as { name?: string } | null)?.name || "Platform",
     createdAt: log.created_at,
   }));
 

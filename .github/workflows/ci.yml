@@ -20,5 +20,7 @@ jobs:
         run: npx next typegen
       - name: TypeScript
         run: npx tsc --noEmit
+      - name: Lint (errors only)
+        run: npx eslint --quiet
       - name: Pure-logic tests
         run: npm run test:pure
