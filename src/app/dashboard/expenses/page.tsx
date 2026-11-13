@@ -47,7 +47,7 @@ export default async function ExpensesPage(props: {
     }
   }
   const topCatLabel = topCatKey
-    ? (CATEGORY_LABELS as any)[topCatKey]?.en || topCatKey
+    ? (CATEGORY_LABELS as Record<string, { en?: string }>)[topCatKey]?.en || topCatKey
     : "None";
 
   const canManage = profile ? canManageExpenses(profile.role) : false;

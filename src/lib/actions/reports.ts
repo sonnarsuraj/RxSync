@@ -6,6 +6,9 @@ import { normalizeGstin, placeOfSupply } from "@/lib/gst-states";
 import { computeLineGst, type GstLineItem } from "@/lib/gst-calculations";
 import { getStartOfTodayIST } from "@/lib/date-utils";
 
+/** One joined `sale_items` row as the report queries select it (PostgREST types the join loosely, so the shape is stated here). */
+type SaleItemRow = GstLineItem & { medicines?: { name?: string; hsn_code?: string | null; unit_label?: string } | null; line_total?: number | null; free_quantity?: number | null };
+
 // A checkout-level discount (sales.discount_amount, the "Discount (₹ or %)"
 // field on the Billing screen) reduces every line proportionally, exactly
 // mirroring create_sale's own post-loop proration (harden_create_sale.sql:
@@ -146,11 +149,11 @@ export async function getDetailedSalesCSV(days: number) {
   rows.push(headers.map(h => `"${h}"`).join(","));
 
   for (const sale of sales ?? []) {
-    const customerName = sale.customers ? (sale.customers as any).name : "Walk-in";
+    const customerName = sale.customers ? (sale.customers as unknown as { name: string }).name : "Walk-in";
     const date = new Date(sale.sale_date).toLocaleString("en-IN");
     
     // Check if sale has items
-    const items = sale.sale_items as any[];
+    const items = sale.sale_items as unknown as SaleItemRow[];
     if (items && items.length > 0) {
       for (const item of items) {
         const medicineName = item.medicines ? item.medicines.name : "Unknown";
@@ -370,7 +373,7 @@ export async function getGSTRReportCSV(exportType: "b2b" | "b2c" | "hsn" | "gstr
     for (const sale of sales ?? []) {
       const gstin = saleGstin(sale);
       if (!gstin) continue;
-      const items = (sale.sale_items as any[]) ?? [];
+      const items = (sale.sale_items as unknown as SaleItemRow[]) ?? [];
       const byRate = new Map<number, { taxable: number; gst: number }>();
       for (const { item, taxable, gst } of computeAdjustedSaleLines(sale, items)) {
         const rate = item.gst_percent || 0;
@@ -416,7 +419,7 @@ export async function getGSTRReportCSV(exportType: "b2b" | "b2c" | "hsn" | "gstr
     // Sales to customers without a GSTIN (B2B ones are in the b2b export).
     for (const sale of sales ?? []) {
       if (saleGstin(sale)) continue;
-      const items = (sale.sale_items as any[]) ?? [];
+      const items = (sale.sale_items as unknown as SaleItemRow[]) ?? [];
       for (const { item, taxable, gst } of computeAdjustedSaleLines(sale, items)) {
         const gstRate = item.gst_percent || 0;
         const curr = rateTotals.get(gstRate) || { taxable: 0, gst: 0 };
@@ -479,7 +482,7 @@ export async function getGSTRReportCSV(exportType: "b2b" | "b2c" | "hsn" | "gstr
     };
 
     for (const sale of sales ?? []) {
-      const items = (sale.sale_items as any[]) ?? [];
+      const items = (sale.sale_items as unknown as SaleItemRow[]) ?? [];
       const inter = isInterstate(sale);
       for (const { item, taxable, gst } of computeAdjustedSaleLines(sale, items)) {
         const hsn = item.medicines?.hsn_code?.trim() || "3004";
@@ -566,7 +569,7 @@ export async function getGSTRReportCSV(exportType: "b2b" | "b2c" | "hsn" | "gstr
     let nilSuppliesValue = 0;
 
     for (const sale of sales ?? []) {
-      const items = (sale.sale_items as any[]) ?? [];
+      const items = (sale.sale_items as unknown as SaleItemRow[]) ?? [];
       const inter = isInterstate(sale);
       for (const { item, taxable, gst } of computeAdjustedSaleLines(sale, items)) {
         const gstRate = item.gst_percent || 0;
@@ -726,7 +729,7 @@ export async function getGSTR1JsonExport(period: FilingPeriod) {
   // no part of the app ever populates with a GSTIN — it always missed).
   // Every sale is filed as B2C below. Add a real customers.gstin column (+ a
   // form field to capture it) before this can report anything under b2b.
-  const b2bList: any[] = [];
+  const b2bList: unknown[] = [];
   const hsnB2bMap = new Map<string, { hsn_sc: string; desc: string; uqc: string; qty: number; rt: number; txval: number; iamt: number; camt: number; samt: number }>();
   const b2csMap = new Map<string, { sply_ty: string; rt: number; pos: string; txval: number; camt: number; samt: number; iamt: number }>();
   const hsnB2cMap = new Map<string, { hsn_sc: string; desc: string; uqc: string; qty: number; rt: number; txval: number; iamt: number; camt: number; samt: number }>();
@@ -737,7 +740,7 @@ export async function getGSTR1JsonExport(period: FilingPeriod) {
     // determine otherwise (see the b2b comment above).
     const targetPos = storePos;
     const sply_ty = "INTRA";
-    const items = (sale.sale_items as any[]) ?? [];
+    const items = (sale.sale_items as unknown as SaleItemRow[]) ?? [];
 
     for (const { item, taxable, gst } of computeAdjustedSaleLines(sale, items)) {
       const gstRate = item.gst_percent || 0;

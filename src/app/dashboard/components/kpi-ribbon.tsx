@@ -60,6 +60,7 @@ function AnimatedNumber({
       typeof window !== "undefined" &&
       window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches
     ) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- reduced-motion users skip the count-up and show the final value immediately
       setDisplayValue(value);
       return;
     }

@@ -202,3 +202,10 @@ export function numberToWords(num: number): string {
 
   return "Rs. " + word.trim() + " only";
 }
+
+/** A submitted form as a plain string record (text fields only). Used to echo values back into a form and for zod parsing; files are never echoed. */
+export function formFields(formData: FormData): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const [key, value] of formData.entries()) if (typeof value === "string") out[key] = value;
+  return out;
+}

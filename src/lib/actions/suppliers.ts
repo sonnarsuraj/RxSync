@@ -1,5 +1,6 @@
 "use server";
 
+import { formFields } from "@/lib/utils";
 import { z } from "zod";
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
@@ -21,7 +22,7 @@ export type SupplierFormState = {
   success?: boolean | { id: number; name: string };
   /** The supplier was saved but its optional opening balance was not (it can be added from the supplier page). */
   balanceError?: string;
-  fields?: any;
+  fields?: Record<string, string>;
 };
 
 // Optional second step of "Add supplier": the money the store already owes this stockist from before RxSync.
@@ -46,7 +47,7 @@ export async function createSupplier(
   _prevState: SupplierFormState,
   formData: FormData,
 ): Promise<SupplierFormState> {
-  const rawFields = Object.fromEntries(formData.entries());
+  const rawFields = formFields(formData);
   const fields = Object.fromEntries(Object.entries(rawFields).filter(([k]) => !k.startsWith("$")));
   const parsed = parseSupplierForm(formData);
   if (!parsed.success) return { error: firstZodErrorCode(parsed.error), fields };
@@ -160,7 +161,7 @@ export async function updateSupplier(
   _prevState: SupplierFormState,
   formData: FormData,
 ): Promise<SupplierFormState> {
-  const rawFields = Object.fromEntries(formData.entries());
+  const rawFields = formFields(formData);
   const fields = Object.fromEntries(Object.entries(rawFields).filter(([k]) => !k.startsWith("$")));
   const parsed = parseSupplierForm(formData);
   if (!parsed.success) return { error: firstZodErrorCode(parsed.error), fields };
@@ -213,14 +214,14 @@ const supplierPaymentSchema = z.object({
   paymentMode: z.enum(["cash", "upi", "bank", "other"]).default("cash"),
 });
 
-export type SupplierPaymentFormState = { error?: string; success?: boolean; fields?: any };
+export type SupplierPaymentFormState = { error?: string; success?: boolean; fields?: Record<string, string> };
 
 export async function recordSupplierPayment(
   supplierId: number,
   _prevState: SupplierPaymentFormState,
   formData: FormData,
 ): Promise<SupplierPaymentFormState> {
-  const rawFields = Object.fromEntries(formData.entries());
+  const rawFields = formFields(formData);
   const fields = Object.fromEntries(Object.entries(rawFields).filter(([k]) => !k.startsWith("$")));
   const parsed = supplierPaymentSchema.safeParse({
     amount: formData.get("amount"),

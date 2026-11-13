@@ -7,7 +7,7 @@ export type AuditEventParams = {
   storeId?: number | null;
   action: string;
   targetId?: string | null;
-  details?: Record<string, any>;
+  details?: Record<string, unknown>;
   ipAddress?: string | null;
 };
 

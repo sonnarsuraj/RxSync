@@ -1,5 +1,6 @@
 "use client";
 
+import type { LucideIcon } from "lucide-react";
 import { useState, useTransition, useMemo } from "react";
 import { format } from "date-fns";
 import { toast } from "sonner";
@@ -61,7 +62,7 @@ function scheduleLabel(a: Announcement): string | null {
 
 const TYPE_CONFIG: Record<
   string,
-  { label: string; bg: string; text: string; border: string; icon: any }
+  { label: string; bg: string; text: string; border: string; icon: LucideIcon }
 > = {
   info: {
     label: "Info Notice",

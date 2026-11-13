@@ -1,5 +1,6 @@
 "use server";
 
+import { formFields } from "@/lib/utils";
 import { z } from "zod";
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
@@ -31,7 +32,7 @@ export type CustomerFormState = {
   success?: boolean | { id: number; name: string; phone: string | null };
   /** Set when the customer was saved but the optional opening balance could not be (the user can add it from the customer page). */
   balanceError?: string;
-  fields?: any;
+  fields?: Record<string, string>;
 };
 
 // Optional second step of "Add customer": udhaar the customer already owes (or an advance they hold) from before
@@ -77,7 +78,7 @@ export async function createCustomer(
   _prevState: CustomerFormState,
   formData: FormData,
 ): Promise<CustomerFormState> {
-  const rawFields = Object.fromEntries(formData.entries());
+  const rawFields = formFields(formData);
   const fields = Object.fromEntries(Object.entries(rawFields).filter(([k]) => !k.startsWith("$")));
   const parsed = parseCustomerForm(formData);
   if (!parsed.success) return { error: firstZodErrorCode(parsed.error), fields };
@@ -199,7 +200,7 @@ export async function updateCustomer(
   _prevState: CustomerFormState,
   formData: FormData,
 ): Promise<CustomerFormState> {
-  const rawFields = Object.fromEntries(formData.entries());
+  const rawFields = formFields(formData);
   const fields = Object.fromEntries(Object.entries(rawFields).filter(([k]) => !k.startsWith("$")));
   const parsed = parseCustomerForm(formData);
   if (!parsed.success) return { error: firstZodErrorCode(parsed.error), fields };
@@ -234,7 +235,7 @@ const paymentSchema = z.object({
 export type PaymentFormState = {
   error?: string;
   success?: boolean;
-  fields?: any;
+  fields?: Record<string, string>;
   transactionId?: number;
   customerId?: number;
   amount?: number;
@@ -246,7 +247,7 @@ export async function recordPayment(
   _prevState: PaymentFormState,
   formData: FormData,
 ): Promise<PaymentFormState> {
-  const rawFields = Object.fromEntries(formData.entries());
+  const rawFields = formFields(formData);
   const fields = Object.fromEntries(Object.entries(rawFields).filter(([k]) => !k.startsWith("$")));
   const parsed = paymentSchema.safeParse({
     amount: formData.get("amount"),

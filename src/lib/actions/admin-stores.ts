@@ -1,5 +1,6 @@
 "use server";
 
+import { formFields } from "@/lib/utils";
 import "server-only";
 import { z } from "zod";
 import { revalidatePath } from "next/cache";
@@ -24,14 +25,14 @@ const updateStoreSchema = z.object({
 export type UpdateStoreState = {
   error?: string;
   success?: boolean;
-  fields?: any;
+  fields?: Record<string, string>;
 };
 
 export async function updateStore(
   _prevState: UpdateStoreState,
   formData: FormData,
 ): Promise<UpdateStoreState> {
-  const rawFields = Object.fromEntries(formData.entries());
+  const rawFields = formFields(formData);
   const fields = Object.fromEntries(Object.entries(rawFields).filter(([k]) => !k.startsWith("$")));
   const callerProfile = await getCurrentProfile();
   if (!callerProfile) {
@@ -98,7 +99,7 @@ export type ResetPasswordState = {
   success?: {
     ownerEmail: string;
   };
-  fields?: any;
+  fields?: Record<string, string>;
 };
 
 const updateStoreOwnerPasswordSchema = z
@@ -116,7 +117,7 @@ export async function updateStoreOwnerPassword(
   _prevState: ResetPasswordState,
   formData: FormData,
 ): Promise<ResetPasswordState> {
-  const rawFields = Object.fromEntries(formData.entries());
+  const rawFields = formFields(formData);
   const fields = Object.fromEntries(Object.entries(rawFields).filter(([k]) => !k.startsWith("$")));
   const callerProfile = await getCurrentProfile();
   if (!callerProfile) {

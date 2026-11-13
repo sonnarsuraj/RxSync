@@ -1,5 +1,6 @@
 "use server";
 
+import { formFields } from "@/lib/utils";
 import { randomBytes } from "node:crypto";
 import { z } from "zod";
 import { revalidatePath } from "next/cache";
@@ -23,7 +24,7 @@ export type CreateStoreState = {
     ownerEmail: string;
     temporaryPassword: string;
   };
-  fields?: any;
+  fields?: Record<string, string>;
 };
 
 function generateTemporaryPassword() {
@@ -39,10 +40,10 @@ export async function createStore(
 ): Promise<CreateStoreState> {
   const callerProfile = await getCurrentProfile();
   if (!callerProfile) {
-    return { error: "notAuthenticated", fields: Object.fromEntries(formData) };
+    return { error: "notAuthenticated", fields: formFields(formData) };
   }
   if (callerProfile.role !== "platform_admin") {
-    return { error: "notAuthorized", fields: Object.fromEntries(formData) };
+    return { error: "notAuthorized", fields: formFields(formData) };
   }
 
   const parsed = createStoreSchema.safeParse({
@@ -55,7 +56,7 @@ export async function createStore(
   });
 
   if (!parsed.success) {
-    return { error: firstZodErrorCode(parsed.error), fields: Object.fromEntries(formData) };
+    return { error: firstZodErrorCode(parsed.error), fields: formFields(formData) };
   }
 
   const { storeName, gstin, phone, address, ownerFullName, ownerEmail } =
@@ -73,7 +74,7 @@ export async function createStore(
     });
 
   if (createUserError || !createdUser.user) {
-    return { error: "ownerCreationFailed", fields: Object.fromEntries(formData) };
+    return { error: "ownerCreationFailed", fields: formFields(formData) };
   }
 
   const { data: store, error: storeError } = await admin
@@ -90,7 +91,7 @@ export async function createStore(
 
   if (storeError || !store) {
     await admin.auth.admin.deleteUser(createdUser.user.id);
-    return { error: "storeCreationFailed", fields: Object.fromEntries(formData) };
+    return { error: "storeCreationFailed", fields: formFields(formData) };
   }
 
   const { error: profileError } = await admin.from("profiles").insert({
@@ -103,7 +104,7 @@ export async function createStore(
   if (profileError) {
     await admin.auth.admin.deleteUser(createdUser.user.id);
     await admin.from("stores").delete().eq("id", store.id);
-    return { error: "ownerCreationFailed", fields: Object.fromEntries(formData) };
+    return { error: "ownerCreationFailed", fields: formFields(formData) };
   }
 
   revalidatePath("/admin");

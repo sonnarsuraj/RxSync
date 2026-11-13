@@ -20,6 +20,7 @@ export function HeaderStatus() {
   const [now, setNow] = useState<Date | null>(null);
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- read navigator.onLine after mount; it does not exist on the server
     setOnline(navigator.onLine);
     const up = () => setOnline(true);
     const down = () => setOnline(false);

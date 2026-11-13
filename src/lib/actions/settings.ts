@@ -1,5 +1,6 @@
 "use server";
 
+import { formFields } from "@/lib/utils";
 import { z } from "zod";
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
@@ -12,13 +13,13 @@ const profileSchema = z.object({
   phone: phoneSchema,
 });
 
-export type ProfileFormState = { error?: string; success?: boolean; fields?: any; };
+export type ProfileFormState = { error?: string; success?: boolean; fields?: Record<string, string>; };
 
 export async function updateProfile(
   _prevState: ProfileFormState,
   formData: FormData,
 ): Promise<ProfileFormState> {
-  const rawFields = Object.fromEntries(formData.entries());
+  const rawFields = formFields(formData);
   const fields = Object.fromEntries(Object.entries(rawFields).filter(([k]) => !k.startsWith("$")));
   const parsed = profileSchema.safeParse({
     fullName: formData.get("fullName"),
@@ -56,13 +57,13 @@ const passwordSchema = z
     path: ["confirmPassword"],
   });
 
-export type PasswordFormState = { error?: string; success?: boolean; fields?: any; };
+export type PasswordFormState = { error?: string; success?: boolean; fields?: Record<string, string>; };
 
 export async function updatePassword(
   _prevState: PasswordFormState,
   formData: FormData,
 ): Promise<PasswordFormState> {
-  const rawFields = Object.fromEntries(formData.entries());
+  const rawFields = formFields(formData);
   const fields = Object.fromEntries(Object.entries(rawFields).filter(([k]) => !k.startsWith("$")));
   const parsed = passwordSchema.safeParse({
     newPassword: formData.get("newPassword"),
@@ -114,13 +115,13 @@ const invoiceTextSchema = z.object({
   bankDetails: z.string().trim().optional(),
 });
 
-export type StoreDetailsFormState = { error?: string; success?: boolean; fields?: any; };
+export type StoreDetailsFormState = { error?: string; success?: boolean; fields?: Record<string, string>; };
 
 export async function updateStoreDetails(
   _prevState: StoreDetailsFormState,
   formData: FormData,
 ): Promise<StoreDetailsFormState> {
-  const rawFields = Object.fromEntries(formData.entries());
+  const rawFields = formFields(formData);
   const fields = Object.fromEntries(Object.entries(rawFields).filter(([k]) => !k.startsWith("$")));
   const parsed = storeDetailsSchema.safeParse({
     storeName: formData.get("storeName"),
@@ -174,7 +175,7 @@ export async function updateInvoiceText(
   _prevState: StoreDetailsFormState,
   formData: FormData,
 ): Promise<StoreDetailsFormState> {
-  const rawFields = Object.fromEntries(formData.entries());
+  const rawFields = formFields(formData);
   const fields = Object.fromEntries(Object.entries(rawFields).filter(([k]) => !k.startsWith("$")));
   const parsed = invoiceTextSchema.safeParse({
     invoiceTitle: formData.get("invoiceTitle") || undefined,

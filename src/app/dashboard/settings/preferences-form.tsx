@@ -43,6 +43,7 @@ export function PreferencesForm() {
   useEffect(() => {
     let isMounted = true;
     if (isMounted) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- mounted flag: render theme-dependent controls only after hydration to avoid a server/client mismatch
       setMounted(true);
     }
     return () => {

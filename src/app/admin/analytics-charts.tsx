@@ -124,7 +124,7 @@ export function AnalyticsCharts({ stores }: { stores: Store[] }) {
                   />
                   <Tooltip 
                     cursor={{ fill: 'rgba(75, 115, 85, 0.06)' }}
-                    formatter={(value: any, name: any) => [`${value} stores`, name]}
+                    formatter={(value, name) => [`${value} stores`, name]}
                     contentStyle={{ 
                       backgroundColor: 'var(--popover)', 
                       borderColor: 'var(--border)', 
@@ -196,7 +196,7 @@ export function AnalyticsCharts({ stores }: { stores: Store[] }) {
                         boxShadow: '0 10px 15px -3px rgba(0, 0, 0, 0.1)',
                         fontSize: '12px'
                       }}
-                      formatter={(val: any, name: any) => [`${val} stores`, name]}
+                      formatter={(val, name) => [`${val} stores`, name]}
                     />
                   </PieChart>
                 </ResponsiveContainer>

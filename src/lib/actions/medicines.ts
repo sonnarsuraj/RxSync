@@ -1,5 +1,6 @@
 "use server";
 
+import { formFields } from "@/lib/utils";
 import { revalidatePath } from "next/cache";
 import { after } from "next/server";
 import { createClient } from "@/lib/supabase/server";
@@ -58,7 +59,7 @@ function toMedicineRow(d: MedicineInput, drugSchedule?: string | null) {
 export type MedicineFormState = {
   error?: string;
   success?: boolean | { id: number; name: string; unit_label: string; gst_percent: number };
-  fields?: any;
+  fields?: Record<string, string>;
 };
 
 function parseMedicineForm(formData: FormData) {
@@ -85,7 +86,7 @@ export async function createMedicine(
   _prevState: MedicineFormState,
   formData: FormData,
 ): Promise<MedicineFormState> {
-  const rawFields = Object.fromEntries(formData.entries());
+  const rawFields = formFields(formData);
   const fields = Object.fromEntries(Object.entries(rawFields).filter(([k]) => !k.startsWith("$")));
   const editor = await requireInventoryEditor();
   if (!editor) return { error: "saveFailed", fields };
@@ -129,7 +130,7 @@ export async function createMedicine(
       const { data: existingRow } = await existingQuery.maybeSingle();
 
       if (existingRow) {
-        const updates: Record<string, any> = {};
+        const updates: Record<string, string | number | boolean | null> = {};
         if (!existingRow.generic_name && d.genericName) updates.generic_name = d.genericName;
         if (!existingRow.company && d.company) updates.company = d.company;
         if (!existingRow.category && d.category) updates.category = d.category;
@@ -176,7 +177,7 @@ export async function updateMedicine(
   _prevState: MedicineFormState,
   formData: FormData,
 ): Promise<MedicineFormState> {
-  const rawFields = Object.fromEntries(formData.entries());
+  const rawFields = formFields(formData);
   const fields = Object.fromEntries(Object.entries(rawFields).filter(([k]) => !k.startsWith("$")));
   const profile = await requireInventoryEditor();
   if (!profile) return { error: "saveFailed", fields };
@@ -394,7 +395,7 @@ export async function bulkImportMedicines(
     if (existingRec || seenNamesInBatch.has(nameKey)) {
       if (existingRec) {
         // Smart Merge Metadata: Update missing generic_name, company, or hsn_code on existing medicine
-        const updates: Record<string, any> = {};
+        const updates: Record<string, string | number | boolean | null> = {};
         if (!existingRec.generic_name && candidate.data.genericName) updates.generic_name = candidate.data.genericName;
         if (!existingRec.company && candidate.data.company) updates.company = candidate.data.company;
         if (!existingRec.hsn_code && candidate.data.hsnCode) updates.hsn_code = candidate.data.hsnCode;

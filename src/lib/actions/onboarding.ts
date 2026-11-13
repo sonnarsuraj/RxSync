@@ -1,5 +1,6 @@
 "use server";
 
+import { formFields } from "@/lib/utils";
 import { redirect } from "next/navigation";
 import { POLICY_VERSION, termsAccepted } from "@/lib/consent";
 import { after } from "next/server";
@@ -20,7 +21,7 @@ const onboardingSchema = z.object({
 
 export type OnboardingState = {
   error?: string;
-  fields?: any;
+  fields?: Record<string, string>;
 };
 
 // Completes account setup for a brand-new Google sign-in (dashboard/layout.tsx's no-profile
@@ -32,7 +33,7 @@ export async function completeOnboarding(
   _prevState: OnboardingState,
   formData: FormData,
 ): Promise<OnboardingState> {
-  const rawFields = Object.fromEntries(formData.entries());
+  const rawFields = formFields(formData);
   const fields = Object.fromEntries(Object.entries(rawFields).filter(([k]) => !k.startsWith("$")));
 
   if (!termsAccepted(formData)) return { error: "termsRequired", fields };

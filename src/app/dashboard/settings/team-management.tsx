@@ -121,7 +121,7 @@ function ToggleMemberButton({ memberId, name, isActive }: { memberId: string; na
         <DialogHeader>
           <DialogTitle>Deactivate {name}?</DialogTitle>
           <DialogDescription className="text-xs">
-            {name} will be signed out and can't log in until you activate the login again. Their past bills stay as they are.
+            {name} will be signed out and can&apos;t log in until you activate the login again. Their past bills stay as they are.
           </DialogDescription>
         </DialogHeader>
         <div className="flex justify-end gap-2 pt-2">
