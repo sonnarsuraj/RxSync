@@ -1,0 +1,42 @@
+# Daily read-only data checks against the live database. Does NOTHING until the repository secret
+# INTEGRITY_DB_URL exists (so it never fails just because setup is not finished). A failing run emails the
+# repository owner through GitHub's normal workflow-failure notification.
+#
+# Setup (once): run scripts/sql/create-readonly-role.sql in the Supabase SQL editor, then add a repository secret
+# INTEGRITY_DB_URL = the *session pooler* connection string for the rx_readonly role (GitHub runners are IPv4-only and
+# Supabase's direct host is IPv6-only on most plans, so the pooler address is needed).
+name: Daily data checks
+on:
+  schedule:
+    - cron: "30 2 * * *"
+  workflow_dispatch:
+jobs:
+  integrity:
+    runs-on: ubuntu-latest
+    env:
+      SUPABASE_DB_URL: ${{ secrets.INTEGRITY_DB_URL }}
+    steps:
+      - name: Skip until the secret exists
+        id: gate
+        run: |
+          if [ -z "$SUPABASE_DB_URL" ]; then
+            echo "INTEGRITY_DB_URL is not set - skipping (see the comment at the top of this file)."
+            echo "run=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/checkout@v4
+        if: steps.gate.outputs.run == 'true'
+      - uses: actions/setup-node@v4
+        if: steps.gate.outputs.run == 'true'
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+        if: steps.gate.outputs.run == 'true'
+      - name: Migrations applied?
+        if: steps.gate.outputs.run == 'true'
+        run: node scripts/db-status.cjs
+      - name: Data integrity
+        if: steps.gate.outputs.run == 'true'
+        run: node scripts/check-integrity.cjs

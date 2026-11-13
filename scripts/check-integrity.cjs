@@ -8,10 +8,12 @@ const path = require("path");
 const root = process.cwd();
 const { Client } = require(path.join(root, "node_modules", "pg"));
 const env = Object.fromEntries(
-  fs.readFileSync(path.join(root, ".env"), "utf8").split(/\r?\n/)
+  (fs.existsSync(path.join(root, ".env")) ? fs.readFileSync(path.join(root, ".env"), "utf8") : "").split(/\r?\n/)
     .filter((l) => l.includes("=") && !l.startsWith("#"))
     .map((l) => [l.slice(0, l.indexOf("=")).trim(), l.slice(l.indexOf("=") + 1).trim().replace(/^["']|["']$/g, "")]),
 );
+// Local runs read .env; CI has no .env and passes SUPABASE_DB_URL in the environment (use a READ-ONLY database role there).
+if (process.env.SUPABASE_DB_URL) env.SUPABASE_DB_URL = process.env.SUPABASE_DB_URL;
 const REAL = "store_id not in (select id from public.stores where name ilike 'QA %(temp)%')";
 const checks = [
   ["Leftover QA stores (tear down with scripts/qa/store.cjs down-all)", `select id, name, created_at::date as created from public.stores where name ilike 'QA %(temp)%'`],
@@ -21,6 +23,8 @@ const checks = [
   ["Duplicate sale number within a store", `select store_id, sale_number, count(*) from public.sales where ${REAL} group by 1,2 having count(*)>1`],
   ["Credit-mode bill with nothing owed", `select id, store_id, total, amount_paid from public.sales where status='completed' and payment_mode='credit' and amount_paid >= total and ${REAL}`],
   ["Active medicine priced above the MRP of its stock (illegal and breaks billing)", `select m.id, m.store_id, m.name, m.selling_price, x.min_mrp from public.medicines m join lateral (select min(mrp) as min_mrp from public.medicine_batches b where b.medicine_id=m.id and b.quantity_on_hand>0 and b.mrp>0) x on true where m.is_active and m.selling_price > x.min_mrp and m.${REAL}`],
+  ["Purchase (from 2026-08-07, when scheme% started to reduce the header) total differs from its lines by more than Rs 1 (header = sum(line_total*(1-scheme%)))", `select p.id, p.store_id, p.total, round(sum(i.line_total*(1-coalesce(i.scheme_percent,0)/100))::numeric,2) as from_lines from public.purchases p join public.purchase_items i on i.purchase_id=p.id where p.${REAL} and p.created_at >= '2026-08-07' group by p.id having abs(p.total - sum(i.line_total*(1-coalesce(i.scheme_percent,0)/100))) > 1`],
+  ["Batch MRP far below a sibling batch of the same medicine, or below its own cost (likely a typing slip)", `select b.medicine_id, m.store_id, m.name, b.batch_no, b.mrp, b.purchase_price as cost, b.quantity_on_hand as qty from public.medicine_batches b join public.medicines m on m.id=b.medicine_id where b.quantity_on_hand>0 and b.mrp>0 and m.${REAL} and (b.mrp < b.purchase_price or exists (select 1 from public.medicine_batches s where s.medicine_id=b.medicine_id and s.id<>b.id and s.mrp>0 and b.mrp < 0.25*s.mrp))`],
   ["Inactive medicine that still has stock (invisible to billing)", `select m.id, m.store_id, m.name, sum(b.quantity_on_hand) as stock from public.medicines m join public.medicine_batches b on b.medicine_id=m.id where not m.is_active and b.quantity_on_hand>0 and m.${REAL} group by m.id`],
 ];
 (async () => {
@@ -29,6 +33,9 @@ const checks = [
   let bad = 0;
   try {
     await pg.query("begin read only");
+    // Guard against a false "all clear": a database login that row-level security blinds would see zero stores.
+    const seen = (await pg.query("select count(*)::int as n from public.stores")).rows[0].n;
+    if (!seen) throw new Error("this database login can see no stores (row-level security?). Refusing to report a clean result.");
     for (const [title, sql] of checks) {
       const { rows } = await pg.query(sql);
       if (rows.length) { bad += rows.length; console.log(`\nFOUND ${rows.length}  ${title}`); for (const r of rows) console.log("  ", JSON.stringify(r)); }
