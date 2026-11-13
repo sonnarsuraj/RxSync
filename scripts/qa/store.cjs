@@ -25,6 +25,10 @@ async function wipeStore(pg, admin, st) {
   await pg.query("set local session_replication_role = replica"); // skip triggers + FK checks: order doesn't matter
   const sid = st.storeId;
   await pg.query("delete from sale_items where sale_id in (select id from sales where store_id=$1)", [sid]).catch(() => {});
+  // Child tables with no store_id of their own: without these a teardown leaves orphan rows behind (FK checks are off above).
+  for (const [child, fk, parent] of [["purchase_items", "purchase_id", "purchases"], ["purchase_return_items", "purchase_return_id", "purchase_returns"], ["sale_return_items", "sale_return_id", "sale_returns"]]) {
+    await pg.query(`delete from public."${child}" where "${fk}" in (select id from public."${parent}" where store_id=$1)`, [sid]).catch(() => {});
+  }
   const tables = (await pg.query(
     "select table_name from information_schema.columns where table_schema='public' and column_name='store_id' and table_name not in ('profiles','stores') and table_name in (select table_name from information_schema.tables where table_schema='public' and table_type='BASE TABLE')",
   )).rows.map((r) => r.table_name);
