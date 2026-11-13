@@ -6,10 +6,12 @@ const path = require("path");
 const root = process.cwd();
 const { Client } = require(path.join(root, "node_modules", "pg"));
 const env = Object.fromEntries(
-  fs.readFileSync(path.join(root, ".env"), "utf8").split(/\r?\n/)
+  (fs.existsSync(path.join(root, ".env")) ? fs.readFileSync(path.join(root, ".env"), "utf8") : "").split(/\r?\n/)
     .filter((l) => l.includes("=") && !l.startsWith("#"))
     .map((l) => [l.slice(0, l.indexOf("=")).trim(), l.slice(l.indexOf("=") + 1).trim().replace(/^["']|["']$/g, "")]),
 );
+// Local runs read .env; CI has no .env and passes SUPABASE_DB_URL in the environment (use a READ-ONLY database role there).
+if (process.env.SUPABASE_DB_URL) env.SUPABASE_DB_URL = process.env.SUPABASE_DB_URL;
 (async () => {
   const files = fs.readdirSync(path.join(root, "supabase", "migrations")).filter((f) => f.endsWith(".sql"));
   const repo = new Map(files.map((f) => [f.slice(0, 14), f]));
