@@ -253,7 +253,9 @@ export function buildGstr1(input: {
     if (rawGstin && !gstin) invalidCustomerGstin.add(`${sale.customer?.name ?? "?"} (${rawGstin})`);
     const igst = n(sale.igst_amount) > 0;
     if (igst && !gstin) igstNoGstin.push(sale.sale_number);
-    if (gstin && storeState) {
+    // Only a bill that charged tax shows its type; a nil-rated interstate bill has no IGST and is fine.
+    const taxed = n(sale.cgst_amount) + n(sale.sgst_amount) + n(sale.igst_amount) > 0;
+    if (gstin && storeState && taxed) {
       const interstate = gstin.slice(0, 2) !== storeState;
       if (interstate !== igst) taxTypeMismatch.push(sale.sale_number);
     }

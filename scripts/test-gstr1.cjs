@@ -115,6 +115,13 @@ const mismatch = g.buildGstr1({
   returns: [],
 });
 eq("interstate customer billed with CGST/SGST is flagged", mismatch.checks.map((c) => c.code), ["tax_type_mismatch"]);
+const nilInterstate = g.buildGstr1({
+  period: { label: "x", fp: "112026", key: "2026-11" },
+  storeGstin: STORE,
+  sales: [sale({ id: 1, sale_number: "N", sale_date: "2026-11-02T05:00:00Z", subtotal: 40, cgst_amount: 0, sgst_amount: 0, total: 40, customer: { name: "KA", gst_number: KA }, lines: [line({ unit_price: 40, gst_percent: 0, hsn_code: "30043110" })] })],
+  returns: [],
+});
+eq("a nil-rated bill to an interstate customer is not a mismatch", nilInterstate.checks.map((c) => c.code), []);
 
 // old pricing era: unit_price was exclusive of GST; weights must follow that
 const old = g.allocateSale(sale({ id: 1, sale_number: "O", sale_date: "2026-07-01T05:00:00Z", subtotal: 200, cgst_amount: 11.5, sgst_amount: 11.5, total: 223,
