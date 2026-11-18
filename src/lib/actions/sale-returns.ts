@@ -3,6 +3,7 @@
 import { z } from "zod";
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
+import { reportUnmappedRpcError } from "@/lib/supabase/watched-fetch";
 import { getCurrentProfile } from "@/lib/auth/get-profile";
 import { firstZodErrorCode } from "@/lib/validators";
 
@@ -51,6 +52,7 @@ export async function createSaleReturn(
 
   if (error) {
     if (error.message.includes("remain returnable")) return { error: "exceedsReturnable" };
+    reportUnmappedRpcError("create_sale_return", error);
     return { error: "saveFailed" };
   }
 

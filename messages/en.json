@@ -3444,6 +3444,7 @@
     "salesRegisterCsv": "Sales register CSV",
     "purchaseRegisterCsv": "Purchase register CSV",
     "rateSummaryCsv": "Rate summary CSV",
+    "gstr1Workbook": "GSTR-1 workbook",
     "outputTax": "GST on sales (output)",
     "inputTax": "GST on purchases (input)",
     "netPayable": "Net GST payable (estimate)",

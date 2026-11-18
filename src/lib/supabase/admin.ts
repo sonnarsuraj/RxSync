@@ -1,5 +1,6 @@
 import "server-only";
 import { createClient as createSupabaseClient } from "@supabase/supabase-js";
+import { watchedFetch } from "./watched-fetch";
 
 /**
  * Privileged client that bypasses RLS. Only ever import this from
@@ -12,6 +13,8 @@ export function createAdminClient() {
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
     process.env.SUPABASE_SECRET_KEY!,
     {
+      // Unexpected DB failures go to /admin/errors (see watched-fetch.ts).
+      global: { fetch: watchedFetch },
       auth: {
         autoRefreshToken: false,
         persistSession: false,

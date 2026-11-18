@@ -32,6 +32,9 @@ export type DigestPayload = {
     failedEmails: number;
     summaries: { sent: number; skipped: number; failed: number };
     reminders: number;
+    /** App errors first seen yesterday / still open. Optional: briefs saved before 2026-11-18 lack them. */
+    newErrors?: number;
+    openErrors?: number;
   };
 };
 
@@ -104,6 +107,9 @@ export function renderAdminDigest(payload: DigestPayload, baseUrl: string): { su
     p.ops.failedEmails ? `${p.ops.failedEmails} emails failed yesterday` : null,
     `Daily reports yesterday: ${p.ops.summaries.sent} sent · ${p.ops.summaries.skipped} no-sale · ${p.ops.summaries.failed} failed`,
     `${p.ops.reminders} renewal ${p.ops.reminders === 1 ? "reminder" : "reminders"} sent yesterday`,
+    p.ops.newErrors || p.ops.openErrors
+      ? `App errors: ${p.ops.newErrors ?? 0} new yesterday · ${p.ops.openErrors ?? 0} open (Admin → Errors)`
+      : null,
   ].filter(Boolean) as string[];
 
   const body = `
@@ -137,6 +143,7 @@ export function renderAdminDigest(payload: DigestPayload, baseUrl: string): { su
     <tr><td align="center" class="rx-pad" style="padding:22px 28px 8px">
       ${ctaButton(`${baseUrl}/admin/health`, "Open Store Health")}
       ${ctaButton(`${baseUrl}/admin/payments`, "Payments", "outline")}
+      ${p.ops.newErrors ? ctaButton(`${baseUrl}/admin/errors`, "Errors", "outline") : ""}
     </td></tr>`;
 
   const html = emailShell({

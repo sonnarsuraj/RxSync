@@ -4,10 +4,7 @@
 const fs = require("fs");
 const path = require("path");
 const { spawnSync } = require("child_process");
-const NEEDS_DB = new Set([
-  "test-accounts-actions.cjs", "test-checkout-split-roundoff.cjs", "test-customers-plus.cjs",
-  "test-device-sessions.cjs", "test-opening-actions.cjs", "test-split-roundoff.cjs",
-]);
+const NEEDS_DB = new Set(require("./_db-test-list.cjs"));
 const dir = __dirname;
 const files = fs.readdirSync(dir).filter((f) => /^test-.*\.cjs$/.test(f) && !NEEDS_DB.has(f)).sort();
 const failed = [];

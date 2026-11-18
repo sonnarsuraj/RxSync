@@ -2,7 +2,8 @@
 
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { Info } from "lucide-react";
+import { FileSpreadsheet, Info } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { formatCurrency } from "@/lib/utils";
 import { monthLabel } from "@/lib/month-utils";
@@ -52,6 +53,11 @@ export function GstExportClient({
           <CsvButton filename={`sales-register-${month}.csv`} header={SALES_CSV_HEADER} rows={salesRows} label={t("salesRegisterCsv")} />
           <CsvButton filename={`purchase-register-${month}.csv`} header={PURCHASE_CSV_HEADER} rows={purchaseRows} label={t("purchaseRegisterCsv")} />
           <CsvButton filename={`gst-rate-summary-${month}.csv`} header={RATE_CSV_HEADER} rows={rateCsvRows(summary)} label={t("rateSummaryCsv")} />
+          {/* Same tables as Reports > GST: lib/gstr1.ts, served by app/dashboard/reports/gstr1/route.ts. */}
+          <Button variant="outline" className="h-10 gap-1.5 whitespace-nowrap" nativeButton={false} render={<a href={`/dashboard/reports/gstr1?period=${month}`} download />}>
+            <FileSpreadsheet className="size-4" />
+            {t("gstr1Workbook")}
+          </Button>
           <PrintButton />
         </div>
       </div>

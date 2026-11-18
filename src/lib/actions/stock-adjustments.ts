@@ -3,6 +3,7 @@
 import { z } from "zod";
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
+import { reportUnmappedRpcError } from "@/lib/supabase/watched-fetch";
 import { firstZodErrorCode } from "@/lib/validators";
 import { requireInventoryEditor } from "@/lib/auth/get-profile";
 
@@ -63,6 +64,7 @@ export async function adjustStock(input: AdjustStockInput): Promise<AdjustStockR
 
   if (error) {
     if (error.message.includes("insufficient stock")) return { error: "insufficientStock" };
+    reportUnmappedRpcError("adjust_stock", error);
     return { error: "saveFailed" };
   }
 

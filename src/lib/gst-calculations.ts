@@ -15,7 +15,9 @@ export const PRICING_FORMULA_CUTOVER = new Date("2026-07-16T00:00:00Z");
 
 /**
  * True for a sale made before the reverse-GST `create_sale` (unit_price stored EXCLUSIVE of GST). The single TS home
- * of the era rule; the SQL side uses the same `2026-07-16` literal (returns, edit-sale, daily summary functions).
+ * of the era rule; the SQL mirror is `private.is_old_pricing_era()` / `private.pricing_era_cutover()` (migration
+ * 20261118120000_pricing_era_helper.sql, used by create_sale_return, edit_sale and daily_summary_data). Keep both in
+ * step: the cutover is 2026-07-16 00:00 UTC on both sides.
  */
 export function isOldPricingEra(saleDate: string | Date): boolean {
   return new Date(saleDate) < PRICING_FORMULA_CUTOVER;

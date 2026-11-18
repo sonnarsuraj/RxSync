@@ -22,7 +22,9 @@ const env = Object.fromEntries(
   const m = base.match(/^(\d{14})_(.+)$/);
   if (!m) throw new Error("file name must be <14-digit version>_<name>.sql");
   const bare = sql.replace(/--.*$/gm, "").replace(/\/\*[\s\S]*?\*\//g, "");
-  const banned = [/drop\s+table/i, /drop\s+column/i, /truncate\s/i, /delete\s+from\s+(?!.*where)/i, /alter\s+table[^;]*\sdrop\s/i, /drop\s+schema/i];
+  // A DELETE is fine when its WHERE comes anywhere before the statement's ";" (function bodies wrap it onto the
+  // next line; the old same-line check refused 20261118120000 for that).
+  const banned = [/drop\s+table/i, /drop\s+column/i, /truncate\s/i, /delete\s+from\s+(?![^;]*\bwhere\b)/i, /alter\s+table[^;]*\sdrop\s/i, /drop\s+schema/i];
   for (const re of banned) if (re.test(bare)) throw new Error(`refused: migration contains a destructive statement (${re})`);
   const pg = new Client({ connectionString: env.SUPABASE_DB_URL, ssl: { rejectUnauthorized: false } });
   await pg.connect();

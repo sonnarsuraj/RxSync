@@ -12,6 +12,15 @@ Full original functional/nonfunctional requirements and AI-assisted build plan: 
 
 Newest first. Each entry: date, decision, why.
 
+### 2026-11-18 — One GSTR-1 engine, Excel for the offline tool, no portal JSON
+All GSTR-1 tables come from `lib/gstr1.ts`, built from each bill's stored header tax (the printed invoice), so they reconcile with the registers. The old export recomputed tax per line (could differ by paise from Accounts), used UTC month edges (1 Dec 01:00 IST bills fell into November), read only the first 1000 bills, mixed all stores for a platform admin, emitted invalid UQCs (STR/BOT), filed missing HSN as 3004, had no CDNR, and its JSON filed every B2B sale as B2C with a hard-coded fallback GSTIN. We ship the offline tool's Excel layout plus a Checks sheet instead of portal JSON: the offline tool validates and generates the JSON, so a schema mistake on our side can't reach a filing silently.
+
+### 2026-11-18 — Database errors are logged at the Supabase client, not per action
+Server actions catch DB errors and return friendly codes, so failures never reached the error log. Wrapping `global.fetch` of the server/admin clients (`watched-fetch.ts`) covers every action at once and only logs unexpected codes (schema, data, timeout, 5xx); business-rule exceptions (P0001) are expected, except where an action had no friendly message for them (`reportUnmappedRpcError`). Kept first-party (no Sentry) because Sentry slowed cold starts.
+
+### 2026-11-18 — Pricing-era cutover lives in one SQL function
+`private.is_old_pricing_era()` replaces three literals that used two different forms (one was a DATE read in the session time zone). Explicit UTC, matching the TS constant. Proven identical in a rolled-back live transaction before proposing it.
+
 ### 2026-11-12 — "Credit" payment mode is enforced in the RPC; email payment table follows the split rule
 `update_sale_payment` now refuses mode `credit` when nothing would be owed (was a dialog-only check). Part payments on cash/UPI/card bills stay valid by design, and the `note is null` ledger filter stays because noted rows are sale-return refunds. The daily summary email moves a split bill's cash share into the cash row in TypeScript (not by rewriting the large `daily_summary_data` SQL function) so it matches the dashboard.
 

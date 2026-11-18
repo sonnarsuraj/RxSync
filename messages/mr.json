@@ -3444,6 +3444,7 @@
     "salesRegisterCsv": "विक्री रजिस्टर CSV",
     "purchaseRegisterCsv": "खरेदी रजिस्टर CSV",
     "rateSummaryCsv": "दर सारांश CSV",
+    "gstr1Workbook": "GSTR-1 वर्कबुक (Excel)",
     "outputTax": "विक्रीवरील GST (आउटपुट)",
     "inputTax": "खरेदीवरील GST (इनपुट)",
     "netPayable": "देय GST (अंदाज)",

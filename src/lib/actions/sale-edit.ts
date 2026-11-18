@@ -3,6 +3,7 @@
 import { z } from "zod";
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
+import { reportUnmappedRpcError } from "@/lib/supabase/watched-fetch";
 import { getCurrentProfile, canEditInventory } from "@/lib/auth/get-profile";
 
 // Edit Bill: thin wrapper over public.edit_sale (migration
@@ -91,6 +92,7 @@ export async function editSale(input: EditSaleInput): Promise<EditSaleResult> {
 
   if (error) {
     const match = ERROR_MATCHERS.find(([pattern]) => pattern.test(error.message));
+    if (!match) reportUnmappedRpcError("edit_sale", error);
     return { error: match ? match[1] : "saveFailed" };
   }
 

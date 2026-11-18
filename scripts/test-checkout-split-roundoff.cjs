@@ -37,6 +37,8 @@ function load(rel) {
     if (id === "next/server") return { after: (fn) => { Promise.resolve().then(fn).catch(() => {}); } };
     if (id === "@/lib/supabase/server") return { createClient: async () => state.client };
     if (id === "@/lib/supabase/admin") return { createAdminClient: () => state.admin };
+    // Error-log reporting is server-only (imports "server-only"); a test run must not write to error_logs anyway.
+    if (id === "@/lib/supabase/watched-fetch") return { reportUnmappedRpcError: () => {}, watchedFetch: fetch };
     if (id === "@/lib/auth/get-profile") return { getCurrentProfile: async () => state.profile, canEditInventory: () => true };
     if (id.startsWith("@/")) return load(id.slice(2) + ".ts");
     if (id.startsWith("./")) return load(path.join(path.dirname(rel), id).replace(/\\/g, "/") + ".ts");
@@ -48,7 +50,8 @@ function load(rel) {
 
 let pass = 0, fail = 0;
 const check = (name, ok, extra = "") => {
-  ok ? pass++ : fail++;
+  if (ok) pass++;
+  else fail++;
   console.log(`${ok ? "PASS" : "FAIL"}  ${name}${ok ? "" : "  -> " + extra}`);
 };
 

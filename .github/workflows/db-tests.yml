@@ -1,0 +1,72 @@
+# Money-path database tests (checkout split/round-off, opening balances, accounts, customers+, device sessions)
+# against the QA Supabase project. Does NOTHING until the QA secrets exist, and REFUSES the production project.
+#
+# Setup (once, after creating the separate QA Supabase project):
+#   1. Apply every migration to QA:  npx supabase db push --db-url "<QA session pooler URL>"
+#   2. Add repository secrets (Settings > Secrets and variables > Actions):
+#        QA_SUPABASE_DB_URL          session pooler connection string (GitHub runners are IPv4-only)
+#        QA_SUPABASE_URL             https://<qa-ref>.supabase.co
+#        QA_SUPABASE_PUBLISHABLE_KEY the QA project's publishable key
+#        QA_SUPABASE_SECRET_KEY      the QA project's secret key
+# Each test creates a throwaway store/user and deletes it, so QA needs no seed data.
+name: Database tests (QA)
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+concurrency:
+  group: db-tests
+  cancel-in-progress: false
+jobs:
+  db-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      QA_DB_URL: ${{ secrets.QA_SUPABASE_DB_URL }}
+      QA_URL: ${{ secrets.QA_SUPABASE_URL }}
+      QA_PUBLISHABLE: ${{ secrets.QA_SUPABASE_PUBLISHABLE_KEY }}
+      QA_SECRET: ${{ secrets.QA_SUPABASE_SECRET_KEY }}
+      PROD_REF: epjayksrocvcafntrqdj
+    steps:
+      - name: Skip until the QA secrets exist; never run against production
+        id: gate
+        run: |
+          if [ -z "$QA_DB_URL" ] || [ -z "$QA_URL" ] || [ -z "$QA_PUBLISHABLE" ] || [ -z "$QA_SECRET" ]; then
+            echo "QA secrets are not all set - skipping (see the comment at the top of this file)."
+            echo "run=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          case "$QA_DB_URL $QA_URL" in
+            *"$PROD_REF"*) echo "::error::The QA secrets point at the PRODUCTION project ($PROD_REF). Refusing."; exit 1 ;;
+          esac
+          echo "run=true" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v4
+        if: steps.gate.outputs.run == 'true'
+      - uses: actions/setup-node@v4
+        if: steps.gate.outputs.run == 'true'
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+        if: steps.gate.outputs.run == 'true'
+      - name: Write .env for the tests
+        if: steps.gate.outputs.run == 'true'
+        run: |
+          {
+            echo "SUPABASE_DB_URL=$QA_DB_URL"
+            echo "NEXT_PUBLIC_SUPABASE_URL=$QA_URL"
+            echo "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=$QA_PUBLISHABLE"
+            echo "SUPABASE_SECRET_KEY=$QA_SECRET"
+          } > .env
+      - name: QA schema has every migration?
+        if: steps.gate.outputs.run == 'true'
+        run: node scripts/db-status.cjs
+      - name: Database tests (creates and removes the QA stores some tests need)
+        if: steps.gate.outputs.run == 'true'
+        run: node scripts/run-db-tests.cjs
+      - name: Sweep leftover QA stores (safe here: this is the QA project)
+        if: always() && steps.gate.outputs.run == 'true'
+        run: node scripts/qa/store.cjs down-all || true
+      - name: Remove .env
+        if: always()
+        run: rm -f .env

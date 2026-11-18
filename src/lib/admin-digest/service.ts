@@ -48,7 +48,7 @@ export async function buildDigestPayload(now = new Date()): Promise<DigestPayloa
   const yesterday = addDays(today, -1);
   const dayBefore = addDays(today, -2);
 
-  const [storesRes, activityRes, ownersRes, usersRes, ySalesRes, pSalesRes, feedbackRes, failedRes, runsRes, remindersRes] = await Promise.all([
+  const [storesRes, activityRes, ownersRes, usersRes, ySalesRes, pSalesRes, feedbackRes, failedRes, runsRes, remindersRes, newErrorsRes, openErrorsRes] = await Promise.all([
     admin
       .from("stores")
       .select("id, name, phone, plan, subscription_status, is_active, closed_at, trial_ends_at, paid_until, created_at")
@@ -75,6 +75,12 @@ export async function buildDigestPayload(now = new Date()): Promise<DigestPayloa
       .select("id", { count: "exact", head: true })
       .gte("sent_at", istStart(yesterday))
       .lt("sent_at", istStart(today)),
+    admin
+      .from("error_logs")
+      .select("id", { count: "exact", head: true })
+      .gte("created_at", istStart(yesterday))
+      .lt("created_at", istStart(today)),
+    admin.from("error_logs").select("id", { count: "exact", head: true }).is("resolved_at", null),
   ]);
 
   const users = new Map((usersRes.data?.users ?? []).map((u) => [u.id, u]));
@@ -250,6 +256,8 @@ export async function buildDigestPayload(now = new Date()): Promise<DigestPayloa
       failedEmails: failedRes.count ?? 0,
       summaries: runs,
       reminders: remindersRes.count ?? 0,
+      newErrors: newErrorsRes.count ?? 0,
+      openErrors: openErrorsRes.count ?? 0,
     },
   };
 }

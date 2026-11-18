@@ -3,6 +3,7 @@
 import { z } from "zod";
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
+import { reportUnmappedRpcError } from "@/lib/supabase/watched-fetch";
 import { firstZodErrorCode } from "@/lib/validators";
 import { requireInventoryEditor } from "@/lib/auth/get-profile";
 import { logAuditEvent } from "@/lib/audit";
@@ -124,6 +125,7 @@ export async function createPurchase(
 
   if (error) {
     if (error.message.includes("amount paid cannot exceed")) return { error: "amountPaidExceedsTotal" };
+    reportUnmappedRpcError("create_purchase", error);
     return { error: "saveFailed" };
   }
   if (!purchaseId) return { error: "saveFailed" };
@@ -179,6 +181,7 @@ export async function updatePurchase(
       return { error: "stockAlreadySold", medicineName };
     }
     if (error.message.includes("amount paid cannot exceed")) return { error: "amountPaidExceedsTotal" };
+    reportUnmappedRpcError("update_purchase", error);
     return { error: "saveFailed" };
   }
 
@@ -261,6 +264,7 @@ export async function deletePurchase(
       const medicineName = error.message.split(":")[1];
       return { error: "stockAlreadySold", medicineName };
     }
+    reportUnmappedRpcError("delete_purchase", error);
     return { error: "saveFailed" };
   }
 

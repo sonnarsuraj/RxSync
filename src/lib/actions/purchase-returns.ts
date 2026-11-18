@@ -3,6 +3,7 @@
 import { z } from "zod";
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
+import { reportUnmappedRpcError } from "@/lib/supabase/watched-fetch";
 import { firstZodErrorCode } from "@/lib/validators";
 import { requireInventoryEditor } from "@/lib/auth/get-profile";
 
@@ -43,6 +44,7 @@ export async function createPurchaseReturn(
   if (error) {
     if (error.message.includes("remain returnable")) return { error: "exceedsReturnable" };
     if (error.message.includes("insufficient stock")) return { error: "insufficientStock" };
+    reportUnmappedRpcError("create_purchase_return", error);
     return { error: "saveFailed" };
   }
 

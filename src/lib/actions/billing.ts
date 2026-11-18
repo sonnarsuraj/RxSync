@@ -4,6 +4,7 @@ import { z } from "zod";
 import { revalidatePath } from "next/cache";
 import { after } from "next/server";
 import { createClient } from "@/lib/supabase/server";
+import { reportUnmappedRpcError } from "@/lib/supabase/watched-fetch";
 import { startTrialClockOnFirstBill } from "@/lib/trial-first-bill";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getCurrentProfile, canEditInventory } from "@/lib/auth/get-profile";
@@ -108,6 +109,7 @@ export async function checkout(input: CheckoutInput): Promise<CheckoutResult> {
     if (error.message.includes("stock")) return { error: "insufficientStock" };
     if (error.message.includes("discount cannot exceed")) return { error: "discountExceedsTotal" };
     if (error.message.includes("customer must be selected")) return { error: "customerRequiredForCredit" };
+    reportUnmappedRpcError("create_sale", error);
     return { error: "saleFailed" };
   }
 
@@ -251,6 +253,7 @@ export async function updateSalePaymentMode(
 
   if (error) {
     const match = PAYMENT_ERROR_MATCHERS.find(([pattern]) => pattern.test(error.message));
+    if (!match) reportUnmappedRpcError("update_sale_payment", error);
     return { error: match ? match[1] : "editPaymentSaveFailed" };
   }
 
