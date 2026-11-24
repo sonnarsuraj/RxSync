@@ -42,6 +42,7 @@
     "test:checkout-split": "node scripts/test-checkout-split-roundoff.cjs",
     "test:daily-summary-split": "node scripts/test-daily-summary-split.cjs",
     "test:gstr1": "node scripts/test-gstr1.cjs",
+    "test:chat-offline": "node scripts/test-chat-offline.cjs && node scripts/test-chat-answers.cjs",
     "test:db-error-watch": "node scripts/test-db-error-watch.cjs",
     "test:pure": "node scripts/run-pure-tests.cjs",
     "test:db": "node scripts/run-db-tests.cjs",

@@ -16,6 +16,7 @@ import {
   Gauge,
   Mail,
   Bug,
+  MessageCircleQuestion,
   LogOut,
   X,
 } from "lucide-react";
@@ -82,6 +83,11 @@ const adminNavItems = [
     icon: Bug,
   },
   {
+    title: "Assistant misses",
+    href: "/admin/chat-misses",
+    icon: MessageCircleQuestion,
+  },
+  {
     title: "Platform Limits",
     href: "/admin/system",
     icon: Gauge,
@@ -141,7 +147,7 @@ const adminGroups: { label: string; hrefs: string[] }[] = [
   { label: "Overview", hrefs: ["/admin", "/admin/analytics"] },
   { label: "Stores & money", hrefs: ["/admin/stores", "/admin/payments", "/admin/health"] },
   { label: "Platform", hrefs: ["/admin/catalog", "/admin/announcements", "/admin/emails", "/admin/audit-logs", "/admin/system"] },
-  { label: "Support", hrefs: ["/admin/feedback", "/admin/errors"] },
+  { label: "Support", hrefs: ["/admin/feedback", "/admin/errors", "/admin/chat-misses"] },
 ];
 
 /**

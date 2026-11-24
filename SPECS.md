@@ -12,6 +12,9 @@ Full original functional/nonfunctional requirements and AI-assisted build plan: 
 
 Newest first. Each entry: date, decision, why.
 
+### 2026-11-24 — The assistant runs without AI
+There is no AI API key, so every chat message failed ("AI service busy") and left empty bubbles. Decision: the widget answers everything locally with keyword intents (`lib/chat-offline.ts`) mapped onto the read-only `chat-quick-data` server actions, plus canned how-to / page-info / navigation replies, follow-up buttons and spelling-tolerant name search (`lib/chat-answers.ts`). No model, no per-message cost, nothing to go down. Trade-off: no free-form questions or summaries; unmatched messages are tried as a medicine, then a customer, and are counted in `chat_misses` (/admin/chat-misses) so the common ones become rules. `/api/chat` is left in place but nothing calls it.
+
 ### 2026-11-24 — Dashboard: expired stock is its own red alert; money in AND out; profit on desktop; self-refreshing
 "Expiring in 30 days" had silently included batches already past expiry, so "expires in 3 weeks" and "illegal to sell today" shared one amber number. Expiry counts are now 0..N days and expired stock on the shelf gets a separate red alert above everything, naming the most overdue batches (value at cost only when every batch has a cost: never a partial total that looks complete). The dashboard showed what customers owe but not what the store owes; payables now sit beside udhaar with a net-balance bar. Desktop shows today's profit like the phone (one cached computation for both). A counter PC leaves the dashboard open all day, so it re-reads itself every 5 minutes while visible (router.refresh keeps client state) and says when it last did.
 

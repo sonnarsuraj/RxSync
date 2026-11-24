@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useChat } from "@ai-sdk/react";
 import { useTranslations, useLocale } from "next-intl";
 import {
@@ -35,6 +35,7 @@ import {
   PanelRightClose,
   PanelRightOpen,
   Headphones,
+  ArrowUpRight,
 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -43,7 +44,30 @@ import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 import { ChatMarkdown } from "@/components/chat-markdown";
 import { ChatToolResult } from "@/components/chat-tool-result";
-import { clearChatHistory } from "@/lib/actions/chat";
+import { clearChatHistory, recordChatMiss, saveChatHistory } from "@/lib/actions/chat";
+import { getISTHour } from "@/lib/date-utils";
+import {
+  cell,
+  followUpsFor,
+  formatCustomerBills,
+  formatMedicineBatches,
+  formatPaymentSplit,
+  formatPeriodSales,
+  salesPeriodRange,
+  type FollowUp,
+  type FollowUpTopic,
+  type SalesPeriod,
+} from "@/lib/chat-answers";
+import {
+  parseOfflineIntent,
+  greetingText,
+  THANKS_TEXT,
+  OFFLINE_HELP_TEXT,
+  pageInfoText,
+  howToText,
+  navigateText,
+  unknownText,
+} from "@/lib/chat-offline";
 import {
   getQuickLowStock,
   getQuickExpiringBatches,
@@ -53,6 +77,11 @@ import {
   getQuickInvoiceDetails,
   getQuickSupplierPayables,
   getQuickTopSellingMedicines,
+  getQuickCustomerDues,
+  getQuickSalesForPeriod,
+  getQuickPaymentSplitToday,
+  getQuickMedicineBatches,
+  getQuickCustomerBills,
 } from "@/lib/actions/chat-quick-data";
 import { FeedbackDialog } from "@/components/feedback-dialog";
 import type { ChatUIMessage } from "@/app/api/chat/route";
@@ -112,6 +141,27 @@ function activeToolStatusKey(message: ChatUIMessage | undefined): string | null 
   if (!message || message.role !== "assistant") return null;
   const pending = [...message.parts].reverse().find((p) => isToolPart(p) && p.state !== "output-available");
   return pending ? (TOOL_STATUS_KEYS[pending.type] ?? null) : null;
+}
+
+/** What an answer was about, kept per message so its follow-up buttons can use what it found. */
+type AnswerMeta = { topic: FollowUpTopic; output?: Record<string, unknown>; period?: SalesPeriod };
+
+// Which follow-up buttons a tool card gets.
+const TOOL_TOPICS: Record<string, FollowUpTopic> = {
+  "tool-getLowStockItems": "lowStock",
+  "tool-getExpiringBatches": "expiring",
+  "tool-getTodaySalesSummary": "todaySales",
+  "tool-getTopSellingMedicines": "topSelling",
+  "tool-searchMedicineStock": "medicineStock",
+  "tool-searchCustomerBalance": "customerBalance",
+  "tool-getSupplierPayables": "supplierPayables",
+  "tool-getInvoiceDetails": "invoice",
+};
+
+// Old AI-era history can hold assistant turns that never got content (the failed calls):
+// don't render those as empty bubbles.
+function hasContent(message: ChatUIMessage): boolean {
+  return message.parts.some((p) => (p.type === "text" && p.text.trim().length > 0) || p.type.startsWith("tool-"));
 }
 
 function parseQuotaExhausted(message: string): Date | null {
@@ -182,6 +232,7 @@ export function ChatWidget({
   const t = useTranslations("Chat");
   const locale = useLocale();
   const pathname = usePathname();
+  const router = useRouter();
   const draftKey = `rxsync-chat-draft-${userId}`;
 
   const [open, setOpen] = useState(false);
@@ -195,6 +246,7 @@ export function ChatWidget({
   const [speakingMessageId, setSpeakingMessageId] = useState<string | null>(null);
   const [feedbackState, setFeedbackState] = useState<Record<string, "up" | "down">>({});
   const [quickActionLoading, setQuickActionLoading] = useState<string | null>(null);
+  const [answerMeta, setAnswerMeta] = useState<Record<string, AnswerMeta>>({});
   const [feedbackDialogOpen, setFeedbackDialogOpen] = useState(false);
   const [restingUntil, setRestingUntil] = useState<Date | null>(null);
   const [lastSeenErrorMessage, setLastSeenErrorMessage] = useState<string | undefined>(undefined);
@@ -208,9 +260,17 @@ export function ChatWidget({
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const recognitionRef = useRef<any>(null);
 
-  const { messages, sendMessage, status, error, regenerate, stop, setMessages, clearError } = useChat({
-    messages: initialMessages,
+  const { messages, status, error, regenerate, stop, setMessages, clearError } = useChat({
+    messages: initialMessages.filter((m) => m.role === "user" || hasContent(m)),
   });
+
+  // Persist the conversation (answers are built locally now, so no server route saves them).
+  const initialMessagesRef = useRef(messages);
+  useEffect(() => {
+    if (messages === initialMessagesRef.current) return;
+    const timer = setTimeout(() => void saveChatHistory(messages), 800);
+    return () => clearTimeout(timer);
+  }, [messages]);
 
   if (error?.message !== lastSeenErrorMessage) {
     setLastSeenErrorMessage(error?.message);
@@ -589,6 +649,19 @@ export function ChatWidget({
     }
   }, [status, messages, open, speakingMessageId]);
 
+  // Hands-free: read each new locally built answer aloud (tool cards have no text, so say a short line).
+  const lastSpokenIdRef = useRef<string | null>(null);
+  useEffect(() => {
+    const last = messages[messages.length - 1];
+    if (!last || last.role !== "assistant" || !last.id.startsWith("local-")) return;
+    if (lastSpokenIdRef.current === last.id) return;
+    lastSpokenIdRef.current = last.id;
+    if (!handsFreeRef.current || !open) return;
+    const text = messageText(last) || "Here are the results.";
+    const timer = setTimeout(() => toggleSpeechRef.current(last.id, text), 120);
+    return () => clearTimeout(timer);
+  }, [messages, open]);
+
   async function handleQuickSearch(
     toolType: "tool-searchMedicineStock" | "tool-searchCustomerBalance",
     label: string,
@@ -598,6 +671,11 @@ export function ChatWidget({
     setQuickActionLoading(toolType);
     try {
       const output = await action();
+      if (typeof output.error === "string") {
+        // A failed lookup must not read as "no match".
+        pushLocalExchange(label, output.error);
+        return true;
+      }
       const hasResults =
         (Array.isArray(output.medicines) && output.medicines.length > 0) ||
         (Array.isArray(output.customers) && output.customers.length > 0);
@@ -613,6 +691,8 @@ export function ChatWidget({
         id: `local-${stamp}-a`,
         role: "assistant",
         parts: [
+          // Spelling-tolerant hits say so ("No exact match for "dollo". Closest:").
+          ...(output.fuzzy === true && typeof output.note === "string" ? [{ type: "text" as const, text: output.note }] : []),
           {
             type: toolType,
             toolCallId: `local-${stamp}`,
@@ -632,13 +712,31 @@ export function ChatWidget({
     }
   }
 
+  // A lookup whose answer is formatted text (lib/chat-answers.ts) rather than a tool card.
+  async function handleTextLookup(
+    label: string,
+    loadingKey: string,
+    lookup: () => Promise<{ text: string; meta?: AnswerMeta }>,
+  ) {
+    setQuickActionLoading(loadingKey);
+    try {
+      const { text, meta } = await lookup();
+      pushLocalExchange(label, text, meta);
+    } catch {
+      pushLocalExchange(label, t("quickActionError"));
+    } finally {
+      setQuickActionLoading(null);
+    }
+  }
+
   async function handleQuickSnapshot(
     toolType:
       | "tool-getLowStockItems"
       | "tool-getExpiringBatches"
       | "tool-getTodaySalesSummary"
       | "tool-getSupplierPayables"
-      | "tool-getTopSellingMedicines",
+      | "tool-getTopSellingMedicines"
+      | "tool-searchCustomerBalance",
     label: string,
     action: () => Promise<Record<string, unknown>>,
   ) {
@@ -655,7 +753,8 @@ export function ChatWidget({
         (Array.isArray(output.items) && output.items.length === 0) ||
         (Array.isArray(output.batches) && output.batches.length === 0) ||
         (Array.isArray(output.suppliers) && output.suppliers.length === 0) ||
-        (Array.isArray(output.medicines) && output.medicines.length === 0);
+        (Array.isArray(output.medicines) && output.medicines.length === 0) ||
+        (Array.isArray(output.customers) && output.customers.length === 0);
       const noteText =
         typeof output.error === "string"
           ? output.error
@@ -740,177 +839,185 @@ export function ChatWidget({
     }
   }
 
-  // Pre-route simple snapshot, slash commands, and search patterns through Server Actions directly.
-  // 0ms LLM latency, zero AI tokens consumed, and functional even when resting.
-  async function tryExecuteQuickQuery(rawText: string): Promise<boolean> {
-    const text = rawText.trim().toLowerCase();
+  function pushLocalExchange(userText: string, reply: string, meta?: AnswerMeta) {
+    const stamp = Date.now();
+    if (meta) setAnswerMeta((prev) => ({ ...prev, [`local-${stamp}-a`]: meta }));
+    setMessages((prev) => [
+      ...prev,
+      { id: `local-${stamp}-u`, role: "user", parts: [{ type: "text", text: userText }] },
+      { id: `local-${stamp}-a`, role: "assistant", parts: [{ type: "text", text: reply }] },
+    ]);
+    scrollToBottom();
+  }
 
-    // 0. Help / Shortcuts
-    if (text === "/help" || text === "help" || text === "shortcuts" || text === "tips") {
-      const stamp = Date.now();
-      const userMessage: ChatUIMessage = {
-        id: `local-${stamp}-u`,
-        role: "user",
-        parts: [{ type: "text", text: rawText }],
-      };
-      const helpMsg: ChatUIMessage = {
-        id: `local-${stamp}-a`,
-        role: "assistant",
-        parts: [
-          {
-            type: "text",
-            text:
-              "**💊 RxSync Counter Shortcuts & Tips**\n\n" +
-              "• **Alt + A** or **Ctrl + /** — Toggle this assistant\n" +
-              "• **Alt + C** — Select customer at POS billing\n" +
-              "• **Alt + H** — Hold / Park current bill at POS billing\n" +
-              "• **Alt + N** — Focus medicine search / scan barcode\n" +
-              "• **Esc** — Close assistant or open dialogs\n\n" +
-              "**⚡ Quick Slash Commands:**\n" +
-              "Type `/` to access instant shortcuts:\n" +
-              "`/stock`, `/expiring`, `/today`, `/invoice`, `/udhaar`, `/supplier`, `/top`\n\n" +
-              "**🔄 FEFO Rotation:**\n" +
-              "RxSync automatically allocates earliest expiry batches first for maximum shelf life efficiency.",
-          },
-        ],
-      };
-      setMessages((prev) => [...prev, userMessage, helpMsg]);
-      scrollToBottom();
-      return true;
+  /** Counts a message nothing could answer, for /admin/chat-misses. Never blocks or fails the reply. */
+  function noteMiss(rawText: string) {
+    recordChatMiss(rawText).catch(() => {});
+  }
+
+  // Buttons under the latest answer: from what was found (kept in answerMeta / the tool card), or, for history
+  // loaded after a reload, re-derived from the question that was asked.
+  function followUpsForMessage(index: number): FollowUp[] {
+    const message = messages[index];
+    if (!message || message.role !== "assistant") return [];
+    const meta = answerMeta[message.id];
+    if (meta) return followUpsFor(meta.topic, meta.output, meta.period);
+
+    const previous = messages[index - 1];
+    const question = previous?.role === "user" ? messageText(previous) : "";
+    const intent = question ? parseOfflineIntent(question) : null;
+    const toolPart = message.parts.find(isToolPart);
+    if (toolPart) {
+      const output = toolPart.state === "output-available" ? (toolPart.output as Record<string, unknown>) : undefined;
+      const topic =
+        toolPart.type === "tool-searchCustomerBalance" && intent?.kind === "customerDues"
+          ? "customerDues"
+          : (TOOL_TOPICS[toolPart.type] ?? "other");
+      return followUpsFor(topic, output);
     }
-
-    // 1. Low stock
-    if (
-      text === "low stock" ||
-      text === "low stock items" ||
-      text === "check low stock" ||
-      text === "kam stock" ||
-      text === "stock shortage" ||
-      text === "/stock low" ||
-      text === t("suggestionLowStock").toLowerCase()
-    ) {
-      await handleQuickSnapshot("tool-getLowStockItems", rawText, getQuickLowStock);
-      return true;
+    if (!intent) return [];
+    switch (intent.kind) {
+      case "greeting":
+      case "thanks":
+        return followUpsFor("greeting");
+      case "help":
+        return followUpsFor("help");
+      case "salesPeriod":
+        return followUpsFor("salesPeriod", undefined, intent.period);
+      case "paymentSplit":
+        return followUpsFor("paymentSplit");
+      case "navigate":
+        return [];
+      default:
+        return followUpsFor("other");
     }
+  }
 
-    // 2. Expiring
-    if (
-      text === "expiring" ||
-      text === "expiring items" ||
-      text === "expiring medicines" ||
-      text === "near expiry" ||
-      text === "expiry check" ||
-      text === "khatam hone wale" ||
-      text === "/expiring" ||
-      text === t("suggestionExpiring").toLowerCase()
-    ) {
-      await handleQuickSnapshot("tool-getExpiringBatches", rawText, getQuickExpiringBatches);
-      return true;
-    }
-
-    // 3. Today's sales
-    if (
-      text === "today sales" ||
-      text === "today's sale" ||
-      text === "today's sales" ||
-      text === "todays sales" ||
-      text === "aaj ki sale" ||
-      text === "aajchi vikri" ||
-      text === "sales today" ||
-      text === "/today" ||
-      text === "/sales" ||
-      text === t("suggestionTodaySales").toLowerCase()
-    ) {
-      await handleQuickSnapshot("tool-getTodaySalesSummary", rawText, getQuickTodaySales);
-      return true;
-    }
-
-    // 4. Top selling medicines
-    if (
-      text === "top selling" ||
-      text === "top medicines" ||
-      text === "fast moving" ||
-      text === "best sellers" ||
-      text === "/top" ||
-      text === t("suggestionTopMedicines").toLowerCase()
-    ) {
-      await handleQuickSnapshot("tool-getTopSellingMedicines", rawText, () => getQuickTopSellingMedicines(5));
-      return true;
-    }
-
-    // 5. Supplier payables
-    if (
-      text === "supplier payables" ||
-      text === "supplier dues" ||
-      text === "vendor payables" ||
-      text === "vendor balance" ||
-      text === "/supplier" ||
-      text === "/suppliers" ||
-      text === t("suggestionSupplierPayables").toLowerCase()
-    ) {
-      await handleQuickSnapshot("tool-getSupplierPayables", rawText, () => getQuickSupplierPayables());
-      return true;
-    }
-
-    // 6. Invoice lookup or explain invoice
-    const invoiceCmdMatch = text.match(/^\/invoice(?:\s+(\d+|inv-[a-z0-9-]+))?$/i);
-    const invoiceQueryMatch =
-      text.match(/^(?:explain|summarize|details of|check)\s+(?:this\s+)?invoice(?:\s+(\d+|inv-[a-z0-9-]+))?$/i) ||
-      text === "this invoice" ||
-      text === "explain invoice" ||
-      text === t("suggestionExplainInvoice").toLowerCase();
-
-    if (invoiceCmdMatch || invoiceQueryMatch) {
-      const specifiedId = invoiceCmdMatch
-        ? invoiceCmdMatch[1]
-        : typeof invoiceQueryMatch === "object" && invoiceQueryMatch !== null
-          ? invoiceQueryMatch[1]
-          : undefined;
-      await handleQuickInvoice(specifiedId);
-      return true;
-    }
-
-    // 7. Medicine stock search (e.g. "stock of dolo", "dolo stock", "/stock dolo")
-    const stockMatch =
-      text.match(/^\/stock\s+([a-z0-9\s\-]+)$/i) ||
-      text.match(/^(?:check\s+)?stock\s+(?:of\s+)?([a-z0-9\s\-]+)$/i) ||
-      text.match(/^([a-z0-9\s\-]+)\s+stock$/i);
-    if (stockMatch) {
-      const medQuery = stockMatch[1].trim();
-      if (medQuery && medQuery !== "low" && medQuery !== "out of" && medQuery !== "all") {
-        const handled = await handleQuickSearch(
-          "tool-searchMedicineStock",
+  // Every message is answered here: keyword intents (lib/chat-offline.ts) mapped onto the
+  // read-only server actions in chat-quick-data.ts. No AI model or API key is involved.
+  async function answerOffline(rawText: string): Promise<void> {
+    const intent = parseOfflineIntent(rawText);
+    switch (intent.kind) {
+      case "greeting":
+        pushLocalExchange(rawText, greetingText(getISTHour()));
+        return;
+      case "thanks":
+        pushLocalExchange(rawText, THANKS_TEXT);
+        return;
+      case "help":
+        // A how-to about something there's no guide for yet: worth counting as a miss.
+        if (intent.miss) noteMiss(rawText);
+        pushLocalExchange(rawText, OFFLINE_HELP_TEXT);
+        return;
+      case "salesPeriod": {
+        const period = intent.period;
+        await handleTextLookup(rawText, "tool-getTodaySalesSummary", async () => {
+          const result = await getQuickSalesForPeriod(period);
+          return {
+            text: "error" in result ? result.error : formatPeriodSales(result, salesPeriodRange(period)),
+            meta: { topic: "salesPeriod", period },
+          };
+        });
+        return;
+      }
+      case "paymentSplit":
+        await handleTextLookup(rawText, "tool-getTodaySalesSummary", async () => {
+          const result = await getQuickPaymentSplitToday();
+          return { text: "error" in result ? result.error : formatPaymentSplit(result), meta: { topic: "paymentSplit" } };
+        });
+        return;
+      case "medicineBatches": {
+        const q = intent.query;
+        await handleTextLookup(rawText, "tool-searchMedicineStock", async () => {
+          const result = await getQuickMedicineBatches(q);
+          if ("error" in result) return { text: result.error };
+          return {
+            text: formatMedicineBatches(result, q),
+            meta: { topic: "medicineBatches", output: { medicines: result.medicines } },
+          };
+        });
+        return;
+      }
+      case "customerBills": {
+        const q = intent.query;
+        await handleTextLookup(rawText, "tool-searchCustomerBalance", async () => {
+          const result = await getQuickCustomerBills(q);
+          if ("error" in result) return { text: result.error };
+          return {
+            text: formatCustomerBills(result, q),
+            meta: { topic: "customerBills", output: { customers: result.customers } },
+          };
+        });
+        return;
+      }
+      case "pageInfo":
+        pushLocalExchange(rawText, pageInfoText(pathname));
+        return;
+      case "howTo":
+        pushLocalExchange(rawText, howToText(intent.topic));
+        return;
+      case "navigate":
+        pushLocalExchange(rawText, navigateText(intent.target));
+        router.push(intent.target.href);
+        return;
+      case "lowStock":
+        await handleQuickSnapshot("tool-getLowStockItems", rawText, getQuickLowStock);
+        return;
+      case "expiring":
+        await handleQuickSnapshot("tool-getExpiringBatches", rawText, getQuickExpiringBatches);
+        return;
+      case "todaySales":
+        await handleQuickSnapshot("tool-getTodaySalesSummary", rawText, getQuickTodaySales);
+        return;
+      case "topSelling":
+        await handleQuickSnapshot("tool-getTopSellingMedicines", rawText, () => getQuickTopSellingMedicines(5));
+        return;
+      case "supplierPayables":
+        await handleQuickSnapshot("tool-getSupplierPayables", rawText, () => getQuickSupplierPayables(intent.query));
+        return;
+      case "customerDues":
+        await handleQuickSnapshot("tool-searchCustomerBalance", rawText, getQuickCustomerDues);
+        return;
+      case "invoice":
+        await handleQuickInvoice(intent.id);
+        return;
+      case "medicineStock": {
+        const q = intent.query;
+        if (await handleQuickSearch("tool-searchMedicineStock", rawText, { query: q }, () => getQuickMedicineStock(q))) return;
+        pushLocalExchange(rawText, `No medicine matching **"${cell(q)}"**. Check the spelling, or search in [Inventory](/dashboard/inventory).`);
+        return;
+      }
+      case "customerBalance": {
+        const q = intent.query;
+        if (await handleQuickSearch("tool-searchCustomerBalance", rawText, { query: q }, () => getQuickCustomerBalance(q))) return;
+        // "how much do we owe cipla" reads like udhaar but names a supplier.
+        const supplierHit = await getQuickSupplierPayables(q).catch(() => null);
+        if (supplierHit && Array.isArray(supplierHit.suppliers) && supplierHit.suppliers.length > 0) {
+          await handleQuickSnapshot("tool-getSupplierPayables", rawText, async () => supplierHit);
+          return;
+        }
+        pushLocalExchange(
           rawText,
-          { query: medQuery },
-          () => getQuickMedicineStock(medQuery),
+          `No customer matching **"${cell(q)}"**. Check the spelling, or search in [Customers](/dashboard/customers). Type **/udhaar** for everyone who owes.`,
         );
-        if (handled) return true;
+        return;
+      }
+      case "unknown": {
+        // A bare word is usually a medicine or customer name: try both before giving up.
+        const q = intent.query;
+        if (q.split(" ").length <= 4) {
+          if (await handleQuickSearch("tool-searchMedicineStock", rawText, { query: q }, () => getQuickMedicineStock(q))) return;
+          if (await handleQuickSearch("tool-searchCustomerBalance", rawText, { query: q }, () => getQuickCustomerBalance(q))) return;
+        }
+        noteMiss(rawText);
+        pushLocalExchange(rawText, unknownText(rawText.trim()));
+        return;
       }
     }
-
-    // 8. Customer balance lookup (e.g. "balance of rahul", "/udhaar rahul", "rahul udhaar")
-    const balanceMatch =
-      text.match(/^\/udhaar\s+([a-z0-9\s\-]+)$/i) ||
-      text.match(/^(?:balance|udhaar|udhar|khata|dues)\s+(?:of\s+)?([a-z0-9\s\-]+)$/i) ||
-      text.match(/^([a-z0-9\s\-]+)\s+(?:balance|udhaar|udhar|khata|dues)$/i);
-    if (balanceMatch) {
-      const custQuery = balanceMatch[1].trim();
-      if (custQuery) {
-        const handled = await handleQuickSearch(
-          "tool-searchCustomerBalance",
-          rawText,
-          { query: custQuery },
-          () => getQuickCustomerBalance(custQuery),
-        );
-        if (handled) return true;
-      }
-    }
-
-    return false;
   }
 
   async function submit(text: string) {
-    if (!text.trim() || isBusy) return;
+    if (!text.trim() || isBusy || quickActionLoading) return;
 
     setShowSlashMenu(false);
 
@@ -923,22 +1030,9 @@ export function ChatWidget({
       setIsListening(false);
     }
 
-    // Attempt instant hybrid execution first (0ms latency, zero API tokens)
-    const handled = await tryExecuteQuickQuery(text);
-    if (handled) {
-      setInput("");
-      resetInputHeight();
-      return;
-    }
-
-    if (isResting) {
-      scrollToBottom();
-      return;
-    }
-
-    sendMessage({ text }, { body: { currentPath: pathname } });
     setInput("");
     resetInputHeight();
+    await answerOffline(text);
   }
 
   function handleSubmit(e: React.FormEvent) {
@@ -990,6 +1084,7 @@ export function ChatWidget({
     }
     setSpeakingMessageId(null);
     setMessages([]);
+    setAnswerMeta({});
     clearError();
     scrollToBottom();
     void clearChatHistory();
@@ -1419,11 +1514,43 @@ export function ChatWidget({
                 );
               })}
 
-              {(status === "submitted" || pendingToolStatusKey) && (
+              {!quickActionLoading &&
+                !isBusy &&
+                messages.length > 0 &&
+                (() => {
+                  const followUps = followUpsForMessage(messages.length - 1);
+                  if (!followUps.length) return null;
+                  return (
+                    <div className="flex flex-wrap gap-1.5 pl-1 animate-in fade-in duration-200" aria-label={t("followUpsLabel")}>
+                      {followUps.map((f) => (
+                        <button
+                          key={`${f.label}-${f.say ?? f.href}`}
+                          type="button"
+                          onClick={() => {
+                            if (f.href) router.push(f.href);
+                            else if (f.say) void submit(f.say);
+                          }}
+                          className="flex items-center gap-1 rounded-full border border-primary/30 bg-primary/5 px-3 py-1.5 text-xs font-medium text-primary transition-colors hover:bg-primary/10"
+                        >
+                          {f.label}
+                          {f.href && <ArrowUpRight className="size-3" aria-hidden />}
+                        </button>
+                      ))}
+                    </div>
+                  );
+                })()}
+
+              {(status === "submitted" || pendingToolStatusKey || quickActionLoading) && (
                 <div className="flex justify-start animate-in fade-in slide-in-from-bottom-1 duration-200">
                   <div className="flex items-center gap-2 rounded-2xl rounded-bl-xs border border-border/60 bg-secondary/70 px-3.5 py-2 text-sm text-muted-foreground shadow-xs">
                     <Loader2 className="size-3.5 animate-spin text-primary" />
-                    <span>{pendingToolStatusKey ? t(pendingToolStatusKey) : t("thinking")}</span>
+                    <span>
+                      {pendingToolStatusKey
+                        ? t(pendingToolStatusKey)
+                        : quickActionLoading && TOOL_STATUS_KEYS[quickActionLoading]
+                          ? t(TOOL_STATUS_KEYS[quickActionLoading])
+                          : t("thinking")}
+                    </span>
                   </div>
                 </div>
               )}
