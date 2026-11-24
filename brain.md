@@ -18,7 +18,7 @@ shared Postgres schema, `store_id` + RLS isolation. Scope source of truth: `AppP
 
 ## Stack
 - Next.js 16 (App Router, TS, `src/`, `proxy.ts` = middleware) on Vercel · React 19 · Tailwind v4
-- Supabase (Postgres/Auth/Storage), project ref `epjayksrocvcafntrqdj`, migrations in `supabase/migrations/` (111)
+- Supabase (Postgres/Auth/Storage), project ref `epjayksrocvcafntrqdj`, migrations in `supabase/migrations/` (112, all applied live as of 2026-11-24)
 - shadcn/ui on **Base UI, not Radix** (gotchas below) · react-hook-form + zod · recharts · date-fns · sonner
 - next-intl en/hi/mr (cookie-based; `messages/*.json`). hi/mr for most screens since Oct 2026 are machine-written, need native review.
 - Firebase JS SDK only for the Google Sign-In popup, bridged into Supabase Auth via `signInWithIdToken` (`auth.users` stays the one identity source).
