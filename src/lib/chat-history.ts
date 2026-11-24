@@ -5,8 +5,8 @@ import { createClient } from "@/lib/supabase/server";
 // Keep the stored/loaded conversation bounded — an unbounded JSONB array would both grow
 // the row forever and, more importantly, get sent whole to the model on every turn via
 // convertToModelMessages, inflating cost/latency and eventually exceeding context length.
-const MAX_LOADED_MESSAGES = 30;
-const MAX_STORED_MESSAGES = 60;
+export const MAX_LOADED_MESSAGES = 30;
+export const MAX_STORED_MESSAGES = 60;
 
 // storeId scopes this to the *currently active* store context. The table is
 // still one row per user (a deliberate simplification, not itself wrong —

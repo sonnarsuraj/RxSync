@@ -5,7 +5,7 @@
 // medicine, batch, sales) is deleted at the end.
 //
 // Needs .env (SUPABASE_DB_URL, NEXT_PUBLIC_SUPABASE_URL, NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY, SUPABASE_SECRET_KEY)
-// and migrations 20261022100000 + 20261022120000 applied.   Run: npm run test:checkout-split
+// and migrations 20261022100000 + 20261022120000 + 20261124120000 applied.   Run: npm run test:checkout-split
 const fs = require("fs");
 const path = require("path");
 const root = process.cwd();

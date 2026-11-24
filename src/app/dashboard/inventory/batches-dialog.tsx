@@ -26,6 +26,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { createClient } from "@/lib/supabase/client";
 import { updateBatchDetails } from "@/lib/actions/corrections";
+import { todayKeyIST } from "@/lib/date-utils";
 
 type Batch = {
   id: number;
@@ -135,14 +136,15 @@ export function BatchesDialog({
   // Date-string comparison, not `new Date() < new Date()` — the latter compares
   // full timestamps, so a batch expiring today (parsed as that date's midnight)
   // reads as already "expired" the moment it's past midnight, contradicting
-  // both create_sale's own `< current_date` check and addMedicineToCart's
+  // both create_sale's own `< private.store_today()` check and addMedicineToCart's
   // `.gte("expiry_date", todayStr)` filter, which both correctly still allow
   // selling a batch on its exact expiry date. Found verifying an external
   // review's expiry-boundary concern (2026-09-22) — this dialog was the one
   // place in the app with the time-of-day mismatch.
+  // India calendar day, the same day create_sale checks against (private.store_today()).
   const now = new Date();
-  const todayStr = now.toISOString().slice(0, 10);
-  const in30DaysStr = new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+  const todayStr = todayKeyIST(now);
+  const in30DaysStr = todayKeyIST(new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000));
 
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>

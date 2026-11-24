@@ -16,6 +16,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { createClient } from "@/lib/supabase/client";
 import { formatCurrency, formatDate, formatStockWithPacks } from "@/lib/utils";
 import { toast } from "sonner";
+import { todayKeyIST } from "@/lib/date-utils";
 
 export type SubstituteMedicine = {
   id: number;
@@ -140,7 +141,7 @@ export function SubstituteFinderDialog({
     }, 250);
   }
 
-  const todayStr = new Date().toISOString().slice(0, 10);
+  const todayStr = todayKeyIST();
 
   const processedResults = results.map((medicine) => {
     const validBatches = (medicine.medicine_batches ?? []).filter(

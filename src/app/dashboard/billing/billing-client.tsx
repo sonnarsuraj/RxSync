@@ -26,6 +26,7 @@ import { checkout } from "@/lib/actions/billing";
 import { CheckoutQrDialog, type CheckoutPaymentQr } from "./checkout-qr-dialog";
 import { createClient } from "@/lib/supabase/client";
 import { cn, formatCurrency, formatStockWithPacks, round2 } from "@/lib/utils";
+import { todayKeyIST } from "@/lib/date-utils";
 import { CartItemRow } from "./components/cart-item-row";
 import { BatchSwitcherSheet } from "./components/batch-switcher-sheet";
 import { ScheduleH1DoctorStrip } from "./components/schedule-h1-doctor-strip";
@@ -92,7 +93,7 @@ const cartKey = (storeId: number) => `rxsync_billing_cart:${storeId}`;
 const MAX_HELD_BILLS = 10;
 
 function getAvailableStock(medicine: SearchResult): number {
-  const todayStr = new Date().toISOString().slice(0, 10);
+  const todayStr = todayKeyIST();
   return (medicine.medicine_batches ?? [])
     .filter((b) => b.quantity_on_hand > 0 && b.expiry_date >= todayStr)
     .reduce((sum, b) => sum + b.quantity_on_hand, 0);
@@ -625,7 +626,7 @@ export function BillingClient({
     medicine: SearchResult | SubstituteMedicine,
     opts?: { preferredBatchNo?: string },
   ): Promise<boolean> {
-    const todayStr = new Date().toISOString().slice(0, 10);
+    const todayStr = todayKeyIST();
     const { data: batches, error } = await supabase
       .from("medicine_batches")
       .select("id, batch_no, expiry_date, quantity_on_hand, mrp")
@@ -700,7 +701,7 @@ export function BillingClient({
   }
 
   async function loadBatchOptionsForMedicine(medicineId: number) {
-    const todayStr = new Date().toISOString().slice(0, 10);
+    const todayStr = todayKeyIST();
     const { data, error } = await supabase
       .from("medicine_batches")
       .select("id, batch_no, expiry_date, quantity_on_hand, mrp")
@@ -991,7 +992,7 @@ export function BillingClient({
     if (!repeatSale || !cartHydrated || !heldHydrated || repeatStartedRef.current) return;
     repeatStartedRef.current = true;
     void (async () => {
-      const todayStr = new Date().toISOString().slice(0, 10);
+      const todayStr = todayKeyIST();
       const { data: meds } = await supabase
         .from("medicines")
         .select("id, name, unit_label, selling_price, gst_percent, prescription_required, rack_location, secondary_pack_size, secondary_unit_label, medicine_batches(id, batch_no, quantity_on_hand, expiry_date, mrp)")
@@ -1104,7 +1105,7 @@ export function BillingClient({
     }
 
     // A cart restored from earlier in the day can hold a batch that has since expired; never offer it for sale.
-    const todayCheck = new Date().toISOString().slice(0, 10);
+    const todayCheck = todayKeyIST();
     const expiredLine = cart.find((item) => item.expiryDate < todayCheck);
     if (expiredLine) {
       toast.error(tp("expiredInCart", { name: expiredLine.medicineName }));
@@ -1209,7 +1210,7 @@ export function BillingClient({
     });
   }
 
-  const todayYmd = new Date().toISOString().slice(0, 10);
+  const todayYmd = todayKeyIST();
   const selectedCustomer = customerList.find((c) => String(c.id) === customerId) ?? null;
   const creditBlocked = paymentMode === "credit" && !customerId;
   const checkoutDisabled = cart.length === 0 || isPending || creditBlocked;

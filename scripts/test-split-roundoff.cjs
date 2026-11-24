@@ -52,10 +52,19 @@ const check = (name, ok, extra = "") => {
   try {
     await pg.query("begin");
     await pg.query(fs.readFileSync(path.join(root, "supabase/migrations/20261022120000_split_payment_and_round_off.sql"), "utf8"));
+    // Then the later create_sale (adds p_client_request_id): replaying only the older file on a database that already
+    // has the newer one would leave two overloads behind.
+    await pg.query(fs.readFileSync(path.join(root, "supabase/migrations/20261124120000_store_day_and_safe_numbering.sql"), "utf8"));
 
     // ---- fixtures (as the table owner, before impersonating)
     // Borrow an existing active owner and their store; everything created below is rolled back.
-    const owner = (await q("select id, store_id from profiles where is_active and role = 'owner' and store_id is not null limit 1"))[0];
+    // Must be a store in good standing: the billing gate refuses every write for a lapsed one.
+    const owner = (await q(
+      `select p.id, p.store_id from profiles p join stores s on s.id = p.store_id
+       where p.is_active and p.role = 'owner' and s.is_active and s.closed_at is null
+         and s.subscription_status in ('active', 'trial')
+       order by p.store_id limit 1`,
+    ))[0];
     if (!owner) throw new Error("no active owner profile to borrow for the test");
     const uid = owner.id;
     const storeId = Number(owner.store_id);
@@ -160,7 +169,7 @@ const check = (name, ok, extra = "") => {
     await pg.query("set local role authenticated");
     const old = await q("select count(*)::int n from pg_proc p join pg_namespace ns on ns.oid=p.pronamespace where ns.nspname='public' and p.proname='create_sale'");
     check("only one create_sale remains (no ambiguous overload)", old[0].n === 1, JSON.stringify(old));
-    const anon = await q("select has_function_privilege('anon', 'public.create_sale(bigint, jsonb, bigint, numeric, public.payment_mode, numeric, text, text, text, text, numeric, boolean)', 'execute') as can");
+    const anon = await q("select has_function_privilege('anon', 'public.create_sale(bigint, jsonb, bigint, numeric, public.payment_mode, numeric, text, text, text, text, numeric, boolean, uuid)', 'execute') as can");
     check("anonymous users cannot call create_sale", anon[0].can === false);
   } catch (e) {
     fail++;

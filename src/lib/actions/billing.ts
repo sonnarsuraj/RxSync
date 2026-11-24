@@ -96,6 +96,9 @@ export async function checkout(input: CheckoutInput): Promise<CheckoutResult> {
     p_doctor_reg_no: d.doctorRegNo || null,
     p_cash_portion: d.cashPortion ?? null,
     p_round_cash: d.roundOff ?? false,
+    // Written in the same INSERT as the sale, behind a per-request lock: a retry that overlaps the first attempt
+    // waits for it and gets that sale back. (The lookup above is only a fast path for a retry after it finished.)
+    p_client_request_id: d.requestId ?? null,
   });
 
   if (error) {
@@ -115,15 +118,14 @@ export async function checkout(input: CheckoutInput): Promise<CheckoutResult> {
 
   const saleId = data as number;
 
-  // create_sale doesn't take a reference or request id; set them right after, scoped to the
-  // caller's own store (the store id came from their profile above).
-  const extra: { payment_reference?: string; client_request_id?: string } = {};
+  // create_sale doesn't take the UPI/card reference; set it right after, scoped to the caller's own store (the store
+  // id came from their profile above).
   if (d.paymentReference && (d.paymentMode === "upi" || d.paymentMode === "card")) {
-    extra.payment_reference = d.paymentReference;
-  }
-  if (d.requestId) extra.client_request_id = d.requestId;
-  if (Object.keys(extra).length > 0) {
-    await createAdminClient().from("sales").update(extra).eq("id", saleId).eq("store_id", Number(storeId));
+    await createAdminClient()
+      .from("sales")
+      .update({ payment_reference: d.paymentReference })
+      .eq("id", saleId)
+      .eq("store_id", Number(storeId));
   }
 
   const { data: saleRow } = await supabase.from("sales").select("total, sale_number").eq("id", saleId).single();

@@ -5592,3 +5592,13 @@ contents here; consult a specific skill file only when doing work it covers.
   the whole document if only a status line or one file entry changed.
 
 </details>
+
+## After the 2026-11-18 cleanup
+
+- **Bug-hunt fixes (2026-11-24):** found by reviewing money paths, then fixed:
+  (1) Expired stock sellable 00:00-05:29 IST: `create_sale`/`edit_sale` compared expiry with the DB's UTC `current_date`, and the billing screen with `new Date().toISOString().slice(0,10)` (also substitute finder, batches dialog). Now `private.store_today()` / `todayKeyIST()` (`lib/date-utils.ts`, pure test `test-date-utils.cjs`).
+  (2) Duplicate bills on retry: `client_request_id` was set by a separate UPDATE after `create_sale` returned, so the billing screen's automatic retry (same id, 1.5 s later) could bill twice if the first attempt was still running (double stock deduction, double udhaar). `create_sale` now takes `p_client_request_id`, takes a per-request advisory lock, returns the existing sale or inserts the id with the sale. `billing.ts` passes it and no longer stamps it afterwards.
+  (3) Invoice / credit-note / debit-note numbers: UTC date in the number, counter reset at 05:30 IST, and count(*)+1 without a lock (two counters → unique-index error → "Sale failed"). Now `private.next_daily_doc_number` (IST date, per-store advisory lock, skips taken numbers, widens past 9999 because lpad truncates).
+  (4) `/api/chat` had no per-user limit or body cap: one user could exhaust the shared provider daily quota for every store. Migration 20261124130000 (`chat_usage` + `consume_chat_request()`, 40/h, 200/24 h); route caps body/message size and sends the model the last 30 messages.
+  (5) Return vs cancel race: `private.guard_sale_return_status` now reads the sale `for share`.
+  Also: live ACLs still let PUBLIC/anon execute `create_sale_return` / `create_purchase_return` (harmless: they refuse a null uid) → revoked. Migration 20261124120000 was built from live `pg_get_functiondef` bodies by an asserting generator. Tests: `test-store-day-numbering.cjs` (20 checks), `test-chat-rate-limit.cjs` (9), both rolled back; `test-split-roundoff.cjs` now replays the new migration too and borrows an owner of a store in good standing (it had started failing because its borrowed store lapsed).

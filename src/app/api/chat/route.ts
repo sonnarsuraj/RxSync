@@ -20,7 +20,7 @@ import { getCurrentProfile } from "@/lib/auth/get-profile";
 import { createClient } from "@/lib/supabase/server";
 import { formatCurrency } from "@/lib/utils";
 import { getStartOfTodayIST } from "@/lib/date-utils";
-import { saveChatMessages } from "@/lib/chat-history";
+import { MAX_LOADED_MESSAGES, MAX_STORED_MESSAGES, saveChatMessages } from "@/lib/chat-history";
 import { createFeedback, getMyStoreFeedback } from "@/lib/actions/feedback";
 import { defaultLocale, isSupportedLocale, localeLabels } from "@/i18n/config";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -478,6 +478,20 @@ function buildTools(supabase: SupabaseClient, storeId: number | null) {
   };
 }
 
+// Request guards. The widget sends at most MAX_STORED_MESSAGES messages; 1.5 MB of JSON is far above a real
+// conversation and far below anything that would hurt. One typed/spoken question never needs more than ~8k chars.
+const MAX_CHAT_BODY_CHARS = 1_500_000;
+const MAX_CHAT_MESSAGE_CHARS = 8_000;
+
+/** The recent part of the conversation the model gets: the last MAX_LOADED_MESSAGES, starting on a user turn (a
+ *  window that opens on an assistant reply would hand the model an answer with its question cut off). Each UI
+ *  message carries its own tool calls and results, so cutting between messages never splits a tool exchange. */
+function modelWindow<T extends { role: string }>(messages: T[]): T[] {
+  const recent = messages.slice(-MAX_LOADED_MESSAGES);
+  const firstUser = recent.findIndex((m) => m.role === "user");
+  return firstUser > 0 ? recent.slice(firstUser) : recent;
+}
+
 type ChatTools = ReturnType<typeof buildTools>;
 export type ChatUIMessage = UIMessage<never, UIDataTypes, InferUITools<ChatTools>>;
 
@@ -497,8 +511,49 @@ export async function POST(req: Request) {
     return new Response("No store selected — impersonate a store first.", { status: 403 });
   }
 
-  const { messages, currentPath }: { messages: ChatUIMessage[]; currentPath?: string } = await req.json();
+  // The client sends the whole conversation every turn. A normal one (≤60 stored messages with tool results) is far
+  // below this; anything bigger is not from the widget and would only cost tokens.
+  const rawBody = await req.text();
+  if (rawBody.length > MAX_CHAT_BODY_CHARS) {
+    return new Response("Conversation too long. Start a new chat.", { status: 413 });
+  }
+  let body: { messages?: unknown; currentPath?: unknown };
+  try {
+    body = JSON.parse(rawBody);
+  } catch {
+    return new Response("Bad request", { status: 400 });
+  }
+  if (!Array.isArray(body.messages) || body.messages.length === 0) {
+    return new Response("Bad request", { status: 400 });
+  }
+  const messages = (body.messages as ChatUIMessage[]).slice(-MAX_STORED_MESSAGES);
+  const currentPath = typeof body.currentPath === "string" ? body.currentPath : undefined;
+  // The newest user turn's own text (earlier turns and tool results are bounded by the body cap above).
+  const last = messages[messages.length - 1] as { role?: unknown; parts?: unknown } | undefined;
+  const lastText =
+    last?.role === "user" && Array.isArray(last.parts)
+      ? last.parts.reduce((n: number, p: { type?: unknown; text?: unknown }) => n + (p?.type === "text" && typeof p.text === "string" ? p.text.length : 0), 0)
+      : 0;
+  if (lastText > MAX_CHAT_MESSAGE_CHARS) {
+    return new Response("Message too long. Please shorten it.", { status: 413 });
+  }
+
   const supabase = await createClient();
+
+  // Per-user allowance, counted in the database (Vercel instances share no memory). Without it one user could use
+  // up the shared provider quota for every store. The body is the same JSON the provider's daily-cap error sends,
+  // so the widget shows its calm "back at <time>" state instead of a retry loop.
+  const { data: quota, error: quotaError } = await supabase.rpc("consume_chat_request");
+  const usage = (quota as { allowed: boolean; retry_at: string | null }[] | null)?.[0];
+  if (quotaError) {
+    // Fail open: a counting hiccup must not take the assistant down (the watched fetch logs the failure).
+    console.error("consume_chat_request failed", quotaError.message);
+  } else if (usage && !usage.allowed) {
+    return new Response(
+      JSON.stringify({ kind: "quota_exhausted", resetAt: usage.retry_at ?? new Date(Date.now() + 3_600_000).toISOString() }),
+      { status: 429, headers: { "Content-Type": "application/json" } },
+    );
+  }
   const storeId = profile.store_id;
   const tools = buildTools(supabase, storeId);
 
@@ -612,7 +667,8 @@ export async function POST(req: Request) {
       `Respond in ${localeLabels[locale]} — this is the language the user has the app set to ` +
       "right now — regardless of what language they type their question in, unless they " +
       "explicitly ask you to switch languages.",
-    messages: await convertToModelMessages(validatedMessages),
+    // The whole conversation is still saved (originalMessages below); the model only needs the recent part.
+    messages: await convertToModelMessages(modelWindow(validatedMessages)),
     tools,
     stopWhen: isStepCount(5),
     providerOptions: useGoogleDirect

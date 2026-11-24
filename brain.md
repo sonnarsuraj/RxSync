@@ -18,13 +18,13 @@ shared Postgres schema, `store_id` + RLS isolation. Scope source of truth: `AppP
 
 ## Stack
 - Next.js 16 (App Router, TS, `src/`, `proxy.ts` = middleware) on Vercel · React 19 · Tailwind v4
-- Supabase (Postgres/Auth/Storage), project ref `epjayksrocvcafntrqdj`, migrations in `supabase/migrations/` (108)
+- Supabase (Postgres/Auth/Storage), project ref `epjayksrocvcafntrqdj`, migrations in `supabase/migrations/` (110)
 - shadcn/ui on **Base UI, not Radix** (gotchas below) · react-hook-form + zod · recharts · date-fns · sonner
 - next-intl en/hi/mr (cookie-based; `messages/*.json`). hi/mr for most screens since Oct 2026 are machine-written, need native review.
 - Firebase JS SDK only for the Google Sign-In popup, bridged into Supabase Auth via `signInWithIdToken` (`auth.users` stays the one identity source).
 - Lazy-loaded client libs (dynamic `import()` inside the handler, never top-level): jspdf + **html2canvas-pro** (the -pro fork parses Tailwind v4's oklch), exceljs/xlsx/papaparse (`lib/import/`), @zxing (barcode, mobile only).
 - Server-side .xlsx: exceljs (`dashboard/backup/export/route.ts`, `dashboard/reports/gstr1/route.ts`).
-- AI assistant: Vercel AI SDK, Google Gemini direct with OpenRouter fallback (`components/chat-widget.tsx`, `app/api/chat/route.ts`); slash commands, voice in/out, docked panel, 0 ms server-action shortcuts for common lookups. Shortcuts: `Alt+A` / `Ctrl+/` (Alt+C belongs to billing's customer picker).
+- AI assistant: Vercel AI SDK, Google Gemini direct with OpenRouter fallback (`components/chat-widget.tsx`, `app/api/chat/route.ts`); slash commands, voice in/out, docked panel, 0 ms server-action shortcuts for common lookups. Per-user limit 40/hour + 200/rolling 24 h via `public.consume_chat_request()` (table `chat_usage`, no client access; route fails open if it errors, answers 429 with the widget's `quota_exhausted` JSON); body ≤1.5 MB, model sees the last 30 messages. Shortcuts: `Alt+A` / `Ctrl+/` (Alt+C belongs to billing's customer picker).
 - Email: Gmail SMTP via nodemailer (`lib/email.ts`, `GMAIL_APP_PASSWORD`, ~500/day cap). Supabase's own mail templates are not used. Customer-facing address **`support.rxsync@gmail.com`** everywhere; never a personal address.
 - Fonts self-hosted (`src/fonts/*.woff2`, `next/font/local`): `next/font/google` broke Vercel builds.
 - Design: **slate/emerald tokens** in `src/app/globals.css` (Inter). Never drift to shadcn defaults or the old cream/sage hexes. Amber callouts use explicit `amber-*` classes (the `warning` token is brownish). Brand lockup only via `components/brand-logo.tsx`.
@@ -50,6 +50,8 @@ shared Postgres schema, `store_id` + RLS isolation. Scope source of truth: `AppP
 - Deactivated team members: `private.current_store_id()` / `current_role()` return null when `profiles.is_active` is false; deactivating also bans the auth user.
 - A medicine with stock can't be deactivated (trigger); `bulk_update_medicines('deactivate')` skips them.
 - Trial: 14 days counted from the FIRST BILL but never starting later than day 7 (`lib/trial-clock.ts`, set via `after()` with service role in `checkout()`).
+- **Store day = India day.** The DB runs in UTC: never `current_date` / `now()::date` / `toISOString().slice(0, 10)` for a store-day comparison (expiry, "today"). SQL: `private.store_today()`; TS: `todayKeyIST()` in `lib/date-utils.ts`. (UTC let a batch that expired yesterday be sold, FEFO-first, 00:00-05:29 IST.)
+- Document numbers INV- / RET- / PRET-`YYYYMMDD`-NNNN (India date) come only from `private.next_daily_doc_number(kind, store)`: per-store advisory lock, skips taken numbers, widens past 9999. `create_sale(..., p_client_request_id)` is idempotent: the id goes in the same INSERT behind a per-request lock (billing retries reuse it). Migration 20261124120000.
 - Pagination: PostgREST returns max 1000 rows silently. Anything that must be complete uses `lib/supabase/fetch-all.ts` with a total order (`.order("id")` last).
 
 ## GST exports
@@ -66,7 +68,7 @@ shared Postgres schema, `store_id` + RLS isolation. Scope source of truth: `AppP
 - The admin daily brief email shows "App errors: N new yesterday · M open".
 
 ## Checks & tooling
-- `npm run test:pure` (all DB-free tests, CI) · `npm run test:db` (the 6 DB tests listed in `scripts/_db-test-list.cjs`, which also names the QA stores two of them need: the runner creates those before the test and always removes them after; **refuses the production project** unless `ALLOW_PROD_DB_TESTS=1`; each can still run alone via its own npm script) · `npm run db:status` (repo vs live `schema_migrations`) · `npm run check:integrity` (read-only live data report: balances vs ledgers, negative stock, duplicate sale numbers, price > MRP, purchase headers vs lines, orphaned FK rows, leftover QA stores).
+- `npm run test:pure` (all DB-free tests, CI) · `npm run test:db` (the 9 DB tests listed in `scripts/_db-test-list.cjs`, which also names the QA stores two of them need: the runner creates those before the test and always removes them after; **refuses the production project** unless `ALLOW_PROD_DB_TESTS=1`; each can still run alone via its own npm script) · `npm run db:status` (repo vs live `schema_migrations`) · `npm run check:integrity` (read-only live data report: balances vs ledgers, negative stock, duplicate sale numbers, price > MRP, purchase headers vs lines, orphaned FK rows, leftover QA stores).
 - CI: `ci.yml` (tsc + test:pure + `eslint --quiet`, no secrets) · `integrity.yml` (daily, inert until `INTEGRITY_DB_URL`) · `db-tests.yml` (inert until `QA_*` secrets, refuses the prod ref).
 - Lint: 0 errors, ~86 warnings (fix the ones in files you touch). Six deliberate `eslint-disable-next-line ... -- reason` exemptions. Form state `fields` = `formFields(formData)` from `lib/utils.ts`.
 - `tsc` killed by low memory prints nothing (looks clean): redirect to a log and check `$?`.
@@ -74,6 +76,7 @@ shared Postgres schema, `store_id` + RLS isolation. Scope source of truth: `AppP
 - QA store: `scripts/qa/store.cjs up|down|down-all`. Platform-admin QA users need `set local session_replication_role = replica` to insert/delete their profile; their logins write audit_logs rows to delete. Test announcements must use `audience='stores'` + `target_store_ids` (the DB is live).
 - Live-test cleanup: deleting a store can fail SILENTLY on FK order (check `.error`). Delete sales/purchases/returns/adjustments/ledgers (and their item tables) before the store.
 - DB test harnesses (`test-checkout-split-roundoff.cjs`, `test-opening-actions.cjs`) load real action files with shims: any new server-only import in an action (e.g. `watched-fetch`) needs a shim there, or the test dies on `Cannot find module 'server-only'`.
+- DB tests that replay a migration inside their transaction (`test-split-roundoff`, `test-store-day-numbering`) must also replay every LATER migration that redefines the same function, or they leave a stale overload. DB tests borrow an owner of a store in good standing (a lapsed store's writes are refused by the billing gate).
 - `pg` (node) turns timestamptz into a JS Date and drops microseconds: select `updated_at::text` when it is compared back (optimistic-lock RPCs).
 - **Another AI tool also edits this repo.** Check `git diff` before assuming a change was yours; don't revert theirs.
 - **Never `git push`** — Suraj pushes manually.

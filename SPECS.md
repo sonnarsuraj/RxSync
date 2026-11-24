@@ -12,6 +12,9 @@ Full original functional/nonfunctional requirements and AI-assisted build plan: 
 
 Newest first. Each entry: date, decision, why.
 
+### 2026-11-24 — The store day is the India day; numbering locked; checkout idempotent in the database; assistant limited per user
+A bug hunt found the DB's UTC `current_date` (and the billing screen's `toISOString()` date) let a batch that expired yesterday be sold, FEFO-first, from 00:00 to 05:29 IST, and dated invoice numbers by UTC. Decision: one store-day function each side (`private.store_today()`, `todayKeyIST()`), never the session date. Numbers stay count-based for continuity but go through one generator under a per-store advisory lock that skips taken numbers (an advisory lock, not a sequence, because numbers restart daily per store and existing ones must not change; same pattern as subscription receipts). The checkout request id moved INTO `create_sale`'s INSERT behind a per-request lock: an id written by a later UPDATE can't stop an overlapping retry. The assistant gets a DB-counted per-user limit (memory doesn't survive Vercel instances) that fails open, so a counting fault never takes chat down.
+
 ### 2026-11-18 — One GSTR-1 engine, Excel for the offline tool, no portal JSON
 All GSTR-1 tables come from `lib/gstr1.ts`, built from each bill's stored header tax (the printed invoice), so they reconcile with the registers. The old export recomputed tax per line (could differ by paise from Accounts), used UTC month edges (1 Dec 01:00 IST bills fell into November), read only the first 1000 bills, mixed all stores for a platform admin, emitted invalid UQCs (STR/BOT), filed missing HSN as 3004, had no CDNR, and its JSON filed every B2B sale as B2C with a hard-coded fallback GSTIN. We ship the offline tool's Excel layout plus a Checks sheet instead of portal JSON: the offline tool validates and generates the JSON, so a schema mistake on our side can't reach a filing silently.
 
@@ -1205,4 +1208,4 @@ Not decided yet, or intentionally deferred — revisit when relevant:
 - GST invoice PDF generation/printing — billing currently completes the sale but doesn't produce a printable invoice yet.
 - Prescription image upload (Supabase Storage) — only the text note is captured today, not an attached photo.
 - Full generated Supabase TypeScript types (`supabase gen types`) — needs Docker/podman locally; worked around per-query with `.returns<T>()` where needed.
-- Sale numbering is a simple per-store per-day count (documented race-condition tradeoff in the `create_sale` function comment) — fine at pilot scale, revisit with a proper sequence if concurrent billing volume grows.
+- ~~Sale numbering is a simple per-store per-day count (race-condition tradeoff)~~ Resolved 2026-11-24: `private.next_daily_doc_number` (advisory lock per store, see Decision Log).
