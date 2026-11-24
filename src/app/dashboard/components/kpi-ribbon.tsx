@@ -39,7 +39,11 @@ function ActionLabel({ text }: { text: string }) {
   return <strong className="shrink-0 font-semibold text-primary">{text}</strong>;
 }
 
-/** Smooth counter that animates numbers from 0 to value on entrance with ease-out cubic curve. */
+/**
+ * Smooth counter with an ease-out cubic curve: counts up from 0 on entrance, then glides from the previous value to
+ * the new one when the figure changes (the dashboard re-reads itself every few minutes; dropping to 0 and counting up
+ * again each time would be jarring on a screen left open all day).
+ */
 function AnimatedNumber({
   value,
   format = (n) => String(Math.round(n)),
@@ -52,6 +56,8 @@ function AnimatedNumber({
   inView?: boolean;
 }) {
   const [displayValue, setDisplayValue] = useState(value);
+  // Where the next animation starts: 0 for the entrance, then the last value reached.
+  const fromRef = useRef(0);
 
   useEffect(() => {
     if (!inView) return;
@@ -62,15 +68,16 @@ function AnimatedNumber({
     ) {
       // eslint-disable-next-line react-hooks/set-state-in-effect -- reduced-motion users skip the count-up and show the final value immediately
       setDisplayValue(value);
+      fromRef.current = value;
       return;
     }
 
-    if (value === 0) {
-      setDisplayValue(0);
+    if (value === fromRef.current) {
+      setDisplayValue(value);
       return;
     }
 
-    const startValue = 0;
+    const startValue = fromRef.current;
     const targetValue = value;
     let startTime: number | null = null;
     let animId: number;
@@ -87,6 +94,7 @@ function AnimatedNumber({
         animId = requestAnimationFrame(step);
       } else {
         setDisplayValue(targetValue);
+        fromRef.current = targetValue;
       }
     };
 
@@ -107,6 +115,7 @@ function Card({
   href,
   delayMs = 0,
   inView = true,
+  span,
 }: {
   title: string;
   pill: string;
@@ -117,11 +126,14 @@ function Card({
   href?: string;
   delayMs?: number;
   inView?: boolean;
+  /** Extra grid classes (the sales card spans two columns until all five fit on one row). */
+  span?: string;
 }) {
   const isInteractive = Boolean(href || onClick);
   const className = cn(
     "group flex flex-col justify-between gap-3 rounded-xl border border-border bg-card p-5 text-left shadow-[0_1px_3px_rgba(15,23,42,0.05)] transition-all duration-300 ease-out",
     "rx-card",
+    span,
     inView && "rx-play",
     isInteractive &&
       "hover:-translate-y-1 hover:border-foreground/20 hover:shadow-[0_12px_24px_-6px_rgba(15,23,42,0.08)] dark:hover:border-slate-700 dark:hover:shadow-[0_12px_24px_-6px_rgba(0,0,0,0.35)] active:scale-[0.99] active:translate-y-0 cursor-pointer"
@@ -172,31 +184,70 @@ function Card({
   );
 }
 
-/** Four equal headline cards: sales (with an animated 7-day sparkline), stock, expiry/return window, and udhaar. */
+/** Receivable vs payable as one bar: emerald = owed to the store, amber = the store owes. */
+function MoneyBalanceBar({ owedToYou, youOwe, inView }: { owedToYou: number; youOwe: number; inView: boolean }) {
+  const t = useTranslations("DashboardDesktop");
+  const total = owedToYou + youOwe;
+  if (!(total > 0)) return null;
+  const inPct = Math.round((owedToYou / total) * 100);
+  const net = Math.round((owedToYou - youOwe) * 100) / 100;
+  return (
+    <div className="flex flex-col gap-1.5">
+      <div
+        className="flex h-1.5 w-full overflow-hidden rounded-full bg-muted"
+        role="img"
+        aria-label={t("balanceAria", { in: formatCurrency(owedToYou), out: formatCurrency(youOwe) })}
+      >
+        <span className={cn("rx-fade h-full bg-primary", inView && "rx-play")} style={{ width: `${inPct}%` }} />
+        <span className={cn("rx-fade h-full bg-amber-400 dark:bg-amber-500", inView && "rx-play")} style={{ width: `${100 - inPct}%`, "--rx-delay": "120ms" } as React.CSSProperties} />
+      </div>
+      <span className={cn("text-[0.6875rem] font-medium tabular-nums", net >= 0 ? "text-primary" : "text-amber-700 dark:text-amber-300")}>
+        {net >= 0 ? t("netToCollect", { amount: formatCurrency(net) }) : t("netToPay", { amount: formatCurrency(-net) })}
+      </span>
+    </div>
+  );
+}
+
+/**
+ * Five headline cards: sales (7-day sparkline + today's profit for cost roles), stock, expiry/return window, udhaar
+ * (owed to the store) and supplier payables (owed by it, with the net balance). 2 columns on a narrow desktop, 3 from
+ * ~44rem, all 5 in a row from ~72rem; the sales card spans 2 columns until the single row.
+ */
 export function KpiRibbon({
   totalSales,
   billCount,
   changePct,
   last7,
+  profitSlot,
   lowStockCount,
   expiring30,
   returnWindowCount,
   udhaarTotal,
   udhaarAccounts,
+  expiredCount = 0,
+  payableTotal,
+  payableSuppliers,
 }: {
   totalSales: number;
   billCount: number;
   changePct: number | null;
   /** Daily totals for the last 7 days, oldest first. */
   last7: number[];
+  /** Today's profit line (server-streamed); null for roles that may not see cost. */
+  profitSlot?: React.ReactNode;
   lowStockCount: number;
   expiring30: number;
   /** Batches 31-90 days from expiry. */
   returnWindowCount: number;
   udhaarTotal: number;
   udhaarAccounts: number;
+  /** Expired batches still on the shelf: the card must not say "safe" under the red alert. */
+  expiredCount?: number;
+  payableTotal: number;
+  payableSuppliers: number;
 }) {
   const t = useTranslations("DashboardDesktop");
+  const th = useTranslations("DashboardHome");
   const { setTab } = useHubTab();
   const [ref, inView] = useInView<HTMLElement>(0.15);
   const jump = (tab: HubTab) => () => {
@@ -227,7 +278,7 @@ export function KpiRibbon({
   };
 
   return (
-    <section ref={ref} className="grid grid-cols-2 gap-4 @[60rem]:grid-cols-4 @[60rem]:gap-[18px] [&>*]:min-w-0">
+    <section ref={ref} className="grid grid-cols-2 gap-4 @[44rem]:grid-cols-3 @[72rem]:grid-cols-5 @[60rem]:gap-[18px] [&>*]:min-w-0">
       <Card
         title={t("kpiSales")}
         pill={salesPill}
@@ -235,6 +286,7 @@ export function KpiRibbon({
         href="/dashboard/daily-collection"
         delayMs={0}
         inView={inView}
+        span="col-span-2 @[72rem]:col-span-1"
         footer={
           <>
             <span className="line-clamp-2 leading-snug">{t("kpiSalesSub")}</span>
@@ -276,6 +328,7 @@ export function KpiRibbon({
             </div>
           ) : null}
         </div>
+        {profitSlot}
       </Card>
 
       <Card
@@ -299,9 +352,9 @@ export function KpiRibbon({
 
       <Card
         title={t("kpiExpiry")}
-        pill={expiring30 > 0 ? t("statusActNow") : t("statusSafe30")}
-        tone={expiring30 > 0 ? "bad" : "good"}
-        href={expiring30 > 0 ? "/dashboard/reports?tab=expiring" : undefined}
+        pill={expiredCount > 0 ? th("expiredTag") : expiring30 > 0 ? t("statusActNow") : t("statusSafe30")}
+        tone={expiredCount > 0 || expiring30 > 0 ? "bad" : "good"}
+        href={expiredCount > 0 || expiring30 > 0 ? "/dashboard/reports?tab=expiring" : undefined}
         onClick={expiring30 === 0 && returnWindowCount > 0 ? jump("returns") : undefined}
         delayMs={160}
         inView={inView}
@@ -339,6 +392,28 @@ export function KpiRibbon({
             format={formatCurrencySmooth(udhaarTotal)}
           />
         </span>
+      </Card>
+
+      <Card
+        title={t("kpiPayables")}
+        pill={payableSuppliers > 0 ? t("suppliersCount", { count: payableSuppliers }) : t("payablesClear")}
+        tone={payableSuppliers > 0 ? "neutral" : "good"}
+        href="/dashboard/accounts/payables"
+        delayMs={320}
+        inView={inView}
+        footer={
+          <>
+            <span className="line-clamp-2 leading-snug">{t("kpiPayablesSub")}</span>
+            {payableSuppliers > 0 ? <ActionLabel text={t("pay")} /> : null}
+          </>
+        }
+      >
+        <div className="flex flex-col gap-2.5">
+          <span className="font-heading text-[1.7rem] font-extrabold leading-none tracking-tight tabular-nums">
+            <AnimatedNumber value={payableTotal} inView={inView} format={formatCurrencySmooth(payableTotal)} />
+          </span>
+          <MoneyBalanceBar owedToYou={udhaarTotal} youOwe={payableTotal} inView={inView} />
+        </div>
       </Card>
     </section>
   );

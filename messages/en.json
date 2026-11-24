@@ -1,4 +1,20 @@
 {
+  "DashboardLive": {
+    "live": "Live",
+    "updated": "Updated {time}",
+    "updating": "Updating…",
+    "refresh": "Refresh the figures now"
+  },
+  "ExpiredShelf": {
+    "title": "{count, plural, one {# expired batch is} other {# expired batches are}} still on the shelf",
+    "detail": "{units} units · {value} at cost",
+    "detailNoValue": "{units} units",
+    "hint": "Don't sell these. Move them out and record the disposal.",
+    "daysAgo": "{days}d ago",
+    "more": "+{count} more",
+    "seeBatches": "See batches",
+    "recordDisposal": "Record disposal"
+  },
   "Common": {
     "errorTitle": "Something went wrong",
     "errorBody": "We've noted the problem. Try again, or go back to the dashboard. Your saved data is safe.",
@@ -652,6 +668,9 @@
     "roundOffLine": "Round off"
   },
   "DashboardHome": {
+    "payablesCard": "To suppliers",
+    "payablesSuppliers": "{count, plural, one {# supplier} other {# suppliers}}",
+    "payablesNone": "All paid",
     "menu": "Menu",
     "startBill": "Start New Bill",
     "startBillSub": "Fast POS counter",
@@ -749,6 +768,17 @@
     "close": "Close"
   },
   "DashboardDesktop": {
+    "kpiPayables": "Payable to suppliers",
+    "kpiPayablesSub": "What the store owes",
+    "suppliersCount": "{count, plural, one {# supplier} other {# suppliers}}",
+    "payablesClear": "All paid",
+    "pay": "Pay →",
+    "balanceAria": "Owed to you {in}, you owe {out}",
+    "netToCollect": "Net {amount} in your favour",
+    "netToPay": "Net {amount} to pay",
+    "profitLine": "{amount} profit · {pct}%",
+    "lossLine": "{amount} below cost today",
+    "profitHint": "Estimated: price before GST minus what the stock cost. Same maths as the Gross Profit page.",
     "subtitle": "Live counter sales, stock alerts and customer follow-ups",
     "rxPill": "Rx register {pct}%",
     "rxPillNone": "Rx register",

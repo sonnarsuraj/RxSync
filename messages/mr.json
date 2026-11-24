@@ -1,4 +1,20 @@
 {
+  "DashboardLive": {
+    "live": "लाइव्ह",
+    "updated": "{time} ला अपडेट",
+    "updating": "अपडेट होत आहे…",
+    "refresh": "आकडे आत्ता ताजे करा"
+  },
+  "ExpiredShelf": {
+    "title": "{count, plural, one {# मुदत संपलेली बॅच} other {# मुदत संपलेल्या बॅच}} अजून शेल्फवर",
+    "detail": "{units} युनिट · खर्च {value}",
+    "detailNoValue": "{units} युनिट",
+    "hint": "हे विकू नका. बाजूला काढा आणि विल्हेवाट नोंदवा.",
+    "daysAgo": "{days} दिवसांपूर्वी",
+    "more": "+{count} आणखी",
+    "seeBatches": "बॅच पहा",
+    "recordDisposal": "विल्हेवाट नोंदवा"
+  },
   "Common": {
     "errorTitle": "काहीतरी चुकले",
     "errorBody": "आम्ही समस्या नोंदवली आहे. पुन्हा प्रयत्न करा, किंवा डॅशबोर्डवर परत जा. तुमचा सेव्ह केलेला डेटा सुरक्षित आहे.",
@@ -652,6 +668,9 @@
     "roundOffLine": "राउंड ऑफ"
   },
   "DashboardHome": {
+    "payablesCard": "पुरवठादारांना",
+    "payablesSuppliers": "{count, plural, one {# पुरवठादार} other {# पुरवठादार}}",
+    "payablesNone": "सर्व फेडले",
     "menu": "मेनू",
     "startBill": "नवीन बिल सुरू करा",
     "startBillSub": "जलद बिलिंग काउंटर",
@@ -749,6 +768,17 @@
     "close": "बंद करा"
   },
   "DashboardDesktop": {
+    "kpiPayables": "पुरवठादारांना देणे",
+    "kpiPayablesSub": "दुकानाची देणी",
+    "suppliersCount": "{count, plural, one {# पुरवठादार} other {# पुरवठादार}}",
+    "payablesClear": "सर्व फेडले",
+    "pay": "पैसे द्या →",
+    "balanceAria": "तुम्हाला येणे {in}, तुम्हाला देणे {out}",
+    "netToCollect": "निव्वळ {amount} तुमच्या बाजूने",
+    "netToPay": "निव्वळ {amount} देणे",
+    "profitLine": "{amount} नफा · {pct}%",
+    "lossLine": "आज खर्चापेक्षा {amount} कमी",
+    "profitHint": "अंदाज: GST पूर्वीच्या किमतीतून मालाचा खर्च वजा करून. Gross Profit पेजसारखेच गणित.",
     "subtitle": "लाइव्ह काउंटर विक्री, स्टॉक अलर्ट आणि ग्राहक फॉलो-अप",
     "rxPill": "Rx नोंदवही {pct}%",
     "rxPillNone": "Rx नोंदवही",

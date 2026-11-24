@@ -25,6 +25,11 @@ import { DashboardSmartStrip } from "@/components/dashboard/dashboard-smart-stri
 import { DashboardInsightsCard } from "@/components/dashboard/dashboard-insights-card";
 import { DesktopDashboardClient } from "./desktop-dashboard-client";
 import { HubRefillsPanel, RefillsAttentionPill, RefillsAttentionText } from "./components/desktop-refills";
+import { DesktopProfitLine } from "./components/desktop-profit";
+import { ExpiredShelfAlert, type ExpiredShelf } from "@/components/expired-shelf-alert";
+import { DashboardAutoRefresh, DashboardUpdatedStamp } from "@/components/dashboard-live-refresh";
+import { loadExpiredShelf } from "@/lib/expired-shelf";
+import { canWriteCompliance } from "@/lib/compliance-access";
 import { getCurrentProfile, canEditInventory, canSetOpeningBalance, canViewPurchaseCost } from "@/lib/auth/get-profile";
 import { createClient } from "@/lib/supabase/server";
 import { fetchAllRows } from "@/lib/supabase/fetch-all";
@@ -41,6 +46,8 @@ function greetingKey(hour: number) {
   if (hour < 17) return "greetingAfternoon";
   return "greetingEvening";
 }
+
+const NO_EXPIRED: ExpiredShelf = { batches: 0, units: 0, value: null, items: [] };
 
 type RecentSale = {
   id: number;
@@ -74,8 +81,10 @@ export default async function DashboardPage() {
   const todayISO = startOfToday.toISOString();
 
   let lowStockQuery = supabase.from("v_low_stock").select("*", { count: "exact", head: true });
-  let expiringCountQuery = supabase.from("v_expiring_batches").select("*", { count: "exact", head: true }).lte("days_to_expiry", 30);
-  let expiring60CountQuery = supabase.from("v_expiring_batches").select("*", { count: "exact", head: true }).lte("days_to_expiry", 60);
+  // "Expiring" means not yet expired (0..N days). Already-expired stock on the shelf has its own red alert
+  // (loadExpiredShelf below); it used to be counted in here, mixed with "expires in 3 weeks".
+  let expiringCountQuery = supabase.from("v_expiring_batches").select("*", { count: "exact", head: true }).gte("days_to_expiry", 0).lte("days_to_expiry", 30);
+  let expiring60CountQuery = supabase.from("v_expiring_batches").select("*", { count: "exact", head: true }).gte("days_to_expiry", 0).lte("days_to_expiry", 60);
   // A busy day can pass PostgREST's 1000-row cap, so the day's bills and the 30-day chart are read in pages
   // (an `id` tiebreaker keeps the pages stable).
   const todaySalesQuery = fetchAllRows((from, to) => {
@@ -100,8 +109,8 @@ export default async function DashboardPage() {
     return q.range(from, to);
   });
   let lowStockItemsQuery = supabase.from("v_low_stock").select("medicine_id, name, unit_label, total_quantity_on_hand, reorder_level").order("total_quantity_on_hand").limit(8);
-  let expiringItemsQuery = supabase.from("v_expiring_batches").select("batch_id, medicine_name, days_to_expiry").lte("days_to_expiry", 30).order("days_to_expiry").limit(8);
-  let expiring90CountQuery = supabase.from("v_expiring_batches").select("*", { count: "exact", head: true }).lte("days_to_expiry", 90);
+  let expiringItemsQuery = supabase.from("v_expiring_batches").select("batch_id, medicine_name, days_to_expiry").gte("days_to_expiry", 0).lte("days_to_expiry", 30).order("days_to_expiry").limit(8);
+  let expiring90CountQuery = supabase.from("v_expiring_batches").select("*", { count: "exact", head: true }).gte("days_to_expiry", 0).lte("days_to_expiry", 90);
   // Batches 31-90 days from expiry: usually still returnable to the distributor for credit.
   let returnWindowQuery = supabase
     .from("v_expiring_batches")
@@ -137,14 +146,22 @@ export default async function DashboardPage() {
   let supplierCashQuery = supabase.from("supplier_payable_transactions").select("amount").or("type.eq.payment,and(type.eq.adjustment,reversal_of.not.is.null)").eq("payment_mode", "cash").gte("created_at", todayISO);
   let purchaseCashQuery = supabase.from("purchases").select("amount_paid").eq("payment_mode", "cash").eq("purchase_date", todayIST());
   let udhaarPaymentsQuery = supabase.from("customer_credit_transactions").select("amount").eq("type", "payment").gte("created_at", todayISO);
-  let medicineCountQuery = supabase.from("medicines").select("*", { count: "exact", head: true });
+  // The first-run checklist only asks "is there at least one?": read one id, not an exact count over the whole table
+  // (a count of every sale the store ever made, on every dashboard visit).
+  let medicineCountQuery = supabase.from("medicines").select("id");
   // select("id"), never "*": medicine_batches has column-level grants (RX-006,
-  // purchase_price hidden), so "*" is refused outright and the count came back
-  // null — the "opening stock" checklist step could never tick.
-  let stockBatchCountQuery = supabase.from("medicine_batches").select("id", { count: "exact", head: true }).gt("quantity_on_hand", 0);
-  let purchaseCountQuery = supabase.from("purchases").select("*", { count: "exact", head: true });
-  let totalSalesCountQuery = supabase.from("sales").select("*", { count: "exact", head: true });
-  let customerCountQuery = supabase.from("customers").select("*", { count: "exact", head: true });
+  // purchase_price hidden), so "*" is refused outright and the check came back
+  // empty — the "opening stock" checklist step could never tick.
+  let stockBatchCountQuery = supabase.from("medicine_batches").select("id").gt("quantity_on_hand", 0);
+  let purchaseCountQuery = supabase.from("purchases").select("id");
+  let totalSalesCountQuery = supabase.from("sales").select("id");
+  let customerCountQuery = supabase.from("customers").select("id");
+  // What the store owes its suppliers (payable_balance > 0), next to udhaar (what customers owe it).
+  const payablesQuery = fetchAllRows((from, to) => {
+    let q = supabase.from("suppliers").select("payable_balance").gt("payable_balance", 0).order("id");
+    if (storeId) q = q.eq("store_id", storeId);
+    return q.range(from, to);
+  });
 
   if (storeId) {
     lowStockQuery = lowStockQuery.eq("store_id", storeId);
@@ -183,14 +200,16 @@ export default async function DashboardPage() {
     { data: udhaarPayments },
     { data: supplierCashRows },
     { data: purchaseCashRows },
-    { count: medicineCount },
-    { count: stockBatchCount },
-    { count: purchaseCount },
-    { count: totalSalesCount },
-    { count: customerCount },
+    { data: anyMedicine },
+    { data: anyStockBatch },
+    { data: anyPurchase },
+    { data: anySale },
+    { data: anyCustomer },
     { count: expiring90Count },
     { data: returnWindowItems },
     { data: rxBills },
+    { data: payableSuppliersRows },
+    expiredShelf,
   ] = await Promise.all([
     lowStockQuery,
     expiringCountQuery,
@@ -206,18 +225,25 @@ export default async function DashboardPage() {
     udhaarPaymentsQuery.returns<{ amount: number }[]>(),
     supplierCashQuery.returns<{ amount: number }[]>(),
     purchaseCashQuery.returns<{ amount_paid: number }[]>(),
-    medicineCountQuery,
-    stockBatchCountQuery,
-    purchaseCountQuery,
-    totalSalesCountQuery,
-    customerCountQuery,
+    // .limit(1) here, after the store filter above (filters can't follow a limit).
+    medicineCountQuery.limit(1),
+    stockBatchCountQuery.limit(1),
+    purchaseCountQuery.limit(1),
+    totalSalesCountQuery.limit(1),
+    customerCountQuery.limit(1),
     expiring90CountQuery,
     returnWindowQuery.returns<{ batch_id: number; medicine_name: string; batch_no: string | null; days_to_expiry: number; quantity_on_hand: number }[]>(),
     rxBillsQuery.returns<RxBill[]>(),
+    payablesQuery,
+    storeId && profile ? loadExpiredShelf(supabase, storeId, canViewPurchaseCost(profile.role)) : Promise.resolve(NO_EXPIRED),
   ]);
 
   const counter = summarizeCounter(todaySales as CounterSale[]);
   const totalCredit = (creditCustomers ?? []).reduce((sum, customer) => sum + Number(customer.credit_balance), 0);
+  const payableTotal = Math.round((payableSuppliersRows ?? []).reduce((sum, s) => sum + Number(s.payable_balance), 0) * 100) / 100;
+  const payableSuppliers = (payableSuppliersRows ?? []).length;
+  // When these figures were read: the "Updated" stamp, and what the auto-refresh counts from.
+  const renderedAt = now.toISOString();
 
   // Bucket by *IST* calendar date. The buckets start at IST midnight, which
   // is 18:30 UTC of the previous day, so keying them with toISOString() put
@@ -283,14 +309,14 @@ export default async function DashboardPage() {
     };
   });
 
-  const hasMedicine = (medicineCount ?? 0) > 0;
-  const hasPurchase = (purchaseCount ?? 0) > 0;
+  const hasMedicine = (anyMedicine ?? []).length > 0;
+  const hasPurchase = (anyPurchase ?? []).length > 0;
   // Stock can arrive without a purchase (Excel import with opening stock),
   // and a store that sold out of a recorded purchase still has stocked up —
   // either one completes the "opening stock" step, so an import-first store
   // isn't nagged to record a purchase (or add a supplier) it doesn't need.
-  const hasStock = (stockBatchCount ?? 0) > 0 || hasPurchase;
-  const hasSale = (totalSalesCount ?? 0) > 0;
+  const hasStock = (anyStockBatch ?? []).length > 0 || hasPurchase;
+  const hasSale = (anySale ?? []).length > 0;
 
   const cookieStore = await cookies();
   // Per store (an old browser-wide "skip" cookie is deliberately ignored: it used to hide the checklist for every new store).
@@ -377,7 +403,7 @@ export default async function DashboardPage() {
   const stepsDone = steps.filter((s) => s.done).length;
   // Optional tip (not a step, so it never blocks the checklist): a store that already runs an udhaar notebook can bring
   // its customers and balances over in one go. Shown only while it has no customers yet.
-  const showCustomerImportTip = (customerCount ?? 0) === 0 && !!profile && canSetOpeningBalance(profile.role);
+  const showCustomerImportTip = (anyCustomer ?? []).length === 0 && !!profile && canSetOpeningBalance(profile.role);
 
   const lowItems = (lowStockItems ?? []).map((item) => ({
     medicineId: item.medicine_id,
@@ -545,8 +571,12 @@ export default async function DashboardPage() {
     );
   }
 
+  const canRecordDisposal = profile ? canWriteCompliance(profile.role) : false;
+
   return (
     <div className="flex flex-col gap-3.5">
+      {/* One refresh controller for the page (both layouts are mounted; CSS shows one). */}
+      <DashboardAutoRefresh renderedAt={renderedAt} />
       {qrPrompt}
       {/* ======= Desktop & laptop (>= 1024px): the new multi-chart dashboard ======= */}
       <div className="hidden lg:block">
@@ -568,6 +598,18 @@ export default async function DashboardPage() {
           returnWindowCount={returnWindowCount}
           udhaarTotal={totalCredit}
           udhaarAccounts={(creditCustomers ?? []).length}
+          payableTotal={payableTotal}
+          payableSuppliers={payableSuppliers}
+          profitSlot={
+            canSeeCost && storeId && counter.billCount > 0 ? (
+              <Suspense key="desktop-profit" fallback={null}>
+                <DesktopProfitLine storeId={storeId} startOfTodayISO={todayISO} />
+              </Suspense>
+            ) : null
+          }
+          expiredShelf={expiredShelf}
+          canRecordDisposal={canRecordDisposal}
+          renderedAt={renderedAt}
           series={series}
           mix={{ cash: counter30.cash, upi: counter30.upi, card: counter30.card, credit: counter30.onCredit, billedTotal: counter30.totalSales }}
           hours={hours}
@@ -652,6 +694,8 @@ export default async function DashboardPage() {
           }
         />
 
+        <ExpiredShelfAlert data={expiredShelf} canRecordDisposal={canRecordDisposal} />
+
         <DashboardKpiDeck
           lowStockCount={lowStockCount ?? 0}
           lowItems={lowItems}
@@ -660,6 +704,9 @@ export default async function DashboardPage() {
           expiringItems={expiringList}
           udhaarTotal={totalCredit}
           udhaarAccounts={(creditCustomers ?? []).length}
+          payableTotal={payableTotal}
+          payableSuppliers={payableSuppliers}
+          expiredCount={expiredShelf.batches}
         />
 
         {storeId && hasSale ? (
@@ -676,6 +723,8 @@ export default async function DashboardPage() {
           <DashboardTrendCard data={trend} />
           <DashboardActivityStream rows={activityRows} storeName={profile?.store?.name ?? ""} />
         </div>
+
+        <DashboardUpdatedStamp renderedAt={renderedAt} className="mx-auto py-1" />
       </div>
     </div>
   );

@@ -23,7 +23,10 @@ export function GreetingActionDeck({
   rxPct,
   onOpenRx,
   onOpenDrawer,
+  liveSlot,
 }: {
+  /** "Updated 10:42 AM" stamp beside the subtitle. */
+  liveSlot?: React.ReactNode;
   storeId: number;
   greeting: string;
   userName: string;
@@ -45,7 +48,10 @@ export function GreetingActionDeck({
       <div className="min-w-0">
         <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">{greeting}</span>
         <h2 className="truncate font-heading text-2xl font-bold tracking-tight">{userName || storeName}</h2>
-        <p className="text-sm text-muted-foreground">{t("subtitle")}</p>
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+          <p className="text-sm text-muted-foreground">{t("subtitle")}</p>
+          {liveSlot}
+        </div>
       </div>
 
       <div className="flex flex-wrap items-center gap-2">

@@ -18,7 +18,7 @@ shared Postgres schema, `store_id` + RLS isolation. Scope source of truth: `AppP
 
 ## Stack
 - Next.js 16 (App Router, TS, `src/`, `proxy.ts` = middleware) on Vercel · React 19 · Tailwind v4
-- Supabase (Postgres/Auth/Storage), project ref `epjayksrocvcafntrqdj`, migrations in `supabase/migrations/` (110)
+- Supabase (Postgres/Auth/Storage), project ref `epjayksrocvcafntrqdj`, migrations in `supabase/migrations/` (111)
 - shadcn/ui on **Base UI, not Radix** (gotchas below) · react-hook-form + zod · recharts · date-fns · sonner
 - next-intl en/hi/mr (cookie-based; `messages/*.json`). hi/mr for most screens since Oct 2026 are machine-written, need native review.
 - Firebase JS SDK only for the Google Sign-In popup, bridged into Supabase Auth via `signInWithIdToken` (`auth.users` stays the one identity source).
@@ -89,7 +89,12 @@ shared Postgres schema, `store_id` + RLS isolation. Scope source of truth: `AppP
 - Every dashboard table sits in `overflow-x-auto`; action bars `flex-wrap`; the main column has `min-w-0` (iPad sidebar is 224px). Fixed bottom bars add `env(safe-area-inset-bottom)`.
 - One back button per detail page: the header arrow (`components/header-title.tsx`, `getParentRoute` + `renderTitle`); new detail/form routes need entries there.
 - A4 printables: fixed 794px `a4-print-sheet` + `@page { size: A4 portrait; margin: 8mm }`; never `print:w-full`. Thermal receipt has its own `@page`.
-- Dashboard home: desktop (`lg:` and up) = `desktop-dashboard-client.tsx` + `app/dashboard/components/*`; phones/tablets = `components/dashboard/*`. **Keep the two in separate files.** A store that never billed gets a first-run welcome instead. Pure maths in `lib/dashboard-desktop.ts`, `lib/dashboard-counter.ts`.
+- Dashboard home: desktop (`lg:` and up) = `desktop-dashboard-client.tsx` + `app/dashboard/components/*`; phones/tablets = `components/dashboard/*`. **Keep the two in separate files.** A store that never billed gets a first-run welcome instead. Pure maths in `lib/dashboard-desktop.ts`, `lib/dashboard-counter.ts`, `lib/expired-shelf.ts`.
+  - "Expiring" counts are 0..N days only; already-expired in-stock batches get the shared red `components/expired-shelf-alert.tsx` (both layouts, above everything; cost value only for cost roles and only when every batch has a cost). Disposal button for `canWriteCompliance` roles.
+  - Desktop KPI row = 5 cards (sales + today's profit, stock, expiry, udhaar, supplier payables with an owed/owe balance bar): 2 cols → 3 from `@[44rem]` → 5 from `@[72rem]`, sales spans 2 until 5. Phone KPI deck = 4 tiles, 2×2 → 4 from `sm`.
+  - Today's profit: `loadTodayMargin` (`lib/dashboard-today-margin.ts`, React `cache()`d: phone chip + desktop line share one read).
+  - Auto-refresh: exactly ONE `<DashboardAutoRefresh>` per page (5 min while visible, on return after >1 min); `<DashboardUpdatedStamp>` shows the time in both layouts (`components/dashboard-live-refresh.tsx`).
+  - First-run checks are `select id limit 1` existence reads, not exact counts. `.limit()` goes last (filters can't follow it).
 - Unlayered CSS beats Tailwind classes; touch-target rules live in `@layer base`. Animations respect `prefers-reduced-motion`.
 - Phone menu: header hamburger dispatches `OPEN_MENU_EVENT` (`lib/menu-events.ts`); bottom bar = Dashboard / Billing / Inventory / Customers.
 - Full generated Supabase TS types are unavailable (needs Docker): use `.returns<T>()` per query.

@@ -14,6 +14,8 @@ import { OperationsHub, type HubLowItem, type HubReturnItem } from "./components
 import { PaymentDonutChart } from "./components/payment-donut-chart";
 import { RecentSalesStream } from "./components/recent-sales-stream";
 import { RevenueAnalyticsChart } from "./components/revenue-analytics-chart";
+import { ExpiredShelfAlert, type ExpiredShelf } from "@/components/expired-shelf-alert";
+import { DashboardUpdatedStamp } from "@/components/dashboard-live-refresh";
 
 export type DesktopDashboardProps = {
   storeId: number;
@@ -30,6 +32,16 @@ export type DesktopDashboardProps = {
   returnWindowCount: number;
   udhaarTotal: number;
   udhaarAccounts: number;
+  /** What the store owes its suppliers. */
+  payableTotal: number;
+  payableSuppliers: number;
+  /** Today's profit line under the sales figure (server-streamed); null for roles without cost access. */
+  profitSlot: ReactNode;
+  /** Expired stock still on the shelf (red alert above everything else). */
+  expiredShelf: ExpiredShelf;
+  canRecordDisposal: boolean;
+  /** When the server read these figures (the "Updated" stamp). */
+  renderedAt: string;
   // Charts
   series: DayPoint[];
   mix: { cash: number; upi: number; card: number; credit: number; billedTotal: number };
@@ -71,7 +83,10 @@ export function DesktopDashboardClient(props: DesktopDashboardProps) {
           rxPct={props.rxAudit.pct}
           onOpenRx={() => setRxOpen(true)}
           onOpenDrawer={() => setDrawerOpen(true)}
+          liveSlot={<DashboardUpdatedStamp renderedAt={props.renderedAt} />}
         />
+
+        <ExpiredShelfAlert data={props.expiredShelf} canRecordDisposal={props.canRecordDisposal} />
 
         <AttentionStrip
           lowStockCount={props.lowStockCount}
@@ -87,11 +102,15 @@ export function DesktopDashboardClient(props: DesktopDashboardProps) {
           billCount={props.billCount}
           changePct={props.changePct}
           last7={props.series.slice(-7).map((p) => p.total)}
+          profitSlot={props.profitSlot}
           lowStockCount={props.lowStockCount}
           expiring30={props.expiring30}
           returnWindowCount={props.returnWindowCount}
           udhaarTotal={props.udhaarTotal}
           udhaarAccounts={props.udhaarAccounts}
+          expiredCount={props.expiredShelf.batches}
+          payableTotal={props.payableTotal}
+          payableSuppliers={props.payableSuppliers}
         />
 
         <div className="grid grid-cols-1 items-stretch gap-5 @[56rem]:grid-cols-[2.2fr_1fr] [&>*]:min-w-0">

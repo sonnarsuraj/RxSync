@@ -1,4 +1,20 @@
 {
+  "DashboardLive": {
+    "live": "लाइव",
+    "updated": "{time} पर अपडेट",
+    "updating": "अपडेट हो रहा है…",
+    "refresh": "आँकड़े अभी ताज़ा करें"
+  },
+  "ExpiredShelf": {
+    "title": "{count, plural, one {# एक्सपायर बैच} other {# एक्सपायर बैच}} अब भी शेल्फ़ पर",
+    "detail": "{units} यूनिट · लागत {value}",
+    "detailNoValue": "{units} यूनिट",
+    "hint": "इन्हें न बेचें। हटाएँ और डिस्पोज़ल दर्ज करें।",
+    "daysAgo": "{days} दिन पहले",
+    "more": "+{count} और",
+    "seeBatches": "बैच देखें",
+    "recordDisposal": "डिस्पोज़ल दर्ज करें"
+  },
   "Common": {
     "errorTitle": "कुछ गड़बड़ हो गई",
     "errorBody": "हमने समस्या दर्ज कर ली है। दोबारा कोशिश करें, या डैशबोर्ड पर लौटें। आपका सेव किया हुआ डेटा सुरक्षित है।",
@@ -652,6 +668,9 @@
     "roundOffLine": "राउंड ऑफ़"
   },
   "DashboardHome": {
+    "payablesCard": "सप्लायर को",
+    "payablesSuppliers": "{count, plural, one {# सप्लायर} other {# सप्लायर}}",
+    "payablesNone": "सब चुकता",
     "menu": "मेन्यू",
     "startBill": "नया बिल शुरू करें",
     "startBillSub": "तेज़ बिलिंग काउंटर",
@@ -749,6 +768,17 @@
     "close": "बंद करें"
   },
   "DashboardDesktop": {
+    "kpiPayables": "सप्लायर को देना",
+    "kpiPayablesSub": "दुकान पर बकाया",
+    "suppliersCount": "{count, plural, one {# सप्लायर} other {# सप्लायर}}",
+    "payablesClear": "सब चुकता",
+    "pay": "भुगतान करें →",
+    "balanceAria": "आपको मिलना {in}, आपको देना {out}",
+    "netToCollect": "कुल {amount} आपके पक्ष में",
+    "netToPay": "कुल {amount} देना है",
+    "profitLine": "{amount} मुनाफ़ा · {pct}%",
+    "lossLine": "आज लागत से {amount} कम",
+    "profitHint": "अनुमान: GST से पहले की कीमत में से स्टॉक की लागत घटाकर। Gross Profit पेज जैसा ही हिसाब।",
     "subtitle": "लाइव काउंटर बिक्री, स्टॉक अलर्ट और ग्राहक फॉलो-अप",
     "rxPill": "Rx रजिस्टर {pct}%",
     "rxPillNone": "Rx रजिस्टर",
