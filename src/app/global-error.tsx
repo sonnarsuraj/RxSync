@@ -2,6 +2,7 @@
 
 import { useEffect } from "react";
 import { reportClientError } from "@/lib/actions/error-log";
+import { classifyClientError, reloadOnceForNewBuild } from "@/lib/client-error-kind";
 
 // Only fires if the ROOT layout itself throws — everything else in this app
 // has its own error.tsx/notFound() boundaries. Deliberately plain (inline
@@ -16,6 +17,10 @@ export default function GlobalError({
 }) {
   useEffect(() => {
     console.error("Root layout error:", error);
+    // Same rules as app/error.tsx: reload once after a deploy; don't log a dropped connection as a bug.
+    const kind = classifyClientError(error);
+    if (kind === "stale-build" && reloadOnceForNewBuild()) return;
+    if (kind === "network") return;
     void reportClientError({
       source: "global",
       message: error.message || "Unknown error",

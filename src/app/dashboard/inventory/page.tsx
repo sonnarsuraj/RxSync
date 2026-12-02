@@ -8,6 +8,9 @@ import { SuggestReorderDialog } from "./suggest-reorder-dialog";
 import { ExportInventory } from "./export-inventory";
 import { BulkActionBar, BulkSelectionProvider, RowSelectCheckbox, SelectAllCheckbox } from "./bulk-selection";
 import { InactiveMedicineActions } from "./inactive-medicine-actions";
+import { TidyCompaniesDialog } from "./tidy-companies-dialog";
+import { loadStoreCompanies } from "@/lib/store-companies";
+import { findDuplicateGroups } from "@/lib/company-names";
 import Link from "next/link";
 import { MetricCard } from "@/components/metric-card";
 import { PageIntro } from "@/components/page-intro";
@@ -103,6 +106,11 @@ export default async function InventoryPage({
     }).length ?? 0;
   const rxRequiredCount = medicines?.filter((medicine) => medicine.prescription_required).length ?? 0;
 
+  // One company saved under several spellings splits the company-wise report: say so (only when it happens) and offer
+  // the tidy-up. Editors only, on the plain list (not while searching).
+  const duplicateCompanyGroups =
+    canEdit && !q && !showInactive && profile?.store_id ? findDuplicateGroups(await loadStoreCompanies(supabase, profile.store_id)).length : 0;
+
   return (
     <div className="mx-auto flex w-full max-w-[1500px] flex-col gap-6">
       <PageIntro
@@ -127,6 +135,13 @@ export default async function InventoryPage({
           ) : null
         }
       />
+
+      {duplicateCompanyGroups > 0 ? (
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-2.5 text-sm text-amber-900 dark:border-amber-400/30 dark:bg-amber-400/10 dark:text-amber-200">
+          <p className="min-w-0">{t("tidyBanner", { count: duplicateCompanyGroups })}</p>
+          <TidyCompaniesDialog trigger={<Button size="sm" variant="outline" className="shrink-0 bg-card">{t("tidyOpen")}</Button>} />
+        </div>
+      ) : null}
 
       {needsOpeningStock ? (
         <Link

@@ -92,6 +92,9 @@ const heldBillsKey = (storeId: number) => `rxsync_held_bills:${storeId}`;
 const cartKey = (storeId: number) => `rxsync_billing_cart:${storeId}`;
 const MAX_HELD_BILLS = 10;
 
+/** A rate never above the batch MRP (MRP 0 / unknown = no cap), as create_sale enforces. */
+const capAtMrp = (price: number, mrp: number) => (mrp > 0 && price > mrp ? mrp : price);
+
 function getAvailableStock(medicine: SearchResult): number {
   const todayStr = todayKeyIST();
   return (medicine.medicine_batches ?? [])
@@ -692,7 +695,9 @@ export function BillingClient({
           freeQuantity: 0,
           mrp: Number(chosen.mrp ?? medicine.selling_price),
           discountPercent: 0,
-          unitPrice: Number(medicine.selling_price),
+          // Never above the batch MRP: a medicine priced above it (a new smaller pack, a typo) used to fail the whole
+          // bill. The line starts at the MRP instead and shows "was ₹…" so the mismatch stays visible.
+          unitPrice: capAtMrp(Number(medicine.selling_price), Number(chosen.mrp ?? 0)),
           listPrice: Number(medicine.selling_price),
           gstPercent: Number(medicine.gst_percent),
           prescriptionRequired: medicine.prescription_required,
@@ -1041,7 +1046,7 @@ export function BillingClient({
           freeQuantity: 0,
           mrp: Number(batch.mrp ?? med.selling_price),
           discountPercent: 0,
-          unitPrice: Number(med.selling_price),
+          unitPrice: capAtMrp(Number(med.selling_price), Number(batch.mrp ?? 0)),
           listPrice: Number(med.selling_price),
           gstPercent: Number(med.gst_percent),
           prescriptionRequired: med.prescription_required,

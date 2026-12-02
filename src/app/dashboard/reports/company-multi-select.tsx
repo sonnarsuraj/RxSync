@@ -70,7 +70,9 @@ export function CompanyMultiSelect({
             placeholder="Search companies…"
             aria-label="Search companies"
             className="h-7 min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground"
-            autoFocus
+            // Keyboard + mouse: type straight away. Touch (the counter tablet): no auto-focus, or the on-screen keyboard
+            // pops up over the list the owner wants to tick.
+            autoFocus={typeof window !== "undefined" && window.matchMedia?.("(pointer: fine)").matches}
           />
         </div>
 

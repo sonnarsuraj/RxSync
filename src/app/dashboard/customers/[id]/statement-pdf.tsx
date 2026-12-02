@@ -63,7 +63,8 @@ export function StatementPdfButton({ data }: { data: StatementPdfData }) {
       const sheet = sheetRef.current;
       if (!sheet) throw new Error("statement sheet not mounted");
       const { default: html2canvas } = await import("html2canvas-pro");
-      const canvas = await html2canvas(sheet, { scale: 2, useCORS: true, backgroundColor: "#ffffff" });
+      // windowWidth: lay the capture out as a desktop-width window, so a 360px phone viewport can't clip the A4 sheet.
+      const canvas = await html2canvas(sheet, { scale: 2, useCORS: true, backgroundColor: "#ffffff", windowWidth: 1024 });
       const pdf = await canvasToMultiPageA4PdfBlob(canvas);
       setBlob(pdf);
       setCanShareFile(canShareFileNatively(new File([pdf], fileName, { type: "application/pdf" })));
@@ -184,11 +185,13 @@ export function StatementPdfButton({ data }: { data: StatementPdfData }) {
         </DialogContent>
       </Dialog>
 
-      {/* The A4 sheet the PDF is drawn from: mounted only while generating, laid out off screen (never display:none,
-          html2canvas needs real layout). Fixed light colours so it prints the same in dark mode. */}
+      {/* The A4 sheet the PDF is drawn from: mounted only while generating, at the viewport origin BEHIND the page
+          (z-index -1). Not off screen: html2canvas crops by the element's page position, and a far negative left gave a
+          blank capture; nor display:none, which has no layout. It draws only this subtree, so what's in front doesn't
+          matter. Fixed light colours so it prints the same in dark mode. */}
       {rendering && typeof document !== "undefined"
         ? createPortal(
-            <div aria-hidden style={{ position: "fixed", left: -10000, top: 0, width: 794, pointerEvents: "none" }}>
+            <div aria-hidden style={{ position: "fixed", left: 0, top: 0, width: 794, zIndex: -1, pointerEvents: "none" }}>
               <div ref={sheetRef} style={{ width: 794, padding: 40, background: "#ffffff", color: "#0f172a", fontSize: 12, lineHeight: 1.45 }}>
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", borderBottom: "2px solid #059669", paddingBottom: 12 }}>
                   <div>

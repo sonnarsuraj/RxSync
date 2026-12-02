@@ -37,7 +37,9 @@ export function CartNumberInput({
         if (!Number.isNaN(parsed)) onCommit(parsed);
       }}
       onBlur={() => {
-        if (draft === "" || Number.isNaN(Number(draft))) setDraft(String(value));
+        // Leaving the box shows what the cart actually uses: an empty/invalid draft, or one the cart refused or capped
+        // (a 0 rate, more than the stock), would otherwise stay on screen while the bill uses a different number.
+        if (draft === "" || Number.isNaN(Number(draft)) || Number(draft) !== value) setDraft(String(value));
       }}
     />
   );

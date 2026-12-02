@@ -6,6 +6,7 @@ import { useTranslations } from "next-intl";
 import { RefreshCw, TriangleAlert } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { reportClientError } from "@/lib/actions/error-log";
+import { classifyClientError, reloadOnceForNewBuild } from "@/lib/client-error-kind";
 import { SupportWhatsAppLink } from "@/components/support-whatsapp";
 
 /**
@@ -24,6 +25,11 @@ export default function ErrorPage({
   const t = useTranslations("Common");
 
   useEffect(() => {
+    // A tab opened before a deploy asks for code the new build doesn't have: one reload fixes it (no error screen, no
+    // false bug). A dropped connection is not an app bug either: the retry screen stays, nothing is logged.
+    const kind = classifyClientError(error);
+    if (kind === "stale-build" && reloadOnceForNewBuild()) return;
+    if (kind === "network") return;
     void reportClientError({
       source: "client",
       message: error.message || "Unknown error",

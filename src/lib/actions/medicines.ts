@@ -1,5 +1,7 @@
 "use server";
 
+import { canonicalCompany, storedSpelling, type CompanyCount } from "@/lib/company-names";
+import { loadStoreCompanies, tallyCompanies } from "@/lib/store-companies";
 import { formFields } from "@/lib/utils";
 import { revalidatePath } from "next/cache";
 import { after } from "next/server";
@@ -95,6 +97,12 @@ export async function createMedicine(
   const d = parsed.data;
 
   const supabase = await createClient();
+  // One company, one spelling: "Ayulab Pvt Ltd" is saved as the store's existing "AYULAB" (case, dots, spacing and
+  // "Pvt Ltd" never make a different company). A likely typo is NOT changed here; the form asks about it.
+  if (d.company && editor.store_id) {
+    const list = await loadStoreCompanies(supabase, editor.store_id);
+    d.company = storedSpelling(canonicalCompany(d.company, list), list) ?? undefined;
+  }
   const { data, error } = await supabase
     .from("medicines")
     .insert(toMedicineRow(d, parseDrugSchedule(formData)))
@@ -186,6 +194,12 @@ export async function updateMedicine(
   const d = parsed.data;
 
   const supabase = await createClient();
+  // Same rule as createMedicine. The medicine being edited is left out of the count, so correcting the only medicine
+  // spelled a certain way isn't snapped back to that spelling.
+  if (d.company && profile.store_id) {
+    const list = await loadStoreCompanies(supabase, profile.store_id, medicineId);
+    d.company = storedSpelling(canonicalCompany(d.company, list), list) ?? undefined;
+  }
   const { error } = await supabase
     .from("medicines")
     .update(toMedicineRow(d, parseDrugSchedule(formData)))
@@ -387,6 +401,20 @@ export async function bulkImportMedicines(
   // (different medicine id, no shared state), so they're collected and
   // run concurrently in batches after the loop instead.
   const duplicateSideEffects: (() => Promise<void>)[] = [];
+
+  // One company, one spelling, across the store AND the file: each row reuses an existing spelling of its company
+  // (same name apart from case, dots, spacing, "Pvt Ltd"); a company new to the store is added to the list, so later
+  // rows in the same file spell it the same way.
+  const companyList: CompanyCount[] = tallyCompanies(existing ?? []);
+  for (const candidate of candidates) {
+    if (!candidate.data.company) continue;
+    const name = canonicalCompany(candidate.data.company, companyList);
+    candidate.data.company = storedSpelling(name, companyList) ?? undefined;
+    if (!name) continue;
+    const known = companyList.find((c) => c.name === name);
+    if (known) known.count++;
+    else companyList.push({ name, count: 1 });
+  }
 
   for (const candidate of candidates) {
     const nameKey = normalizeText(candidate.data.name);

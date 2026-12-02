@@ -2,8 +2,9 @@
 
 import { useActionState, useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
+import { CompanyInput } from "@/components/company-input";
 import { toast } from "sonner";
-import { Sparkles, ScanLine, Search, Pill, Loader2, Tag, Package, ShieldAlert } from "lucide-react";
+import { Sparkles, ScanLine, Pill, Loader2, Tag, Package, ShieldAlert } from "lucide-react";
 import { useAutoClose } from "@/hooks/use-auto-close";
 import { useIsMobileDevice } from "@/hooks/use-is-mobile-device";
 import { BarcodeScannerDialog } from "@/components/barcode-scanner-dialog";
@@ -11,7 +12,6 @@ import {
   Dialog,
   DialogContent,
   DialogDescription,
-  DialogFooter,
   DialogHeader,
   DialogTitle,
   DialogTrigger,
@@ -338,12 +338,12 @@ export function MedicineFormDialog({
                 </div>
                 <div className="flex flex-col gap-1.5">
                   <Label htmlFor="company" className="text-xs font-semibold text-foreground">{t("company")}</Label>
-                  <Input
+                  <CompanyInput
                     id="company"
                     name="company"
                     value={companyVal}
                     placeholder="e.g. Micro Labs Ltd"
-                    onChange={(e) => setCompanyVal(e.target.value)}
+                    onChange={setCompanyVal}
                     className="h-10 bg-background border-input text-sm"
                   />
                 </div>
