@@ -392,7 +392,7 @@ function MultiCompanyStatement({
               {totalFree > 0 ? <span className="ml-1 text-xs font-normal text-warning">(+{totalFree} free)</span> : null}
             </span>
           </div>
-          <Button variant="outline" size="sm" onClick={onClear}>
+          <Button variant="outline" size="sm" onClick={onClear} data-pdf-hide>
             Show All Brands
           </Button>
         </div>
@@ -406,7 +406,7 @@ function MultiCompanyStatement({
               <TableHead className="text-right">Quantity Sold</TableHead>
               <TableHead className="text-right">Sales Revenue</TableHead>
               <TableHead className="min-w-[9rem]">Share of selection</TableHead>
-              <TableHead className="text-right print:hidden">Action</TableHead>
+              <TableHead className="text-right print:hidden" data-pdf-hide>Action</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -428,7 +428,7 @@ function MultiCompanyStatement({
                       <span className="w-12 shrink-0 text-right text-xs tabular-nums text-muted-foreground">{pct}%</span>
                     </div>
                   </TableCell>
-                  <TableCell className="text-right print:hidden">
+                  <TableCell className="text-right print:hidden" data-pdf-hide>
                     <Button variant="ghost" size="sm" onClick={() => onOpen(r.company)}>
                       Only this
                     </Button>
@@ -446,7 +446,7 @@ function MultiCompanyStatement({
               </TableCell>
               <TableCell className="text-right font-bold tabular-nums">{formatCurrency(totalRevenue)}</TableCell>
               <TableCell />
-              <TableCell className="print:hidden" />
+              <TableCell className="print:hidden" data-pdf-hide />
             </TableRow>
           </TableFooter>
         </Table>
@@ -1628,7 +1628,7 @@ const VALID_TABS = ["sales", "invoices", "gst", "scheduleH", "companyWise", "bre
                               {activeComp.totalFreeQuantity > 0 ? <span className="ml-1 text-xs font-normal text-warning">(+{activeComp.totalFreeQuantity} free)</span> : null}
                             </span>
                           </div>
-                          <Button variant="outline" size="sm" onClick={() => setSelectedCompanies([])}>
+                          <Button variant="outline" size="sm" onClick={() => setSelectedCompanies([])} data-pdf-hide>
                             Show All Brands
                           </Button>
                         </div>
