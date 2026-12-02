@@ -64,7 +64,7 @@ jobs:
       - name: Database tests (creates and removes the QA stores some tests need)
         if: steps.gate.outputs.run == 'true'
         run: node scripts/run-db-tests.cjs
-      - name: Sweep leftover QA stores (safe here: this is the QA project)
+      - name: "Sweep leftover QA stores (safe here: this is the QA project)"
         if: always() && steps.gate.outputs.run == 'true'
         run: node scripts/qa/store.cjs down-all || true
       - name: Remove .env

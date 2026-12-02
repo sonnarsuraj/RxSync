@@ -58,6 +58,8 @@ const check = (name, ok, extra = "") => {
     // Later migration that redefines create_sale (counter rate): replay it too, so this tests the live body.
     await pg.query(fs.readFileSync(path.join(root, "supabase/migrations/20261202120000_create_sale_rate_override.sql"), "utf8"));
     await pg.query(fs.readFileSync(path.join(root, "supabase/migrations/20261202130000_edit_sale_rate_override.sql"), "utf8"));
+    // Redefines sales_split_round_guard (round-off also resets when the bill amounts change): replay it too.
+    await pg.query(fs.readFileSync(path.join(root, "supabase/migrations/20261202150000_round_off_reset_on_amount_change.sql"), "utf8"));
 
     // ---- fixtures (as the table owner, before impersonating)
     // Borrow an existing active owner and their store; everything created below is rolled back.
