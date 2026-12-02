@@ -1072,7 +1072,7 @@
     "tidySame": "एक ही कंपनी",
     "tidyLikely": "एक जैसी लगती है, पहले जाँचें",
     "tidyKeep": "यह नाम रखें:",
-    "tidyMergeInto": "\"{name}\" में मिलाएँ",
+    "tidyMergeInto": "सब के लिए \"{name}\" रखें",
     "tidyMerged": "{count} दवाइयाँ {name} में आ गईं",
     "tidyFailed": "नाम नहीं मिला सके। फिर कोशिश करें।",
     "title": "इन्वेंटरी",
