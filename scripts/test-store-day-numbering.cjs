@@ -58,6 +58,17 @@ const check = (name, ok, extra = "") => {
     // Later migration that redefines create_sale (counter rate): replay it too, so this tests the live body.
     await pg.query(fs.readFileSync(path.join(root, "supabase/migrations/20261202120000_create_sale_rate_override.sql"), "utf8"));
     await pg.query(fs.readFileSync(path.join(root, "supabase/migrations/20261202130000_edit_sale_rate_override.sql"), "utf8"));
+    // 20261202140000 (Return to Supplier) redefines next_daily_doc_number (adds SRET-). Where its tables already exist
+    // (live), re-run just that function so the replay above doesn't leave the older body; elsewhere replay it whole.
+    const sret = fs.readFileSync(path.join(root, "supabase/migrations/20261202140000_supplier_returns.sql"), "utf8");
+    if ((await q("select to_regclass('public.supplier_returns') t"))[0].t) {
+      const start = sret.indexOf("create or replace function private.next_daily_doc_number");
+      const end = sret.indexOf("\n$$;", start);
+      if (start < 0 || end < 0) throw new Error("next_daily_doc_number not found in 20261202140000");
+      await pg.query(sret.slice(start, end + 4));
+    } else {
+      await pg.query(sret);
+    }
 
     // ---- fixtures (as the table owner). Borrow an active owner of a store in good standing; all rolled back.
     const owner = (await q(

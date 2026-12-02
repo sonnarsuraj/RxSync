@@ -752,6 +752,7 @@ export default async function ReportsPage(props: {
         fromParam={fromParam}
         toParam={toParam}
         costVisible={profile ? canViewPurchaseCost(profile.role) : false}
+        canReturnToSupplier={canUndoAdjustments}
       />
     </div>
   );

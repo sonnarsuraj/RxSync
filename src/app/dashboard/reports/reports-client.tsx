@@ -491,6 +491,7 @@ export function ReportsClient({
   fromParam,
   toParam,
   costVisible = true,
+  canReturnToSupplier = false,
 }: {
   days: number;
   salesData: SalesData;
@@ -527,6 +528,8 @@ export function ReportsClient({
   // security boundary — the DB grant is the real one). A single request is always
   // one role, never mixed, so this is one flag for the whole table, not per-row.
   costVisible?: boolean;
+  // Owner / pharmacist (the Return to Supplier page sends anyone else back).
+  canReturnToSupplier?: boolean;
 }) {
   const t = useTranslations("Reports");
   const router = useRouter();
@@ -2118,7 +2121,7 @@ const VALID_TABS = ["sales", "invoices", "gst", "scheduleH", "companyWise", "bre
                 ) : null}
               </div>
               <div className="flex flex-wrap items-center justify-end gap-2">
-                {costVisible && expiring.length > 0 ? (
+                {canReturnToSupplier && expiring.length > 0 ? (
                   <Link
                     href="/dashboard/suppliers/return"
                     className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-border bg-card px-2.5 text-xs font-medium transition-colors hover:bg-accent"

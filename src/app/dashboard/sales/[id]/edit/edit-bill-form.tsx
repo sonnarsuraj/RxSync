@@ -69,6 +69,8 @@ type Line = EditableLine & {
   /** The rate being typed (starts at the billed price for an existing line, the medicine's price for a new one). */
   rateText: string;
   batchOptions?: BatchOption[];
+  /** New lines only: the medicine's own price, before any MRP cap (the start rate when the batch changes). */
+  listPrice?: number;
 };
 
 type SearchResult = {
@@ -295,15 +297,18 @@ export function EditBillForm({ sale }: { sale: EditableSale }) {
     if (!target) return;
     const mrp = Number(target.mrp ?? 0);
     const rate = toNum(line.rateText);
+    // Same as the counter: the starting rate is the medicine's price capped at THIS batch's MRP (so moving to a batch
+    // with a higher MRP brings it back up). A rate the user typed is kept unless it is above the new MRP.
+    const start = capAtMrp(line.listPrice ?? line.unitPrice, mrp);
+    const untouched = !Number.isFinite(rate) || round2(rate) === round2(line.unitPrice);
     updateLine(line.key, {
       batchId: target.id,
       batchNo: target.batch_no,
       expiryDate: target.expiry_date,
       stockOnHand: target.quantity_on_hand,
       mrp,
-      // Same as the counter: a new line's rate never sits above the chosen batch's MRP.
-      unitPrice: capAtMrp(line.unitPrice, mrp),
-      ...(Number.isFinite(rate) && capAtMrp(rate, mrp) !== rate ? { rateText: String(mrp) } : {}),
+      unitPrice: start,
+      ...(untouched ? { rateText: String(start) } : capAtMrp(rate, mrp) !== rate ? { rateText: String(mrp) } : {}),
     });
   }
 
@@ -386,6 +391,7 @@ export function EditBillForm({ sale }: { sale: EditableSale }) {
           discText: "0",
           rateText: String(capAtMrp(Number(medicine.selling_price), Number(batch.mrp ?? 0))),
           batchOptions: batches,
+          listPrice: Number(medicine.selling_price),
         },
       ]);
     }

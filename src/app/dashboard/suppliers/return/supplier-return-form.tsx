@@ -29,7 +29,11 @@ export function SupplierReturnForm({
   const t = useTranslations("SupplierReturn");
   const router = useRouter();
   const [supplierId, setSupplierId] = useState<number | null>(initialSupplierId);
-  const [filter, setFilter] = useState<Filter>("expired");
+  // Open on the first group that has something in it (a store with nothing expired shouldn't land on an empty list).
+  const [filter, setFilter] = useState<Filter>(() => {
+    const scope = initialSupplierId !== null ? candidates.filter((c) => c.lastSupplierId === initialSupplierId) : candidates;
+    return (["expired", "near_expiry", "non_moving"] as const).find((f) => scope.some((c) => c.category === f)) ?? "all";
+  });
   const [onlyThisSupplier, setOnlyThisSupplier] = useState(initialSupplierId !== null);
   const [query, setQuery] = useState("");
   const [picked, setPicked] = useState<Map<number, Picked>>(new Map());
