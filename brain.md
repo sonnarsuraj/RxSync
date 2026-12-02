@@ -18,7 +18,7 @@ shared Postgres schema, `store_id` + RLS isolation. Scope source of truth: `AppP
 
 ## Stack
 - Next.js 16 (App Router, TS, `src/`, `proxy.ts` = middleware) on Vercel · React 19 · Tailwind v4
-- Supabase (Postgres/Auth/Storage), project ref `epjayksrocvcafntrqdj`, migrations in `supabase/migrations/` (116; 20261202150000 NOT yet applied, see Owner actions)
+- Supabase (Postgres/Auth/Storage), project ref `epjayksrocvcafntrqdj`, migrations in `supabase/migrations/` (116, all applied live as of 2026-12-02)
 - shadcn/ui on **Base UI, not Radix** (gotchas below) · react-hook-form + zod · recharts · date-fns · sonner
 - next-intl en/hi/mr (cookie-based; `messages/*.json`). hi/mr for most screens since Oct 2026 are machine-written, need native review.
 - Firebase JS SDK only for the Google Sign-In popup, bridged into Supabase Auth via `signInWithIdToken` (`auth.users` stays the one identity source).
@@ -34,7 +34,6 @@ shared Postgres schema, `store_id` + RLS isolation. Scope source of truth: `AppP
 - Separate QA Supabase project (owner will do later). Then: apply all migrations to it, add the 4 `QA_*` secrets → `.github/workflows/db-tests.yml` starts running the money-path DB tests.
 - Backups: WAL archiving runs, but whether a restore is possible on this plan is **not verified**.
 - Native review of hi/mr strings (mechanical check 2026-12-02: no missing keys or broken placeholders; wording unreviewed).
-- Apply **20261202150000** (round-off also resets when bill amounts change, not only the total; DB-only, no app code depends on it).
 
 ## Money & data rules (don't re-decide these)
 - **Sales only via `public.create_sale`** (SECURITY DEFINER, server-priced, FEFO). The one client-supplied price: an optional per-line `unit_price` (rate changed at the counter, this bill only), which create_sale requires to be > 0 and caps at the batch MRP; omitted = `medicines.selling_price`. The cart sends it only when it differs from `CartItem.listPrice`. `edit_sale` takes the same optional `unit_price` per line (existing line: capped at the MRP it was billed with; new line: batch MRP); its revision `changes` record `old_price`/`new_price` and a rate-only edit counts as a change (migration 20261202130000). **Purchases only via `create_purchase` / `update_purchase` / `delete_purchase`.** Never multi-step client writes.
