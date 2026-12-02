@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { getStoreCompanyNames, mergeCompanyNames } from "@/lib/actions/companies";
+import { invalidateStoreCompaniesCache } from "@/components/company-input";
 import { findDuplicateGroups, type CompanyGroup } from "@/lib/company-names";
 import { cn } from "@/lib/utils";
 
@@ -44,6 +45,7 @@ export function TidyCompaniesDialog({ trigger }: { trigger: React.ReactElement }
       toast.error(t("tidyFailed"));
       return;
     }
+    invalidateStoreCompaniesCache();
     toast.success(t("tidyMerged", { count: res.updated ?? 0, name: to }));
     setChanged(true);
     await load();

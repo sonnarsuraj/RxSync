@@ -87,6 +87,11 @@ function round2(value: number) {
   return Math.round((value + Number.EPSILON) * 100) / 100;
 }
 
+/** A rate never above the batch MRP (MRP 0 / unknown = no cap), as the counter and edit_sale enforce. */
+function capAtMrp(price: number, mrp: number) {
+  return mrp > 0 && price > mrp ? mrp : price;
+}
+
 function toInt(text: string) {
   return /^\d+$/.test(text.trim()) ? Number(text.trim()) : NaN;
 }
@@ -288,12 +293,17 @@ export function EditBillForm({ sale }: { sale: EditableSale }) {
   function switchNewLineBatch(line: Line, batchId: number) {
     const target = line.batchOptions?.find((b) => b.id === batchId);
     if (!target) return;
+    const mrp = Number(target.mrp ?? 0);
+    const rate = toNum(line.rateText);
     updateLine(line.key, {
       batchId: target.id,
       batchNo: target.batch_no,
       expiryDate: target.expiry_date,
       stockOnHand: target.quantity_on_hand,
-      mrp: Number(target.mrp ?? 0),
+      mrp,
+      // Same as the counter: a new line's rate never sits above the chosen batch's MRP.
+      unitPrice: capAtMrp(line.unitPrice, mrp),
+      ...(Number.isFinite(rate) && capAtMrp(rate, mrp) !== rate ? { rateText: String(mrp) } : {}),
     });
   }
 
@@ -361,7 +371,8 @@ export function EditBillForm({ sale }: { sale: EditableSale }) {
           batchNo: batch.batch_no,
           expiryDate: batch.expiry_date,
           stockOnHand: batch.quantity_on_hand,
-          unitPrice: Number(medicine.selling_price),
+          // Starts at the medicine's price, but never above this batch's MRP (as on the counter).
+          unitPrice: capAtMrp(Number(medicine.selling_price), Number(batch.mrp ?? 0)),
           gstPercent: Number(medicine.gst_percent),
           mrp: Number(batch.mrp ?? 0),
           quantity: 1,
@@ -373,7 +384,7 @@ export function EditBillForm({ sale }: { sale: EditableSale }) {
           qtyText: "1",
           freeText: "0",
           discText: "0",
-          rateText: String(Number(medicine.selling_price)),
+          rateText: String(capAtMrp(Number(medicine.selling_price), Number(batch.mrp ?? 0))),
           batchOptions: batches,
         },
       ]);
@@ -409,8 +420,10 @@ export function EditBillForm({ sale }: { sale: EditableSale }) {
           quantity: p.quantity,
           freeQuantity: p.freeQuantity,
           discountPercent: p.discountPercent,
-          // Only a rate changed here is sent; otherwise edit_sale keeps the line's price (new line: the medicine's).
-          ...(rateChanged(p) ? { unitPrice: round2(p.rate) } : {}),
+          // An existing line sends its rate only when changed here (otherwise edit_sale keeps the billed price).
+          // A new line always sends it: edit_sale's default is the medicine's price, which may be above the
+          // batch MRP (the form starts the line at the MRP-capped rate).
+          ...(!p.line.original || rateChanged(p) ? { unitPrice: round2(p.rate) } : {}),
         })),
         discountAmount: round2(discountAmount),
         amountPaid: round2(newAmountPaid),

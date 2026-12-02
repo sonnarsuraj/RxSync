@@ -16,6 +16,9 @@ export type SaleRevisionChange = {
   new_free: number | null;
   old_disc: number | null;
   new_disc: number | null;
+  // Per-unit GST-inclusive rate; only on revisions saved after the rate-override migration.
+  old_price?: number | null;
+  new_price?: number | null;
 };
 
 export type SaleRevision = {
@@ -110,11 +113,17 @@ export function InvoiceNotices({
         qty: withExtras(c.old_qty, c.old_free, c.old_disc),
       });
     }
-    return tEdit("history.lineChanged", {
-      name: c.medicine_name,
-      from: withExtras(c.old_qty, c.old_free, c.old_disc),
-      to: withExtras(c.new_qty, c.new_free, c.new_disc),
-    });
+    const paise = (v: number | null | undefined) => (v == null ? null : Math.round(Number(v) * 100));
+    const oldP = paise(c.old_price);
+    const newP = paise(c.new_price);
+    const rate = oldP != null && newP != null && oldP !== newP
+      ? tEdit("history.rateChange", { from: formatCurrency(oldP / 100), to: formatCurrency(newP / 100) })
+      : null;
+    const from = withExtras(c.old_qty, c.old_free, c.old_disc);
+    const to = withExtras(c.new_qty, c.new_free, c.new_disc);
+    if (rate && from === to) return `${c.medicine_name}: ${rate}`;
+    const line = tEdit("history.lineChanged", { name: c.medicine_name, from, to });
+    return rate ? `${line}, ${rate}` : line;
   };
 
   const customerLabel = (id?: number | null) =>

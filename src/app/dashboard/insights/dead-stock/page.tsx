@@ -6,7 +6,7 @@ import { MetricCard } from "@/components/metric-card";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { createClient } from "@/lib/supabase/server";
-import { getCurrentProfile, canViewPurchaseCost } from "@/lib/auth/get-profile";
+import { getCurrentProfile, canViewPurchaseCost, canEditInventory } from "@/lib/auth/get-profile";
 import { formatCurrency, formatDate } from "@/lib/utils";
 import { buildDeadStock, istDaysAgoStart } from "@/lib/stock-insights";
 import { fetchAllParallel, chunk } from "../_shared/fetch";
@@ -24,6 +24,7 @@ type Count = { count: number | null; error: { message: string } | null };
 
 export default async function DeadStockPage({ searchParams }: { searchParams: Promise<{ days?: string }> }) {
   const t = await getTranslations("Insights");
+  const tReturn = await getTranslations("SupplierReturn");
   const sp = await searchParams;
   const parsed = Number(sp.days);
   const days = (DAY_OPTIONS as readonly number[]).includes(parsed) ? parsed : 60;
@@ -124,12 +125,22 @@ export default async function DeadStockPage({ searchParams }: { searchParams: Pr
           active={String(days)}
           options={DAY_OPTIONS.map((d) => ({ value: String(d), label: t("daysShort", { n: d }), href: `/dashboard/insights/dead-stock?days=${d}` }))}
         />
-        <CsvButton
-          label={t("exportCsv")}
-          filename={`dead-stock-${days}d.csv`}
-          header={[t("colMedicine"), t("colOnHand"), t("colLastSold"), t("colIdleDays"), canCost ? t("colCostValue") : t("colSellingValue")]}
-          rows={rows.map((r) => [r.name, r.onHand, r.lastSold ?? "", r.idleDays ?? "", r.value])}
-        />
+        <div className="flex flex-wrap items-center gap-2">
+          {profile && canEditInventory(profile.role) && rows.length > 0 ? (
+            <Link
+              href="/dashboard/suppliers/return"
+              className="inline-flex h-8 items-center rounded-lg border border-border bg-card px-3 text-xs font-medium transition-colors hover:bg-accent"
+            >
+              {tReturn("title")}
+            </Link>
+          ) : null}
+          <CsvButton
+            label={t("exportCsv")}
+            filename={`dead-stock-${days}d.csv`}
+            header={[t("colMedicine"), t("colOnHand"), t("colLastSold"), t("colIdleDays"), canCost ? t("colCostValue") : t("colSellingValue")]}
+            rows={rows.map((r) => [r.name, r.onHand, r.lastSold ?? "", r.idleDays ?? "", r.value])}
+          />
+        </div>
       </div>
 
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">

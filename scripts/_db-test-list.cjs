@@ -11,6 +11,7 @@ module.exports = [
   "test-sale-rate.cjs",
   "test-split-roundoff.cjs",
   "test-store-day-numbering.cjs",
+  "test-supplier-return.cjs",
 ];
 
 // QA stores a test expects to exist (made with scripts/qa/store.cjs up <name>, state in .qa/<name>.json).

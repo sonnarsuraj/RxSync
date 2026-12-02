@@ -12,7 +12,7 @@ import { WhatsAppShareButton } from "@/components/whatsapp-share-button";
 import { ReversePaymentButton } from "@/components/reverse-payment-button";
 import { getCurrentProfile, canEditInventory, canSetOpeningBalance } from "@/lib/auth/get-profile";
 import { OpeningBalanceDialog } from "@/components/opening-balance-dialog";
-import { ShoppingCart } from "lucide-react";
+import { ShoppingCart, Undo2 } from "lucide-react";
 
 const TYPE_KEY: Record<string, string> = {
   purchase_payable: "typePurchasePayable",
@@ -28,6 +28,7 @@ export default async function SupplierDetailPage({
   const { id } = await params;
   const supplierId = Number(id);
   const t = await getTranslations("Suppliers");
+  const tReturn = await getTranslations("SupplierReturn");
 
   const supabase = await createClient();
   const [{ data: supplier }, { data: transactions }, { data: purchases }] = await Promise.all([
@@ -109,6 +110,17 @@ export default async function SupplierDetailPage({
               >
                 <ShoppingCart className="h-4 w-4" />
                 <span>{t("newPurchase")}</span>
+              </Button>
+            ) : null}
+            {canEdit ? (
+              <Button
+                variant="outline"
+                render={<Link href={`/dashboard/suppliers/return?supplier=${supplier.id}`} />}
+                nativeButton={false}
+                className="flex-1 sm:flex-none gap-1.5"
+              >
+                <Undo2 className="h-4 w-4" />
+                <span>{tReturn("title")}</span>
               </Button>
             ) : null}
             <SupplierFormDialog

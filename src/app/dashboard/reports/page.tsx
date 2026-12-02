@@ -523,6 +523,31 @@ export default async function ReportsPage(props: {
     .map(([name, v]) => ({ name, count: v.count, total: v.total }))
     .sort((a, b) => b.total - a.total);
 
+  let supplierReturnsQuery = supabase
+    .from("supplier_returns")
+    .select("id, return_number, return_date, total_credit, reason, suppliers(id, name)")
+    .gte("return_date", startDateISO)
+    .lte("return_date", endDateISO)
+    .order("return_date", { ascending: false })
+    .order("id", { ascending: false });
+  let supplierReturnItemsQuery = supabase
+    .from("supplier_return_items")
+    .select("quantity, medicines(name, company), supplier_returns!inner(return_date, store_id)")
+    .gte("supplier_returns.return_date", startDateISO)
+    .lte("supplier_returns.return_date", endDateISO);
+  if (storeId) {
+    supplierReturnsQuery = supplierReturnsQuery.eq("store_id", storeId);
+    supplierReturnItemsQuery = supplierReturnItemsQuery.eq("supplier_returns.store_id", storeId);
+  }
+  const [{ data: supplierReturns }, { data: supplierReturnItems }] = await Promise.all([
+    supplierReturnsQuery.returns<
+      { id: number; return_number: string; return_date: string; total_credit: number; reason: string | null; suppliers: { id: number; name: string } | null }[]
+    >(),
+    supplierReturnItemsQuery.returns<{ quantity: number; medicines: { name: string; company: string | null } | null }[]>(),
+  ]);
+  // Stock sent back to suppliers either way (against a purchase, or Return to Supplier): both left the shelf.
+  const returnedToSupplierItems = [...(purchaseReturnItems ?? []), ...(supplierReturnItems ?? [])];
+
   const creditNotes = {
     saleReturns: (saleReturns ?? []).map((r) => ({
       id: r.id,
@@ -541,6 +566,17 @@ export default async function ReportsPage(props: {
       reason: r.reason,
       reference: r.purchases?.invoice_number ?? "—",
       targetId: r.purchases?.id ?? null,
+    })),
+    // Return to Supplier (SRET-…, no original purchase). Read on its own so a missing table (migration not yet
+    // applied) only empties this list instead of failing the page.
+    supplierReturns: (supplierReturns ?? []).map((r) => ({
+      id: r.id,
+      returnNumber: r.return_number,
+      returnDate: r.return_date,
+      amount: Number(r.total_credit),
+      reason: r.reason,
+      reference: r.suppliers?.name ?? "—",
+      targetId: r.suppliers?.id ?? null,
     })),
   };
 
@@ -594,7 +630,7 @@ export default async function ReportsPage(props: {
   // currentStock (medicine_batches), since virtually every medicine with any
   // in-period activity already has at least one batch row (even at 0 qty).
   const companyByMedicine = new Map<string, string>();
-  for (const sourceRows of [currentStock, purchasedInRange, saleReturnItems, purchaseReturnItems, stockAdjustments]) {
+  for (const sourceRows of [currentStock, purchasedInRange, saleReturnItems, returnedToSupplierItems, stockAdjustments]) {
     for (const row of sourceRows ?? []) {
       if (row.medicines && !companyByMedicine.has(row.medicines.name)) {
         companyByMedicine.set(row.medicines.name, resolveCompany(row.medicines.company));
@@ -611,7 +647,7 @@ export default async function ReportsPage(props: {
   // silently invents phantom "opening stock" equal to the free units.
   const receiptQtyMap = sumByKey(purchasedInRange ?? [], (r) => r.quantity + r.free_quantity);
   const saleReturnQtyMap = sumByKey(saleReturnItems ?? [], (r) => r.quantity);
-  const purchaseReturnQtyMap = sumByKey(purchaseReturnItems ?? [], (r) => r.quantity);
+  const purchaseReturnQtyMap = sumByKey(returnedToSupplierItems, (r) => r.quantity);
   const adjustmentNetMap = sumByKey(stockAdjustments ?? [], (r) => r.quantity_delta);
   // "Dump" = stock written off as damaged/expired/lost within the period —
   // a subset of adjustments, not the net (opening-stock/found/correction

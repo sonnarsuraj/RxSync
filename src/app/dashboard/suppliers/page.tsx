@@ -12,6 +12,7 @@ import { Upload } from "lucide-react";
 export default async function SuppliersPage() {
   const t = await getTranslations("Suppliers");
   const tOb = await getTranslations("OpeningBalances");
+  const tReturn = await getTranslations("SupplierReturn");
   const profile = await getCurrentProfile();
   const canEdit = profile ? canEditInventory(profile.role) : false;
 
@@ -35,6 +36,9 @@ export default async function SuppliersPage() {
         action={
           canEdit ? (
             <>
+              <Button variant="outline" render={<Link href="/dashboard/suppliers/return" />} nativeButton={false}>
+                {tReturn("title")}
+              </Button>
               <Button variant="ghost" render={<Link href="/dashboard/suppliers/opening-balances" />} nativeButton={false}>
                 {tOb("linkSupplier")}
               </Button>

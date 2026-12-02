@@ -12,6 +12,9 @@ Full original functional/nonfunctional requirements and AI-assisted build plan: 
 
 Newest first. Each entry: date, decision, why.
 
+### 2026-12-02 — Return to Supplier is its own record, not a purchase return
+Owner asked for one credit note when sending expired / not-selling stock back. purchase_returns requires a purchase (every report joins it), so opening-stock and imported batches could not be returned, expiry returns matched the LATEST purchase, and each medicine was a separate note. Decision: separate `supplier_returns` (SRET-) written only by `create_supplier_return`: any in-stock batch, many lines per note, credit per unit defaulting to net cost + GST (same basis as purchase returns) but editable because distributors credit at their own rate, supplier balance reduced through a ledger adjustment row. The purchase return stays for returns against a specific invoice.
+
 ### 2026-12-02 — The counter may change a line's rate (bounded), the one exception to server pricing
 A store owner asked to change a product's rate while billing. create_sale had ignored any client price so a tampered request could not change prices. Decision: accept an optional per-line `unit_price`, validated in the database (> 0, never above the batch MRP, which is also the legal ceiling) and used for that bill line only; without it pricing is unchanged. Allowed for every role that can bill, because a line discount of up to 100% was already open to them, so this adds no new power. The cart sends it only when it differs from the price the line was added at, so untouched lines and old held carts behave exactly as before.
 

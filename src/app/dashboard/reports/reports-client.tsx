@@ -511,7 +511,7 @@ export function ReportsClient({
   companyBreakdown: BreakdownRow[];
   areaBreakdown: BreakdownRow[];
   stockistBreakdown: StockistRow[];
-  creditNotes: { saleReturns: ReturnRow[]; purchaseReturns: ReturnRow[] };
+  creditNotes: { saleReturns: ReturnRow[]; purchaseReturns: ReturnRow[]; supplierReturns?: ReturnRow[] };
   stockIssues: StockIssueRow[];
   stockStatement: StockStatementRow[];
   companyDetails?: CompanyDetailRow[];
@@ -534,7 +534,7 @@ export function ReportsClient({
 
   const [isExportingDetailed, setIsExportingDetailed] = useState(false);
   const [breakdownView, setBreakdownView] = useState<"product" | "company" | "area" | "stockist">("product");
-  const [creditNoteView, setCreditNoteView] = useState<"sale" | "purchase">("sale");
+  const [creditNoteView, setCreditNoteView] = useState<"sale" | "purchase" | "supplier">("sale");
   // Any number of companies; none ticked = all. selectedCompany is the single-company view's name ("all" otherwise),
   // so the one-company statement below works as before; two or more get the combined view.
   const [selectedCompanies, setSelectedCompanies] = useState<string[]>([]);
@@ -971,7 +971,8 @@ const VALID_TABS = ["sales", "invoices", "gst", "scheduleH", "companyWise", "bre
 
   const breakdownRows =
     breakdownView === "product" ? productBreakdown : breakdownView === "company" ? companyBreakdown : breakdownView === "area" ? areaBreakdown : [];
-  const returnRows = creditNoteView === "sale" ? creditNotes.saleReturns : creditNotes.purchaseReturns;
+  const returnRows =
+    creditNoteView === "sale" ? creditNotes.saleReturns : creditNoteView === "supplier" ? (creditNotes.supplierReturns ?? []) : creditNotes.purchaseReturns;
 
   return (
     <div className="flex flex-col gap-6">
@@ -1438,6 +1439,8 @@ const VALID_TABS = ["sales", "invoices", "gst", "scheduleH", "companyWise", "bre
                             ["Company", "Medicine", "Opening Qty", "Opening Value", "Receipt Qty", "Receipt Value", "Issue Qty", "Of Which Free", "Issue Value", "Closing Qty", "Closing Value", "Dump Qty"],
                             rows.map((r) => [r.company, r.name, r.openingQty, csvCost(r.openingValue), r.receiptQty, csvCost(r.receiptValue), r.issueQty, r.issueFreeQty, r.issueValue.toFixed(2), r.closingQty, csvCost(r.closingValue), r.dumpQty])
                           );
+                        } else {
+                          toast.info("Nothing to export: these companies have no stock or movement in this date range.");
                         }
                       } else if (selectedCompany === "all") {
                         downloadRows(
@@ -1842,10 +1845,15 @@ const VALID_TABS = ["sales", "invoices", "gst", "scheduleH", "companyWise", "bre
             <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <CardTitle className="text-base">Credit Notes</CardTitle>
               <Select value={creditNoteView} onValueChange={(v) => v && setCreditNoteView(v as typeof creditNoteView)}>
-                <SelectTrigger className="w-full sm:w-[12.5rem]"><SelectValue /></SelectTrigger>
+                <SelectTrigger className="w-full sm:w-[14rem]">
+                  <SelectValue>
+                    {(v: string) => ({ sale: "Sale Return Credit Notes", purchase: "Purchase Return Credit Notes", supplier: "Return to Supplier" })[v] ?? v}
+                  </SelectValue>
+                </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="sale">Sale Return Credit Notes</SelectItem>
                   <SelectItem value="purchase">Purchase Return Credit Notes</SelectItem>
+                  <SelectItem value="supplier">Return to Supplier</SelectItem>
                 </SelectContent>
               </Select>
             </CardHeader>
@@ -1856,7 +1864,7 @@ const VALID_TABS = ["sales", "invoices", "gst", "scheduleH", "companyWise", "bre
                     <TableRow>
                       <TableHead>Return #</TableHead>
                       <TableHead>Date</TableHead>
-                      <TableHead>{creditNoteView === "sale" ? "Sale #" : "Invoice #"}</TableHead>
+                      <TableHead>{creditNoteView === "sale" ? "Sale #" : creditNoteView === "supplier" ? "Supplier" : "Invoice #"}</TableHead>
                       <TableHead>Reason</TableHead>
                       <TableHead className="text-right">Amount</TableHead>
                       <TableHead className="text-right">Action</TableHead>
@@ -1870,7 +1878,13 @@ const VALID_TABS = ["sales", "invoices", "gst", "scheduleH", "companyWise", "bre
                         <TableCell>
                           {row.targetId ? (
                             <Link
-                              href={creditNoteView === "sale" ? `/dashboard/sales/${row.targetId}/invoice` : `/dashboard/purchases/${row.targetId}/edit`}
+                              href={
+                                creditNoteView === "sale"
+                                  ? `/dashboard/sales/${row.targetId}/invoice`
+                                  : creditNoteView === "supplier"
+                                    ? `/dashboard/suppliers/${row.targetId}`
+                                    : `/dashboard/purchases/${row.targetId}/edit`
+                              }
                               target="_blank"
                               className="hover:underline"
                             >
@@ -2103,9 +2117,19 @@ const VALID_TABS = ["sales", "invoices", "gst", "scheduleH", "companyWise", "bre
                   </p>
                 ) : null}
               </div>
-              <Button variant="outline" size="sm" onClick={() => downloadCSV("expiring")} className="h-8 gap-2">
-                <Download className="w-3.5 h-3.5" /> Export CSV
-              </Button>
+              <div className="flex flex-wrap items-center justify-end gap-2">
+                {costVisible && expiring.length > 0 ? (
+                  <Link
+                    href="/dashboard/suppliers/return"
+                    className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-border bg-card px-2.5 text-xs font-medium transition-colors hover:bg-accent"
+                  >
+                    <RotateCcw className="w-3.5 h-3.5" /> Return to Supplier
+                  </Link>
+                ) : null}
+                <Button variant="outline" size="sm" onClick={() => downloadCSV("expiring")} className="h-8 gap-2">
+                  <Download className="w-3.5 h-3.5" /> Export CSV
+                </Button>
+              </div>
             </CardHeader>
             <CardContent className="px-0">
               {expiring && expiring.length > 0 ? (

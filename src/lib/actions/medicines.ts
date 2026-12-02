@@ -6,6 +6,7 @@ import { formFields } from "@/lib/utils";
 import { revalidatePath } from "next/cache";
 import { after } from "next/server";
 import { createClient } from "@/lib/supabase/server";
+import { fetchAllRows } from "@/lib/supabase/fetch-all";
 import { medicineSchema, firstZodErrorCode, type MedicineInput } from "@/lib/validators";
 import { normalizeText } from "@/lib/import/medicine-import-fields";
 import { requireInventoryEditor } from "@/lib/auth/get-profile";
@@ -357,20 +358,45 @@ export async function bulkImportMedicines(
     return { imported: 0, stockAdded, stockFailed, skippedDuplicates, skippedInvalid };
   }
 
-  const { data: existing } = await supabase
-    .from("medicines")
-    .select("id, name, barcode, generic_name, company, category, hsn_code, rack_location")
-    .eq("is_active", true)
-    .eq("store_id", storeId);
+  // Every medicine of the store, read page by page (PostgREST silently stops at 1000 rows: a bigger store would get
+  // duplicates inserted and miss company spellings). Inactive ones count for the company spellings (as in
+  // loadStoreCompanies); duplicate matching below stays active-only. A failed read stops the import rather than
+  // treating the store as empty.
+  const { data: allExisting, error: existingError } = await fetchAllRows<{
+    id: number;
+    name: string;
+    barcode: string | null;
+    generic_name: string | null;
+    company: string | null;
+    category: string | null;
+    hsn_code: string | null;
+    rack_location: string | null;
+    is_active: boolean;
+  }>((from, to) =>
+    supabase
+      .from("medicines")
+      .select("id, name, barcode, generic_name, company, category, hsn_code, rack_location, is_active")
+      .eq("store_id", storeId)
+      .order("id")
+      .range(from, to),
+  );
+  if (existingError) {
+    return { imported: 0, stockAdded, stockFailed, skippedDuplicates, skippedInvalid, error: "loadFailed" };
+  }
+  const existing = allExisting.filter((m) => m.is_active);
 
   const existingMap = new Map<string, { id: number; generic_name: string | null; company: string | null; category: string | null; hsn_code: string | null; rack_location: string | null }>();
   const existingNames = new Set<string>();
   const existingBarcodes = new Set<string>();
 
-  (existing ?? []).forEach((m) => {
+  existing.forEach((m) => {
     const nameKey = normalizeText(m.name);
     existingNames.add(nameKey);
     existingMap.set(nameKey, m);
+  });
+  // Barcodes from inactive medicines too: medicines_store_barcode_key is unique per store over ALL rows (unlike the
+  // name index, active rows only), so reusing a removed medicine's barcode would fail the whole insert below.
+  allExisting.forEach((m) => {
     if (m.barcode) existingBarcodes.add(m.barcode);
   });
 
@@ -405,7 +431,7 @@ export async function bulkImportMedicines(
   // One company, one spelling, across the store AND the file: each row reuses an existing spelling of its company
   // (same name apart from case, dots, spacing, "Pvt Ltd"); a company new to the store is added to the list, so later
   // rows in the same file spell it the same way.
-  const companyList: CompanyCount[] = tallyCompanies(existing ?? []);
+  const companyList: CompanyCount[] = tallyCompanies(allExisting);
   for (const candidate of candidates) {
     if (!candidate.data.company) continue;
     const name = canonicalCompany(candidate.data.company, companyList);

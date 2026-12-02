@@ -52,6 +52,7 @@ import { parseSpreadsheetFile, ImportParseError, type ParsedSheet } from "@/lib/
 import { downloadSampleMedicineFile } from "@/lib/import/sample-file";
 import { bulkImportMedicines, type BulkImportRow, type BulkImportResult } from "@/lib/actions/medicines";
 import { createClient } from "@/lib/supabase/client";
+import { invalidateStoreCompaniesCache } from "@/components/company-input";
 
 const UNMAPPED = "__unmapped__";
 const FIXED = "__fixed__";
@@ -356,6 +357,7 @@ export function ImportMedicinesDialog({
       setResult(res);
       setStep("result");
       if (res.imported > 0) {
+        invalidateStoreCompaniesCache();
         toast.success(t("importResultImported", { count: res.imported }));
       }
     });

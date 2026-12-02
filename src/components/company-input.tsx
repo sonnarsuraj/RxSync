@@ -8,14 +8,27 @@ import { getStoreCompanyNames } from "@/lib/actions/companies";
 import { suggestCompanies, type CompanyCount } from "@/lib/company-names";
 import { cn } from "@/lib/utils";
 
-// The store's company list, shared by every open form and refreshed at most once a minute (it only changes when a
-// medicine is saved, and a stale list only means one missing suggestion).
+// The store's company list, shared by every open form and refreshed at most once a minute. Saves that change it (add /
+// edit medicine, merge spellings) call invalidateStoreCompaniesCache() so the next open shows the new names; a failed
+// load is not cached (the next open retries instead of suggesting nothing for a minute).
 let cache: { at: number; list: Promise<CompanyCount[]> } | null = null;
 function storeCompanies(): Promise<CompanyCount[]> {
   if (!cache || Date.now() - cache.at > 60_000) {
-    cache = { at: Date.now(), list: getStoreCompanyNames().catch(() => []) };
+    const entry: { at: number; list: Promise<CompanyCount[]> } = {
+      at: Date.now(),
+      list: getStoreCompanyNames().catch(() => {
+        if (cache === entry) cache = null;
+        return [];
+      }),
+    };
+    cache = entry;
   }
   return cache.list;
+}
+
+/** Drops the cached company list so the next company field to open reloads it (call after a save that changes it). */
+export function invalidateStoreCompaniesCache() {
+  cache = null;
 }
 
 /**

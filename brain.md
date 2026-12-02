@@ -18,7 +18,7 @@ shared Postgres schema, `store_id` + RLS isolation. Scope source of truth: `AppP
 
 ## Stack
 - Next.js 16 (App Router, TS, `src/`, `proxy.ts` = middleware) on Vercel · React 19 · Tailwind v4
-- Supabase (Postgres/Auth/Storage), project ref `epjayksrocvcafntrqdj`, migrations in `supabase/migrations/` (114; 20261202130000 NOT yet applied, see Owner actions)
+- Supabase (Postgres/Auth/Storage), project ref `epjayksrocvcafntrqdj`, migrations in `supabase/migrations/` (115, all applied live as of 2026-12-02)
 - shadcn/ui on **Base UI, not Radix** (gotchas below) · react-hook-form + zod · recharts · date-fns · sonner
 - next-intl en/hi/mr (cookie-based; `messages/*.json`). hi/mr for most screens since Oct 2026 are machine-written, need native review.
 - Firebase JS SDK only for the Google Sign-In popup, bridged into Supabase Auth via `signInWithIdToken` (`auth.users` stays the one identity source).
@@ -34,7 +34,6 @@ shared Postgres schema, `store_id` + RLS isolation. Scope source of truth: `AppP
 - Separate QA Supabase project (owner will do later). Then: apply all migrations to it, add the 4 `QA_*` secrets → `.github/workflows/db-tests.yml` starts running the money-path DB tests.
 - Backups: WAL archiving runs, but whether a restore is possible on this plan is **not verified**.
 - Native review of hi/mr strings.
-- Apply **20261202130000** (rate change in Edit Bill) BEFORE deploying the matching app code (`test:sale-rate` covers it, 19 checks).
 
 ## Money & data rules (don't re-decide these)
 - **Sales only via `public.create_sale`** (SECURITY DEFINER, server-priced, FEFO). The one client-supplied price: an optional per-line `unit_price` (rate changed at the counter, this bill only), which create_sale requires to be > 0 and caps at the batch MRP; omitted = `medicines.selling_price`. The cart sends it only when it differs from `CartItem.listPrice`. `edit_sale` takes the same optional `unit_price` per line (existing line: capped at the MRP it was billed with; new line: batch MRP); its revision `changes` record `old_price`/`new_price` and a rate-only edit counts as a change (migration 20261202130000). **Purchases only via `create_purchase` / `update_purchase` / `delete_purchase`.** Never multi-step client writes.
@@ -52,8 +51,10 @@ shared Postgres schema, `store_id` + RLS isolation. Scope source of truth: `AppP
 - A medicine with stock can't be deactivated (trigger); `bulk_update_medicines('deactivate')` skips them.
 - Trial: 14 days counted from the FIRST BILL but never starting later than day 7 (`lib/trial-clock.ts`, set via `after()` with service role in `checkout()`).
 - **Store day = India day.** The DB runs in UTC: never `current_date` / `now()::date` / `toISOString().slice(0, 10)` for a store-day comparison (expiry, "today"). SQL: `private.store_today()`; TS: `todayKeyIST()` in `lib/date-utils.ts`. (UTC let a batch that expired yesterday be sold, FEFO-first, 00:00-05:29 IST.)
-- Document numbers INV- / RET- / PRET-`YYYYMMDD`-NNNN (India date) come only from `private.next_daily_doc_number(kind, store)`: per-store advisory lock, skips taken numbers, widens past 9999. `create_sale(..., p_client_request_id)` is idempotent: the id goes in the same INSERT behind a per-request lock (billing retries reuse it). Migration 20261124120000.
-- **One company, one spelling** (`lib/company-names.ts`, `test-company-names.cjs`): `companyKey` ignores case, punctuation, spacing, "M/s" and trailing "Pvt Ltd/Ltd/Limited/…". create/update/import medicine reuse the store's existing spelling for the same key (most used wins; an edit excludes its own row), saving the EXACT stored text via `storedSpelling` (reports group by stored text; 7 live values carry stray spaces, e.g. store 137 "Himalaya Nutravedics␠" ×32). Merge matches stored values by their tidied form and updates by id. Likely typos are only SUGGESTED (`components/company-input.tsx`: dropdown + "did you mean"), never auto-changed. Inventory shows a notice + "Fix names" (`TidyCompaniesDialog`; user-facing word is "Fix", not "Tidy") (merge via `mergeCompanyNames`, editors only, audit-logged) when `findDuplicateGroups` finds any.
+- Document numbers INV- / RET- / PRET- / SRET-`YYYYMMDD`-NNNN (India date) come only from `private.next_daily_doc_number(kind, store)`: per-store advisory lock, skips taken numbers, widens past 9999. `create_sale(..., p_client_request_id)` is idempotent: the id goes in the same INSERT behind a per-request lock (billing retries reuse it). Migration 20261124120000.
+- **One company, one spelling** (`lib/company-names.ts`, `test-company-names.cjs`): `companyKey` ignores case, punctuation, spacing, "M/s" and trailing "Pvt Ltd/Ltd/Limited/…". create/update/import medicine reuse the store's existing spelling for the same key (most used wins; an edit excludes its own row), saving the EXACT stored text via `storedSpelling` (reports group by stored text; 7 live values carry stray spaces, e.g. store 137 "Himalaya Nutravedics␠" ×32). Merge matches stored values by their tidied form and updates by id. Likely typos are only SUGGESTED (`components/company-input.tsx`: dropdown + "did you mean"), never auto-changed. Its company list is a 60s module cache (failures not cached); call `invalidateStoreCompaniesCache()` after any client save that changes company names (medicine form, Fix names merge). Bulk import pages ALL the store's medicines (`fetchAllRows`): company tally + barcode clash check include inactive rows (barcode index covers all rows), name-duplicate match is active-only. Inventory shows a notice + "Fix names" (`TidyCompaniesDialog`; user-facing word is "Fix", not "Tidy") (merge via `mergeCompanyNames`, editors only, audit-logged) when `findDuplicateGroups` finds any.
+- **Return to Supplier** (`/dashboard/suppliers/return`, `lib/supplier-return.ts`, `actions/supplier-returns.ts`): any in-stock batch (opening stock too, no purchase needed) → ONE credit note `supplier_returns`/`supplier_return_items` (SRET-) via `public.create_supplier_return` only: locks batches, decrements stock, credit/unit defaults to net cost + GST (overridable), supplier balance down via a ledger 'adjustment' row, audit `supplier_return.created`. Groups: expired / ≤90 days / not sold in 90 days / other. Note page `credit-notes/supplier/[id]`; listed in Reports > Credit Notes ("Return to Supplier"); counted with purchase returns in the stock statement; in the backup export. Any new function that deletes/moves medicines or batches must also move `supplier_return_items` (FK, no cascade).
+- Edit Bill new lines start at min(price, batch MRP) and always send `unit_price`. `sales.round_off` is reset by the `sales_split_round_guard` trigger whenever total changes, so edit_sale needn't touch it.
 - The counter never starts a line above the batch MRP: `capAtMrp` in billing-client sets the rate to the MRP (shows "was ₹…") when a medicine's price exceeds it, instead of create_sale refusing the bill.
 - Pagination: PostgREST returns max 1000 rows silently. Anything that must be complete uses `lib/supabase/fetch-all.ts` with a total order (`.order("id")` last).
 
@@ -125,9 +126,9 @@ src/app/
   admin/  (platform admin) stores, stores/[id] (+export), payments, health, analytics, emails, errors, chat-misses, feedback,
           announcements, audit-logs, catalog, system
   dashboard/  page.tsx (home) · billing · inventory (+opening-stock, stock-count, labels, gst-check) · purchases (new, [id]/edit)
-          sales/[id]/{invoice, invoice/receipt, edit} · credit-notes/{sale,purchase}/[id]
+          sales/[id]/{invoice, invoice/receipt, edit} · credit-notes/{sale,purchase,supplier}/[id]
           customers ([id], [id]/receipt/[txId], import, opening-balances, promises, birthdays, feedback, health-services)
-          suppliers ([id], import, opening-balances) · outstanding · ledger · daily-collection · gross-profit · expenses
+          suppliers ([id], import, opening-balances, return) · outstanding · ledger · daily-collection · gross-profit · expenses
           reports (+ gstr1/route.ts workbook) · accounts/{cash-book, cheques, gst-export, payables}
           orders (shortbook, reorder, purchase orders) · refills · digest · insights/{abc, dead-stock, doctors,
           expense-trends, expiry-markdown, margins, profit-loss, valuation} · compliance/{schedule-register,

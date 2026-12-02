@@ -89,6 +89,7 @@ function getParentRoute(pathname: string): Parent | null {
 
   if (/^\/dashboard\/credit-notes\/sale\/\d+$/.test(pathname)) return { href: BILLS_HREF, labelKey: "bills" };
   if (/^\/dashboard\/credit-notes\/purchase\/\d+$/.test(pathname)) return { href: "/dashboard/purchases", labelKey: "purchases" };
+  if (/^\/dashboard\/credit-notes\/supplier\/\d+$/.test(pathname)) return { href: "/dashboard/suppliers", labelKey: "suppliers" };
 
   if (/^\/admin\/stores\/[^/]+$/.test(pathname)) return { href: "/admin/stores", label: "Stores" };
 
@@ -103,6 +104,7 @@ export function HeaderTitle() {
   const tStockCount = useTranslations("StockCount");
   const tLabels = useTranslations("Labels");
   const tGstCheck = useTranslations("GstCheck");
+  const tSupplierReturn = useTranslations("SupplierReturn");
 
   // This header stays mounted while the user moves around, so it can remember the page they came from. A Back that
   // always jumped to a fixed list threw away their place (customer page -> invoice -> Back landed on the bills list).
@@ -144,6 +146,7 @@ export function HeaderTitle() {
 
     if (/^\/dashboard\/customers\/\d+\/receipt\/\d+$/.test(pathname)) return t("paymentReceipt");
     if (/^\/dashboard\/customers\/(?!promises$|birthdays$|feedback$|health-services$|import$|opening-balances$)[^/]+$/.test(pathname)) return t("customerDetail");
+    if (pathname === "/dashboard/suppliers/return") return tSupplierReturn("title");
     if (/^\/dashboard\/suppliers\/[^/]+$/.test(pathname)) return t("supplierDetail");
     if (pathname === "/dashboard/purchases/new") return t("newPurchase");
     if (/^\/dashboard\/purchases\/\d+\/edit$/.test(pathname)) return t("editPurchase");

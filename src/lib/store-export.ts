@@ -8,7 +8,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
  * both always contain the same tables. Reads with the service-role client: every caller MUST
  * have verified who is asking and which store they may export before calling this.
  */
-const TABLES: { sheet: string; table: string; via?: "sales" | "purchases" | "sale_returns" | "purchase_returns" }[] = [
+const TABLES: { sheet: string; table: string; via?: "sales" | "purchases" | "sale_returns" | "purchase_returns" | "supplier_returns" }[] = [
   { sheet: "Medicines", table: "medicines" },
   { sheet: "Batches", table: "medicine_batches" },
   { sheet: "Customers", table: "customers" },
@@ -23,6 +23,8 @@ const TABLES: { sheet: string; table: string; via?: "sales" | "purchases" | "sal
   { sheet: "Purchase items", table: "purchase_items", via: "purchases" },
   { sheet: "Purchase returns", table: "purchase_returns" },
   { sheet: "Purchase return items", table: "purchase_return_items", via: "purchase_returns" },
+  { sheet: "Returns to supplier", table: "supplier_returns" },
+  { sheet: "Return to supplier items", table: "supplier_return_items", via: "supplier_returns" },
   { sheet: "Stock adjustments", table: "stock_adjustments" },
   { sheet: "Expenses", table: "expenses" },
 ];
@@ -32,6 +34,7 @@ const PARENT_KEY: Record<string, string> = {
   purchases: "purchase_id",
   sale_returns: "sale_return_id",
   purchase_returns: "purchase_return_id",
+  supplier_returns: "supplier_return_id",
 };
 
 // Platform bookkeeping that means nothing to the owner (and isn't theirs to edit): left out of the

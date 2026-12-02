@@ -2,7 +2,7 @@
 
 import { useActionState, useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
-import { CompanyInput } from "@/components/company-input";
+import { CompanyInput, invalidateStoreCompaniesCache } from "@/components/company-input";
 import { toast } from "sonner";
 import { Sparkles, ScanLine, Pill, Loader2, Tag, Package, ShieldAlert } from "lucide-react";
 import { useAutoClose } from "@/hooks/use-auto-close";
@@ -124,6 +124,8 @@ export function MedicineFormDialog({
   useEffect(() => {
     if (state !== prevStateRef.current) {
       prevStateRef.current = state;
+      // A saved medicine may carry a company new to the store: the next company field should suggest it.
+      if (state.success) invalidateStoreCompaniesCache();
       if (state.success && typeof state.success === "object") {
         onCreated?.(state.success);
       }
