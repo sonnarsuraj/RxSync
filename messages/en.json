@@ -2477,6 +2477,8 @@
     "failed": "Could not create the payment link. Please try again."
   },
   "EditBill": {
+    "rateWas": "was {price}",
+    "rateReset": "Reset",
     "editBill": "Edit Bill",
     "title": "Edit bill #{billNo}",
     "description": "Change quantities, remove or add medicines. Stock, GST, totals and Udhaar are recalculated when you save.",
@@ -2537,6 +2539,7 @@
     "saving": "Saving…",
     "success": "Bill updated. Stock, totals and Udhaar recalculated.",
     "warnings": {
+      "invalidRate": "Enter a rate above ₹0.",
       "invalidLine": "Check qty (1 or more), free and disc % (0–100) on this line.",
       "expiredExtra": "This batch has expired. You can reduce it but not add units.",
       "overStock": "Only {count} available in this batch.",
@@ -2554,6 +2557,7 @@
       "windowClosed": "Editing closed on {date} (GST filing cutoff). Use Return Items instead."
     },
     "errors": {
+      "invalidRate": "Enter a rate above ₹0 and not more than the MRP.",
       "staleBill": "This bill was changed on another device. Reloading — please redo your edit.",
       "saleHasReturns": "This bill has a return now. Use Return Items instead.",
       "windowClosed": "The edit window for this bill has closed.",

@@ -66,6 +66,8 @@ type Line = EditableLine & {
   qtyText: string;
   freeText: string;
   discText: string;
+  /** The rate being typed (starts at the billed price for an existing line, the medicine's price for a new one). */
+  rateText: string;
   batchOptions?: BatchOption[];
 };
 
@@ -112,6 +114,7 @@ export function EditBillForm({ sale }: { sale: EditableSale }) {
       qtyText: String(line.quantity),
       freeText: String(line.freeQuantity),
       discText: String(line.discountPercent),
+      rateText: String(line.unitPrice),
     })),
   );
   const [discountText, setDiscountText] = useState(String(sale.discountAmount));
@@ -127,7 +130,10 @@ export function EditBillForm({ sale }: { sale: EditableSale }) {
     quantity: toInt(line.qtyText),
     freeQuantity: toInt(line.freeText || "0"),
     discountPercent: toNum(line.discText),
+    // The rate to bill. line.unitPrice stays the starting price, so "changed" = rate !== line.unitPrice.
+    rate: toNum(line.rateText),
   }));
+  const rateChanged = (p: { line: Line; rate: number }) => Number.isFinite(p.rate) && round2(p.rate) !== round2(p.line.unitPrice);
 
   // Units this bill already holds per batch go back to stock first (same as
   // edit_sale step 1), so the real ceiling per batch is stock + those units.
@@ -154,6 +160,10 @@ export function EditBillForm({ sale }: { sale: EditableSale }) {
       lineIssues.set(line.key, t("warnings.invalidLine"));
       continue;
     }
+    if (!Number.isFinite(p.rate) || p.rate <= 0) {
+      lineIssues.set(line.key, t("warnings.invalidRate"));
+      continue;
+    }
     const units = p.quantity + p.freeQuantity;
     const originalUnits = line.original ? line.original.quantity + line.original.freeQuantity : 0;
     if (line.expiryDate && line.expiryDate < today && units > originalUnits) {
@@ -164,8 +174,9 @@ export function EditBillForm({ sale }: { sale: EditableSale }) {
       lineIssues.set(line.key, t("warnings.overStock", { count: capByBatch(line.batchId) }));
       continue;
     }
-    if (!line.original && line.mrp > 0 && line.unitPrice > line.mrp) {
-      lineIssues.set(line.key, t("warnings.aboveMrp", { price: formatCurrency(line.unitPrice), mrp: formatCurrency(line.mrp) }));
+    // A new line, or a rate changed here, can't go above the MRP (an existing line's is the MRP it was billed with).
+    if ((!line.original || rateChanged(p)) && line.mrp > 0 && p.rate > line.mrp) {
+      lineIssues.set(line.key, t("warnings.aboveMrp", { price: formatCurrency(p.rate), mrp: formatCurrency(line.mrp) }));
     }
   }
 
@@ -178,7 +189,7 @@ export function EditBillForm({ sale }: { sale: EditableSale }) {
     linesValid
       ? activeParsed.map((p) => ({
           quantity: p.quantity,
-          unitPrice: p.line.unitPrice,
+          unitPrice: p.rate,
           discountPercent: p.discountPercent,
           gstPercent: p.line.gstPercent,
         }))
@@ -241,7 +252,8 @@ export function EditBillForm({ sale }: { sale: EditableSale }) {
     return (
       p.quantity !== p.line.original.quantity ||
       p.freeQuantity !== p.line.original.freeQuantity ||
-      p.discountPercent !== p.line.original.discountPercent
+      p.discountPercent !== p.line.original.discountPercent ||
+      rateChanged(p)
     );
   });
   const isDirty =
@@ -361,6 +373,7 @@ export function EditBillForm({ sale }: { sale: EditableSale }) {
           qtyText: "1",
           freeText: "0",
           discText: "0",
+          rateText: String(Number(medicine.selling_price)),
           batchOptions: batches,
         },
       ]);
@@ -396,6 +409,8 @@ export function EditBillForm({ sale }: { sale: EditableSale }) {
           quantity: p.quantity,
           freeQuantity: p.freeQuantity,
           discountPercent: p.discountPercent,
+          // Only a rate changed here is sent; otherwise edit_sale keeps the line's price (new line: the medicine's).
+          ...(rateChanged(p) ? { unitPrice: round2(p.rate) } : {}),
         })),
         discountAmount: round2(discountAmount),
         amountPaid: round2(newAmountPaid),
@@ -491,14 +506,15 @@ export function EditBillForm({ sale }: { sale: EditableSale }) {
           const issue = lineIssues.get(line.key);
           const lineAmount =
             Number.isFinite(p.quantity) && Number.isFinite(p.discountPercent)
-              ? round2(p.quantity * line.unitPrice * (1 - p.discountPercent / 100))
+              ? round2(p.quantity * (Number.isFinite(p.rate) ? p.rate : line.unitPrice) * (1 - p.discountPercent / 100))
               : null;
           const changed =
             line.original &&
             !line.removed &&
             (p.quantity !== line.original.quantity ||
               p.freeQuantity !== line.original.freeQuantity ||
-              p.discountPercent !== line.original.discountPercent);
+              p.discountPercent !== line.original.discountPercent ||
+              rateChanged(p));
 
           return (
             <div
@@ -526,9 +542,8 @@ export function EditBillForm({ sale }: { sale: EditableSale }) {
                     ) : null}
                   </p>
                   <p className="mt-0.5 text-xs text-muted-foreground">
-                    {t("batch")} {line.batchNo} · {t("exp")} {line.expiryDate ? formatYmd(line.expiryDate) : "—"} ·{" "}
-                    {t("rate")} {formatCurrency(line.unitPrice)}
-                    {line.original ? ` (${t("lockedPriceHint")})` : ""} · GST {line.gstPercent}%
+                    {t("batch")} {line.batchNo} · {t("exp")} {line.expiryDate ? formatYmd(line.expiryDate) : "—"} · GST {line.gstPercent}%
+                    {line.mrp > 0 ? ` · MRP ${formatCurrency(line.mrp)}` : ""}
                   </p>
                 </div>
                 {line.removed ? (
@@ -569,6 +584,24 @@ export function EditBillForm({ sale }: { sale: EditableSale }) {
                       value={line.freeText}
                       onChange={(event) => updateLine(line.key, { freeText: event.target.value })}
                     />
+                  </div>
+                  <div className="space-y-1">
+                    <Label className="text-xs">{t("rate")} ₹</Label>
+                    <Input
+                      inputMode="decimal"
+                      className={cn("h-9 w-24 text-center tabular-nums", rateChanged(p) && "border-primary/60 bg-primary/5 font-semibold")}
+                      value={line.rateText}
+                      aria-label={`${t("rate")} — ${line.medicineName}`}
+                      onChange={(event) => updateLine(line.key, { rateText: event.target.value })}
+                    />
+                    {rateChanged(p) ? (
+                      <p className="text-[0.625rem] text-muted-foreground tabular-nums">
+                        {t("rateWas", { price: formatCurrency(line.unitPrice) })} ·{" "}
+                        <button type="button" className="font-medium text-primary hover:underline" onClick={() => updateLine(line.key, { rateText: String(line.unitPrice) })}>
+                          {t("rateReset")}
+                        </button>
+                      </p>
+                    ) : null}
                   </div>
                   <div className="space-y-1">
                     <Label className="text-xs">{t("discPercent")}</Label>

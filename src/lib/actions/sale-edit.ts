@@ -25,6 +25,8 @@ const editSaleSchema = z.object({
         quantity: z.number().int().min(1),
         freeQuantity: z.number().int().min(0),
         discountPercent: z.number().min(0).max(100),
+        // Rate changed while editing; omitted = keep the line's price. edit_sale re-checks it (> 0, not above MRP).
+        unitPrice: z.number().positive().max(1e9).optional(),
       }),
     )
     .min(1),
@@ -47,6 +49,7 @@ const ERROR_MATCHERS: [RegExp, string][] = [
   [/nothing changed/, "nothingChanged"],
   [/has expired/, "expiredBatch"],
   [/exceeds MRP/, "mrpExceeded"],
+  [/rate must be a positive amount/, "invalidRate"],
   [/prescription note is required/, "prescriptionRequired"],
   [/credit limit/, "creditLimitExceeded"],
   [/customer must be selected/, "customerRequiredForCredit"],
@@ -83,6 +86,7 @@ export async function editSale(input: EditSaleInput): Promise<EditSaleResult> {
       quantity: item.quantity,
       free_quantity: item.freeQuantity,
       discount_percent: item.discountPercent,
+      ...(item.unitPrice !== undefined ? { unit_price: Math.round(item.unitPrice * 100) / 100 } : {}),
     })),
     p_discount_amount: d.discountAmount,
     p_amount_paid: d.amountPaid,

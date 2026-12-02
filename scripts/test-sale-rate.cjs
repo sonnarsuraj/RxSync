@@ -43,6 +43,7 @@ const check = (name, ok, extra = "") => {
   try {
     await pg.query("begin");
     await pg.query(fs.readFileSync(path.join(root, "supabase/migrations/20261202120000_create_sale_rate_override.sql"), "utf8"));
+    await pg.query(fs.readFileSync(path.join(root, "supabase/migrations/20261202130000_edit_sale_rate_override.sql"), "utf8"));
 
     const owner = (await q(
       `select p.id, p.store_id from profiles p join stores s on s.id = p.store_id
@@ -100,6 +101,34 @@ const check = (name, ok, extra = "") => {
     check("the medicine's own price is untouched", n(price) === 100, String(price));
     const stock = (await q("select quantity_on_hand from medicine_batches where id=$1", [batchId]))[0].quantity_on_hand;
     check("stock is deducted for exactly the 6 successful bills (6 × 2), none for the refused ones", n(stock) === 500 - 12, String(stock));
+
+    // ---- Edit Bill (migration 20261202130000)
+    await pg.query("set local role authenticated");
+    const billId = Number((await q("select public.create_sale(p_store_id => $1, p_items => $2::jsonb, p_amount_paid => 1000) id", [storeId, line({})]))[0].id);
+    const lineOf = async (id) => (await q("select id, unit_price from sale_items where sale_id=$1 order by id", [id]));
+    const updatedAt = async (id) => (await q("select updated_at::text u from sales where id=$1", [id]))[0].u;
+    const edit = (id, items, upd, paid = 0) =>
+      q("select public.edit_sale($1, $2, $3::timestamptz, $4::jsonb, 0, $5, 'rate fix') v", [storeId, id, upd, JSON.stringify(items), paid]);
+    let [l1] = await lineOf(billId);
+    await edit(billId, [{ sale_item_id: Number(l1.id), quantity: 2, free_quantity: 0, discount_percent: 0, unit_price: 95 }], await updatedAt(billId), 190);
+    [l1] = await lineOf(billId);
+    const billAfter = (await q("select total from sales where id=$1", [billId]))[0];
+    check("Edit Bill: a rate-only change on an existing line is saved", n(l1.unit_price) === 95 && n(billAfter.total) === 190, JSON.stringify([l1, billAfter]));
+    const rev = (await q("select changes from sale_revisions where sale_id=$1 order by revision_no desc limit 1", [billId]))[0];
+    const ch = (rev?.changes ?? [])[0] ?? {};
+    check("Edit Bill: the history records old and new rate", n(ch.old_price) === 100 && n(ch.new_price) === 95, JSON.stringify(ch));
+    f = await fails("select public.edit_sale($1, $2, $3::timestamptz, $4::jsonb, 0, 0, 'too high') v", [storeId, billId, await updatedAt(billId), JSON.stringify([{ sale_item_id: Number(l1.id), quantity: 2, free_quantity: 0, discount_percent: 0, unit_price: 120.5 }])], /exceeds MRP/);
+    check("Edit Bill: a rate above the line's MRP is refused", f.failed && f.matched, f.message);
+    f = await fails("select public.edit_sale($1, $2, $3::timestamptz, $4::jsonb, 0, 0, 'zero') v", [storeId, billId, await updatedAt(billId), JSON.stringify([{ sale_item_id: Number(l1.id), quantity: 2, free_quantity: 0, discount_percent: 0, unit_price: 0 }])], /rate must be a positive amount/);
+    check("Edit Bill: a zero rate is refused", f.failed && f.matched, f.message);
+    await edit(billId, [
+      { sale_item_id: Number(l1.id), quantity: 2, free_quantity: 0, discount_percent: 0 },
+      { medicine_id: medId, batch_id: batchId, quantity: 1, free_quantity: 0, discount_percent: 0, unit_price: 80 },
+    ], await updatedAt(billId), 270);
+    const lines = await lineOf(billId);
+    check("Edit Bill: without a rate an existing line keeps its (edited) price", n(lines[0].unit_price) === 95, JSON.stringify(lines));
+    check("Edit Bill: a new line can be added at a changed rate", lines.length === 2 && n(lines[1].unit_price) === 80, JSON.stringify(lines));
+    await pg.query("reset role");
   } catch (e) {
     fail++;
     console.log("FAIL  harness error:", e.stack || e.message);
