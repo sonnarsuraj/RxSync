@@ -20,6 +20,9 @@ const checkoutSchema = z.object({
         freeQuantity: z.number().int().min(0).default(0),
         mrp: z.number().min(0).default(0),
         discountPercent: z.number().min(0).max(100).default(0),
+        // Rate changed at the counter for this bill only; omitted = the medicine's price. create_sale re-checks it
+        // (positive, not above the batch MRP), so this is only a first filter.
+        unitPrice: z.number().positive().max(1e9).optional(),
       }),
     )
     .min(1),
@@ -86,6 +89,7 @@ export async function checkout(input: CheckoutInput): Promise<CheckoutResult> {
       free_quantity: i.freeQuantity,
       mrp: i.mrp,
       discount_percent: i.discountPercent,
+      ...(i.unitPrice !== undefined ? { unit_price: Math.round(i.unitPrice * 100) / 100 } : {}),
     })),
     p_customer_id: d.customerId || null,
     p_discount_amount: d.discountAmount,
@@ -105,6 +109,7 @@ export async function checkout(input: CheckoutInput): Promise<CheckoutResult> {
     if (error.message.includes("cash portion")) return { error: "invalidSplit" };
     if (error.message.includes("has expired")) return { error: "expiredBatch" };
     if (error.message.includes("exceeds MRP")) return { error: "mrpExceeded" };
+    if (error.message.includes("rate must be a positive amount")) return { error: "invalidRate" };
     if (error.message.includes("prescription note is required")) return { error: "prescriptionRequiredServer" };
     if (error.message.includes("credit limit")) return { error: "creditLimitExceeded" };
     if (error.message.includes("quantity must be positive")) return { error: "invalidQuantity" };

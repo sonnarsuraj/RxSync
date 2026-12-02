@@ -588,6 +588,10 @@
     "directoryTitle": "Stores directory"
   },
   "BillingPos": {
+    "rate": "दर ₹",
+    "rateWas": "पहले {price}",
+    "rateReset": "वापस करें",
+    "rateMax": "अधिकतम {mrp}",
     "strip": "स्ट्रिप",
     "rxBadge": "Rx",
     "changeBatchFor": "{name} का बैच बदलें",
@@ -1928,6 +1932,7 @@
     "defaultCamera": "डिफ़ॉल्ट कैमरा"
   },
   "Billing": {
+    "invalidRateError": "₹0 से ज़्यादा और बैच की MRP से कम या बराबर दर डालें।",
     "scanBatchNotInStock": "इस पैक का बैच {batch} स्टॉक में नहीं है — सबसे जल्दी एक्सपायर होने वाले बैच से जोड़ा गया।",
     "linkBarcodeTitle": "यह बारकोड आपके कैटलॉग में नहीं है",
     "linkBarcodeDescription": "बताइए यह पैक कौन सी दवा है, अब से यह याद रखा जाएगा:",
@@ -3260,6 +3265,17 @@
     "tip": "सुझाव: महीने में एक बार बैकअप लें और उसे अपने कंप्यूटर या ईमेल में रखें।"
   },
   "CustomersPlus": {
+    "statementPdf": "स्टेटमेंट PDF",
+    "statementPdfTitle": "स्टेटमेंट PDF में भेजें",
+    "statementPdfGenerating": "PDF बन रही है…",
+    "statementPdfHint": "फ़ोन पर \"PDF शेयर करें\" से WhatsApp में असली फ़ाइल जाती है। लिंक 7 दिन चलता है।",
+    "statementPdfShare": "PDF शेयर करें (WhatsApp आदि)",
+    "statementPdfSendLink": "WhatsApp पर PDF लिंक भेजें",
+    "statementPdfDownload": "PDF डाउनलोड करें",
+    "statementPdfPhone": "ग्राहक का WhatsApp नंबर",
+    "statementPdfFailed": "PDF नहीं बन सकी। फिर कोशिश करें, या \"स्टेटमेंट भेजें\" इस्तेमाल करें।",
+    "statementPdfShareFailed": "शेयर मेनू नहीं खुला। PDF लिंक भेजें या डाउनलोड करें।",
+    "statementPdfMessage": "नमस्ते {name},\n{store} से आपका खाता स्टेटमेंट तैयार है।\n{balance}\n\nPDF देखें / डाउनलोड करें: {url}",
     "navLabel": "ग्राहक टूल",
     "navCustomers": "ग्राहक",
     "navPromises": "वादे",

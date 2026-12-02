@@ -30,6 +30,7 @@ import { CustomerManageActions } from "./customer-manage-actions";
 import { OpeningBalanceDialog } from "@/components/opening-balance-dialog";
 import { PromiseCard, type PromiseItem } from "./promise-card";
 import { StatementActions } from "./statement-actions";
+import { StatementPdfButton, type StatementPdfData, type StatementPdfRow } from "./statement-pdf";
 import { buildStatementLines, statementAmount, type StatementEntry } from "@/lib/customer-statement";
 import { todayKeyIST } from "@/lib/promises";
 
@@ -278,6 +279,48 @@ export default async function CustomerDetailPage({
     count: statementLines.length,
     lines: statementLines.join("\n"),
   });
+  // PDF statement: every line that moved the balance, oldest first, with its running balance (already worked out over
+  // the full history above). A very long history keeps the latest lines and opens with the balance brought forward.
+  const STATEMENT_PDF_MAX_ROWS = 400;
+  const istDay = (iso: string) =>
+    new Date(iso).toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata", day: "2-digit", month: "short", year: "numeric" });
+  const movingRows = [...mergedRows].reverse().flatMap((row): StatementPdfRow[] => {
+    const movement = row.kind === "bill" ? row.creditedAmount : row.amount;
+    if (!movement) return [];
+    const particulars =
+      row.kind === "bill"
+        ? `Bill ${row.billNo}${row.isCancelled ? " (cancelled)" : ""}${row.items && row.items !== "—" ? ` · ${row.items}` : ""}`
+        : row.kind === "payment"
+          ? row.note ? `Payment received · ${row.note}` : "Payment received"
+          : row.note || "Adjustment";
+    return [{
+      date: istDay(row.timestamp),
+      particulars: particulars.length > 110 ? `${particulars.slice(0, 107)}…` : particulars,
+      debit: movement > 0 ? movement : 0,
+      credit: movement < 0 ? -movement : 0,
+      balance: row.balanceAfter,
+    }];
+  });
+  const pdfRows =
+    movingRows.length > STATEMENT_PDF_MAX_ROWS
+      ? (() => {
+          const kept = movingRows.slice(-STATEMENT_PDF_MAX_ROWS);
+          const first = kept[0];
+          const broughtForward = first.balance - first.debit + first.credit;
+          return [{ date: first.date, particulars: "Balance brought forward", debit: 0, credit: 0, balance: broughtForward }, ...kept];
+        })()
+      : movingRows;
+  const statementPdfData: StatementPdfData = {
+    storeName,
+    customerName: customer.name,
+    customerPhone: customer.phone,
+    customerId: customer.id,
+    generatedLabel: new Date().toLocaleString("en-IN", { timeZone: "Asia/Kolkata", day: "2-digit", month: "short", year: "numeric", hour: "numeric", minute: "2-digit", hour12: true }),
+    rows: pdfRows,
+    closingBalance: Number(balance),
+    balanceText,
+  };
+
   const reminderMessage = `Namaste ${customer.name},\nThis is a payment reminder from ${storeName}. Your outstanding Udhaar balance is ${formatCurrency(balance)}. Please arrange for payment at your earliest convenience. Thank you!`;
 
   return (
@@ -395,6 +438,7 @@ export default async function CustomerDetailPage({
               trigger={<Button className="flex-1 sm:flex-none">{t("recordPayment")}</Button>}
             />
             <StatementActions phone={customer.phone} text={statementText} />
+            <StatementPdfButton data={statementPdfData} />
             {customer.credit_balance > 0 ? (
               <PaymentRequestButton
                 customerId={customer.id}

@@ -2,7 +2,7 @@ import { redirect } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import { createClient } from "@/lib/supabase/server";
 import { fetchAllRows } from "@/lib/supabase/fetch-all";
-import { getCurrentProfile, canEditInventory } from "@/lib/auth/get-profile";
+import { getCurrentProfile, canEditInventory, canSetOpeningBalance } from "@/lib/auth/get-profile";
 import { PageIntro } from "@/components/page-intro";
 import { BillingClient } from "./billing-client";
 
@@ -72,6 +72,7 @@ export default async function BillingPage({
       </div>
       <BillingClient
         canAddMedicine={canEditInventory(profile.role)}
+        canSetOpeningBalance={canSetOpeningBalance(profile.role)}
         storeId={profile.store_id}
         storeName={profile.store?.name ?? ""}
         customers={customers ?? []}

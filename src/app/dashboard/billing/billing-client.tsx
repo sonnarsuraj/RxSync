@@ -111,6 +111,7 @@ export function BillingClient({
   customers,
   initialCustomerId = null,
   canAddMedicine = false,
+  canSetOpeningBalance = false,
   repeatSale = null,
   resumeHeldId = null,
   paymentQr = null,
@@ -122,6 +123,8 @@ export function BillingClient({
   initialCustomerId?: string | null;
   /** Owner / pharmacist only: the "not found" row offers to add the medicine. */
   canAddMedicine?: boolean;
+  /** Owner / pharmacist / accountant: "Add customer" here also takes their old udhaar (opening balance). */
+  canSetOpeningBalance?: boolean;
   repeatSale?: RepeatSale | null;
   /** ?resume=<id> from the dashboard's held-bills sheet: picks that parked bill up as soon as the counter is ready. */
   resumeHeldId?: string | null;
@@ -193,7 +196,7 @@ export function BillingClient({
       }
       setCartHydrated(true);
     });
-  }, []);
+  }, [storeId]);
 
   useEffect(() => {
     // Guards against overwriting the still-unread saved cart with this
@@ -217,7 +220,7 @@ export function BillingClient({
       }
       setHeldHydrated(true);
     });
-  }, []);
+  }, [storeId]);
 
   useEffect(() => {
     if (!heldHydrated) return;
@@ -313,7 +316,9 @@ export function BillingClient({
     cartRef.current = cart;
   }, [cart]);
 
-  function handleCustomerCreated(customer: { id: number; name: string; phone: string | null }) {
+  // credit_balance comes back from createCustomer, so old udhaar entered in "Add customer" shows (and counts toward the
+  // credit limit) at the counter immediately.
+  function handleCustomerCreated(customer: { id: number; name: string; phone: string | null; credit_balance?: number }) {
     setCustomerList((prev) => [...prev, customer].sort((a, b) => a.name.localeCompare(b.name)));
     setCustomerId(String(customer.id));
     setAddCustomerOpen(false);
@@ -688,6 +693,7 @@ export function BillingClient({
           mrp: Number(chosen.mrp ?? medicine.selling_price),
           discountPercent: 0,
           unitPrice: Number(medicine.selling_price),
+          listPrice: Number(medicine.selling_price),
           gstPercent: Number(medicine.gst_percent),
           prescriptionRequired: medicine.prescription_required,
         },
@@ -744,6 +750,8 @@ export function BillingClient({
           expiryDate: target.expiry_date,
           availableQty: target.quantity_on_hand,
           mrp: Number(target.mrp ?? item.mrp),
+          // The new batch's MRP may be lower: never bill above it (create_sale would refuse the whole bill).
+          unitPrice: Number(target.mrp ?? item.mrp) > 0 ? Math.min(item.unitPrice, Number(target.mrp ?? item.mrp)) : item.unitPrice,
           quantity: clampedQty,
           freeQuantity: clampedFree,
         },
@@ -818,6 +826,11 @@ export function BillingClient({
         }
         if (field === "discountPercent") {
           next.discountPercent = Math.max(0, Math.min(value, 100));
+        }
+        if (field === "unitPrice") {
+          // A rate must be a positive amount (free goods go in Free qty) and never above the batch MRP.
+          if (!(value > 0)) return item;
+          next.unitPrice = round2(item.mrp > 0 ? Math.min(value, item.mrp) : value);
         }
         return next;
       }),
@@ -1029,6 +1042,7 @@ export function BillingClient({
           mrp: Number(batch.mrp ?? med.selling_price),
           discountPercent: 0,
           unitPrice: Number(med.selling_price),
+          listPrice: Number(med.selling_price),
           gstPercent: Number(med.gst_percent),
           prescriptionRequired: med.prescription_required,
         });
@@ -1128,6 +1142,8 @@ export function BillingClient({
           freeQuantity: item.freeQuantity,
           mrp: item.mrp,
           discountPercent: item.discountPercent,
+          // Only a rate changed at the counter is sent; otherwise create_sale prices the line from the medicine.
+          unitPrice: item.listPrice !== undefined && Math.abs(item.unitPrice - item.listPrice) >= 0.005 ? item.unitPrice : undefined,
         })),
         discountAmount: discount,
         paymentMode,
@@ -1173,6 +1189,7 @@ export function BillingClient({
           creditLimitExceeded: "creditLimitExceededError",
           invalidQuantity: "zeroQuantityError",
           invalidDiscount: "invalidDiscountInput",
+          invalidRate: "invalidRateError",
         };
         toast.error(result.error === "invalidSplit" ? tp("splitInvalid") : t(errorKeys[result.error] ?? "saleFailed"));
         return;
@@ -1613,6 +1630,7 @@ export function BillingClient({
                   onQuantity={(next) => updateItem(item.batchId, "quantity", next)}
                   onFree={(next) => updateItem(item.batchId, "freeQuantity", next)}
                   onDiscount={(next) => updateItem(item.batchId, "discountPercent", next)}
+                  onRate={(next) => updateItem(item.batchId, "unitPrice", next)}
                   onRemove={() => removeItem(item.batchId)}
                   onChangeBatch={() => {
                     setBatchSheetFor(item.batchId);
@@ -1826,6 +1844,7 @@ export function BillingClient({
         open={addCustomerOpen}
         onOpenChange={setAddCustomerOpen}
         onCreated={handleCustomerCreated}
+        allowOpeningBalance={canSetOpeningBalance}
       />
       <SubstituteFinderDialog
         storeId={storeId}

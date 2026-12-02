@@ -32,6 +32,7 @@ import { Label } from "@/components/ui/label";
 import { MetricCard } from "@/components/metric-card";
 import { SalesTrendChart } from "@/components/sales-trend-chart";
 import { InvoiceShareDialog } from "@/components/invoice-share-dialog";
+import { CompanyMultiSelect } from "./company-multi-select";
 import { UndoAdjustmentButton } from "./undo-adjustment-button";
 import { generateElementPdfBlob } from "@/lib/stock-statement-pdf";
 import { getDetailedSalesCSV, getGSTRReportCSV, type GstrExportType } from "@/lib/actions/reports";
@@ -333,6 +334,142 @@ function StockStatementTable({ rows, showCompany = true, costVisible = true }: {
   );
 }
 
+/**
+ * Company-wise report for two or more ticked companies: their combined totals, a side-by-side comparison with each
+ * one's share of the selection's sales, then each company's stock statement. Wrapped in statementRef so "Download
+ * PDF" captures the whole selection.
+ */
+function MultiCompanyStatement({
+  companies,
+  companyDetails,
+  stockStatement,
+  costVisible,
+  statementRef,
+  onClear,
+  onOpen,
+}: {
+  companies: string[];
+  companyDetails: CompanyDetailRow[];
+  stockStatement: StockStatementRow[];
+  costVisible: boolean;
+  statementRef: React.RefObject<HTMLDivElement | null>;
+  onClear: () => void;
+  onOpen: (company: string) => void;
+}) {
+  // Same fallback as the one-company view: a brand with stock movement but no sales in range still has a line.
+  const rows = companies.map((company) => {
+    const sales = companyDetails.find((c) => c.company === company);
+    const stock = stockStatement.filter((r) => r.company === company);
+    return {
+      company,
+      stock,
+      qty: sales ? sales.totalQuantity : stock.reduce((s, r) => s + r.issueQty, 0),
+      free: sales ? sales.totalFreeQuantity : stock.reduce((s, r) => s + r.issueFreeQty, 0),
+      revenue: sales ? sales.totalRevenue : stock.reduce((s, r) => s + r.issueValue, 0),
+    };
+  });
+  const totalRevenue = rows.reduce((s, r) => s + r.revenue, 0);
+  const totalQty = rows.reduce((s, r) => s + r.qty, 0);
+  const totalFree = rows.reduce((s, r) => s + r.free, 0);
+  const ranked = [...rows].sort((a, b) => b.revenue - a.revenue);
+
+  return (
+    <div className="flex flex-col gap-6" ref={statementRef}>
+      <div className="flex flex-wrap items-center justify-between gap-4 rounded-lg border bg-muted/40 p-4">
+        <div className="min-w-0">
+          <h3 className="text-lg font-semibold">{companies.length} companies selected</h3>
+          <p className="mt-1 line-clamp-2 text-xs text-muted-foreground">{companies.join(" · ")}</p>
+        </div>
+        <div className="flex flex-wrap items-center gap-6">
+          <div>
+            <span className="block text-xs text-muted-foreground">Total Revenue</span>
+            <span className="text-base font-bold text-primary tabular-nums">{formatCurrency(totalRevenue)}</span>
+          </div>
+          <div>
+            <span className="block text-xs text-muted-foreground">Items Sold</span>
+            <span className="text-base font-bold tabular-nums">
+              {totalQty}
+              {totalFree > 0 ? <span className="ml-1 text-xs font-normal text-warning">(+{totalFree} free)</span> : null}
+            </span>
+          </div>
+          <Button variant="outline" size="sm" onClick={onClear}>
+            Show All Brands
+          </Button>
+        </div>
+      </div>
+
+      <div className="overflow-x-auto">
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead>Company / Brand</TableHead>
+              <TableHead className="text-right">Quantity Sold</TableHead>
+              <TableHead className="text-right">Sales Revenue</TableHead>
+              <TableHead className="min-w-[9rem]">Share of selection</TableHead>
+              <TableHead className="text-right print:hidden">Action</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {ranked.map((r) => {
+              const pct = totalRevenue > 0 ? Math.round((r.revenue / totalRevenue) * 1000) / 10 : 0;
+              return (
+                <TableRow key={r.company}>
+                  <TableCell className="font-medium">{r.company}</TableCell>
+                  <TableCell className="text-right tabular-nums">
+                    {r.qty}
+                    {r.free > 0 ? <span className="ml-1 text-xs text-warning">(+{r.free} free)</span> : null}
+                  </TableCell>
+                  <TableCell className="text-right font-semibold tabular-nums">{formatCurrency(r.revenue)}</TableCell>
+                  <TableCell>
+                    <div className="flex items-center gap-2">
+                      <div className="h-1.5 min-w-[4rem] flex-1 overflow-hidden rounded-full bg-muted">
+                        <div className="h-full rounded-full bg-primary" style={{ width: `${pct}%` }} />
+                      </div>
+                      <span className="w-12 shrink-0 text-right text-xs tabular-nums text-muted-foreground">{pct}%</span>
+                    </div>
+                  </TableCell>
+                  <TableCell className="text-right print:hidden">
+                    <Button variant="ghost" size="sm" onClick={() => onOpen(r.company)}>
+                      Only this
+                    </Button>
+                  </TableCell>
+                </TableRow>
+              );
+            })}
+          </TableBody>
+          <TableFooter>
+            <TableRow className="border-t-2 border-border bg-muted/50 font-semibold">
+              <TableCell className="font-bold">Total</TableCell>
+              <TableCell className="text-right font-bold tabular-nums">
+                {totalQty}
+                {totalFree > 0 ? <span className="ml-1 text-xs font-normal text-warning">(+{totalFree} free)</span> : null}
+              </TableCell>
+              <TableCell className="text-right font-bold tabular-nums">{formatCurrency(totalRevenue)}</TableCell>
+              <TableCell />
+              <TableCell className="print:hidden" />
+            </TableRow>
+          </TableFooter>
+        </Table>
+      </div>
+
+      {rows.map((r) =>
+        r.stock.length > 0 ? (
+          <div key={r.company} className="flex flex-col gap-3 border-t pt-6">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h4 className="text-base font-semibold">{r.company}</h4>
+              <span className="text-sm text-muted-foreground tabular-nums">
+                {r.qty}
+                {r.free > 0 ? ` (+${r.free} free)` : ""} sold · {formatCurrency(r.revenue)}
+              </span>
+            </div>
+            <StockStatementTable rows={r.stock} showCompany={false} costVisible={costVisible} />
+          </div>
+        ) : null,
+      )}
+    </div>
+  );
+}
+
 export function ReportsClient({
   days,
   salesData,
@@ -398,7 +535,11 @@ export function ReportsClient({
   const [isExportingDetailed, setIsExportingDetailed] = useState(false);
   const [breakdownView, setBreakdownView] = useState<"product" | "company" | "area" | "stockist">("product");
   const [creditNoteView, setCreditNoteView] = useState<"sale" | "purchase">("sale");
-  const [selectedCompany, setSelectedCompany] = useState<string>("all");
+  // Any number of companies; none ticked = all. selectedCompany is the single-company view's name ("all" otherwise),
+  // so the one-company statement below works as before; two or more get the combined view.
+  const [selectedCompanies, setSelectedCompanies] = useState<string[]>([]);
+  const selectedCompany = selectedCompanies.length === 1 ? selectedCompanies[0] : "all";
+  const isMultiCompany = selectedCompanies.length > 1;
   const [companySearch, setCompanySearch] = useState<string>("");
   const [showFullCompanyReport, setShowFullCompanyReport] = useState(false);
   const [scheduleHSearch, setScheduleHSearch] = useState<string>("");
@@ -1280,19 +1421,7 @@ const VALID_TABS = ["sales", "invoices", "gst", "scheduleH", "companyWise", "bre
               </div>
               <div className="flex items-center gap-2 flex-wrap sm:flex-nowrap overflow-x-auto shrink-0 pb-1 sm:pb-0">
                 {!showFullCompanyReport && (
-                  <Select value={selectedCompany} onValueChange={(val) => setSelectedCompany(val || "all")}>
-                    <SelectTrigger id="company-select-trigger" className="w-[10.625rem] h-9 text-xs bg-background shrink-0">
-                      <SelectValue placeholder="Select Brand" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="all">All Brands & Companies</SelectItem>
-                      {allSelectableCompanies.map((compName) => (
-                        <SelectItem key={compName} value={compName}>
-                          {compName}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
+                  <CompanyMultiSelect companies={allSelectableCompanies} selected={selectedCompanies} onChange={setSelectedCompanies} />
                 )}
                 {!showFullCompanyReport && (
                   <Button
@@ -1300,7 +1429,17 @@ const VALID_TABS = ["sales", "invoices", "gst", "scheduleH", "companyWise", "bre
                     size="sm"
                     className="h-9 text-xs gap-1.5 shrink-0 whitespace-nowrap"
                     onClick={() => {
-                      if (selectedCompany === "all") {
+                      if (isMultiCompany) {
+                        const picked = new Set(selectedCompanies);
+                        const rows = stockStatement.filter((r) => picked.has(r.company));
+                        if (rows.length > 0) {
+                          downloadRows(
+                            `rxsync_brands_${selectedCompanies.length}_stock_statement_${new Date().toISOString().slice(0, 10)}.csv`,
+                            ["Company", "Medicine", "Opening Qty", "Opening Value", "Receipt Qty", "Receipt Value", "Issue Qty", "Of Which Free", "Issue Value", "Closing Qty", "Closing Value", "Dump Qty"],
+                            rows.map((r) => [r.company, r.name, r.openingQty, csvCost(r.openingValue), r.receiptQty, csvCost(r.receiptValue), r.issueQty, r.issueFreeQty, r.issueValue.toFixed(2), r.closingQty, csvCost(r.closingValue), r.dumpQty])
+                          );
+                        }
+                      } else if (selectedCompany === "all") {
                         downloadRows(
                           `rxsync_company_wise_${new Date().toISOString().slice(0, 10)}.csv`,
                           ["Company", "Total Quantity Sold", "Of Which Free", "Total Revenue"],
@@ -1327,13 +1466,13 @@ const VALID_TABS = ["sales", "invoices", "gst", "scheduleH", "companyWise", "bre
                     <Download className="w-3.5 h-3.5" /> Export Report
                   </Button>
                 )}
-                {!showFullCompanyReport && selectedCompany !== "all" && (
+                {!showFullCompanyReport && selectedCompanies.length > 0 && (
                   <Button
                     variant="outline"
                     size="sm"
                     className="h-9 text-xs gap-1.5 shrink-0 whitespace-nowrap"
                     disabled={isDownloadingStatementPdf}
-                    onClick={() => handleDownloadCompanyStatementPdf(selectedCompany)}
+                    onClick={() => handleDownloadCompanyStatementPdf(isMultiCompany ? `${selectedCompanies.length}_companies` : selectedCompany)}
                   >
                     <FileText className="w-3.5 h-3.5" /> {isDownloadingStatementPdf ? "Generating..." : "Download PDF"}
                   </Button>
@@ -1379,6 +1518,16 @@ const VALID_TABS = ["sales", "invoices", "gst", "scheduleH", "companyWise", "bre
                     <div className="text-center text-sm text-muted-foreground py-6">No company sales or stock data for this period</div>
                   )}
                 </div>
+              ) : isMultiCompany ? (
+                <MultiCompanyStatement
+                  companies={selectedCompanies}
+                  companyDetails={companyDetails}
+                  stockStatement={stockStatement}
+                  costVisible={costVisible}
+                  statementRef={companyStatementRef}
+                  onClear={() => setSelectedCompanies([])}
+                  onOpen={(name) => setSelectedCompanies([name])}
+                />
               ) : selectedCompany === "all" ? (
                 <div className="flex flex-col gap-4">
                   <Input
@@ -1412,7 +1561,7 @@ const VALID_TABS = ["sales", "invoices", "gst", "scheduleH", "companyWise", "bre
                               <Button
                                 variant="ghost"
                                 size="sm"
-                                onClick={() => setSelectedCompany(c.company)}
+                                onClick={() => setSelectedCompanies([c.company])}
                               >
                                 View Details
                               </Button>
@@ -1479,7 +1628,7 @@ const VALID_TABS = ["sales", "invoices", "gst", "scheduleH", "companyWise", "bre
                               {activeComp.totalFreeQuantity > 0 ? <span className="ml-1 text-xs font-normal text-warning">(+{activeComp.totalFreeQuantity} free)</span> : null}
                             </span>
                           </div>
-                          <Button variant="outline" size="sm" onClick={() => setSelectedCompany("all")}>
+                          <Button variant="outline" size="sm" onClick={() => setSelectedCompanies([])}>
                             Show All Brands
                           </Button>
                         </div>

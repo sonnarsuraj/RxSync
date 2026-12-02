@@ -18,7 +18,7 @@ shared Postgres schema, `store_id` + RLS isolation. Scope source of truth: `AppP
 
 ## Stack
 - Next.js 16 (App Router, TS, `src/`, `proxy.ts` = middleware) on Vercel · React 19 · Tailwind v4
-- Supabase (Postgres/Auth/Storage), project ref `epjayksrocvcafntrqdj`, migrations in `supabase/migrations/` (112, all applied live as of 2026-11-24)
+- Supabase (Postgres/Auth/Storage), project ref `epjayksrocvcafntrqdj`, migrations in `supabase/migrations/` (113, all applied live as of 2026-12-02)
 - shadcn/ui on **Base UI, not Radix** (gotchas below) · react-hook-form + zod · recharts · date-fns · sonner
 - next-intl en/hi/mr (cookie-based; `messages/*.json`). hi/mr for most screens since Oct 2026 are machine-written, need native review.
 - Firebase JS SDK only for the Google Sign-In popup, bridged into Supabase Auth via `signInWithIdToken` (`auth.users` stays the one identity source).
@@ -36,7 +36,7 @@ shared Postgres schema, `store_id` + RLS isolation. Scope source of truth: `AppP
 - Native review of hi/mr strings.
 
 ## Money & data rules (don't re-decide these)
-- **Sales only via `public.create_sale`** (SECURITY DEFINER, server-priced, FEFO). **Purchases only via `create_purchase` / `update_purchase` / `delete_purchase`.** Never multi-step client writes.
+- **Sales only via `public.create_sale`** (SECURITY DEFINER, server-priced, FEFO). The one client-supplied price: an optional per-line `unit_price` (rate changed at the counter, this bill only), which create_sale requires to be > 0 and caps at the batch MRP; omitted = `medicines.selling_price`. The cart sends it only when it differs from `CartItem.listPrice`. **Purchases only via `create_purchase` / `update_purchase` / `delete_purchase`.** Never multi-step client writes.
 - `unit_price` (sales) and `unit_cost` (purchases) are GST-INCLUSIVE; taxable/CGST/SGST are back-calculated per line from `gst_percent`. **Except sales before 2026-07-16 00:00 UTC**, which stored `unit_price` EXCLUSIVE of GST. Nothing on the row records which: branch on the date. TS: `isOldPricingEra()` in `lib/gst-calculations.ts`; SQL: `private.is_old_pricing_era()` / `private.pricing_era_cutover()` (migration 20261118120000, applied live 2026-11-18; used by create_sale_return, edit_sale, daily_summary_data — no function carries the date literal any more). Any new money code must branch on this. Lesson that created the rule: when a phase adds a pricing-mode split, audit every earlier phase that recomputes money from the same columns.
 - Purchases: `create_purchase_return` branches on `purchases.is_gst_inclusive`. `medicine_batches.purchase_price` = `unit_cost * (1 - discount%)` (net of Dis %, the COGS basis); scheme % is NOT netted (schemes are `free_quantity`).
 - **Purchase header formula** (from 2026-08-07): `purchases.total = sum(line_total * (1 - scheme%/100))`; older ones = plain sum of `line_total`. Removing/changing a line changes the header by its scheme-adjusted value. Validate any money formula against untouched rows before applying it.

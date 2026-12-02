@@ -17,7 +17,11 @@ export type CartItem = {
   freeQuantity: number;
   mrp: number;
   discountPercent: number;
+  /** The rate billed (GST inclusive). Starts at the medicine's price; the counter can change it, up to the batch MRP. */
   unitPrice: number;
+  /** The medicine's own price when the line was added. A unitPrice that differs is sent to create_sale as this bill's
+   *  rate; carts saved before this field existed have none and are billed at the medicine's price, as before. */
+  listPrice?: number;
   gstPercent: number;
   prescriptionRequired: boolean;
 };

@@ -588,6 +588,10 @@
     "errorStoreCreationFailed": "Could not create the store. Please try again."
   },
   "BillingPos": {
+    "rate": "Rate ₹",
+    "rateWas": "was {price}",
+    "rateReset": "Reset",
+    "rateMax": "Max {mrp}",
     "strip": "strip",
     "rxBadge": "Rx",
     "changeBatchFor": "Change batch for {name}",
@@ -1928,6 +1932,7 @@
     "defaultCamera": "Default camera"
   },
   "Billing": {
+    "invalidRateError": "Enter a rate above ₹0 and not more than the batch MRP.",
     "scanBatchNotInStock": "Batch {batch} from this pack isn't in stock — added from the earliest-expiring batch instead.",
     "linkBarcodeTitle": "Barcode not in your catalog",
     "linkBarcodeDescription": "Pick the medicine this pack is, and it will be remembered from now on:",
@@ -3260,6 +3265,17 @@
     "tip": "Tip: take a backup once a month and keep it on your computer or in your email."
   },
   "CustomersPlus": {
+    "statementPdf": "Statement PDF",
+    "statementPdfTitle": "Share statement as PDF",
+    "statementPdfGenerating": "Preparing the PDF…",
+    "statementPdfHint": "On a phone, Share PDF attaches the actual file in WhatsApp. The link works for 7 days.",
+    "statementPdfShare": "Share PDF (WhatsApp, etc.)",
+    "statementPdfSendLink": "Send PDF link on WhatsApp",
+    "statementPdfDownload": "Download PDF",
+    "statementPdfPhone": "Customer's WhatsApp number",
+    "statementPdfFailed": "Couldn't make the PDF. Please try again, or use Send statement.",
+    "statementPdfShareFailed": "Couldn't open the share menu. Use Send PDF link or Download instead.",
+    "statementPdfMessage": "Namaste {name},\nYour account statement from {store} is ready.\n{balance}\n\nView / download PDF: {url}",
     "navLabel": "Customer tools",
     "navCustomers": "Customers",
     "navPromises": "Promises",

@@ -55,6 +55,8 @@ const check = (name, ok, extra = "") => {
   try {
     await pg.query("begin");
     await pg.query(fs.readFileSync(path.join(root, MIGRATION), "utf8"));
+    // Later migration that redefines create_sale (counter rate): replay it too, so this tests the live body.
+    await pg.query(fs.readFileSync(path.join(root, "supabase/migrations/20261202120000_create_sale_rate_override.sql"), "utf8"));
 
     // ---- fixtures (as the table owner). Borrow an active owner of a store in good standing; all rolled back.
     const owner = (await q(

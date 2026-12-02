@@ -29,7 +29,8 @@ const customerSchema = z.object({
 
 export type CustomerFormState = {
   error?: string;
-  success?: boolean | { id: number; name: string; phone: string | null };
+  /** On create: the new customer, with credit_balance = what they owe right after any opening balance (0 without). */
+  success?: boolean | { id: number; name: string; phone: string | null; credit_balance?: number };
   /** Set when the customer was saved but the optional opening balance could not be (the user can add it from the customer page). */
   balanceError?: string;
   fields?: Record<string, string>;
@@ -134,6 +135,8 @@ export async function createCustomer(
   if (error || !data) return { error: "saveFailed", fields };
 
   let balanceError: string | undefined;
+  // What they owe now: 0 for a new customer unless the opening balance below lands (Billing shows it as their khata).
+  let creditBalance = 0;
   if (wantsOpening) {
     const { results } = await applyOpeningBalances(supabase, [
       {
@@ -144,12 +147,14 @@ export async function createCustomer(
       },
     ]);
     if (results[0]?.status === "error") balanceError = "balanceSaveFailed";
+    else if (results[0]?.balance != null && Number.isFinite(Number(results[0].balance))) creditBalance = Number(results[0].balance);
   }
 
   revalidatePath("/dashboard/customers");
   revalidatePath("/dashboard/outstanding");
   revalidatePath("/dashboard");
-  return balanceError ? { success: data, balanceError } : { success: data };
+  const created = { ...data, credit_balance: creditBalance };
+  return balanceError ? { success: created, balanceError } : { success: created };
 }
 
 const setOpeningSchema = z.object({

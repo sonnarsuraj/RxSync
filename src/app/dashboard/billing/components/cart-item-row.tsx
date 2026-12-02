@@ -20,6 +20,7 @@ export function CartItemRow({
   onQuantity,
   onFree,
   onDiscount,
+  onRate,
   onRemove,
   onChangeBatch,
 }: {
@@ -29,6 +30,8 @@ export function CartItemRow({
   onQuantity: (next: number) => void;
   onFree: (next: number) => void;
   onDiscount: (next: number) => void;
+  /** Change this line's rate for this bill (capped at the batch MRP by the cart). Omitted = rate not editable. */
+  onRate?: (next: number) => void;
   onRemove: () => void;
   onChangeBatch: () => void;
 }) {
@@ -43,6 +46,7 @@ export function CartItemRow({
   const days = daysUntil(item.expiryDate, todayYmd);
   const state = expiryState(days);
   const lineTotal = item.quantity * item.unitPrice * (1 - item.discountPercent / 100);
+  const rateChanged = item.listPrice !== undefined && Math.abs(item.unitPrice - item.listPrice) >= 0.005;
 
   return (
     <div className={cn("rounded-2xl border bg-card p-3 shadow-[0_1px_3px_rgba(15,23,42,0.04)]", state === "expired" ? "border-destructive/50" : "border-border")}>
@@ -163,7 +167,34 @@ export function CartItemRow({
         {pack ? ` · ${packBreakdown(item.quantity, pack, item.unitLabel, packWord)}` : ""}
       </p>
 
-      <div className="mt-2 grid grid-cols-2 gap-2">
+      <div className={cn("mt-2 grid gap-2", onRate ? "grid-cols-3" : "grid-cols-2")}>
+        {onRate ? (
+          <div className="flex min-w-0 flex-col gap-1">
+            <label className="flex flex-col gap-1 text-[0.625rem] font-medium uppercase tracking-wide text-muted-foreground">
+              {t("rate")}
+              <CartNumberInput
+                min="0.01"
+                max={item.mrp > 0 ? item.mrp : undefined}
+                step="0.01"
+                inputMode="decimal"
+                value={item.unitPrice}
+                aria-label={`${t("rate")} — ${item.medicineName}`}
+                onCommit={onRate}
+                className={cn("h-9 text-sm tabular-nums", rateChanged && "border-primary/60 bg-primary/5 font-semibold")}
+              />
+            </label>
+            {rateChanged ? (
+              <span className="truncate text-[0.625rem] text-muted-foreground tabular-nums">
+                {t("rateWas", { price: formatCurrency(item.listPrice as number) })} ·{" "}
+                <button type="button" className="font-medium text-primary hover:underline" onClick={() => onRate(item.listPrice as number)}>
+                  {t("rateReset")}
+                </button>
+              </span>
+            ) : item.mrp > 0 ? (
+              <span className="truncate text-[0.625rem] text-muted-foreground tabular-nums">{t("rateMax", { mrp: formatCurrency(item.mrp) })}</span>
+            ) : null}
+          </div>
+        ) : null}
         <label className="flex flex-col gap-1 text-[0.625rem] font-medium uppercase tracking-wide text-muted-foreground">
           {t("free")}
           <CartNumberInput

@@ -8,6 +8,7 @@ module.exports = [
   "test-customers-plus.cjs",
   "test-device-sessions.cjs",
   "test-opening-actions.cjs",
+  "test-sale-rate.cjs",
   "test-split-roundoff.cjs",
   "test-store-day-numbering.cjs",
 ];

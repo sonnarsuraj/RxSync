@@ -38,6 +38,7 @@
     "test:split-roundoff": "node scripts/test-split-roundoff.cjs",
     "test:store-day": "node scripts/test-store-day-numbering.cjs",
     "test:chat-limit": "node scripts/test-chat-rate-limit.cjs",
+    "test:sale-rate": "node scripts/test-sale-rate.cjs",
     "test:checkout-concurrency": "node scripts/test-checkout-concurrency.cjs",
     "test:checkout-split": "node scripts/test-checkout-split-roundoff.cjs",
     "test:daily-summary-split": "node scripts/test-daily-summary-split.cjs",
