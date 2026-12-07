@@ -3,7 +3,7 @@
 import { Fragment, useEffect, useRef, useState, useSyncExternalStore, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { BookmarkPlus, ChevronDown, Keyboard, PauseCircle, Plus, ScanLine, Search, Sparkles, Zap } from "lucide-react";
+import { AlertTriangle, BookmarkPlus, ChevronDown, Keyboard, PauseCircle, Plus, ScanLine, Search, Sparkles, Zap } from "lucide-react";
 import { toast } from "sonner";
 import { CustomerFormDialog } from "@/app/dashboard/customers/customer-form-dialog";
 import { SearchableCustomerSelect } from "@/components/searchable-customer-select";
@@ -27,6 +27,7 @@ import { CheckoutQrDialog, type CheckoutPaymentQr } from "./checkout-qr-dialog";
 import { createClient } from "@/lib/supabase/client";
 import { cn, formatCurrency, formatStockWithPacks, round2 } from "@/lib/utils";
 import { todayKeyIST } from "@/lib/date-utils";
+import { pickLatestCustomerRates, summarizeBelowCostCart, type CustomerSaleHistoryRow, type LastCustomerRate } from "@/lib/billing-cost";
 import { CartItemRow } from "./components/cart-item-row";
 import { BatchSwitcherSheet } from "./components/batch-switcher-sheet";
 import { ScheduleH1DoctorStrip } from "./components/schedule-h1-doctor-strip";
@@ -115,6 +116,7 @@ export function BillingClient({
   initialCustomerId = null,
   canAddMedicine = false,
   canSetOpeningBalance = false,
+  canViewCost = false,
   repeatSale = null,
   resumeHeldId = null,
   paymentQr = null,
@@ -128,6 +130,8 @@ export function BillingClient({
   canAddMedicine?: boolean;
   /** Owner / pharmacist / accountant: "Add customer" here also takes their old udhaar (opening balance). */
   canSetOpeningBalance?: boolean;
+  /** Owner / pharmacist / accountant / platform_admin: can view batch purchase cost (below-cost warning). */
+  canViewCost?: boolean;
   repeatSale?: RepeatSale | null;
   /** ?resume=<id> from the dashboard's held-bills sheet: picks that parked bill up as soon as the counter is ready. */
   resumeHeldId?: string | null;
@@ -556,8 +560,8 @@ export function BillingClient({
         setSubstituteOpen(true);
       }
 
-      // F8 or Ctrl+Enter / Cmd+Enter to complete checkout
-      if (e.key === "F8" || (e.key === "Enter" && (e.ctrlKey || e.metaKey))) {
+      // F8, F9, or Ctrl+Enter / Cmd+Enter to complete checkout
+      if (e.key === "F8" || e.key === "F9" || (e.key === "Enter" && (e.ctrlKey || e.metaKey))) {
         e.preventDefault();
         const checkoutBtn = document.getElementById("checkout-btn");
         if (checkoutBtn && !(checkoutBtn as HTMLButtonElement).disabled) {
@@ -635,14 +639,26 @@ export function BillingClient({
     opts?: { preferredBatchNo?: string },
   ): Promise<boolean> {
     const todayStr = todayKeyIST();
-    const { data: batches, error } = await supabase
-      .from("medicine_batches")
-      .select("id, batch_no, expiry_date, quantity_on_hand, mrp")
-      .eq("medicine_id", medicine.id)
-      .gt("quantity_on_hand", 0)
-      .gte("expiry_date", todayStr)
-      .order("expiry_date", { ascending: true })
-      .limit(50);
+    type CartBatchRow = { id: number; batch_no: string | null; expiry_date: string; quantity_on_hand: number; mrp: number | null; purchase_price?: number | null };
+    const { data: batches, error } = canViewCost
+      ? await supabase
+          .from("v_medicine_batches")
+          .select("id, batch_no, expiry_date, quantity_on_hand, mrp, purchase_price")
+          .eq("medicine_id", medicine.id)
+          .gt("quantity_on_hand", 0)
+          .gte("expiry_date", todayStr)
+          .order("expiry_date", { ascending: true })
+          .limit(50)
+          .returns<CartBatchRow[]>()
+      : await supabase
+          .from("medicine_batches")
+          .select("id, batch_no, expiry_date, quantity_on_hand, mrp")
+          .eq("medicine_id", medicine.id)
+          .gt("quantity_on_hand", 0)
+          .gte("expiry_date", todayStr)
+          .order("expiry_date", { ascending: true })
+          .limit(50)
+          .returns<CartBatchRow[]>();
 
     if (error || !batches || batches.length === 0) {
       toast.error(t("outOfStock", { name: medicine.name }));
@@ -701,6 +717,7 @@ export function BillingClient({
           listPrice: Number(medicine.selling_price),
           gstPercent: Number(medicine.gst_percent),
           prescriptionRequired: medicine.prescription_required,
+          ...(canViewCost ? { purchasePrice: chosen.purchase_price ?? null } : {}),
         },
       ];
     });
@@ -713,13 +730,23 @@ export function BillingClient({
 
   async function loadBatchOptionsForMedicine(medicineId: number) {
     const todayStr = todayKeyIST();
-    const { data, error } = await supabase
-      .from("medicine_batches")
-      .select("id, batch_no, expiry_date, quantity_on_hand, mrp")
-      .eq("medicine_id", medicineId)
-      .gt("quantity_on_hand", 0)
-      .gte("expiry_date", todayStr)
-      .order("expiry_date", { ascending: true });
+    const { data, error } = canViewCost
+      ? await supabase
+          .from("v_medicine_batches")
+          .select("id, batch_no, expiry_date, quantity_on_hand, mrp, purchase_price")
+          .eq("medicine_id", medicineId)
+          .gt("quantity_on_hand", 0)
+          .gte("expiry_date", todayStr)
+          .order("expiry_date", { ascending: true })
+          .returns<BatchOption[]>()
+      : await supabase
+          .from("medicine_batches")
+          .select("id, batch_no, expiry_date, quantity_on_hand, mrp")
+          .eq("medicine_id", medicineId)
+          .gt("quantity_on_hand", 0)
+          .gte("expiry_date", todayStr)
+          .order("expiry_date", { ascending: true })
+          .returns<BatchOption[]>();
 
     if (error || !data) return;
     setBatchOptionsByMedicine((prev) => ({ ...prev, [medicineId]: data }));
@@ -759,6 +786,7 @@ export function BillingClient({
           unitPrice: Number(target.mrp ?? item.mrp) > 0 ? Math.min(item.unitPrice, Number(target.mrp ?? item.mrp)) : item.unitPrice,
           quantity: clampedQty,
           freeQuantity: clampedFree,
+          ...(canViewCost ? { purchasePrice: target.purchase_price ?? null } : {}),
         },
       ];
     });
@@ -1235,6 +1263,114 @@ export function BillingClient({
   const todayYmd = todayKeyIST();
   const selectedCustomer = customerList.find((c) => String(c.id) === customerId) ?? null;
   const creditBlocked = paymentMode === "credit" && !customerId;
+  // Backfill batch purchase cost for restored / held / repeated carts when the user is allowed to see cost.
+  useEffect(() => {
+    if (!canViewCost || cart.length === 0) return;
+    const missingBatchIds = [...new Set(cart.filter((i) => i.purchasePrice === undefined).map((i) => i.batchId))];
+    if (missingBatchIds.length === 0) return;
+    let alive = true;
+    void supabase
+      .from("v_medicine_batches")
+      .select("id, purchase_price")
+      .in("id", missingBatchIds)
+      .returns<{ id: number; purchase_price: number | null }[]>()
+      .then(({ data }) => {
+        if (!alive || !data) return;
+        const map = new Map(data.map((b) => [b.id, b.purchase_price]));
+        setCart((prev) =>
+          prev.map((item) =>
+            item.purchasePrice === undefined && missingBatchIds.includes(item.batchId)
+              ? { ...item, purchasePrice: map.get(item.batchId) ?? null }
+              : item,
+          ),
+        );
+      });
+    return () => {
+      alive = false;
+    };
+  }, [canViewCost, cart, supabase]);
+
+  // "Last time: ₹X on DD Mon" for the selected customer + medicines in cart (one batched query per customer/new med).
+  const lastRateCacheRef = useRef<Map<string, LastCustomerRate | null>>(new Map());
+  const lastRateSeqRef = useRef(0);
+  const [lastRates, setLastRates] = useState<Map<number, LastCustomerRate>>(() => new Map());
+  const cartMedKey = [...new Set(cart.map((i) => i.medicineId))].sort((a, b) => a - b).join(",");
+
+  useEffect(() => {
+    const seq = ++lastRateSeqRef.current;
+    if (!customerId || !cartMedKey) {
+      queueMicrotask(() => {
+        if (seq === lastRateSeqRef.current) setLastRates(new Map());
+      });
+      return;
+    }
+    const medIds = cartMedKey.split(",").map(Number);
+    const cache = lastRateCacheRef.current;
+    const uncached = medIds.filter((id) => !cache.has(`${customerId}:${id}`));
+    const buildFromCache = () => {
+      const next = new Map<number, LastCustomerRate>();
+      for (const id of medIds) {
+        const hit = cache.get(`${customerId}:${id}`);
+        if (hit) next.set(id, hit);
+      }
+      return next;
+    };
+
+    if (uncached.length === 0) {
+      queueMicrotask(() => {
+        if (seq === lastRateSeqRef.current) setLastRates(buildFromCache());
+      });
+      return;
+    }
+
+    void supabase
+      .from("sale_items")
+      .select("medicine_id, unit_price, sale_id, sales!inner(sale_date, status, customer_id, store_id)")
+      .eq("sales.store_id", storeId)
+      .eq("sales.customer_id", Number(customerId))
+      .eq("sales.status", "completed")
+      .in("medicine_id", uncached)
+      .order("sale_id", { ascending: false })
+      .limit(200)
+      .then(({ data }) => {
+        if (seq !== lastRateSeqRef.current) return;
+        if (data) {
+          type RawRow = {
+            medicine_id: number;
+            unit_price: number;
+            sale_id: number;
+            sales: { sale_date: string; status: string } | null;
+          };
+          const mapped: CustomerSaleHistoryRow[] = (data as unknown as RawRow[])
+            .filter((r) => r.sales)
+            .map((r) => ({
+              medicineId: Number(r.medicine_id),
+              unitPrice: Number(r.unit_price),
+              saleId: Number(r.sale_id),
+              saleDate: r.sales!.sale_date,
+              status: r.sales!.status,
+            }));
+          const picked = pickLatestCustomerRates(mapped);
+          for (const id of uncached) {
+            cache.set(`${customerId}:${id}`, picked.get(id) ?? null);
+          }
+        }
+        setLastRates(buildFromCache());
+      });
+  }, [customerId, cartMedKey, storeId, supabase]);
+
+  const belowCostSummary = canViewCost
+    ? summarizeBelowCostCart(
+        cart.map((item) => ({
+          unitPrice: item.unitPrice,
+          discountPercent: item.discountPercent,
+          gstPercent: item.gstPercent,
+          quantity: item.quantity,
+          purchasePrice: item.purchasePrice,
+        })),
+      )
+    : { count: 0, totalLoss: 0 };
+
   const checkoutDisabled = cart.length === 0 || isPending || creditBlocked;
   const batchSheetItem = batchSheetFor === null ? null : (cart.find((i) => i.batchId === batchSheetFor) ?? null);
   const discountMessage = discountInputError ? t("invalidDiscountInput") : discount > maxDiscount ? t("discountExceedsTotal") : null;
@@ -1632,6 +1768,8 @@ export function BillingClient({
                   key={item.batchId}
                   item={item}
                   todayYmd={todayYmd}
+                  canViewCost={canViewCost}
+                  lastRate={lastRates.get(item.medicineId) ?? null}
                   onQuantity={(next) => updateItem(item.batchId, "quantity", next)}
                   onFree={(next) => updateItem(item.batchId, "freeQuantity", next)}
                   onDiscount={(next) => updateItem(item.batchId, "discountPercent", next)}
@@ -1772,6 +1910,13 @@ export function BillingClient({
             onDiscountChange={setDiscountAmount}
             discountError={discountMessage}
           />
+
+          {canViewCost && belowCostSummary.count > 0 ? (
+            <p className="flex items-center gap-1.5 rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs font-medium text-destructive tabular-nums">
+              <AlertTriangle className="size-4 shrink-0" />
+              <span>{tp("belowCostSummary", { count: belowCostSummary.count, loss: formatCurrency(belowCostSummary.totalLoss) })}</span>
+            </p>
+          ) : null}
 
           <Button
             id="checkout-btn"

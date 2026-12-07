@@ -26,7 +26,7 @@ export function BillingShortcutsDialog({
   const shortcuts = [
     { key: "F2 or /", label: t("keySearch") },
     { key: "F4", label: t("keySalt") },
-    { key: "F8 or Ctrl+Enter", label: t("keyCheckout") },
+    { key: "F8 / F9 or Ctrl+Enter", label: t("keyCheckout") },
     { key: "Alt + C", label: t("keyCustomer") },
     { key: "Alt + N", label: t("keyAddCustomer") },
     { key: "Alt + M", label: t("keyPaymentMode") },

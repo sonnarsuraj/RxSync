@@ -35,6 +35,7 @@
     "test:trial-clock": "node scripts/test-trial-clock.cjs",
     "test:welcome-email": "node scripts/test-welcome-email.cjs",
     "test:billing-helpers": "node scripts/test-billing-helpers.cjs",
+    "test:billing-cost": "node scripts/test-billing-cost.cjs",
     "test:split-roundoff": "node scripts/test-split-roundoff.cjs",
     "test:store-day": "node scripts/test-store-day-numbering.cjs",
     "test:chat-limit": "node scripts/test-chat-rate-limit.cjs",

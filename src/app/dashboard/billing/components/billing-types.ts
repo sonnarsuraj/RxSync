@@ -24,6 +24,8 @@ export type CartItem = {
   listPrice?: number;
   gstPercent: number;
   prescriptionRequired: boolean;
+  /** Batch net purchase price (GST-excl); only populated for roles allowed to see cost. */
+  purchasePrice?: number | null;
 };
 
 export type BatchOption = {
@@ -32,6 +34,7 @@ export type BatchOption = {
   expiry_date: string;
   quantity_on_hand: number;
   mrp: number | null;
+  purchase_price?: number | null;
 };
 
 export type Customer = {

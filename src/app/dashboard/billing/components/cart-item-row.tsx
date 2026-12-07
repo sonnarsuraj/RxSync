@@ -4,6 +4,7 @@ import { useState } from "react";
 import { AlertTriangle, ChevronDown, Minus, Plus, X } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { cn, formatCurrency } from "@/lib/utils";
+import { computeBelowCostLine, type LastCustomerRate } from "@/lib/billing-cost";
 import { CartNumberInput } from "./cart-number-input";
 import { daysUntil, expiryState, packBreakdown } from "./billing-helpers";
 import type { CartItem } from "./billing-types";
@@ -21,6 +22,8 @@ export function CartItemRow({
   onFree,
   onDiscount,
   onRate,
+  canViewCost = false,
+  lastRate = null,
   onRemove,
   onChangeBatch,
 }: {
@@ -32,6 +35,8 @@ export function CartItemRow({
   onDiscount: (next: number) => void;
   /** Change this line's rate for this bill (capped at the batch MRP by the cart). Omitted = rate not editable. */
   onRate?: (next: number) => void;
+  canViewCost?: boolean;
+  lastRate?: LastCustomerRate | null;
   onRemove: () => void;
   onChangeBatch: () => void;
 }) {
@@ -47,6 +52,18 @@ export function CartItemRow({
   const state = expiryState(days);
   const lineTotal = item.quantity * item.unitPrice * (1 - item.discountPercent / 100);
   const rateChanged = item.listPrice !== undefined && Math.abs(item.unitPrice - item.listPrice) >= 0.005;
+  const belowCost = canViewCost
+    ? computeBelowCostLine({
+        unitPrice: item.unitPrice,
+        discountPercent: item.discountPercent,
+        gstPercent: item.gstPercent,
+        quantity: item.quantity,
+        purchasePrice: item.purchasePrice,
+      })
+    : { isBelowCost: false, lossPerUnit: 0, totalLoss: 0 };
+  const lastDateLabel = lastRate
+    ? new Date(lastRate.saleDate).toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata", day: "2-digit", month: "short" })
+    : null;
 
   return (
     <div className={cn("rounded-2xl border bg-card p-3 shadow-[0_1px_3px_rgba(15,23,42,0.04)]", state === "expired" ? "border-destructive/50" : "border-border")}>
@@ -61,6 +78,12 @@ export function CartItemRow({
               <span className="inline-flex items-center gap-0.5 rounded bg-amber-100 dark:bg-amber-400/15 px-1.5 py-px text-[0.625rem] font-semibold text-warning">
                 <AlertTriangle className="h-2.5 w-2.5" strokeWidth={2} />
                 {t("rxBadge")}
+              </span>
+            ) : null}
+            {belowCost.isBelowCost ? (
+              <span className="inline-flex items-center gap-0.5 rounded bg-destructive/10 px-1.5 py-px text-[0.625rem] font-semibold text-destructive tabular-nums">
+                <AlertTriangle className="h-2.5 w-2.5" strokeWidth={2} />
+                {t("belowCostChip", { amount: formatCurrency(belowCost.lossPerUnit) })}
               </span>
             ) : null}
           </div>
@@ -166,6 +189,20 @@ export function CartItemRow({
         {pack ? ` · ${t("perPack", { price: formatCurrency(item.unitPrice * pack), pack: packWord })}` : ""}
         {pack ? ` · ${packBreakdown(item.quantity, pack, item.unitLabel, packWord)}` : ""}
       </p>
+      {lastRate && lastDateLabel ? (
+        <p className="mt-0.5 flex flex-wrap items-center gap-x-2 text-[0.6875rem] text-muted-foreground tabular-nums">
+          <span>{t("lastRateHint", { price: formatCurrency(lastRate.unitPrice), date: lastDateLabel })}</span>
+          {onRate && Math.abs(lastRate.unitPrice - item.unitPrice) >= 0.01 ? (
+            <button
+              type="button"
+              onClick={() => onRate(lastRate.unitPrice)}
+              className="font-medium text-primary hover:underline"
+            >
+              {t("useLastRate", { price: formatCurrency(lastRate.unitPrice) })}
+            </button>
+          ) : null}
+        </p>
+      ) : null}
 
       <div className={cn("mt-2 grid gap-2", onRate ? "grid-cols-3" : "grid-cols-2")}>
         {onRate ? (
