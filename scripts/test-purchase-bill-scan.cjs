@@ -87,6 +87,13 @@ eq("0 math mismatches on Sadhana Agencies bill", analysis.mathMismatchCount, 0);
 eq("flags 5 blank batches and 5 blank expiries", [analysis.missingBatchCount, analysis.missingExpiryCount], [5, 5]);
 eq("row 1 expiry 02/30 -> 2030-02-28", analysis.items[0].normalizedExpiry, "2030-02-28");
 eq("wrongStoreWarning is false for Samruddhi Medical", analysis.wrongStoreWarning, false);
+const totals = scan.computeScanTotals(analysis, sadhanaBill.invoice.netAmount);
+eq("totals: goods 2234.08 + GST 193.00 = 2427.08", [totals.itemsTotal, totals.gstTotal, totals.ourTotal], [2234.08, 193.0, 2427.08]);
+eq("totals: matches the printed 2427 within round-off", [totals.difference, totals.matchesBill], [-0.08, true]);
+const missingLine = scan.computeScanTotals({ ...analysis, items: analysis.items.slice(1) }, sadhanaBill.invoice.netAmount);
+eq("totals: a missed line shows as a difference", missingLine.matchesBill, false);
+const inclusive = scan.computeScanTotals({ isGstInclusive: true, items: [{ lineAmount: 105, computedBaseAmount: 105, gstPercent: 5, snappedGst: 5 }] }, null);
+eq("totals: GST-inclusive lines are not taxed again", [inclusive.ourTotal, inclusive.gstTotal, inclusive.matchesBill], [105, 5, null]);
 
 // ---- Wrong-store guard + math mismatch detection
 const badBill = {
@@ -103,6 +110,10 @@ const badAnalysis = scan.analyzeExtractedBill({
 });
 eq("flags math mismatch when OCR lineAmount differs", badAnalysis.mathMismatchCount, 1);
 eq("flags wrong store when billedTo GSTIN differs", badAnalysis.wrongStoreWarning, true);
+
+// ---- Strip -> tablet conversion
+eq("5 strips @ 100 (MRP 120) -> 50 tablets @ 10 (MRP 12)", scan.convertPackLineToUnits({ quantity: 5, freeQuantity: 1, rate: 100, mrp: 120 }, 10), { quantity: 50, freeQuantity: 10, unitCost: 10, mrp: 12 });
+eq("rates round to 2 decimals like the box calculator", scan.convertPackLineToUnits({ quantity: 6, freeQuantity: 0, rate: 38.12, mrp: null }, 10), { quantity: 60, freeQuantity: 0, unitCost: 3.81, mrp: null });
 
 // ---- OTC defaults
 eq("defaultOtcBatchNo uses invoice #", scan.defaultOtcBatchNo("SAB02463"), "NA-SAB02463");

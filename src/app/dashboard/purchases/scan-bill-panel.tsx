@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { AlertTriangle, Camera, CheckCircle2, FileText, Loader2, Plus, Sparkles, Upload, X } from "lucide-react";
+import { AlertTriangle, Camera, CheckCircle2, FileText, Images, Loader2, Plus, RotateCw, Sparkles, Upload, X } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -9,6 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
   analyzeExtractedBill,
+  convertPackLineToUnits,
   defaultOtcBatchNo,
   defaultOtcExpiry,
   type AnalyzedBill,
@@ -17,6 +18,7 @@ import {
   type KnownSupplier,
 } from "@/lib/purchase-bill-scan";
 import { checkDuplicatePurchaseInvoice } from "@/lib/actions/purchases";
+import { ScannedItemsPreview } from "./scanned-items-preview";
 import { cn, formatCurrency } from "@/lib/utils";
 
 export type PendingNewSupplier = {
@@ -104,6 +106,36 @@ async function prepareUploadFile(file: File): Promise<File> {
   }
 }
 
+/** Turns a page the owner rotated in the preview upright before it is read (quarter turns only). */
+async function rotateImageFile(file: File, degrees: number): Promise<File> {
+  const turn = ((degrees % 360) + 360) % 360;
+  if (turn === 0) return file;
+  const url = URL.createObjectURL(file);
+  try {
+    const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+      const el = new Image();
+      el.onload = () => resolve(el);
+      el.onerror = () => reject(new Error("image decode failed"));
+      el.src = url;
+    });
+    const sideways = turn === 90 || turn === 270;
+    const canvas = document.createElement("canvas");
+    canvas.width = sideways ? img.height : img.width;
+    canvas.height = sideways ? img.width : img.height;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return file;
+    ctx.translate(canvas.width / 2, canvas.height / 2);
+    ctx.rotate((turn * Math.PI) / 180);
+    ctx.drawImage(img, -img.width / 2, -img.height / 2);
+    const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.88));
+    return blob ? new File([blob], file.name, { type: "image/jpeg" }) : file;
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
+
+type StagedPage = { key: string; file: File; url: string | null; rotation: number };
+
 export function ScanBillPanel({
   suppliers,
   medicines,
@@ -126,12 +158,19 @@ export function ScanBillPanel({
   const t = useTranslations("Purchases");
   const fileInputRef = useRef<HTMLInputElement>(null);
   const autoOpenedRef = useRef(false);
-  const appendModeRef = useRef(false);
   // After a scan is applied the form's supplier came from that scan, not from the user, so it must not be
   // carried over to the next bill (which may be from a different agency).
   const appliedOnceRef = useRef(false);
   const dupCheckSeqRef = useRef(0);
-  const [lastPages, setLastPages] = useState<File[]>([]);
+  // Pages picked but not read yet: the owner can turn a sideways photo, drop a blurry one or add page 2.
+  const [staged, setStaged] = useState<StagedPage[]>([]);
+  const stagedRef = useRef<StagedPage[]>([]);
+  useEffect(() => {
+    stagedRef.current = staged;
+  }, [staged]);
+  const [preparing, setPreparing] = useState(false);
+  // Lines the owner marked "billed per strip/box": read as tablets on Apply.
+  const [packConverted, setPackConverted] = useState<Set<number>>(new Set());
 
   const [scanning, setScanning] = useState(false);
   const [scanError, setScanError] = useState<string | null>(null);
@@ -149,10 +188,22 @@ export function ScanBillPanel({
   useEffect(() => {
     if (autoOpen && !autoOpenedRef.current) {
       autoOpenedRef.current = true;
-      const timer = setTimeout(() => fileInputRef.current?.click(), 150);
-      return () => clearTimeout(timer);
+      // Never auto-open the file picker (phones block input.click() without a user tap); focus the button instead.
+      document.getElementById("scan-bill-upload-btn")?.focus();
     }
   }, [autoOpen]);
+
+  // Free the thumbnails' memory when leaving the page.
+  useEffect(() => () => stagedRef.current.forEach((p) => p.url && URL.revokeObjectURL(p.url)), []);
+
+  function clearStaged() {
+    staged.forEach((p) => p.url && URL.revokeObjectURL(p.url));
+    setStaged([]);
+  }
+
+  function openPicker() {
+    fileInputRef.current?.click();
+  }
 
   function showScanError(errCode: string) {
     setScanError(errCode);
@@ -180,26 +231,65 @@ export function ScanBillPanel({
 
   async function handleFiles(fileList: FileList | null) {
     if (!fileList || fileList.length === 0) return;
-    const appending = appendModeRef.current;
-    appendModeRef.current = false;
     const picked = Array.from(fileList);
-    setScanning(true);
     setScanError(null);
-    setDuplicateInfo(null);
-    setFillOtcDefaults(false);
-
+    setPreparing(true);
     try {
       // One at a time: decoding several 12 MP camera photos at once can run a low-end phone out of memory.
       const prepared: File[] = [];
       for (const f of picked) prepared.push(await prepareUploadFile(f));
-
-      const hasPdf = prepared.some((f) => f.type === "application/pdf");
-      // A phone camera takes one photo per pick, so "Add page" re-reads the earlier pages together with the new one.
-      const pages = (appending && !hasPdf ? [...lastPages, ...prepared] : prepared).slice(0, MAX_FILES);
-      if (hasPdf && pages.length > 1) {
-        showScanError("invalidFile");
+      const pdf = prepared.find((f) => f.type === "application/pdf");
+      const makePage = (file: File): StagedPage => ({
+        key: crypto.randomUUID(),
+        file,
+        url: file.type === "application/pdf" ? null : URL.createObjectURL(file),
+        rotation: 0,
+      });
+      if (pdf) {
+        // A PDF already holds every page, so it is read on its own.
+        if (picked.length > 1 || staged.length > 0) toast.info(t("scan.pdfAlone"));
+        clearStaged();
+        setStaged([makePage(pdf)]);
         return;
       }
+      const hasPdfStaged = staged.some((p) => !p.url);
+      const base = hasPdfStaged ? [] : staged;
+      if (hasPdfStaged) clearStaged();
+      const room = MAX_FILES - base.length;
+      if (prepared.length > room) toast.info(t("scan.maxPages", { count: MAX_FILES }));
+      setStaged([...base, ...prepared.slice(0, Math.max(0, room)).map(makePage)]);
+    } catch (err) {
+      console.error("Preparing bill photo failed:", err);
+      showScanError("invalidFile");
+    } finally {
+      setPreparing(false);
+      if (fileInputRef.current) fileInputRef.current.value = "";
+    }
+  }
+
+  function rotatePage(key: string) {
+    setStaged((prev) => prev.map((p) => (p.key === key ? { ...p, rotation: (p.rotation + 90) % 360 } : p)));
+  }
+
+  function removePage(key: string) {
+    setStaged((prev) => {
+      const gone = prev.find((p) => p.key === key);
+      if (gone?.url) URL.revokeObjectURL(gone.url);
+      return prev.filter((p) => p.key !== key);
+    });
+  }
+
+  async function readBill() {
+    if (staged.length === 0) return;
+    setScanning(true);
+    setScanError(null);
+    setDuplicateInfo(null);
+    setFillOtcDefaults(false);
+    setPackConverted(new Set());
+
+    try {
+      const pages: File[] = [];
+      for (const p of staged) pages.push(p.url ? await rotateImageFile(p.file, p.rotation) : p.file);
       const totalBytes = pages.reduce((sum, f) => sum + f.size, 0);
       if (totalBytes > MAX_TOTAL_BYTES) {
         showScanError("fileTooLarge");
@@ -218,7 +308,6 @@ export function ScanBillPanel({
         showScanError(payload.error && KNOWN_SCAN_ERRORS.has(payload.error) ? payload.error : fallback);
         return;
       }
-      setLastPages(hasPdf ? [] : pages);
 
       const analyzed = analyzeExtractedBill({
         bill: payload.bill,
@@ -255,12 +344,19 @@ export function ScanBillPanel({
       toast.success(t("scan.extractedToast", { count: analyzed.items.length }));
     } catch (err) {
       console.error("Scan bill failed:", err);
-      setScanError("extractionFailed");
-      toast.error(t("scan.errors.extractionFailed"));
+      showScanError("extractionFailed");
     } finally {
       setScanning(false);
-      if (fileInputRef.current) fileInputRef.current.value = "";
     }
+  }
+
+  function togglePack(index: number) {
+    setPackConverted((prev) => {
+      const next = new Set(prev);
+      if (next.has(index)) next.delete(index);
+      else next.add(index);
+      return next;
+    });
   }
 
   function applyToForm() {
@@ -270,7 +366,11 @@ export function ScanBillPanel({
     const otcBatch = defaultOtcBatchNo(invNo);
     const otcExpiry = defaultOtcExpiry(todayYmd, 3);
 
-    const mappedItems = analysis.items.map((item) => {
+    const mappedItems = analysis.items.map((item, index) => {
+      const packSize = item.matchedMedicine?.secondary_pack_size ?? 0;
+      const converted = packConverted.has(index) && packSize > 1
+        ? convertPackLineToUnits({ quantity: item.quantity, freeQuantity: item.freeQuantity, rate: item.rate, mrp: item.mrp }, packSize)
+        : null;
       const batchNo = item.normalizedBatch || (fillOtcDefaults ? otcBatch : "");
       const expiryDate = item.normalizedExpiry || (fillOtcDefaults ? otcExpiry : "");
       const flags: string[] = [];
@@ -279,7 +379,7 @@ export function ScanBillPanel({
       if (!batchNo || !expiryDate) flags.push(t("scan.flagMissingBatch"));
       const pack = item.matchedMedicine?.secondary_pack_size;
       const packLabel = item.matchedMedicine?.secondary_unit_label;
-      if (pack && pack > 1 && packLabel) {
+      if (!converted && pack && pack > 1 && packLabel) {
         flags.push(t("scan.flagPack", { size: pack, pack: packLabel, unit: item.matchedMedicine?.unit_label ?? "unit" }));
       }
 
@@ -299,11 +399,13 @@ export function ScanBillPanel({
             }),
         batchNo,
         expiryDate,
-        quantity: String(Math.max(1, Math.round(item.quantity || 1))),
-        freeQuantity: item.freeQuantity > 0 ? String(Math.round(item.freeQuantity)) : "",
-        mrp: item.mrp != null ? String(item.mrp) : "",
+        quantity: String(Math.max(1, converted ? converted.quantity : Math.round(item.quantity || 1))),
+        freeQuantity: (converted ? converted.freeQuantity : item.freeQuantity) > 0
+          ? String(converted ? converted.freeQuantity : Math.round(item.freeQuantity))
+          : "",
+        mrp: converted ? (converted.mrp != null ? String(converted.mrp) : "") : item.mrp != null ? String(item.mrp) : "",
         discountPercent: item.discountPercent > 0 ? String(item.discountPercent) : "",
-        unitCost: String(item.rate),
+        unitCost: String(converted ? converted.unitCost : item.rate),
         gstPercent: String(item.snappedGst),
         scanFlag: flags.length > 0 ? flags.join(" · ") : undefined,
       };
@@ -342,10 +444,13 @@ export function ScanBillPanel({
     appliedOnceRef.current = true;
     setRawBill(null);
     setAnalysis(null);
+    clearStaged();
+    toast.success(t("scan.appliedToast"));
   }
 
   function resetScan() {
-    setLastPages([]);
+    clearStaged();
+    setPackConverted(new Set());
     setRawBill(null);
     setAnalysis(null);
     setScanError(null);
@@ -372,34 +477,27 @@ export function ScanBillPanel({
             className="hidden"
             onChange={(e) => void handleFiles(e.target.files)}
           />
-          <Button
-            type="button"
-            variant="default"
-            size="sm"
-            disabled={scanning}
-            onClick={() => {
-              appendModeRef.current = false;
-              fileInputRef.current?.click();
-            }}
-            className="gap-1.5"
-          >
-            {scanning ? <Loader2 className="h-4 w-4 animate-spin" /> : <Camera className="h-4 w-4" />}
-            {scanning ? t("scan.scanning") : rawBill ? t("scan.rescan") : t("scan.uploadButton")}
-          </Button>
-          {rawBill && lastPages.length > 0 && lastPages.length < MAX_FILES ? (
+          {staged.length === 0 && !rawBill ? (
+            <Button id="scan-bill-upload-btn" type="button" variant="default" disabled={preparing} onClick={openPicker} className="min-h-10 sm:min-h-9 gap-1.5">
+              {preparing ? <Loader2 className="h-4 w-4 animate-spin" /> : <Camera className="h-4 w-4" />}
+              {t("scan.uploadButton")}
+            </Button>
+          ) : null}
+          {rawBill && !scanning ? (
             <Button
               type="button"
               variant="outline"
               size="sm"
-              disabled={scanning}
               onClick={() => {
-                appendModeRef.current = true;
-                fileInputRef.current?.click();
+                // Back to the pages (rotate / add page 2) and read again.
+                setRawBill(null);
+                setAnalysis(null);
+                setDuplicateInfo(null);
               }}
               className="gap-1.5"
             >
-              <Plus className="h-4 w-4" />
-              {t("scan.addPage", { count: lastPages.length + 1 })}
+              <Images className="h-4 w-4" />
+              {t("scan.editPages")}
             </Button>
           ) : null}
           {rawBill ? (
@@ -415,6 +513,69 @@ export function ScanBillPanel({
           <AlertTriangle className="h-4 w-4 shrink-0" />
           <span>{t(`scan.errors.${scanError}` as Parameters<typeof t>[0])}</span>
         </p>
+      ) : null}
+
+      {staged.length > 0 && !rawBill ? (
+        <div className="space-y-3 rounded-lg border border-border bg-card p-3.5">
+          <p className="text-xs text-muted-foreground">{t("scan.stagedHint")}</p>
+          <div className="flex flex-wrap gap-3">
+            {staged.map((page, i) => (
+              <div key={page.key} className="flex w-24 flex-col items-center gap-1.5">
+                <div className="relative flex h-32 w-24 items-center justify-center overflow-hidden rounded-lg border border-border bg-muted">
+                  {page.url ? (
+                    // eslint-disable-next-line @next/next/no-img-element -- local object URL preview, not a remote image
+                    <img
+                      src={page.url}
+                      alt={t("scan.pageLabel", { n: i + 1 })}
+                      className="max-h-full max-w-full object-contain transition-transform"
+                      style={{ transform: `rotate(${page.rotation}deg)${page.rotation % 180 ? " scale(0.75)" : ""}` }}
+                    />
+                  ) : (
+                    <FileText className="h-8 w-8 text-muted-foreground" />
+                  )}
+                  <span className="absolute left-1 top-1 rounded bg-background/90 px-1.5 text-[0.625rem] font-semibold">
+                    {page.url ? t("scan.pageLabel", { n: i + 1 }) : "PDF"}
+                  </span>
+                  <button
+                    type="button"
+                    disabled={scanning}
+                    onClick={() => removePage(page.key)}
+                    aria-label={t("scan.removePage", { n: i + 1 })}
+                    className="absolute right-1 top-1 flex h-7 w-7 items-center justify-center rounded-full bg-background/90 text-muted-foreground shadow-sm hover:text-destructive"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+                {page.url ? (
+                  <Button type="button" variant="outline" size="sm" disabled={scanning} onClick={() => rotatePage(page.key)} className="min-h-10 sm:min-h-8 w-full gap-1 px-1 text-xs">
+                    <RotateCw className="h-3.5 w-3.5" />
+                    {t("scan.rotate")}
+                  </Button>
+                ) : null}
+              </div>
+            ))}
+            {staged.length < MAX_FILES && staged.every((p) => p.url) ? (
+              <button
+                type="button"
+                disabled={scanning || preparing}
+                onClick={openPicker}
+                className="flex h-32 w-24 flex-col items-center justify-center gap-1 rounded-lg border-2 border-dashed border-border text-xs font-medium text-muted-foreground transition-colors hover:border-primary hover:text-primary disabled:opacity-50"
+              >
+                {preparing ? <Loader2 className="h-5 w-5 animate-spin" /> : <Plus className="h-5 w-5" />}
+                {t("scan.addPage", { count: staged.length + 1 })}
+              </button>
+            ) : null}
+          </div>
+          <div className="flex flex-wrap items-center justify-end gap-2">
+            <Button type="button" variant="outline" disabled={scanning} onClick={resetScan} className="min-h-10 sm:min-h-9">
+              {t("scan.cancel")}
+            </Button>
+            <Button type="button" disabled={scanning || preparing} onClick={() => void readBill()} className="min-h-10 sm:min-h-9 gap-1.5">
+              {scanning ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}
+              {scanning ? t("scan.scanning") : t("scan.readBill", { count: staged.length })}
+            </Button>
+          </div>
+        </div>
       ) : null}
 
       {rawBill && analysis ? (
@@ -559,17 +720,26 @@ export function ScanBillPanel({
             </div>
           ) : null}
 
+          <ScannedItemsPreview
+            analysis={analysis}
+            billTotal={rawBill.invoice.netAmount}
+            otcBatch={fillOtcDefaults ? defaultOtcBatchNo(rawBill.invoice.invoiceNumber) : null}
+            otcExpiry={fillOtcDefaults ? defaultOtcExpiry(todayYmd, 3) : null}
+            packConverted={packConverted}
+            onTogglePack={togglePack}
+          />
+
           {analysis.mathMismatchCount > 0 ? (
             <p className="text-xs font-medium text-amber-700 dark:text-amber-300">
               {t("scan.mathMismatchSummary", { count: analysis.mathMismatchCount })}
             </p>
           ) : null}
 
-          <div className="flex flex-wrap items-center justify-end gap-2 pt-1">
-            <Button type="button" variant="outline" size="sm" onClick={resetScan}>
+          <div className="sticky bottom-0 z-10 flex flex-wrap items-center justify-end gap-2 border-t border-border bg-card/95 pt-2.5 pb-1 backdrop-blur-sm">
+            <Button type="button" variant="outline" onClick={resetScan} className="min-h-10 sm:min-h-9">
               {t("scan.cancel")}
             </Button>
-            <Button type="button" size="sm" onClick={applyToForm} className="gap-1.5">
+            <Button type="button" onClick={applyToForm} className="min-h-10 sm:min-h-9 gap-1.5">
               <Upload className="h-3.5 w-3.5" />
               {t("scan.applyToForm")}
             </Button>

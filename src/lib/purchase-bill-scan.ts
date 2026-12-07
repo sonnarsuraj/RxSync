@@ -439,3 +439,59 @@ export function analyzeExtractedBill(input: {
     wrongStoreWarning,
   };
 }
+
+export type ScanTotals = {
+  /** Sum of line amounts as printed (or qty × rate − discount when a line has no amount). */
+  itemsTotal: number;
+  gstTotal: number;
+  /** What the lines add up to, GST included — the number the owner compares with the paper. */
+  ourTotal: number;
+  billTotal: number | null;
+  /** billTotal − ourTotal; null when the bill has no printed total. */
+  difference: number | null;
+  /** Within ₹1 (bills round the payable amount to the rupee). */
+  matchesBill: boolean | null;
+};
+
+/** Adds up the scanned lines the way the paper bill does, so the review card can show "matches the bill ✓". */
+export function computeScanTotals(bill: Pick<AnalyzedBill, "items" | "isGstInclusive">, billTotal: number | null | undefined): ScanTotals {
+  let itemsTotal = 0;
+  let gstTotal = 0;
+  for (const item of bill.items) {
+    const base = item.lineAmount ?? item.computedBaseAmount;
+    // The printed rate is what the bill used; the snapped slab only differs when the bill shows an old 12%.
+    const gst = item.gstPercent ?? item.snappedGst;
+    itemsTotal += base;
+    gstTotal += bill.isGstInclusive ? base - base / (1 + gst / 100) : (base * gst) / 100;
+  }
+  itemsTotal = round2(itemsTotal);
+  gstTotal = round2(gstTotal);
+  const ourTotal = bill.isGstInclusive ? itemsTotal : round2(itemsTotal + gstTotal);
+  const printed = billTotal ?? null;
+  const difference = printed == null ? null : round2(printed - ourTotal);
+  return {
+    itemsTotal,
+    gstTotal,
+    ourTotal,
+    billTotal: printed,
+    difference,
+    matchesBill: difference == null ? null : Math.abs(difference) <= 1,
+  };
+}
+
+/**
+ * A bill line priced per strip/box for a medicine the store counts in tablets (secondary_pack_size = 10):
+ * 5 strips @ ₹100 → 50 tablets @ ₹10, MRP per tablet too. Money is stored to 2 decimals, like the box calculator.
+ */
+export function convertPackLineToUnits(
+  line: { quantity: number; freeQuantity: number; rate: number; mrp: number | null | undefined },
+  packSize: number,
+): { quantity: number; freeQuantity: number; unitCost: number; mrp: number | null } {
+  const size = Math.max(1, Math.round(packSize));
+  return {
+    quantity: Math.round(line.quantity * size),
+    freeQuantity: Math.round(line.freeQuantity * size),
+    unitCost: round2(line.rate / size),
+    mrp: line.mrp == null ? null : round2(line.mrp / size),
+  };
+}
