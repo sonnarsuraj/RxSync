@@ -54,7 +54,7 @@ export default async function SupplierVisitPage({
 
   const supabase = await createClient();
 
-  type PurchaseItemRow = { medicine_id: number; unit_cost: number; purchases: { supplier_id: number; purchase_date: string } | null };
+  type PurchaseItemRow = { medicine_id: number; batch_id: number | null; unit_cost: number; purchases: { supplier_id: number; purchase_date: string } | null };
   type MedicineRow = { id: number; name: string; unit_label: string; selling_price: number };
   type SaleLineRow = { medicine_id: number; quantity: number; sales: { sale_date: string; status: string } | null };
 
@@ -93,7 +93,7 @@ export default async function SupplierVisitPage({
     fetchAllRows<PurchaseItemRow>((from, to) =>
       supabase
         .from("purchase_items")
-        .select("medicine_id, unit_cost, purchases!inner(supplier_id, purchase_date, store_id)")
+        .select("medicine_id, batch_id, unit_cost, purchases!inner(supplier_id, purchase_date, store_id)")
         .eq("purchases.store_id", storeId)
         .order("id", { ascending: false })
         .range(from, to)
@@ -152,8 +152,13 @@ export default async function SupplierVisitPage({
   const medicines = medicinesRes.data ?? [];
   const medMap = new Map(medicines.map((m) => [m.id, m]));
   const lastByMed = new Map<number, { supplierId: number; rate: number }>();
+  // Who actually sold us each batch (its latest purchase bill): a batch to return goes back to THAT supplier,
+  // even if the medicine was last bought from someone else.
+  const supplierByBatch = new Map<number, number>();
   for (const pi of purchaseItems.data ?? []) {
-    if (!pi.purchases || lastByMed.has(pi.medicine_id)) continue;
+    if (!pi.purchases) continue;
+    if (pi.batch_id != null && !supplierByBatch.has(pi.batch_id)) supplierByBatch.set(pi.batch_id, pi.purchases.supplier_id);
+    if (lastByMed.has(pi.medicine_id)) continue;
     lastByMed.set(pi.medicine_id, { supplierId: pi.purchases.supplier_id, rate: Number(pi.unit_cost) });
   }
 
@@ -169,7 +174,7 @@ export default async function SupplierVisitPage({
       expiryDate: b.expiry_date,
       quantityOnHand: qty,
       purchasePrice: canSeeCost && "purchase_price" in b && b.purchase_price != null ? Number(b.purchase_price) : null,
-      lastSupplierId: lastByMed.get(b.medicine_id)?.supplierId ?? null,
+      lastSupplierId: supplierByBatch.get(b.id) ?? lastByMed.get(b.medicine_id)?.supplierId ?? null,
     };
   });
 

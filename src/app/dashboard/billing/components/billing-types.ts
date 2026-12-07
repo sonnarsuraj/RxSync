@@ -24,8 +24,10 @@ export type CartItem = {
   listPrice?: number;
   gstPercent: number;
   prescriptionRequired: boolean;
-  /** Batch net purchase price (GST-excl); only populated for roles allowed to see cost. */
+  /** Batch net purchase price (incl. or excl. GST, see costIncludesGst); only populated for roles allowed to see cost. */
   purchasePrice?: number | null;
+  /** Whether purchasePrice includes GST (from the batch's latest purchase bill); undefined until loaded. */
+  costIncludesGst?: boolean;
 };
 
 export type BatchOption = {

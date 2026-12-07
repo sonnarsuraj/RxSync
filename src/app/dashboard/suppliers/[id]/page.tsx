@@ -121,15 +121,6 @@ export default async function SupplierDetailPage({
                 <span>{t("newPurchase")}</span>
               </Button>
             ) : null}
-            <Button
-              variant="outline"
-              render={<Link href={`/dashboard/suppliers/${supplier.id}/visit`} />}
-              nativeButton={false}
-              className="flex-1 sm:flex-none gap-1.5"
-            >
-              <CalendarCheck2 className="h-4 w-4" />
-              <span>{t("salesmanVisit")}</span>
-            </Button>
             {canEdit ? (
               <Button
                 variant="outline"
@@ -141,15 +132,6 @@ export default async function SupplierDetailPage({
                 <span>{t("scanBill")}</span>
               </Button>
             ) : null}
-            <Button
-              variant="outline"
-              render={<Link href={`/dashboard/suppliers/${supplier.id}/visit`} />}
-              nativeButton={false}
-              className="flex-1 sm:flex-none gap-1.5"
-            >
-              <CalendarCheck2 className="h-4 w-4" />
-              <span>{t("salesmanVisit")}</span>
-            </Button>
             {canEdit ? (
               <Button
                 variant="outline"

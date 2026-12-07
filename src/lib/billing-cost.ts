@@ -14,6 +14,12 @@ export type BelowCostLineInput = {
   purchasePrice: number | null | undefined;
   /** Optional pack divisor when purchasePrice is per pack and unitPrice is per loose unit; defaults to 1. */
   packSize?: number | null;
+  /**
+   * Whether purchasePrice includes GST. medicine_batches.purchase_price is the bill's unit_cost net of discount,
+   * so it includes GST when that purchase was entered as "rates include GST" (the purchase form's default).
+   * Unknown (opening stock / not loaded yet) is treated as included: fewer false alarms.
+   */
+  costIncludesGst?: boolean;
 };
 
 export type BelowCostLineResult = {
@@ -30,8 +36,10 @@ export function computeBelowCostLine(input: BelowCostLineInput): BelowCostLineRe
   const divisor = input.packSize && input.packSize > 1 ? input.packSize : 1;
   const costPerUnit = Number(rawCost) / divisor;
   const netInclusive = Math.max(0, input.unitPrice * (1 - (input.discountPercent || 0) / 100));
-  const sellingTaxable = netInclusive / (1 + (input.gstPercent || 0) / 100);
-  const diff = costPerUnit - sellingTaxable;
+  // Compare like with like: GST-inclusive cost against the GST-inclusive selling rate, otherwise both without GST.
+  const sellingComparable =
+    input.costIncludesGst === false ? netInclusive / (1 + (input.gstPercent || 0) / 100) : netInclusive;
+  const diff = costPerUnit - sellingComparable;
   if (diff <= 0.005) {
     return { isBelowCost: false, lossPerUnit: 0, totalLoss: 0 };
   }

@@ -59,6 +59,7 @@ export function CartItemRow({
         gstPercent: item.gstPercent,
         quantity: item.quantity,
         purchasePrice: item.purchasePrice,
+        costIncludesGst: item.costIncludesGst,
       })
     : { isBelowCost: false, lossPerUnit: 0, totalLoss: 0 };
   const lastDateLabel = lastRate

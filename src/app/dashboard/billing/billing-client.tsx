@@ -786,7 +786,8 @@ export function BillingClient({
           unitPrice: Number(target.mrp ?? item.mrp) > 0 ? Math.min(item.unitPrice, Number(target.mrp ?? item.mrp)) : item.unitPrice,
           quantity: clampedQty,
           freeQuantity: clampedFree,
-          ...(canViewCost ? { purchasePrice: target.purchase_price ?? null } : {}),
+          // New batch = new cost and possibly a different bill's GST basis (reloaded by the backfill effect).
+          ...(canViewCost ? { purchasePrice: target.purchase_price ?? null, costIncludesGst: undefined } : {}),
         },
       ];
     });
@@ -1263,28 +1264,46 @@ export function BillingClient({
   const todayYmd = todayKeyIST();
   const selectedCustomer = customerList.find((c) => String(c.id) === customerId) ?? null;
   const creditBlocked = paymentMode === "credit" && !customerId;
-  // Backfill batch purchase cost for restored / held / repeated carts when the user is allowed to see cost.
+  // Backfill batch purchase cost (restored / held / repeated carts) and whether that cost includes GST (the batch's
+  // latest purchase bill), so the below-cost check compares like with like. Only for roles allowed to see cost.
   useEffect(() => {
     if (!canViewCost || cart.length === 0) return;
-    const missingBatchIds = [...new Set(cart.filter((i) => i.purchasePrice === undefined).map((i) => i.batchId))];
+    const missingBatchIds = [
+      ...new Set(cart.filter((i) => i.purchasePrice === undefined || i.costIncludesGst === undefined).map((i) => i.batchId)),
+    ];
     if (missingBatchIds.length === 0) return;
     let alive = true;
-    void supabase
-      .from("v_medicine_batches")
-      .select("id, purchase_price")
-      .in("id", missingBatchIds)
-      .returns<{ id: number; purchase_price: number | null }[]>()
-      .then(({ data }) => {
-        if (!alive || !data) return;
-        const map = new Map(data.map((b) => [b.id, b.purchase_price]));
-        setCart((prev) =>
-          prev.map((item) =>
-            item.purchasePrice === undefined && missingBatchIds.includes(item.batchId)
-              ? { ...item, purchasePrice: map.get(item.batchId) ?? null }
-              : item,
-          ),
-        );
-      });
+    void Promise.all([
+      supabase
+        .from("v_medicine_batches")
+        .select("id, purchase_price")
+        .in("id", missingBatchIds)
+        .returns<{ id: number; purchase_price: number | null }[]>(),
+      supabase
+        .from("purchase_items")
+        .select("batch_id, purchases!inner(is_gst_inclusive)")
+        .in("batch_id", missingBatchIds)
+        .order("id", { ascending: false })
+        .returns<{ batch_id: number; purchases: { is_gst_inclusive: boolean | null } | null }[]>(),
+    ]).then(([costRes, basisRes]) => {
+      if (!alive || !costRes.data) return;
+      const costMap = new Map(costRes.data.map((b) => [b.id, b.purchase_price]));
+      const inclMap = new Map<number, boolean>();
+      for (const row of basisRes.data ?? []) {
+        if (!inclMap.has(row.batch_id)) inclMap.set(row.batch_id, row.purchases?.is_gst_inclusive !== false);
+      }
+      setCart((prev) =>
+        prev.map((item) =>
+          missingBatchIds.includes(item.batchId) && (item.purchasePrice === undefined || item.costIncludesGst === undefined)
+            ? {
+                ...item,
+                purchasePrice: item.purchasePrice === undefined ? (costMap.get(item.batchId) ?? null) : item.purchasePrice,
+                costIncludesGst: inclMap.get(item.batchId) ?? true,
+              }
+            : item,
+        ),
+      );
+    });
     return () => {
       alive = false;
     };
@@ -1367,6 +1386,7 @@ export function BillingClient({
           gstPercent: item.gstPercent,
           quantity: item.quantity,
           purchasePrice: item.purchasePrice,
+          costIncludesGst: item.costIncludesGst,
         })),
       )
     : { count: 0, totalLoss: 0 };

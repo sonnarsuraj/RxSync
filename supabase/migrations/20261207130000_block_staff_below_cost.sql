@@ -38,6 +38,7 @@ declare
   v_batch_expiry date;
   v_batch_mrp numeric(10, 2);
   v_batch_cost numeric(10, 2);
+  v_cost_incl_gst boolean;
 
   v_line_total_inclusive numeric(12, 2);
   v_line_taxable_value numeric(12, 2);
@@ -162,11 +163,27 @@ begin
         v_unit_price, v_batch_mrp, v_medicine_id, v_batch_id;
     end if;
 
-    -- Staff cannot sell below batch purchase cost (taxable selling rate < purchase_price); owner/pharmacist can override.
+    -- Staff cannot sell below batch purchase cost; owner/pharmacist can override.
+    -- purchase_price is the bill's unit_cost net of discount, so it INCLUDES GST when that purchase was entered as
+    -- "rates include GST" (the default). Compare like with like, using the batch's latest purchase bill
+    -- (no bill, e.g. opening stock = treated as inclusive: never block a sale on a guess).
+    v_cost_incl_gst := null;
+    if coalesce(v_caller_role::text, '') not in ('owner', 'pharmacist', 'platform_admin')
+       and v_batch_cost is not null and v_batch_cost > 0 then
+      select p.is_gst_inclusive into v_cost_incl_gst
+      from public.purchase_items pi
+      join public.purchases p on p.id = pi.purchase_id
+      where pi.batch_id = v_batch_id and p.store_id = p_store_id
+      order by pi.id desc
+      limit 1;
+    end if;
     if coalesce(v_caller_role::text, '') not in ('owner', 'pharmacist', 'platform_admin')
        and v_batch_cost is not null
        and v_batch_cost > 0
-       and ((v_unit_price * (1 - (v_discount_percent / 100))) / (1 + (v_gst_percent / 100))) < (v_batch_cost - 0.005)
+       and (
+         (v_unit_price * (1 - (v_discount_percent / 100)))
+         / (case when coalesce(v_cost_incl_gst, true) then 1 else (1 + (v_gst_percent / 100)) end)
+       ) < (v_batch_cost - 0.005)
     then
       raise exception 'below cost sale requires owner or pharmacist approval for medicine %', v_medicine_id;
     end if;
