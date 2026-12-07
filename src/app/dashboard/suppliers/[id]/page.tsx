@@ -12,7 +12,7 @@ import { WhatsAppShareButton } from "@/components/whatsapp-share-button";
 import { ReversePaymentButton } from "@/components/reverse-payment-button";
 import { getCurrentProfile, canEditInventory, canSetOpeningBalance } from "@/lib/auth/get-profile";
 import { OpeningBalanceDialog } from "@/components/opening-balance-dialog";
-import { Camera, ShoppingCart, Undo2 } from "lucide-react";
+import { CalendarCheck2, Camera, ShoppingCart, Undo2 } from "lucide-react";
 
 const TYPE_KEY: Record<string, string> = {
   purchase_payable: "typePurchasePayable",
@@ -102,6 +102,15 @@ export default async function SupplierDetailPage({
                 className="w-full flex-1 sm:flex-none"
               />
             )}
+            <Button
+              variant="outline"
+              render={<Link href={`/dashboard/suppliers/${supplier.id}/visit`} />}
+              nativeButton={false}
+              className="flex-1 sm:flex-none gap-1.5"
+            >
+              <CalendarCheck2 className="h-4 w-4" />
+              <span>{t("salesmanVisit")}</span>
+            </Button>
             {canEdit ? (
               <Button
                 render={<Link href={`/dashboard/purchases/new?supplierId=${supplier.id}`} />}
@@ -112,6 +121,15 @@ export default async function SupplierDetailPage({
                 <span>{t("newPurchase")}</span>
               </Button>
             ) : null}
+            <Button
+              variant="outline"
+              render={<Link href={`/dashboard/suppliers/${supplier.id}/visit`} />}
+              nativeButton={false}
+              className="flex-1 sm:flex-none gap-1.5"
+            >
+              <CalendarCheck2 className="h-4 w-4" />
+              <span>{t("salesmanVisit")}</span>
+            </Button>
             {canEdit ? (
               <Button
                 variant="outline"
@@ -123,6 +141,15 @@ export default async function SupplierDetailPage({
                 <span>{t("scanBill")}</span>
               </Button>
             ) : null}
+            <Button
+              variant="outline"
+              render={<Link href={`/dashboard/suppliers/${supplier.id}/visit`} />}
+              nativeButton={false}
+              className="flex-1 sm:flex-none gap-1.5"
+            >
+              <CalendarCheck2 className="h-4 w-4" />
+              <span>{t("salesmanVisit")}</span>
+            </Button>
             {canEdit ? (
               <Button
                 variant="outline"

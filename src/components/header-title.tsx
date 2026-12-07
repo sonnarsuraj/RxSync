@@ -77,6 +77,7 @@ function getParentRoute(pathname: string): Parent | null {
   if (customerReceipt) return { href: `/dashboard/customers/${customerReceipt[1]}`, labelKey: "customerDetail" };
   if (/^\/dashboard\/customers\/[^/]+$/.test(pathname)) return { href: "/dashboard/customers", labelKey: "customers" };
 
+  if (/^\/dashboard\/suppliers\/[^/]+\/visit$/.test(pathname)) return { href: pathname.replace(/\/visit$/, ""), labelKey: "supplierDetail" };
   if (/^\/dashboard\/suppliers\/[^/]+$/.test(pathname)) return { href: "/dashboard/suppliers", labelKey: "suppliers" };
 
   if (/^\/dashboard\/purchases\/(new|\d+\/edit)$/.test(pathname)) return { href: "/dashboard/purchases", labelKey: "purchases" };
@@ -147,6 +148,7 @@ export function HeaderTitle() {
     if (/^\/dashboard\/customers\/\d+\/receipt\/\d+$/.test(pathname)) return t("paymentReceipt");
     if (/^\/dashboard\/customers\/(?!promises$|birthdays$|feedback$|health-services$|import$|opening-balances$)[^/]+$/.test(pathname)) return t("customerDetail");
     if (pathname === "/dashboard/suppliers/return") return tSupplierReturn("title");
+    if (/^\/dashboard\/suppliers\/[^/]+\/visit$/.test(pathname)) return t("salesmanVisit");
     if (/^\/dashboard\/suppliers\/[^/]+$/.test(pathname)) return t("supplierDetail");
     if (pathname === "/dashboard/purchases/new") return t("newPurchase");
     if (/^\/dashboard\/purchases\/\d+\/edit$/.test(pathname)) return t("editPurchase");

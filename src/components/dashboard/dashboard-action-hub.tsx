@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { ArrowRight, BookOpen, Camera, Package, Pause, Pill, Plus, Users } from "lucide-react";
+import { ArrowRight, BookOpen, Calculator, Camera, Package, Pause, Pill, Plus, Users } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { MedicineFormDialog } from "@/app/dashboard/inventory/medicine-form-dialog";
 import { DashboardHeldBillsSheet } from "./dashboard-held-bills-sheet";
@@ -91,6 +91,13 @@ export function DashboardActionHub({ storeId, canEdit }: { storeId: number; canE
           </Link>
         </>
       )}
+      <Link
+        href="/dashboard/accounts/cash-book"
+        className="col-span-2 flex h-10 items-center justify-center gap-2 rounded-xl border border-border bg-card text-xs font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground lg:col-span-3"
+      >
+        <Calculator className="h-3.5 w-3.5" strokeWidth={1.75} />
+        {t("countGalla")}
+      </Link>
 
       <DashboardHeldBillsSheet open={heldOpen} onOpenChange={setHeldOpen} bills={held} />
     </div>

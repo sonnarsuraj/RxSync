@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
 import { MoreHorizontal } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { toast } from "sonner";
@@ -36,6 +37,7 @@ type Supplier = {
 export function SupplierRowActions({ supplier }: { supplier: Supplier }) {
   const t = useTranslations("Suppliers");
   const tCommon = useTranslations("Common");
+  const router = useRouter();
   const [isPending, startTransition] = useTransition();
   const [editOpen, setEditOpen] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
@@ -63,6 +65,9 @@ export function SupplierRowActions({ supplier }: { supplier: Supplier }) {
           }
         />
         <DropdownMenuContent align="end">
+          <DropdownMenuItem onClick={() => router.push(`/dashboard/suppliers/${supplier.id}/visit`)}>
+            {t("salesmanVisit")}
+          </DropdownMenuItem>
           <DropdownMenuItem onClick={() => setEditOpen(true)}>
             {tCommon("edit")}
           </DropdownMenuItem>

@@ -34,7 +34,8 @@ import { getCurrentProfile, canEditInventory, canSetOpeningBalance, canViewPurch
 import { createClient } from "@/lib/supabase/server";
 import { fetchAllRows } from "@/lib/supabase/fetch-all";
 import { formatDateTime } from "@/lib/utils";
-import { getStartOfTodayIST, getISTHour } from "@/lib/date-utils";
+import { getStartOfTodayIST, getISTHour, todayKeyIST } from "@/lib/date-utils";
+import { computeStoreReadiness } from "@/lib/store-readiness";
 import { percentChange, summarizeCounter, type CounterSale } from "@/lib/dashboard-counter";
 import { buildDailySeries, buildHourlyRush, summarizeRxRegister, type RxAudit, type RxBill } from "@/lib/dashboard-desktop";
 import { cookies } from "next/headers";
@@ -405,6 +406,114 @@ export default async function DashboardPage() {
   // its customers and balances over in one go. Shown only while it has no customers yet.
   const showCustomerImportTip = (anyCustomer ?? []).length === 0 && !!profile && canSetOpeningBalance(profile.role);
 
+  // Store readiness (owner only, when not already showing the 3-step first-run checklist and not dismissed).
+  let readinessCard: React.ReactNode = null;
+  if (!isNewStore && !skipOnboarding && storeId && profile?.role === "owner") {
+    const [
+      { data: storeSetup },
+      { count: stockedCount },
+      { count: missingPriceCount },
+      { count: supplierCount },
+      { count: staffCount },
+    ] = await Promise.all([
+      supabase
+        .from("stores")
+        .select("gstin, drug_license_no, address, phone")
+        .eq("id", storeId)
+        .maybeSingle<{ gstin: string | null; drug_license_no: string | null; address: string | null; phone: string | null }>(),
+      supabase
+        .from("medicine_batches")
+        .select("id", { count: "exact", head: true })
+        .eq("store_id", storeId)
+        .gt("quantity_on_hand", 0),
+      supabase
+        .from("medicines")
+        .select("id", { count: "exact", head: true })
+        .eq("store_id", storeId)
+        .eq("is_active", true)
+        .lte("selling_price", 0),
+      supabase.from("suppliers").select("id", { count: "exact", head: true }).eq("store_id", storeId),
+      supabase
+        .from("profiles")
+        .select("id", { count: "exact", head: true })
+        .eq("store_id", storeId)
+        .eq("is_active", true)
+        .neq("role", "owner"),
+    ]);
+    const readiness = computeStoreReadiness({
+      hasGstinOrDl: Boolean(storeSetup?.gstin?.trim() || storeSetup?.drug_license_no?.trim()),
+      hasAddress: Boolean(storeSetup?.address?.trim()),
+      hasPaperSizeChosen: Boolean(cookieStore.get("rx_invoice_paper")?.value),
+      stockedMedicineCount: stockedCount ?? 0,
+      missingPriceCount: missingPriceCount ?? 0,
+      supplierCount: supplierCount ?? 0,
+      staffCount: staffCount ?? 0,
+      hasPhoneOrWhatsapp: Boolean(storeSetup?.phone?.trim()),
+    });
+    if (!readiness.allDone) {
+      readinessCard = (
+        <Card className="border-primary/25 bg-card shadow-xs">
+          <CardHeader className="flex flex-row items-center justify-between gap-3 pb-3">
+            <div>
+              <CardTitle className="text-base">{t("readinessTitle")}</CardTitle>
+              <p className="text-xs text-muted-foreground">
+                {t("readinessProgress", { done: readiness.doneCount, total: readiness.totalCount })}
+              </p>
+            </div>
+            <form action={dismissOnboarding}>
+              <Button type="submit" variant="ghost" size="sm" className="text-xs text-muted-foreground">
+                {t("checklistSkip")}
+              </Button>
+            </form>
+          </CardHeader>
+          <CardContent className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
+            {readiness.items.map((item) => (
+              <Link
+                key={item.id}
+                href={item.href}
+                className="flex items-center gap-2 rounded-lg border border-border px-3 py-2 text-xs transition-colors hover:bg-muted"
+              >
+                {item.done ? (
+                  <CheckCircle2 className="h-4 w-4 shrink-0 text-success" />
+                ) : (
+                  <Circle className="h-4 w-4 shrink-0 text-muted-foreground" />
+                )}
+                <span className={item.done ? "text-muted-foreground line-through" : "font-medium text-foreground"}>
+                  {t(`readinessItems.${item.id}`)}
+                </span>
+              </Link>
+            ))}
+          </CardContent>
+        </Card>
+      );
+    }
+  }
+
+  // Closing-time Galla prompt (after 8 PM IST if today's cash_book_days is not saved/locked yet).
+  let gallaPrompt: React.ReactNode = null;
+  if (storeId && hasSale && canSeeCost && getISTHour(now) >= 20) {
+    const todayKey = todayKeyIST();
+    const { data: cashDay } = await supabase
+      .from("cash_book_days")
+      .select("day, locked_at")
+      .eq("store_id", storeId)
+      .eq("day", todayKey)
+      .maybeSingle<{ day: string; locked_at: string | null }>();
+    if (!cashDay) {
+      gallaPrompt = (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm dark:border-amber-400/30 dark:bg-amber-400/15">
+          <div className="min-w-0">
+            <p className="font-semibold text-amber-950 dark:text-amber-100">{t("gallaClosingTitle")}</p>
+            <p className="text-xs text-amber-800 dark:text-amber-200">{t("gallaClosingDesc")}</p>
+          </div>
+          <Button size="sm" render={<Link href="/dashboard/accounts/cash-book" />} nativeButton={false}>
+            {t("countGalla")}
+          </Button>
+        </div>
+      );
+    }
+  }
+
   const lowItems = (lowStockItems ?? []).map((item) => ({
     medicineId: item.medicine_id,
     name: item.name,
@@ -484,7 +593,7 @@ export default async function DashboardPage() {
           </div>
         </CardContent>
       </Card>
-    ) : null
+    ) : readinessCard
   );
 
 
@@ -577,6 +686,7 @@ export default async function DashboardPage() {
     <div className="flex flex-col gap-3.5">
       {/* One refresh controller for the page (both layouts are mounted; CSS shows one). */}
       <DashboardAutoRefresh renderedAt={renderedAt} />
+      {gallaPrompt}
       {qrPrompt}
       {/* ======= Desktop & laptop (>= 1024px): the new multi-chart dashboard ======= */}
       <div className="hidden lg:block">

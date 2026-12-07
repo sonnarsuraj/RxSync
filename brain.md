@@ -35,6 +35,7 @@ shared Postgres schema, `store_id` + RLS isolation. Scope source of truth: `AppP
 - Separate QA Supabase project (owner will do later). Then: apply all migrations to it, add the 4 `QA_*` secrets → `.github/workflows/db-tests.yml` starts running the money-path DB tests.
 - Backups: WAL archiving runs, but whether a restore is possible on this plan is **not verified**.
 - Native review of hi/mr strings (mechanical check 2026-12-02: no missing keys or broken placeholders; wording unreviewed).
+- Migrations written on 2026-12-07 and **NOT yet applied** (owner decides): `20261207120000_purchase_bill_photos.sql` (`purchase-bills` private bucket + `purchases.bill_files`) and `20261207130000_block_staff_below_cost.sql` (block staff below-cost sales inside `create_sale`).
 
 ## Money & data rules (don't re-decide these)
 - **Sales only via `public.create_sale`** (SECURITY DEFINER, server-priced, FEFO). The one client-supplied price: an optional per-line `unit_price` (rate changed at the counter, this bill only), which create_sale requires to be > 0 and caps at the batch MRP; omitted = `medicines.selling_price`. The cart sends it only when it differs from `CartItem.listPrice`. `edit_sale` takes the same optional `unit_price` per line (existing line: capped at the MRP it was billed with; new line: batch MRP); its revision `changes` record `old_price`/`new_price` and a rate-only edit counts as a change (migration 20261202130000). **Purchases only via `create_purchase` / `update_purchase` / `delete_purchase`.** Never multi-step client writes.
@@ -129,7 +130,7 @@ src/app/
   dashboard/  page.tsx (home) · billing · inventory (+opening-stock, stock-count, labels, gst-check) · purchases (new, [id]/edit)
           sales/[id]/{invoice, invoice/receipt, edit} · credit-notes/{sale,purchase,supplier}/[id]
           customers ([id], [id]/receipt/[txId], import, opening-balances, promises, birthdays, feedback, health-services)
-          suppliers ([id], import, opening-balances, return) · outstanding · ledger · daily-collection · gross-profit · expenses
+          suppliers ([id], [id]/visit, import, opening-balances, return) · outstanding · ledger · daily-collection · gross-profit · expenses
           reports (+ gstr1/route.ts workbook) · accounts/{cash-book, cheques, gst-export, payables}
           orders (shortbook, reorder, purchase orders) · refills · digest · insights/{abc, dead-stock, doctors,
           expense-trends, expiry-markdown, margins, profit-loss, valuation} · compliance/{schedule-register,
