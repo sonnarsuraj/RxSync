@@ -1,9 +1,11 @@
 import { notFound } from "next/navigation";
+import { cookies } from "next/headers";
 import { isOldPricingEra } from "@/lib/gst-calculations";
 import { createClient } from "@/lib/supabase/server";
 import { formatCurrency, formatDate } from "@/lib/utils";
 import { formatVoucherTime } from "@/lib/receipt-utils";
 import { ReceiptPrintButton } from "./print-button";
+import { ROLL_COOKIE, parseRoll } from "./roll";
 import { PaymentQr, type StorePaymentQr } from "@/components/payment-qr";
 import { billAmountDue } from "@/lib/bill-due";
 import { paymentModeLabel } from "@/lib/payment-split";
@@ -34,15 +36,18 @@ type SaleItem = {
   medicine_batches: { batch_no: string; expiry_date: string } | null;
 };
 
-// Compact 80mm thermal-roll receipt — a separate route from the A4 tax
+// Compact thermal-roll receipt (80mm or 58mm roll, ?roll=) — a separate route from the A4 tax
 // invoice (page.tsx one level up) rather than a print-mode toggle on it,
 // because @page size/margin can't be conditionally scoped by a class or
 // media query in standard CSS; a dedicated route gets its own unconditional
 // @page rule, the same pattern already used for the A4 invoice and the
 // A4/A5 payment-receipt voucher elsewhere in this app. Most Indian pharmacy
 // counters print to a 2"-3" roll printer, not A4 — see brain.md 2026-09-21.
-export default async function ThermalReceiptPage(props: { params: Promise<{ id: string }> }) {
+export default async function ThermalReceiptPage(props: { params: Promise<{ id: string }>; searchParams: Promise<{ roll?: string }> }) {
   const params = await props.params;
+  // Roll width: ?roll=58|80 wins, otherwise this browser's last choice, else 80mm.
+  const { roll: rollParam } = await props.searchParams;
+  const roll = parseRoll(rollParam ?? (await cookies()).get(ROLL_COOKIE)?.value);
   const saleId = parseInt(params.id, 10);
   if (isNaN(saleId)) return notFound();
 
@@ -173,7 +178,10 @@ export default async function ThermalReceiptPage(props: { params: Promise<{ id: 
         dangerouslySetInnerHTML={{
           __html: `
         @media print {
-          @page { size: 80mm auto; margin: 2mm 3mm; }
+          /* No @page size: "80mm auto" is not valid CSS (browsers drop it), and a fixed height would feed blank paper.
+             The roll printer's own paper decides the page; the content is capped at the roll's printable width below,
+             so it also stays receipt-sized if printed on an A4 printer by mistake. */
+          @page { margin: ${roll === 58 ? "2mm 3mm" : "2mm 4mm"}; }
           body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
         }
       `,
@@ -181,12 +189,12 @@ export default async function ThermalReceiptPage(props: { params: Promise<{ id: 
       />
       <div className="min-h-dvh bg-muted/40 p-4 print:bg-white print:p-0 flex flex-col items-center">
         <div className="mb-4 flex w-full max-w-[340px] items-center justify-between print:hidden">
-          <ReceiptPrintButton saleId={sale.id} />
+          <ReceiptPrintButton saleId={sale.id} roll={roll} />
         </div>
 
         <div
           id="thermal-receipt-sheet"
-          className="w-[300px] print:w-full bg-card print:bg-white border border-border print:border-none rounded-lg print:rounded-none shadow-sm print:shadow-none p-3 font-mono text-[11px] leading-snug text-foreground print:text-black"
+          className={`${roll === 58 ? "w-[190px] text-[10px] print:max-w-[48mm]" : "w-[300px] text-[11px] print:max-w-[72mm]"} print:w-full bg-card print:bg-white border border-border print:border-none rounded-lg print:rounded-none shadow-sm print:shadow-none p-3 print:p-0 font-mono leading-snug text-foreground print:text-black`}
         >
           <div className="text-center border-b border-dashed border-current pb-2 mb-2">
             {store?.logo_image ? (
@@ -222,7 +230,8 @@ export default async function ThermalReceiptPage(props: { params: Promise<{ id: 
               return (
                 <div key={item.id} className="mb-1.5">
                   <div className="flex justify-between gap-1">
-                    <span className="truncate">
+                    {/* 58mm: wrap long names instead of cutting them off (only ~26 characters fit a line). */}
+                    <span className={roll === 58 ? "min-w-0 break-words" : "truncate"}>
                       {idx + 1}. {item.medicines?.name}
                     </span>
                     <span className="shrink-0">{formatCurrency(amount)}</span>

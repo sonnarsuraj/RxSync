@@ -8,7 +8,8 @@ import { createClient } from "@/lib/supabase/server";
 import { formatCurrency, formatDate, numberToWords } from "@/lib/utils";
 import { getSaleEditBlock, formatIstDateTime } from "@/lib/sale-edit";
 import { PrintButton } from "./print-button";
-import { PaperSizeToggle, PAPER_COOKIE } from "./paper-size-toggle";
+import { PaperSizeToggle } from "./paper-size-toggle";
+import { PAPER_COOKIE, parsePaper } from "./paper";
 import { EditsDisplayToggle, EDITS_COOKIE } from "./edits-display-toggle";
 import { ReturnItemsDialog } from "./return-items-dialog";
 import { ReturnsDisplayToggle } from "./returns-display";
@@ -117,13 +118,15 @@ export default async function InvoicePage(props: {
   searchParams: Promise<{ paper?: string; edits?: string }>;
 }) {
   const params = await props.params;
-  // Paper size: ?paper=a4|a5 wins, otherwise the size this browser used last time (cookie), else A4.
+  // Paper size: ?paper=a4|a5|a5p wins, otherwise the size this browser used last time (cookie), else A4.
   const { paper: paperParam, edits: editsParam } = await props.searchParams;
   const cookieStore = await cookies();
   const savedPaper = cookieStore.get(PAPER_COOKIE)?.value;
   // Edited bills: ?edits=clean|marked wins, otherwise this browser's last choice, else clean.
   const editsView: "clean" | "marked" = (editsParam ?? cookieStore.get(EDITS_COOKIE)?.value) === "marked" ? "marked" : "clean";
-  const paper: "a4" | "a5" = (paperParam ?? savedPaper) === "a5" ? "a5" : "a4";
+  const paper = parsePaper(paperParam ?? savedPaper);
+  // A5 either way round is a half sheet: no fixed 400px item area, the sheet is one page tall instead.
+  const halfSheet = paper !== "a4";
   const saleId = parseInt(params.id, 10);
   if (isNaN(saleId)) return notFound();
 
@@ -501,7 +504,7 @@ export default async function InvoicePage(props: {
       <style dangerouslySetInnerHTML={{__html: `
         @media print {
           @page {
-            ${paper === "a5" ? "size: A5 landscape;\n            margin: 5mm;" : "size: A4 portrait;\n            margin: 8mm;"}
+            ${paper === "a5" ? "size: A5 landscape;\n            margin: 5mm;" : paper === "a5p" ? "size: A5 portrait;\n            margin: 5mm;" : "size: A4 portrait;\n            margin: 8mm;"}
           }
         }
       `}} />
@@ -887,10 +890,10 @@ export default async function InvoicePage(props: {
         {/* A4 Container — fixed 794px A4 width. id is the capture target for
             client-side PDF generation (invoice-share-dialog.tsx snapshots
             exactly this element out of an off-screen iframe). */}
-        <div id="invoice-print-sheet" style={{ width: "794px", minWidth: "794px" }} className={`${paper === "a5" ? "a5-print-sheet" : "a4-print-sheet"} mx-auto bg-white border border-gray-300 print:border-none shadow-xl print:shadow-none relative flex flex-col text-[12px] leading-snug`}>
+        <div id="invoice-print-sheet" style={{ width: "794px", minWidth: "794px" }} className={`${paper === "a5" ? "a5-print-sheet" : paper === "a5p" ? "a5p-print-sheet" : "a4-print-sheet"} mx-auto bg-white border border-gray-300 print:border-none shadow-xl print:shadow-none relative flex flex-col text-[12px] leading-snug`}>
 
         {/* Invoice Border Wrapper */}
-        <div className="border-[1.5px] border-black m-2 print:m-0 flex flex-col h-full">
+        <div className={`border-[1.5px] border-black m-2 print:m-0 flex flex-col h-full${halfSheet ? " flex-1" : ""}`}>
           {cancelledBanner ? <div className="p-2 border-b-[1.5px] border-black">{cancelledBanner}</div> : null}
 
           {/* --- TOP HEADER --- */}
@@ -970,8 +973,9 @@ export default async function InvoicePage(props: {
 
           {/* --- ITEMS TABLE --- */}
           {/* We use a min-height here to stretch the invoice body out. */}
-          {/* A5 (half sheet) drops the stretch so a short bill is only as tall as it needs to be. */}
-          <div className={`flex-1 ${paper === "a5" ? "min-h-0" : "min-h-[400px]"} flex flex-col border-b-[1.5px] border-black relative z-0`}>
+          {/* A5: no fixed 400px stretch; the sheet itself is one A5 page tall (globals.css .a5-print-sheet), and this
+              body grows to fill it, so a short bill still fills the half sheet instead of its top third. */}
+          <div className={`flex-1 ${halfSheet ? "min-h-0" : "min-h-[400px]"} flex flex-col border-b-[1.5px] border-black relative z-0`}>
             {/* Watermark */}
             {store?.invoice_watermark === "none" ? null : store?.invoice_watermark === "logo" && store.logo_image ? (
               <div className="absolute inset-0 flex items-center justify-center -z-10 overflow-hidden pointer-events-none opacity-[0.05] print:opacity-[0.05]">
@@ -986,7 +990,7 @@ export default async function InvoicePage(props: {
               </div>
             )}
 
-            <table className="w-full text-center border-collapse flex-1" style={{ minHeight: paper === "a5" ? undefined : "400px", height: "100%" }}>
+            <table className="w-full text-center border-collapse flex-1" style={{ minHeight: halfSheet ? undefined : "400px", height: "100%" }}>
               <thead className="bg-gray-100 print:bg-transparent font-semibold border-b-[1.5px] border-black text-[11px] text-gray-800 h-[30px]">
                 <tr>
                   <th className="border-r border-black py-2 px-1 w-[36px]">Sn.</th>

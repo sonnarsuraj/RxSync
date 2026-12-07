@@ -547,7 +547,14 @@ html:has([data-text-fixed]) {
 /* A5 landscape (half an A4 sheet: 210 x 148mm). The sheet is 794px wide, the same as A4
    portrait, so width only needs the 5mm @page margin (200mm = ~756px usable): 0.8 x 794 =
    635px fits with room to spare, and at 0.8 about 9 line items fit the 148mm height before
-   a second A5 page starts. Rows never split across pages. */
+   a second A5 page starts. Rows never split across pages.
+   min-height = one A5 page: 148mm - 2 x 5mm margin = 138mm printed; zoom 0.8 shrinks it, so
+   the unzoomed sheet needs 138 / 0.8 = 172.5mm. 168mm leaves room for rounding, so a short
+   bill fills the half sheet (table stretched to the bottom, like A4) without spilling a
+   blank second page. Owner report 2026-12-07: a 1-item bill used only the top third. */
+.a5-print-sheet {
+  min-height: 168mm;
+}
 @media print {
   .a5-print-sheet {
     width: 794px !important;
@@ -556,6 +563,24 @@ html:has([data-text-fixed]) {
     zoom: 0.8;
   }
   .a5-print-sheet tr {
+    break-inside: avoid;
+  }
+}
+
+/* A5 portrait (148 x 210mm, the half sheet standing up). Usable width at the 5mm margin is
+   138mm = ~521px, so the 794px sheet is zoomed to 0.65 (516px). One page tall, like A5
+   landscape: 200mm usable / 0.65 = 307mm unzoomed; 300mm leaves room for rounding. */
+.a5p-print-sheet {
+  min-height: 300mm;
+}
+@media print {
+  .a5p-print-sheet {
+    width: 794px !important;
+    min-width: 794px !important;
+    max-width: none !important;
+    zoom: 0.65;
+  }
+  .a5p-print-sheet tr {
     break-inside: avoid;
   }
 }
