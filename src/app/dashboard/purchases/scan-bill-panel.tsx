@@ -127,6 +127,10 @@ export function ScanBillPanel({
   const fileInputRef = useRef<HTMLInputElement>(null);
   const autoOpenedRef = useRef(false);
   const appendModeRef = useRef(false);
+  // After a scan is applied the form's supplier came from that scan, not from the user, so it must not be
+  // carried over to the next bill (which may be from a different agency).
+  const appliedOnceRef = useRef(false);
+  const dupCheckSeqRef = useRef(0);
   const [lastPages, setLastPages] = useState<File[]>([]);
 
   const [scanning, setScanning] = useState(false);
@@ -156,12 +160,14 @@ export function ScanBillPanel({
   }
 
   async function refreshDuplicate(supplierId: number | null, invoiceNumber: string | null | undefined) {
+    const seq = ++dupCheckSeqRef.current;
     setDuplicateInfo(null);
     const invNo = invoiceNumber?.trim();
     if (!supplierId || !invNo) return;
     try {
       const dup = await checkDuplicatePurchaseInvoice(supplierId, invNo);
-      setDuplicateInfo(dup.duplicate);
+      // Ignore a slow answer for a supplier the user has already switched away from.
+      if (seq === dupCheckSeqRef.current) setDuplicateInfo(dup.duplicate);
     } catch {
       /* the warning is a nice-to-have; never block the scan on it */
     }
@@ -228,8 +234,9 @@ export function ScanBillPanel({
       const matchedId = analyzed.supplierMatch.matchedSupplier?.id ?? null;
       // Opened from a supplier's page and the bill matched nobody: keep that supplier rather than
       // proposing a new (likely duplicate) one. The user can still switch to "create new".
+      const userSupplierId = appliedOnceRef.current ? undefined : selectedSupplierId;
       const preselectedId =
-        selectedSupplierId && suppliers.some((s) => String(s.id) === selectedSupplierId) ? Number(selectedSupplierId) : null;
+        userSupplierId && suppliers.some((s) => String(s.id) === userSupplierId) ? Number(userSupplierId) : null;
       const initialPick = matchedId ?? preselectedId;
       setPickedSupplierId(initialPick);
       setSaveGstin(analyzed.supplierMatch.canSaveGstinToMatched);
@@ -239,7 +246,7 @@ export function ScanBillPanel({
       setNewSupAddress(payload.bill.supplier.address ?? "");
 
       // Warn if the user opened Scan Bill from a specific supplier page but the bill is from a different agency.
-      if (selectedSupplierId && matchedId && String(matchedId) !== selectedSupplierId) {
+      if (userSupplierId && matchedId && String(matchedId) !== userSupplierId) {
         toast.warning(t("scan.differentSupplierWarning"));
       }
 
@@ -332,6 +339,7 @@ export function ScanBillPanel({
       items: mappedItems,
     });
 
+    appliedOnceRef.current = true;
     setRawBill(null);
     setAnalysis(null);
   }
