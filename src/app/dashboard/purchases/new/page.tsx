@@ -9,9 +9,9 @@ import { computePurchaseCostStats } from "@/lib/utils";
 export default async function NewPurchasePage({
   searchParams,
 }: {
-  searchParams: Promise<{ supplierId?: string; medicineId?: string }>;
+  searchParams: Promise<{ supplierId?: string; medicineId?: string; scan?: string }>;
 }) {
-  const { supplierId, medicineId } = await searchParams;
+  const { supplierId, medicineId, scan } = await searchParams;
   const t = await getTranslations("Purchases");
   const profile = await getCurrentProfile();
   if (!profile || !canEditInventory(profile.role)) {
@@ -19,8 +19,8 @@ export default async function NewPurchasePage({
   }
 
   const supabase = await createClient();
-  const [{ data: suppliers }, { data: medicines }, { data: purchaseCostHistory }] = await Promise.all([
-    supabase.from("suppliers").select("id, name").order("name"),
+  const [{ data: suppliers }, { data: medicines }, { data: purchaseCostHistory }, { data: store }] = await Promise.all([
+    supabase.from("suppliers").select("id, name, gst_no, phone").order("name"),
     supabase
       .from("medicines")
       .select("id, name, unit_label, gst_percent, secondary_pack_size, secondary_unit_label, barcode")
@@ -30,6 +30,9 @@ export default async function NewPurchasePage({
     // flag a line whose entered cost is a likely typo (see the "why" note
     // in new-purchase-form.tsx next to purchaseCostStats).
     supabase.from("purchase_items").select("medicine_id, unit_cost"),
+    profile.store_id
+      ? supabase.from("stores").select("name, gst_no").eq("id", profile.store_id).maybeSingle<{ name: string; gst_no: string | null }>()
+      : Promise.resolve({ data: null }),
   ]);
 
   const purchaseCostStats = computePurchaseCostStats(purchaseCostHistory ?? []);
@@ -55,6 +58,9 @@ export default async function NewPurchasePage({
           medicines={medicinesWithCostStats}
           initialSupplierId={supplierId}
           initialMedicineId={medicineId}
+          autoOpenScan={scan === "1"}
+          storeName={store?.name ?? null}
+          storeGstin={store?.gst_no ?? null}
         />
       </div>
     </div>

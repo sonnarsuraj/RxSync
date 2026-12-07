@@ -76,6 +76,9 @@ export default async function PurchasesPage() {
         action={
           canEdit ? (
             <div className="flex flex-wrap items-center gap-2">
+              <Button variant="outline" render={<Link href="/dashboard/purchases/new?scan=1" />} nativeButton={false}>
+                {t("scan.button")}
+              </Button>
               <ImportPurchaseDialog
                 suppliers={importSuppliers}
                 medicines={importMedicines}

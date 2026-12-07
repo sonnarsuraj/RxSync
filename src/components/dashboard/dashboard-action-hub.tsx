@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { ArrowRight, BookOpen, Package, Pause, Pill, Plus, Users } from "lucide-react";
+import { ArrowRight, BookOpen, Camera, Package, Pause, Pill, Plus, Users } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { MedicineFormDialog } from "@/app/dashboard/inventory/medicine-form-dialog";
 import { DashboardHeldBillsSheet } from "./dashboard-held-bills-sheet";
@@ -53,10 +53,23 @@ export function DashboardActionHub({ storeId, canEdit }: { storeId: number; canE
 
       {canEdit ? (
         <>
-          <Link href="/dashboard/purchases/new" className={secondaryClass}>
-            <Package className="h-4 w-4" strokeWidth={1.75} />
-            {t("stockIn")}
-          </Link>
+          <div className="flex h-11 overflow-hidden rounded-xl border border-border bg-card text-sm font-medium text-foreground">
+            <Link
+              href="/dashboard/purchases/new"
+              className="flex min-w-0 flex-1 items-center justify-center gap-2 transition-colors hover:bg-muted active:scale-[0.98]"
+            >
+              <Package className="h-4 w-4 shrink-0" strokeWidth={1.75} />
+              <span className="truncate">{t("stockIn")}</span>
+            </Link>
+            <Link
+              href="/dashboard/purchases/new?scan=1"
+              title={t("scanBill")}
+              aria-label={t("scanBill")}
+              className="flex w-11 shrink-0 items-center justify-center border-l border-border transition-colors hover:bg-muted active:scale-[0.98]"
+            >
+              <Camera className="h-4 w-4" strokeWidth={1.75} />
+            </Link>
+          </div>
           <MedicineFormDialog
             trigger={
               <button type="button" className={secondaryClass}>

@@ -7,6 +7,10 @@ import { reportUnmappedRpcError } from "@/lib/supabase/watched-fetch";
 import { firstZodErrorCode } from "@/lib/validators";
 import { requireInventoryEditor } from "@/lib/auth/get-profile";
 import { logAuditEvent } from "@/lib/audit";
+import { canonicalCompany, storedSpelling } from "@/lib/company-names";
+import { loadStoreCompanies } from "@/lib/store-companies";
+import { extractIndianMobile, normalizeGstin } from "@/lib/purchase-bill-scan";
+import { isValidGSTIN } from "@/lib/validators";
 
 function revalidateStockAffectedPaths(supplierId?: number) {
   revalidatePath("/dashboard/purchases");
@@ -285,4 +289,187 @@ export async function deletePurchase(
 
   revalidateStockAffectedPaths(purchase?.supplier_id);
   return {};
+}
+
+// ilike treats % and _ as wildcards: "Betadine 5%" would otherwise match "Betadine 5% Ointment".
+function escapeLike(value: string) {
+  return value.replace(/[\\%_]/g, (c) => "\\" + c);
+}
+
+export async function checkDuplicatePurchaseInvoice(
+  supplierId: number,
+  invoiceNumber: string,
+): Promise<{ duplicate: { id: number; purchaseDate: string; total: number } | null }> {
+  const trimmed = invoiceNumber.trim();
+  if (!Number.isInteger(supplierId) || supplierId <= 0 || !trimmed) {
+    return { duplicate: null };
+  }
+  const profile = await requireInventoryEditor();
+  if (!profile?.store_id) return { duplicate: null };
+
+  const supabase = await createClient();
+  const { data } = await supabase
+    .from("purchases")
+    .select("id, purchase_date, total")
+    .eq("store_id", profile.store_id)
+    .eq("supplier_id", supplierId)
+    .ilike("invoice_number", escapeLike(trimmed))
+    .order("id", { ascending: false })
+    .limit(1)
+    .maybeSingle<{ id: number; purchase_date: string; total: number }>();
+
+  return {
+    duplicate: data ? { id: data.id, purchaseDate: data.purchase_date, total: Number(data.total) } : null,
+  };
+}
+
+const prepareScannedEntitiesSchema = z.object({
+  existingSupplierId: z.number().int().positive().nullable().optional(),
+  saveGstinToExisting: z.string().trim().max(20).nullable().optional(),
+  newSupplier: z
+    .object({
+      name: z.string().trim().min(1).max(200),
+      gstNo: z.string().trim().max(20).nullable().optional(),
+      phone: z.string().trim().max(40).nullable().optional(),
+      address: z.string().trim().max(300).nullable().optional(),
+    })
+    .nullable()
+    .optional(),
+  newMedicines: z
+    .array(
+      z.object({
+        lineIndex: z.number().int().min(0),
+        name: z.string().trim().min(1).max(200),
+        company: z.string().trim().max(200).nullable().optional(),
+        hsnCode: z.string().trim().max(20).nullable().optional(),
+        gstPercent: z.number().refine((v) => [0, 5, 18].includes(v)),
+        sellingPrice: z.number().min(0),
+        unitLabel: z.string().trim().min(1).max(30).default("unit"),
+      }),
+    )
+    .max(500)
+    .default([]),
+});
+
+export type PreparedScannedEntitiesResult = {
+  error?: string;
+  supplier?: { id: number; name: string; gst_no: string | null; phone: string | null };
+  createdMedicines?: { lineIndex: number; id: number; name: string; unit_label: string; gst_percent: number }[];
+};
+
+export async function prepareScannedPurchaseEntities(
+  input: z.infer<typeof prepareScannedEntitiesSchema>,
+): Promise<PreparedScannedEntitiesResult> {
+  const parsed = prepareScannedEntitiesSchema.safeParse(input);
+  if (!parsed.success) return { error: "invalidInput" };
+
+  const profile = await requireInventoryEditor();
+  if (!profile?.store_id) return { error: "notAuthorized" };
+  const storeId = profile.store_id;
+  const d = parsed.data;
+
+  const supabase = await createClient();
+  let supplier: { id: number; name: string; gst_no: string | null; phone: string | null } | undefined;
+
+  if (d.existingSupplierId) {
+    const { data: existingSup } = await supabase
+      .from("suppliers")
+      .select("id, name, gst_no, phone")
+      .eq("id", d.existingSupplierId)
+      .eq("store_id", storeId)
+      .maybeSingle<{ id: number; name: string; gst_no: string | null; phone: string | null }>();
+    if (!existingSup) return { error: "supplierNotFound" };
+    supplier = existingSup;
+
+    const cleanGstin = normalizeGstin(d.saveGstinToExisting);
+    if (cleanGstin && !existingSup.gst_no && isValidGSTIN(cleanGstin)) {
+      await supabase
+        .from("suppliers")
+        .update({ gst_no: cleanGstin })
+        .eq("id", existingSup.id)
+        .eq("store_id", storeId);
+      supplier = { ...existingSup, gst_no: cleanGstin };
+    }
+  } else if (d.newSupplier) {
+    const cleanGstin = normalizeGstin(d.newSupplier.gstNo);
+    const validGstin = cleanGstin && isValidGSTIN(cleanGstin) ? cleanGstin : null;
+    const validMobile = extractIndianMobile(d.newSupplier.phone);
+
+    // Idempotent check on GSTIN so a double-click or concurrent scan never creates a duplicate supplier.
+    if (validGstin) {
+      const { data: byGstin } = await supabase
+        .from("suppliers")
+        .select("id, name, gst_no, phone")
+        .eq("store_id", storeId)
+        .eq("gst_no", validGstin)
+        .maybeSingle<{ id: number; name: string; gst_no: string | null; phone: string | null }>();
+      if (byGstin) supplier = byGstin;
+    }
+
+    if (!supplier) {
+      const addressParts = [d.newSupplier.address?.trim()];
+      if (!validMobile && d.newSupplier.phone?.trim()) {
+        addressParts.push(`Ph: ${d.newSupplier.phone.trim()}`);
+      }
+      const { data: createdSup, error: supErr } = await supabase
+        .from("suppliers")
+        .insert({
+          name: d.newSupplier.name,
+          gst_no: validGstin,
+          phone: validMobile,
+          address: addressParts.filter(Boolean).join(" · ") || null,
+        })
+        .select("id, name, gst_no, phone")
+        .single<{ id: number; name: string; gst_no: string | null; phone: string | null }>();
+      if (supErr || !createdSup) return { error: "supplierCreateFailed" };
+      supplier = createdSup;
+      revalidatePath("/dashboard/suppliers");
+    }
+  }
+
+  const createdMedicines: { lineIndex: number; id: number; name: string; unit_label: string; gst_percent: number }[] = [];
+  if (d.newMedicines.length > 0) {
+    const storeCompanies = await loadStoreCompanies(supabase, storeId);
+    for (const item of d.newMedicines) {
+      const { data: byName } = await supabase
+        .from("medicines")
+        .select("id, name, unit_label, gst_percent")
+        .eq("store_id", storeId)
+        .eq("is_active", true)
+        .ilike("name", escapeLike(item.name.trim().replace(/\s+/g, " ")))
+        .limit(1)
+        .maybeSingle<{ id: number; name: string; unit_label: string; gst_percent: number }>();
+      if (byName) {
+        createdMedicines.push({ lineIndex: item.lineIndex, ...byName });
+        continue;
+      }
+
+      let companyVal: string | null = null;
+      if (item.company?.trim()) {
+        const canon = canonicalCompany(item.company, storeCompanies);
+        companyVal = storedSpelling(canon, storeCompanies) ?? null;
+      }
+
+      const { data: createdMed, error: medErr } = await supabase
+        .from("medicines")
+        .insert({
+          name: item.name,
+          company: companyVal,
+          hsn_code: item.hsnCode || null,
+          gst_percent: item.gstPercent,
+          selling_price: item.sellingPrice,
+          pack_size: 1,
+          unit_label: item.unitLabel || "unit",
+        })
+        .select("id, name, unit_label, gst_percent")
+        .single<{ id: number; name: string; unit_label: string; gst_percent: number }>();
+
+      // Hand back what was already created so the form keeps it and a retry does not make duplicates.
+      if (medErr || !createdMed) return { error: "medicineCreateFailed", supplier, createdMedicines };
+      createdMedicines.push({ lineIndex: item.lineIndex, ...createdMed });
+    }
+    revalidatePath("/dashboard/inventory");
+  }
+
+  return { supplier, createdMedicines };
 }

@@ -12,6 +12,9 @@ Full original functional/nonfunctional requirements and AI-assisted build plan: 
 
 Newest first. Each entry: date, decision, why.
 
+### 2026-12-07 — Purchase Bill scan is the one AI feature
+The assistant stays AI-free, but reading a printed distributor bill (rotated photos, many layouts) is something a rule-based parser can't do, so Scan Bill sends it to Gemini Flash (OpenRouter fallback). The AI only fills the form; nothing is saved until the user checks it and presses Save, and the DB billing gate still applies.
+
 ### 2026-12-02 — Return to Supplier is its own record, not a purchase return
 Owner asked for one credit note when sending expired / not-selling stock back. purchase_returns requires a purchase (every report joins it), so opening-stock and imported batches could not be returned, expiry returns matched the LATEST purchase, and each medicine was a separate note. Decision: separate `supplier_returns` (SRET-) written only by `create_supplier_return`: any in-stock batch, many lines per note, credit per unit defaulting to net cost + GST (same basis as purchase returns) but editable because distributors credit at their own rate, supplier balance reduced through a ledger adjustment row. The purchase return stays for returns against a specific invoice.
 

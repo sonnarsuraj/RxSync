@@ -12,7 +12,7 @@ import { WhatsAppShareButton } from "@/components/whatsapp-share-button";
 import { ReversePaymentButton } from "@/components/reverse-payment-button";
 import { getCurrentProfile, canEditInventory, canSetOpeningBalance } from "@/lib/auth/get-profile";
 import { OpeningBalanceDialog } from "@/components/opening-balance-dialog";
-import { ShoppingCart, Undo2 } from "lucide-react";
+import { Camera, ShoppingCart, Undo2 } from "lucide-react";
 
 const TYPE_KEY: Record<string, string> = {
   purchase_payable: "typePurchasePayable",
@@ -110,6 +110,17 @@ export default async function SupplierDetailPage({
               >
                 <ShoppingCart className="h-4 w-4" />
                 <span>{t("newPurchase")}</span>
+              </Button>
+            ) : null}
+            {canEdit ? (
+              <Button
+                variant="outline"
+                render={<Link href={`/dashboard/purchases/new?supplierId=${supplier.id}&scan=1`} />}
+                nativeButton={false}
+                className="flex-1 sm:flex-none gap-1.5"
+              >
+                <Camera className="h-4 w-4" />
+                <span>{t("scanBill")}</span>
               </Button>
             ) : null}
             {canEdit ? (

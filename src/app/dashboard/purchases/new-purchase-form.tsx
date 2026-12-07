@@ -32,8 +32,9 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { createPurchase, updatePurchase } from "@/lib/actions/purchases";
+import { createPurchase, prepareScannedPurchaseEntities, updatePurchase } from "@/lib/actions/purchases";
 import { updateMedicineGstRates } from "@/lib/actions/medicines";
+import { ScanBillPanel, type AppliedScannedBill, type PendingNewSupplier } from "./scan-bill-panel";
 import { cn, formatCurrency } from "@/lib/utils";
 
 const NEW_MEDICINE_VALUE = "__new__";
@@ -44,7 +45,7 @@ const NEW_SUPPLIER_VALUE = "__new__";
 // like 10%/12% (the old, now-abolished slab) into purchase records.
 const GST_SLABS = ["0", "5", "18"];
 
-type Supplier = { id: number; name: string };
+type Supplier = { id: number; name: string; gst_no?: string | null; phone?: string | null };
 type Medicine = {
   id: number;
   name: string;
@@ -200,6 +201,15 @@ type LineItem = {
   unitCost: string;
   gstPercent: string;
   boxCalcApplied?: { boxes: number; packLabel: string; boxPrice: number };
+  pendingNewMedicine?: {
+    name: string;
+    company: string | null;
+    hsnCode: string | null;
+    gstPercent: 0 | 5 | 18;
+    sellingPrice: number;
+    unitLabel: string;
+  };
+  scanFlag?: string;
 };
 
 function emptyItem(): LineItem {
@@ -268,12 +278,18 @@ export function NewPurchaseForm({
   editingPurchase,
   initialSupplierId,
   initialMedicineId,
+  autoOpenScan = false,
+  storeName = null,
+  storeGstin = null,
 }: {
   suppliers: Supplier[];
   medicines: Medicine[];
   editingPurchase?: EditingPurchase;
   initialSupplierId?: string;
   initialMedicineId?: string;
+  autoOpenScan?: boolean;
+  storeName?: string | null;
+  storeGstin?: string | null;
 }) {
   const t = useTranslations("Purchases");
   const tCommon = useTranslations("Common");
@@ -315,6 +331,49 @@ export function NewPurchaseForm({
   const [scanContext, setScanContext] = useState<{ barcode: string; batchNo?: string; expiryDate?: string } | null>(null);
   const [supplierList, setSupplierList] = useState(suppliers);
   const [addSupplierOpen, setAddSupplierOpen] = useState(false);
+  const [pendingNewSupplier, setPendingNewSupplier] = useState<PendingNewSupplier | null>(null);
+  const [saveGstinToExisting, setSaveGstinToExisting] = useState<string | null>(null);
+
+  function handleApplyScannedBill(data: AppliedScannedBill) {
+    if (data.matchedSupplierId) {
+      setSupplierId(String(data.matchedSupplierId));
+      setPendingNewSupplier(null);
+      setSaveGstinToExisting(data.saveGstinToExisting);
+    } else if (data.pendingNewSupplier) {
+      setSupplierId("");
+      setPendingNewSupplier(data.pendingNewSupplier);
+      setSaveGstinToExisting(null);
+    }
+    if (data.invoiceNumber) setInvoiceNumber(data.invoiceNumber);
+    if (data.purchaseDate) setPurchaseDate(data.purchaseDate);
+    setIsGstInclusive(data.isGstInclusive);
+    setPaymentMode(data.paymentMode);
+    if (data.isCreditBill) {
+      setAmountPaid("0");
+      setAmountPaidTouched(true);
+    } else {
+      setAmountPaid("");
+      setAmountPaidTouched(false);
+    }
+    setItems(
+      data.items.map((row) => ({
+        key: crypto.randomUUID(),
+        medicineId: row.medicineId,
+        pendingNewMedicine: row.pendingNewMedicine,
+        batchNo: row.batchNo,
+        expiryDate: row.expiryDate,
+        quantity: row.quantity,
+        freeQuantity: row.freeQuantity,
+        mrp: row.mrp,
+        discountPercent: row.discountPercent,
+        schemePercent: "",
+        unitCost: row.unitCost,
+        gstPercent: row.gstPercent,
+        scanFlag: row.scanFlag,
+      })),
+    );
+    setError(null);
+  }
 
   function handleMedicineCreated(medicine: Medicine) {
     setMedicineList((prev) =>
@@ -472,7 +531,7 @@ export function NewPurchaseForm({
     event.preventDefault();
     setError(null);
 
-    if (!supplierId) {
+    if (!supplierId && !pendingNewSupplier) {
       setError("errorSelectSupplier");
       return;
     }
@@ -491,16 +550,19 @@ export function NewPurchaseForm({
     }));
 
     if (
-      parsedItems.some(
-        (item) =>
-          !item.medicineId ||
+      items.some((raw, idx) => {
+        const item = parsedItems[idx];
+        const hasMed = Boolean(item.medicineId) || Boolean(raw.pendingNewMedicine);
+        return (
+          !hasMed ||
           !item.batchNo ||
           !item.expiryDate ||
           !item.quantity ||
           item.quantity < 1 ||
           !item.unitCost ||
-          item.unitCost <= 0,
-      )
+          item.unitCost <= 0
+        );
+      })
     ) {
       setError("errorIncompleteItems");
       return;
@@ -522,22 +584,77 @@ export function NewPurchaseForm({
     const parsedAmountPaid = amountPaidTouched ? effectiveAmountPaid : null;
 
     startTransition(async () => {
+      let resolvedSupplierId = Number(supplierId);
+      let resolvedItems = parsedItems;
+
+      if (!editingPurchase && (pendingNewSupplier || saveGstinToExisting || items.some((i) => !i.medicineId && i.pendingNewMedicine))) {
+        const newMedicines = items.flatMap((raw, lineIndex) =>
+          !raw.medicineId && raw.pendingNewMedicine ? [{ lineIndex, ...raw.pendingNewMedicine }] : [],
+        );
+        const prep = await prepareScannedPurchaseEntities({
+          existingSupplierId: supplierId ? Number(supplierId) : null,
+          saveGstinToExisting: supplierId ? saveGstinToExisting : null,
+          newSupplier: !supplierId ? pendingNewSupplier : null,
+          newMedicines,
+        });
+        const createdByIdx = new Map((prep.createdMedicines ?? []).map((m) => [m.lineIndex, m]));
+
+        // Persist the created supplier & medicines in local form state immediately (even when a later step
+        // failed) so retrying Save reuses them instead of creating a duplicate supplier.
+        const createdSup = prep.supplier;
+        if (createdSup) {
+          setSupplierList((prev) =>
+            prev.some((s) => s.id === createdSup.id)
+              ? prev.map((s) => (s.id === createdSup.id ? createdSup : s))
+              : [...prev, createdSup].sort((a, b) => a.name.localeCompare(b.name)),
+          );
+          setSupplierId(String(createdSup.id));
+          setPendingNewSupplier(null);
+          setSaveGstinToExisting(null);
+        }
+        if ((prep.createdMedicines ?? []).length > 0) {
+          setMedicineList((prev) => {
+            const existingIds = new Set(prev.map((m) => m.id));
+            const added = (prep.createdMedicines ?? [])
+              .filter((m) => !existingIds.has(m.id))
+              .map((m) => ({ id: m.id, name: m.name, unit_label: m.unit_label, gst_percent: m.gst_percent }));
+            return added.length > 0 ? [...prev, ...added].sort((a, b) => a.name.localeCompare(b.name)) : prev;
+          });
+          setItems((prev) =>
+            prev.map((row, idx) => {
+              const created = createdByIdx.get(idx);
+              return created ? { ...row, medicineId: String(created.id), pendingNewMedicine: undefined } : row;
+            }),
+          );
+        }
+
+        if (prep.error || !createdSup) {
+          toast.error(t("errorSaveFailed"));
+          return;
+        }
+        resolvedSupplierId = createdSup.id;
+        resolvedItems = parsedItems.map((it, idx) => {
+          const created = createdByIdx.get(idx);
+          return created ? { ...it, medicineId: created.id } : it;
+        });
+      }
+
       const result = editingPurchase
         ? await updatePurchase({
             purchaseId: editingPurchase.id,
-            supplierId: Number(supplierId),
+            supplierId: resolvedSupplierId,
             invoiceNumber: invoiceNumber.trim(),
             purchaseDate,
-            items: parsedItems,
+            items: resolvedItems,
             amountPaid: parsedAmountPaid,
             isGstInclusive,
             paymentMode: effectiveAmountPaid > 0 ? paymentMode : undefined,
           })
         : await createPurchase({
-            supplierId: Number(supplierId),
+            supplierId: resolvedSupplierId,
             invoiceNumber: invoiceNumber.trim(),
             purchaseDate,
-            items: parsedItems,
+            items: resolvedItems,
             amountPaid: parsedAmountPaid,
             isGstInclusive,
             paymentMode: effectiveAmountPaid > 0 ? paymentMode : undefined,
@@ -581,9 +698,40 @@ export function NewPurchaseForm({
   return (
     <>
       <form onSubmit={handleSubmit} className="flex flex-col gap-6">
+        {!editingPurchase ? (
+          <ScanBillPanel
+            suppliers={supplierList.map((s) => ({
+              id: s.id,
+              name: s.name,
+              gst_no: s.gst_no ?? null,
+              phone: s.phone ?? null,
+            }))}
+            medicines={medicineList}
+            selectedSupplierId={supplierId || undefined}
+            storeName={storeName}
+            storeGstin={storeGstin}
+            todayYmd={getLocalToday()}
+            autoOpen={autoOpenScan}
+            onApply={handleApplyScannedBill}
+          />
+        ) : null}
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
           <div className="flex flex-col gap-2">
             <Label>{t("supplier")}</Label>
+            {pendingNewSupplier && !supplierId ? (
+              <div className="flex items-center justify-between gap-2 rounded-md border border-primary/40 bg-primary/5 px-3 py-2 text-xs">
+                <span className="truncate font-medium">
+                  {t("scan.newSupplierInline", { name: pendingNewSupplier.name })}
+                </span>
+                <button
+                  type="button"
+                  className="shrink-0 font-medium text-primary hover:underline"
+                  onClick={() => setPendingNewSupplier(null)}
+                >
+                  {t("scan.changeSupplier")}
+                </button>
+              </div>
+            ) : (
             <Select
               value={supplierId}
               onValueChange={(value) => {
@@ -592,6 +740,7 @@ export function NewPurchaseForm({
                   return;
                 }
                 setSupplierId(value ?? "");
+                setPendingNewSupplier(null);
               }}
             >
               <SelectTrigger>
@@ -615,6 +764,7 @@ export function NewPurchaseForm({
                 ))}
               </SelectContent>
             </Select>
+            )}
           </div>
 
           <div className="flex flex-col gap-2">
@@ -734,6 +884,25 @@ export function NewPurchaseForm({
                     <TableRow key={item.key}>
                       <TableCell className="p-2 text-muted-foreground">{index + 1}</TableCell>
                       <TableCell className="p-2">
+                        {!item.medicineId && item.pendingNewMedicine ? (
+                          <div className="rounded-md border border-primary/40 bg-primary/5 px-2.5 py-1.5 text-xs space-y-0.5">
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="truncate font-medium text-primary">
+                                {t("scan.newMedicineBadge", { name: item.pendingNewMedicine.name })}
+                              </span>
+                              <button
+                                type="button"
+                                className="shrink-0 text-[0.6875rem] underline text-muted-foreground hover:text-foreground"
+                                onClick={() => updateItem(item.key, { pendingNewMedicine: undefined })}
+                              >
+                                {t("scan.linkExisting")}
+                              </button>
+                            </div>
+                            {item.pendingNewMedicine.hsnCode ? (
+                              <span className="block text-[0.625rem] text-muted-foreground">HSN {item.pendingNewMedicine.hsnCode}</span>
+                            ) : null}
+                          </div>
+                        ) : (
                         <SearchableMedicineSelect
                           id={`${formId}-${index}-medicine-table`}
                           medicines={medicineList}
@@ -762,6 +931,12 @@ export function NewPurchaseForm({
                             ),
                           }}
                         />
+                        )}
+                        {item.scanFlag ? (
+                          <span className="mt-0.5 block text-[0.625rem] font-medium text-amber-700 dark:text-amber-300">
+                            {item.scanFlag}
+                          </span>
+                        ) : null}
                         {getMedicineUnitLabel(item.medicineId) ? (
                           <span className="mt-0.5 block truncate text-[0.625rem] text-muted-foreground">
                             {getMedicineUnitLabel(item.medicineId)}
@@ -937,6 +1112,22 @@ export function NewPurchaseForm({
             >
               <div className="flex flex-col gap-1 sm:col-span-2">
                 <Label htmlFor={`${formId}-${index}-medicine`} className="text-xs">{t("medicine")}</Label>
+                {!item.medicineId && item.pendingNewMedicine ? (
+                  <div className="rounded-md border border-primary/40 bg-primary/5 px-2.5 py-2 text-xs">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="truncate font-medium text-primary">
+                        {t("scan.newMedicineBadge", { name: item.pendingNewMedicine.name })}
+                      </span>
+                      <button
+                        type="button"
+                        className="shrink-0 underline text-muted-foreground hover:text-foreground"
+                        onClick={() => updateItem(item.key, { pendingNewMedicine: undefined })}
+                      >
+                        {t("scan.linkExisting")}
+                      </button>
+                    </div>
+                  </div>
+                ) : (
                 <SearchableMedicineSelect
                   id={`${formId}-${index}-medicine`}
                   medicines={medicineList}
@@ -967,6 +1158,10 @@ export function NewPurchaseForm({
                     ),
                   }}
                 />
+                )}
+                {item.scanFlag ? (
+                  <span className="text-[0.6875rem] font-medium text-amber-700 dark:text-amber-300">{item.scanFlag}</span>
+                ) : null}
               </div>
 
               <div className="flex flex-col gap-1">
