@@ -542,6 +542,12 @@ html:has([data-text-fixed]) {
     max-width: none !important;
     zoom: 0.92;
   }
+  /* Tax invoice on A4: like the A5 options, fit whatever portrait paper the printer uses (A4 / Letter) instead of a
+     fixed-size bill in the middle of the sheet (owner screenshot 2026-12-08), one page tall. */
+  .invoice-a4-fill {
+    zoom: calc((100vw - 2px) / 794px);
+    min-height: calc(794px * (100vh / 100vw) - 6px);
+  }
 }
 
 /* A5 landscape (half an A4 sheet: 210 x 148mm). The sheet is 794px wide, the same as A4
@@ -561,16 +567,16 @@ html:has([data-text-fixed]) {
    zoom = page width / 794px (in print, 100vw / 100vh are the printable page area), min-height = one page tall
    in unzoomed px, minus a little so rounding never spills a blank second page. Browsers without typed calc()
    keep the plain zoom and the screen min-height above (the old fixed A5 behaviour).
-   Landscape is laid out 945px wide (not 794): on A5 that is the same 0.8 text size as before, so ~9 items still fit
-   one half sheet, and the product name gets the extra width. 2px spare so rounding never clips the right border. */
+   Landscape is laid out 1060px wide (not 794) so a 9-item bill plus its footer fits ONE landscape page (A4: text ~1.0x;
+   A5: ~0.7x); the product name gets the extra width. 2px spare so rounding never clips the right border. */
 @media print {
   .a5-print-sheet {
-    width: 945px !important;
-    min-width: 945px !important;
+    width: 1060px !important;
+    min-width: 1060px !important;
     max-width: none !important;
     zoom: 0.8;
-    zoom: calc((100vw - 2px) / 945px);
-    min-height: calc(945px * (100vh / 100vw) - 6px);
+    zoom: calc((100vw - 2px) / 1060px);
+    min-height: calc(1060px * (100vh / 100vw) - 6px);
   }
   .a5-print-sheet tr {
     break-inside: avoid;

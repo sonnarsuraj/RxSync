@@ -504,7 +504,7 @@ export default async function InvoicePage(props: {
       <style dangerouslySetInnerHTML={{__html: `
         @media print {
           @page {
-            ${paper === "a5" ? "size: landscape;\n            margin: 5mm;" : paper === "a5p" ? "size: portrait;\n            margin: 5mm;" : "size: A4 portrait;\n            margin: 8mm;"}
+            ${paper === "a5" ? "size: landscape;\n            margin: 5mm;" : paper === "a5p" ? "size: portrait;\n            margin: 5mm;" : "size: portrait;\n            margin: 8mm;"}
           }
         }
       `}} />
@@ -890,10 +890,10 @@ export default async function InvoicePage(props: {
         {/* A4 Container — fixed 794px A4 width. id is the capture target for
             client-side PDF generation (invoice-share-dialog.tsx snapshots
             exactly this element out of an off-screen iframe). */}
-        <div id="invoice-print-sheet" style={{ width: "794px", minWidth: "794px" }} className={`${paper === "a5" ? "a5-print-sheet" : paper === "a5p" ? "a5p-print-sheet" : "a4-print-sheet"} mx-auto bg-white border border-gray-300 print:border-none shadow-xl print:shadow-none relative flex flex-col text-[12px] leading-snug`}>
+        <div id="invoice-print-sheet" style={{ width: "794px", minWidth: "794px" }} className={`${paper === "a5" ? "a5-print-sheet" : paper === "a5p" ? "a5p-print-sheet" : "a4-print-sheet invoice-a4-fill"} mx-auto bg-white border border-gray-300 print:border-none shadow-xl print:shadow-none relative flex flex-col text-[12px] leading-snug`}>
 
         {/* Invoice Border Wrapper */}
-        <div className={`border-[1.5px] border-black m-2 print:m-0 flex flex-col h-full${halfSheet ? " flex-1" : ""}`}>
+        <div className={`border-[1.5px] border-black m-2 print:m-0 flex flex-col h-full flex-1`}>
           {cancelledBanner ? <div className="p-2 border-b-[1.5px] border-black">{cancelledBanner}</div> : null}
 
           {/* --- TOP HEADER --- */}
@@ -997,7 +997,7 @@ export default async function InvoicePage(props: {
                 <tr>
                   <th className="border-r border-black py-2 px-1 w-[30px]">Sn.</th>
                   <th className="border-r border-black py-2 px-1 w-[42px]">MFG</th>
-                  <th className="border-r border-black py-2 px-1 w-[60px]">HSN</th>
+                  <th className="border-r border-black py-2 px-1 w-[66px]">HSN</th>
                   <th className="border-r border-black py-2 px-2 text-left">PRODUCT NAME</th>
                   <th className="border-r border-black py-2 px-1 w-[36px]">Pack</th>
                   <th className="border-r border-black py-2 px-1 w-[34px]">Qty</th>
