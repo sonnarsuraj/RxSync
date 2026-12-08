@@ -503,8 +503,19 @@ export default async function InvoicePage(props: {
     <>
       <style dangerouslySetInnerHTML={{__html: `
         @media print {
+          /* Orientation only: the printer's own paper (A4 / A5 / Letter) decides the size and the bill scales to it
+             (globals.css). margin 0 = no room for Chrome's date / web-address headers and footers, so they never
+             print even when that box is ticked; the white border comes from the body padding instead (cloned on
+             every page of a long bill), which keeps the bill clear of the printer's unprintable edge. */
           @page {
-            ${paper === "a5" ? "size: landscape;\n            margin: 5mm;" : paper === "a5p" ? "size: portrait;\n            margin: 5mm;" : "size: portrait;\n            margin: 8mm;"}
+            size: ${paper === "a5" ? "landscape" : "portrait"};
+            margin: 0;
+          }
+          :root { --print-pad: ${paper === "a4" ? "8mm" : "5mm"}; }
+          body {
+            padding: var(--print-pad) !important;
+            box-decoration-break: clone;
+            -webkit-box-decoration-break: clone;
           }
         }
       `}} />
