@@ -1,4 +1,5 @@
 import { UserNav } from "@/components/user-nav";
+import { LanguageSwitcher } from "@/components/language-switcher";
 import { AssistantTrigger } from "@/components/assistant-trigger";
 import { MobileMenuButton } from "@/components/mobile-menu-button";
 import { GlobalSearch } from "@/components/global-search";
@@ -101,6 +102,10 @@ export async function AppHeader({
             <AssistantTrigger />
           </span>
         ) : null}
+
+        {/* Language (English / हिंदी / मराठी): one tap from every screen, the same अ/A icon as the login page.
+            Also still in the profile menu. */}
+        <LanguageSwitcher compact />
 
         {/* Profile menu */}
         {profile && (

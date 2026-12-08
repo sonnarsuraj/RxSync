@@ -4,7 +4,7 @@ import { useActionState, useState } from "react";
 import Link from "next/link";
 import dynamic from "next/dynamic";
 import { useTranslations } from "next-intl";
-import { Eye, EyeOff, Mail, Lock, ArrowRight, ShieldCheck } from "lucide-react";
+import { Eye, EyeOff, Mail, Lock, ArrowRight } from "lucide-react";
 import { signIn, type SignInState } from "@/lib/actions/auth";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -23,7 +23,6 @@ const initialState: SignInState = {};
 
 export function LoginForm({ next, defaultEmail }: { next?: string; defaultEmail?: string }) {
   const t = useTranslations("Auth");
-  const tCommon = useTranslations("Common");
   const [showPassword, setShowPassword] = useState(false);
   const [state, formAction, pending] = useActionState(signIn, initialState);
 
@@ -50,7 +49,7 @@ export function LoginForm({ next, defaultEmail }: { next?: string; defaultEmail?
             autoComplete="email"
             placeholder="name@example.com"
             required
-            className="h-11 pl-10 text-xs font-medium border-border/80 bg-background/60 focus:bg-background focus:ring-2 focus:ring-primary/30 transition-all rounded-xl"
+            className="h-11 pl-10 text-base md:text-sm border-input bg-background rounded-xl"
           />
         </div>
       </div>
@@ -79,7 +78,7 @@ export function LoginForm({ next, defaultEmail }: { next?: string; defaultEmail?
             autoComplete="current-password"
             placeholder="••••••••"
             required
-            className="h-11 pl-10 pr-10 text-xs font-medium border-border/80 bg-background/60 focus:bg-background focus:ring-2 focus:ring-primary/30 transition-all rounded-xl"
+            className="h-11 pl-10 pr-10 text-base md:text-sm border-input bg-background rounded-xl"
           />
           <button
             type="button"
@@ -114,9 +113,11 @@ export function LoginForm({ next, defaultEmail }: { next?: string; defaultEmail?
       <Button
         type="submit"
         disabled={pending}
-        className="mt-1 h-11 w-full gap-2 rounded-xl font-bold bg-primary hover:bg-primary/90 text-primary-foreground shadow-md shadow-primary/20 cursor-pointer text-xs transition-all" loading={pending}>
+        loading={pending}
+        className="mt-1 h-11 w-full gap-2 rounded-xl font-semibold bg-primary hover:bg-primary/90 text-primary-foreground cursor-pointer text-sm transition-colors"
+      >
         {pending ? (
-          tCommon("loading")
+          t("signingIn")
         ) : (
           <>
             {t("signInButton")}

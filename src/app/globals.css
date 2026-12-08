@@ -555,12 +555,22 @@ html:has([data-text-fixed]) {
 .a5-print-sheet {
   min-height: 168mm;
 }
+/* Printing: Chrome uses the PRINTER's paper (A4 / Letter / A5 as set in the print dialog or driver), not the
+   size this page asks for, so a fixed A5-sized bill came out small in a corner of an A4 sheet (owner photo,
+   2026-12-08). The @page rule only asks for the orientation, and the sheet scales to whatever page it gets:
+   zoom = page width / 794px (in print, 100vw / 100vh are the printable page area), min-height = one page tall
+   in unzoomed px, minus a little so rounding never spills a blank second page. Browsers without typed calc()
+   keep the plain zoom and the screen min-height above (the old fixed A5 behaviour).
+   Landscape is laid out 945px wide (not 794): on A5 that is the same 0.8 text size as before, so ~9 items still fit
+   one half sheet, and the product name gets the extra width. 2px spare so rounding never clips the right border. */
 @media print {
   .a5-print-sheet {
-    width: 794px !important;
-    min-width: 794px !important;
+    width: 945px !important;
+    min-width: 945px !important;
     max-width: none !important;
     zoom: 0.8;
+    zoom: calc((100vw - 2px) / 945px);
+    min-height: calc(945px * (100vh / 100vw) - 6px);
   }
   .a5-print-sheet tr {
     break-inside: avoid;
@@ -579,6 +589,8 @@ html:has([data-text-fixed]) {
     min-width: 794px !important;
     max-width: none !important;
     zoom: 0.65;
+    zoom: calc((100vw - 2px) / 794px);
+    min-height: calc(794px * (100vh / 100vw) - 6px);
   }
   .a5p-print-sheet tr {
     break-inside: avoid;

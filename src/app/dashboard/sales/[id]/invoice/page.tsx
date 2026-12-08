@@ -504,7 +504,7 @@ export default async function InvoicePage(props: {
       <style dangerouslySetInnerHTML={{__html: `
         @media print {
           @page {
-            ${paper === "a5" ? "size: A5 landscape;\n            margin: 5mm;" : paper === "a5p" ? "size: A5 portrait;\n            margin: 5mm;" : "size: A4 portrait;\n            margin: 8mm;"}
+            ${paper === "a5" ? "size: landscape;\n            margin: 5mm;" : paper === "a5p" ? "size: portrait;\n            margin: 5mm;" : "size: A4 portrait;\n            margin: 8mm;"}
           }
         }
       `}} />
@@ -990,23 +990,25 @@ export default async function InvoicePage(props: {
               </div>
             )}
 
-            <table className="w-full text-center border-collapse flex-1" style={{ minHeight: halfSheet ? undefined : "400px", height: "100%" }}>
+            {/* table-fixed: the columns keep these widths and a long product name wraps inside its own column, instead of
+                pushing GST% / Amount past the bill's right border (cut off on paper). */}
+            <table className="w-full table-fixed text-center border-collapse flex-1" style={{ minHeight: halfSheet ? undefined : "400px", height: "100%" }}>
               <thead className="bg-gray-100 print:bg-transparent font-semibold border-b-[1.5px] border-black text-[11px] text-gray-800 h-[30px]">
                 <tr>
-                  <th className="border-r border-black py-2 px-1 w-[36px]">Sn.</th>
-                  <th className="border-r border-black py-2 px-1 w-[50px]">MFG</th>
-                  <th className="border-r border-black py-2 px-1 w-[55px]">HSN</th>
+                  <th className="border-r border-black py-2 px-1 w-[30px]">Sn.</th>
+                  <th className="border-r border-black py-2 px-1 w-[42px]">MFG</th>
+                  <th className="border-r border-black py-2 px-1 w-[60px]">HSN</th>
                   <th className="border-r border-black py-2 px-2 text-left">PRODUCT NAME</th>
-                  <th className="border-r border-black py-2 px-1 w-[42px]">Pack</th>
-                  <th className="border-r border-black py-2 px-1 w-[40px]">Qty</th>
-                  <th className="border-r border-black py-2 px-1 w-[40px]">Sch.</th>
-                  <th className="border-r border-black py-2 px-1 w-[70px]">Batch</th>
-                  <th className="border-r border-black py-2 px-1 w-[52px]">Exp.</th>
-                  <th className="border-r border-black py-2 px-1 w-[62px]">MRP</th>
-                  <th className="border-r border-black py-2 px-1 w-[62px]">RATE</th>
-                  <th className="border-r border-black py-2 px-1 w-[45px]">Dis%</th>
-                  <th className="border-r border-black py-2 px-1 w-[45px]">GST%</th>
-                  <th className="py-2 px-2 w-[80px] text-right">Amount</th>
+                  <th className="border-r border-black py-2 px-1 w-[36px]">Pack</th>
+                  <th className="border-r border-black py-2 px-1 w-[34px]">Qty</th>
+                  <th className="border-r border-black py-2 px-1 w-[32px]">Sch.</th>
+                  <th className="border-r border-black py-2 px-1 w-[72px]">Batch</th>
+                  <th className="border-r border-black py-2 px-1 w-[44px]">Exp.</th>
+                  <th className="border-r border-black py-2 px-1 w-[56px]">MRP</th>
+                  <th className="border-r border-black py-2 px-1 w-[56px]">RATE</th>
+                  <th className="border-r border-black py-2 px-1 w-[36px]">Dis%</th>
+                  <th className="border-r border-black py-2 px-1 w-[40px]">GST%</th>
+                  <th className="py-2 px-2 w-[76px] text-right">Amount</th>
                 </tr>
               </thead>
               <tbody className="align-top">
@@ -1029,7 +1031,7 @@ export default async function InvoicePage(props: {
                       <td className="border-r border-black py-1.5 px-1 text-gray-600">{idx + 1}.</td>
                       <td className="border-r border-black py-1.5 px-1 font-medium">{mfg}</td>
                       <td className="border-r border-black py-1.5 px-1 text-gray-600">{item.medicines?.hsn_code || ""}</td>
-                      <td className="border-r border-black py-1.5 px-2 text-left font-bold text-gray-900 truncate">
+                      <td className="border-r border-black py-1.5 px-2 text-left font-bold text-gray-900 whitespace-normal break-words">
                         {item.medicines?.name}
                         {showReturnMarks && (returnedByItem.get(item.id) ?? 0) >= item.quantity + item.free_quantity ? (
                           <span className="ml-1 text-[9px] font-bold text-red-700">(RETURNED)</span>
@@ -1043,7 +1045,7 @@ export default async function InvoicePage(props: {
                         ) : null}
                       </td>
                       <td className="border-r border-black py-1.5 px-1">{shownFree(item) > 0 ? shownFree(item) : ""}</td>
-                      <td className="border-r border-black py-1.5 px-1">{item.medicine_batches?.batch_no || ""}</td>
+                      <td className="border-r border-black py-1.5 px-1 break-all">{item.medicine_batches?.batch_no || ""}</td>
                       <td className="border-r border-black py-1.5 px-1">{expStr}</td>
                       <td className="border-r border-black py-1.5 px-1 text-right">{item.mrp.toFixed(2)}</td>
                       <td className="border-r border-black py-1.5 px-1 text-right">{item.unit_price.toFixed(2)}</td>

@@ -3,7 +3,6 @@
 import { useLocale } from "next-intl";
 import { useTransition } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { Languages } from "lucide-react";
 import {
   Select,
   SelectContent,
@@ -55,12 +54,14 @@ export function LanguageSwitcher({
         aria-label="Language"
       >
         {isCompact ? (
-          <span className="flex items-center justify-center">
-            <Languages className="h-4 w-4" aria-hidden />
+          <span className="flex items-center justify-center text-[11px] font-semibold tracking-tight leading-none text-foreground" aria-hidden>
+            अ/A
           </span>
         ) : isClean ? (
           <span className="flex items-center gap-1.5">
-            <Languages className="size-3.5 text-muted-foreground shrink-0" aria-hidden />
+            <span className="inline-flex items-center justify-center rounded border border-border/80 bg-muted/60 px-1 py-0.5 text-[10px] font-semibold leading-none text-muted-foreground shrink-0" aria-hidden>
+              अ/A
+            </span>
             <span className="hidden sm:inline font-medium">{localeLabels[locale as Locale]}</span>
             <span className="inline sm:hidden uppercase font-semibold text-[11px]">{locale}</span>
           </span>

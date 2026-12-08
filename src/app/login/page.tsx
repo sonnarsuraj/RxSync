@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
-import { ShieldCheck, Zap, CheckCircle2, Store } from "lucide-react";
+import { FileCheck2, Headphones, Lock, ShieldCheck } from "lucide-react";
 import { AuthHeader } from "@/components/auth-header";
 import { LoginForm } from "./login-form";
 
@@ -12,76 +12,107 @@ export default async function LoginPage({
   const { next, email } = await searchParams;
   const t = await getTranslations("Auth");
 
-  return (
-    <div className="relative flex min-h-dvh flex-col items-center justify-between bg-background text-foreground overflow-hidden px-4 py-6 sm:px-6 sm:py-8">
-      {/* Background Decorative Ambient Glows */}
-      <div className="pointer-events-none absolute -top-24 left-1/2 -translate-x-1/2 h-96 w-[600px] rounded-full bg-emerald-500/10 blur-3xl" />
-      <div className="pointer-events-none absolute bottom-0 right-0 h-80 w-80 rounded-full bg-primary/5 blur-3xl" />
+  const trustPoints = [
+    {
+      icon: ShieldCheck,
+      title: t("featureRoleTitle"),
+      description: t("featureRoleDescription"),
+    },
+    {
+      icon: FileCheck2,
+      title: t("trustComplianceTitle"),
+      description: t("trustComplianceDescription"),
+    },
+    {
+      icon: Headphones,
+      title: t("trustSupportTitle"),
+      description: t("trustSupportDescription"),
+    },
+  ];
 
-      {/* Top bar: shared with sign up / setup / verify e-mail so every signed-out page looks the same */}
+  return (
+    <div className="flex min-h-dvh flex-col items-center justify-between bg-background px-3.5 py-4 text-foreground sm:px-6 sm:py-8">
       <AuthHeader backLabel={t("signupBackToHome")} supportNote="I am having trouble logging in." />
 
-      {/* Main Glassmorphic Login Card */}
-      <main className="my-auto w-full max-w-[420px] flex flex-col gap-6 z-20 pt-4 pb-6">
-        <div className="rounded-3xl border border-border/80 bg-card p-6 sm:p-8 shadow-xl shadow-primary/5 flex flex-col gap-5 backdrop-blur-md relative overflow-hidden">
-          {/* Top Brand Tagline */}
-          <div className="flex flex-col items-center gap-2 text-center border-b border-border/60 pb-4">
-            <div className="inline-flex items-center gap-1.5 rounded-full border border-primary/20 bg-primary/10 px-3 py-1 text-[10px] font-bold text-primary uppercase tracking-wider">
-              <Store className="h-3.5 w-3.5" />
-              Pharmacy Store Owner Portal
+      <main className="my-auto flex w-full max-w-5xl flex-col gap-6 py-4 sm:py-6 lg:grid lg:grid-cols-[1.05fr_420px] lg:items-center lg:gap-12">
+        {/* Sign-In Card FIRST on mobile so the form is above the fold; right column on desktop */}
+        <section className="order-1 mx-auto flex w-full max-w-[420px] flex-col gap-4 sm:gap-5 lg:order-2 lg:mx-0">
+          <div className="flex flex-col gap-4 rounded-2xl border border-border bg-card p-5 shadow-sm sm:gap-5 sm:p-8">
+            <div className="space-y-1 border-b border-border/70 pb-3.5 sm:pb-4">
+              <h1 className="font-heading text-xl font-bold tracking-tight text-foreground sm:text-2xl">
+                {t("loginTitle")}
+              </h1>
+              <p className="text-xs text-muted-foreground sm:text-sm">
+                {t("loginSubtitle")}
+              </p>
             </div>
 
-            <h1 className="font-heading text-2xl font-bold tracking-tight text-foreground">
-              Sign In to Your Account
-            </h1>
-            <p className="text-xs text-muted-foreground max-w-[280px]">
-              Access your live billing counter, stock inventory, and GST reports.
+            <LoginForm next={next} defaultEmail={email} />
+
+            <div className="flex items-center gap-2 border-t border-border/70 pt-3 text-xs text-muted-foreground">
+              <Lock className="h-3.5 w-3.5 shrink-0 text-primary" aria-hidden />
+              <span>{t("footerDataNote")}</span>
+            </div>
+          </div>
+
+          <div className="flex flex-col items-center gap-1.5 text-center">
+            <p className="text-xs text-muted-foreground">
+              {t("noAccountYet")}{" "}
+              <Link href="/signup" className="inline-flex min-h-9 items-center font-semibold text-primary hover:underline underline-offset-2">
+                {t("startFreeTrial")}
+              </Link>
+            </p>
+            <p className="text-xs text-muted-foreground">
+              <Link href="/faq" className="inline-flex min-h-9 items-center underline underline-offset-2 transition-colors hover:text-foreground">
+                {t("faqLinkText")}
+              </Link>
+            </p>
+          </div>
+        </section>
+
+        {/* Trust & workspace context: full editorial column on desktop, compact scannable trust card below form on mobile */}
+        <section className="order-2 mx-auto flex w-full max-w-[420px] flex-col gap-4 lg:order-1 lg:mx-0 lg:max-w-none lg:gap-6">
+          <div className="hidden space-y-3 lg:block">
+            <p className="text-xs font-semibold tracking-wide text-primary uppercase">
+              {t("heroEyebrow")}
+            </p>
+            <h2 className="font-heading text-3xl font-bold leading-tight tracking-tight text-foreground">
+              {t("heroTitle")}
+            </h2>
+            <p className="max-w-md text-sm leading-relaxed text-muted-foreground">
+              {t("heroDescription")}
             </p>
           </div>
 
-          {/* Form Component */}
-          <LoginForm next={next} defaultEmail={email} />
-
-          {/* Micro Feature Highlights Strip */}
-          <div className="grid grid-cols-3 gap-1.5 pt-3 border-t border-border/60 text-[10px] font-semibold text-muted-foreground text-center">
-            <div className="rounded-lg bg-secondary/50 p-1.5 border border-border/40 flex flex-col items-center justify-center">
-              <Zap className="h-3.5 w-3.5 text-primary mb-0.5" />
-              <span>GST Billing</span>
-            </div>
-            <div className="rounded-lg bg-secondary/50 p-1.5 border border-border/40 flex flex-col items-center justify-center">
-              <ShieldCheck className="h-3.5 w-3.5 text-primary mb-0.5" />
-              <span>FEFO Expiry</span>
-            </div>
-            <div className="rounded-lg bg-secondary/50 p-1.5 border border-border/40 flex flex-col items-center justify-center">
-              <CheckCircle2 className="h-3.5 w-3.5 text-primary mb-0.5" />
-              <span>GSTR Exports</span>
-            </div>
-          </div>
-        </div>
-
-        {/* Footer Navigation Links */}
-        <div className="flex flex-col items-center gap-2 text-center">
-          <p className="text-xs text-muted-foreground">
-            {t("noAccountYet")}{" "}
-            <Link href="/signup" className="font-bold text-primary hover:underline underline-offset-2">
-              Start 14-Day Free Trial
-            </Link>
-          </p>
-
-          <p className="text-[11px] text-muted-foreground">
-            <Link href="/faq" className="hover:text-foreground transition-colors underline underline-offset-2">
-              {t("faqLinkText")}
-            </Link>
-          </p>
-        </div>
+          <ul className="space-y-3 rounded-2xl border border-border/70 bg-muted/25 p-4 lg:space-y-4 lg:rounded-none lg:border-0 lg:border-t lg:bg-transparent lg:p-0 lg:pt-6">
+            {trustPoints.map(({ icon: Icon, title, description }) => (
+              <li key={title} className="flex items-start gap-3">
+                <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-primary/20 bg-primary/10 text-primary lg:h-9 lg:w-9">
+                  <Icon className="h-4 w-4" aria-hidden />
+                </span>
+                <div className="min-w-0">
+                  <p className="text-xs font-semibold text-foreground sm:text-sm">{title}</p>
+                  <p className="mt-0.5 text-[11px] leading-relaxed text-muted-foreground sm:text-xs">{description}</p>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </section>
       </main>
 
-      {/* Security Footer */}
-      <footer className="w-full max-w-5xl flex items-center justify-between text-[11px] text-muted-foreground z-20 pt-2 border-t border-border/40">
+      <footer className="flex w-full max-w-5xl flex-col items-center gap-2 border-t border-border/50 pt-4 text-center text-xs text-muted-foreground sm:flex-row sm:justify-between sm:text-left">
         <p>© {new Date().getFullYear()} RxSync Pharmacy ERP</p>
-        <div className="flex items-center gap-2 font-medium">
-          <ShieldCheck className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
-          <span>{t("footerDataNote")}</span>
+        <div className="flex flex-wrap items-center justify-center gap-4">
+          <Link href="/terms" className="transition-colors hover:text-foreground">
+            {t("termsLinkText")}
+          </Link>
+          <Link href="/privacy" className="transition-colors hover:text-foreground">
+            {t("privacyLinkText")}
+          </Link>
+          <span className="inline-flex items-center gap-1.5">
+            <ShieldCheck className="h-3.5 w-3.5 text-primary" aria-hidden />
+            support.rxsync@gmail.com
+          </span>
         </div>
       </footer>
     </div>
