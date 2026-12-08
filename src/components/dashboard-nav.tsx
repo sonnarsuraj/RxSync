@@ -735,51 +735,82 @@ export function DashboardNav({
           </div>
         </div>
 
-        {/* Bottom block: always in view (the list above scrolls, this never does). Collapsed, it is the same 40px rail:
-            support, avatar, sign out. */}
-        <div className={cn("mt-auto flex shrink-0 flex-col border-t border-sidebar-border pt-3", isCollapsed ? "gap-1.5" : "gap-2")}>
-          <SupportWhatsAppLink variant="row" compact={isCollapsed} storeName={storeName} />
+        {/* Bottom block: always in view (the list above scrolls, this never does). Collapsed, it is the same 40px rail;
+            expanded, avatar + compact icon actions (support + sign out with hover tooltips) use minimal space. */}
+        <div className={cn("mt-auto flex shrink-0 flex-col border-t border-sidebar-border pt-2.5", isCollapsed ? "gap-1.5" : "gap-1")}>
           {isCollapsed ? (
-            <RailTip
-              label={userName ?? ""}
-              extra={<span className="capitalize opacity-70">{roleLabel}</span>}
-              render={<div role="img" aria-label={`${userName ?? ""}, ${roleLabel}`} className="mx-auto flex size-10 items-center justify-center" />}
-            >
-              <span className="flex size-8 items-center justify-center rounded-full bg-sidebar-accent text-xs font-bold text-primary">{getInitial(userName)}</span>
-            </RailTip>
+            <>
+              <RailTip
+                label={tCommon("supportChat")}
+                extra={<span className="opacity-70">{tCommon("supportChatSub")}</span>}
+                render={<span className="contents" />}
+              >
+                <SupportWhatsAppLink variant="row" compact storeName={storeName} />
+              </RailTip>
+              <RailTip
+                label={userName ?? ""}
+                extra={<span className="capitalize opacity-70">{roleLabel}</span>}
+                render={<div role="img" aria-label={`${userName ?? ""}, ${roleLabel}`} className="mx-auto flex size-10 items-center justify-center" />}
+              >
+                <span className="flex size-8 items-center justify-center rounded-full bg-sidebar-accent text-xs font-bold text-primary">{getInitial(userName)}</span>
+              </RailTip>
+              <RailTip
+                label={tCommon("signOut")}
+                render={
+                  <button
+                    type="button"
+                    onClick={() => setSignOutOpen(true)}
+                    aria-label={tCommon("signOut")}
+                    className={cn(RAIL_ITEM, "border border-sidebar-border text-muted-foreground hover:bg-sidebar-accent hover:text-foreground")}
+                  />
+                }
+              >
+                <LogOut className="size-[1.125rem]" />
+              </RailTip>
+            </>
           ) : (
-            <div className="flex items-center gap-2 px-1">
-              <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-sidebar-accent text-[0.6875rem] font-bold text-primary">
-                {getInitial(userName)}
+            <div className="flex items-center justify-between gap-2 px-1 py-0.5">
+              <div className="flex min-w-0 items-center gap-2">
+                <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-sidebar-accent text-[0.6875rem] font-bold text-primary">
+                  {getInitial(userName)}
+                </div>
+                <div className="min-w-0">
+                  <p className="truncate text-xs font-semibold leading-tight">{userName}</p>
+                  <p className="truncate text-[0.625rem] capitalize text-muted-foreground">{roleLabel}</p>
+                </div>
               </div>
-              <div className="min-w-0">
-                <p className="truncate text-xs font-semibold leading-tight">{userName}</p>
-                <p className="truncate text-[0.625rem] capitalize text-muted-foreground">{roleLabel}</p>
+              <div className="flex shrink-0 items-center gap-1">
+                <Tooltip>
+                  <TooltipTrigger render={<span className="inline-flex" />}>
+                    <SupportWhatsAppLink
+                      variant="icon"
+                      storeName={storeName}
+                      className="size-8 rounded-lg bg-[#25D366]/15 text-[#128C7E] shadow-none hover:scale-100 hover:bg-[#25D366]/25 dark:text-[#25D366]"
+                    />
+                  </TooltipTrigger>
+                  <TooltipContent side="top">
+                    <span>{tCommon("supportChat")} · {tCommon("supportChatSub")}</span>
+                  </TooltipContent>
+                </Tooltip>
+                <Tooltip>
+                  <TooltipTrigger
+                    render={
+                      <button
+                        type="button"
+                        onClick={() => setSignOutOpen(true)}
+                        aria-label={tCommon("signOut")}
+                        className="inline-flex size-8 items-center justify-center rounded-lg border border-sidebar-border text-muted-foreground transition-colors hover:bg-sidebar-accent hover:text-foreground"
+                      />
+                    }
+                  >
+                    <LogOut className="size-3.5" />
+                  </TooltipTrigger>
+                  <TooltipContent side="top">
+                    <span>{tCommon("signOut")}</span>
+                  </TooltipContent>
+                </Tooltip>
               </div>
             </div>
-          )}
-          {isCollapsed ? (
-            <RailTip
-              label={tCommon("signOut")}
-              render={
-                <button
-                  type="button"
-                  onClick={() => setSignOutOpen(true)}
-                  aria-label={tCommon("signOut")}
-                  className={cn(RAIL_ITEM, "border border-sidebar-border text-muted-foreground hover:bg-sidebar-accent hover:text-foreground")}
-                />
-              }
-            >
-              <LogOut className="size-[1.125rem]" />
-            </RailTip>
-          ) : (
-            <button
-              type="button"
-              onClick={() => setSignOutOpen(true)}
-              className="flex items-center justify-center gap-1.5 rounded-lg border border-sidebar-border py-1.5 text-[0.71875rem] font-semibold text-muted-foreground transition-colors hover:bg-sidebar-accent hover:text-foreground"
-            >
-              {tCommon("signOut")}
-            </button>
           )}
         </div>
       </nav>
