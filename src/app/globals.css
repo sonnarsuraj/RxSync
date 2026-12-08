@@ -549,7 +549,7 @@ html:has([data-text-fixed]) {
   }
   .invoice-a4-fill {
     zoom: calc((100vw - 2 * var(--print-pad, 0px) - 2px) / 794px);
-    min-height: calc(794px * ((100vh - 2 * var(--print-pad, 0px)) / (100vw - 2 * var(--print-pad, 0px) - 2px)) - 6px);
+    min-height: calc(794px * ((100vh - var(--print-pad, 0px)) / (100vw - 2 * var(--print-pad, 0px) - 2px)) - 6px);
   }
 }
 
@@ -561,7 +561,8 @@ html:has([data-text-fixed]) {
    size this page asks for, so a fixed A5-sized bill came out small in a corner of an A4 sheet (owner photo,
    2026-12-08). The @page rule only asks for the orientation, and the sheet scales to whatever page it gets:
    zoom = usable width / design width (in print, 100vw / 100vh are the page; the invoice page sets @page margin 0
-   and pads the body by --print-pad, so usable = 100vw - 2 x pad), min-height = one usable page tall in unzoomed
+   pads the body by --print-pad on top and both sides, the bottom 7mm @page margin holds the page number;
+   so usable = 100vw - 2 x pad wide, 100vh - pad tall), min-height = one usable page tall in unzoomed
    px, minus a little so rounding never spills a blank second page. Browsers without typed calc() keep the plain
    zoom and the screen min-height (the old fixed-size behaviour).
    Landscape is laid out 1060px wide (not 794) so a 9-item bill plus its footer fits ONE landscape page (A4: text ~1.0x;
@@ -573,7 +574,7 @@ html:has([data-text-fixed]) {
     max-width: none !important;
     zoom: 0.8;
     zoom: calc((100vw - 2 * var(--print-pad, 0px) - 2px) / 1060px);
-    min-height: calc(1060px * ((100vh - 2 * var(--print-pad, 0px)) / (100vw - 2 * var(--print-pad, 0px) - 2px)) - 6px);
+    min-height: calc(1060px * ((100vh - var(--print-pad, 0px)) / (100vw - 2 * var(--print-pad, 0px) - 2px)) - 6px);
   }
   .a5-print-sheet tr {
     break-inside: avoid;
@@ -591,9 +592,36 @@ html:has([data-text-fixed]) {
     max-width: none !important;
     zoom: 0.65;
     zoom: calc((100vw - 2 * var(--print-pad, 0px) - 2px) / 794px);
-    min-height: calc(794px * ((100vh - 2 * var(--print-pad, 0px)) / (100vw - 2 * var(--print-pad, 0px) - 2px)) - 6px);
+    min-height: calc(794px * ((100vh - var(--print-pad, 0px)) / (100vw - 2 * var(--print-pad, 0px) - 2px)) - 6px);
   }
   .a5p-print-sheet tr {
+    break-inside: avoid;
+  }
+}
+
+/* Long tax invoice (more items than one page holds; the server decides, see fitsOnePage in invoice/paper.ts): print
+   as a plain page-by-page flow. The one-page stretch (flex column + full-height table) breaks across pages in
+   Chrome, so it is switched off: Chrome then repeats the column header row on every page, rows never split, and the
+   totals + signature block moves to the next page whole. Scaling to the paper width stays. */
+@media print {
+  .invoice-flow {
+    min-height: 0 !important;
+    display: block !important;
+  }
+  .invoice-flow [data-inv="body"],
+  .invoice-flow [data-inv="items"] {
+    display: block !important;
+    min-height: 0 !important;
+    height: auto !important;
+  }
+  .invoice-flow [data-inv="items"] > table {
+    min-height: 0 !important;
+    height: auto !important;
+  }
+  .invoice-flow [data-inv="filler"] {
+    display: none !important;
+  }
+  .invoice-flow tr {
     break-inside: avoid;
   }
 }
