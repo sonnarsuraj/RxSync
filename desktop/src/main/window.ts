@@ -1,4 +1,4 @@
-import { app, BrowserWindow, Menu, shell } from 'electron';
+import { app, BrowserWindow, dialog, Menu, shell } from 'electron';
 import fs from 'node:fs';
 import path from 'node:path';
 import {
@@ -195,6 +195,7 @@ export function createApplicationMenu(
 export function createMainWindow(
   siteUrl: string,
   ses: Electron.Session,
+  getPendingCount: () => number,
 ): BrowserWindow {
   const state = loadWindowState();
   const iconPath = path.join(app.getAppPath(), 'assets', 'icon.png');
@@ -225,7 +226,29 @@ export function createMainWindow(
   const persistState = () => saveWindowState(win);
   win.on('resize', persistState);
   win.on('move', persistState);
-  win.on('close', persistState);
+  let forceClose = false;
+  win.on('close', (event) => {
+    persistState();
+    if (forceClose) return;
+    const pending = getPendingCount();
+    if (pending > 0) {
+      event.preventDefault();
+      const choice = dialog.showMessageBoxSync(win, {
+        type: 'warning',
+        buttons: ['Keep open', 'Close'],
+        defaultId: 0,
+        cancelId: 0,
+        title: 'RxSync',
+        message: `${pending} ${pending === 1 ? 'bill is' : 'bills are'} not sent yet.`,
+        detail:
+          'They are safe on this computer and will be sent next time you open RxSync with internet.',
+      });
+      if (choice === 1) {
+        forceClose = true;
+        win.close();
+      }
+    }
+  });
 
   void win.loadURL(siteUrl);
   return win;

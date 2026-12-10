@@ -2,6 +2,11 @@ import { BrowserWindow, net, powerMonitor } from 'electron';
 import { APP_ORIGIN } from '../shared/config.ts';
 import type { DesktopStatus } from '../shared/types.ts';
 import { getMeta, getPendingOutboxCount, setMeta } from './db';
+import {
+  ensureDeviceRegistered,
+  stopOutboxSender,
+  triggerOutboxSend,
+} from './outbox';
 import { refreshSnapshot } from './snapshot';
 
 interface PingResponse {
@@ -122,6 +127,13 @@ export async function checkConnectivityOnce(
     if (win) removeOfflineBanner(win);
 
     if (data.signedIn && data.canBill) {
+      await ensureDeviceRegistered(ses, siteUrl);
+      await triggerOutboxSend(
+        ses,
+        siteUrl,
+        () => broadcastStatus(getMainWindow()),
+        getMainWindow,
+      );
       const updated = await refreshSnapshot(ses, siteUrl, false);
       if (updated || wasOffline) {
         broadcastStatus(win);
@@ -197,4 +209,5 @@ export function stopNetMonitor(): void {
     clearInterval(pingTimer);
     pingTimer = null;
   }
+  stopOutboxSender();
 }

@@ -37,6 +37,10 @@ const api: RxDesktopBridge = {
     ipcRenderer.invoke('offline:get-snapshot-summary'),
   searchOfflineMedicines: (query: string) =>
     ipcRenderer.invoke('offline:search-medicines', query),
+  searchOfflineCustomers: (query: string) =>
+    ipcRenderer.invoke('offline:search-customers', query),
+  saveOfflineBill: (input) => ipcRenderer.invoke('offline:save-bill', input),
+  listPendingBills: () => ipcRenderer.invoke('offline:list-pending-bills'),
 };
 
 contextBridge.exposeInMainWorld('rxDesktop', api);

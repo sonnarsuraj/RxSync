@@ -99,11 +99,60 @@ export interface OfflineSnapshotSummary {
   hasSnapshot: boolean;
   storeName: string | null;
   userName: string | null;
+  canSellBelowCost: boolean;
+  deviceNo: number | null;
   snapshotAt: string | null;
   lastOnlineCheckAt: string | null;
   medicineCount: number;
   batchCount: number;
   billingLockedReason: 'no_snapshot' | 'expired_72h' | 'account_blocked' | null;
+}
+
+export interface SaveOfflineBillLineInput {
+  medicineId: number;
+  batchId: number;
+  quantity: number;
+  freeQuantity: number;
+  discountPercent: number;
+  unitPrice?: number;
+}
+
+export interface SaveOfflineBillInput {
+  customerId: number | null;
+  discountAmount: number;
+  paymentMode: 'cash' | 'card' | 'upi' | 'credit';
+  amountPaid: number;
+  cashPortion: number | null;
+  roundOff: boolean;
+  prescriptionNote: string | null;
+  doctorName: string | null;
+  doctorRegNo: string | null;
+  items: SaveOfflineBillLineInput[];
+}
+
+export interface SavedOfflineBillResult {
+  clientRequestId: string;
+  invoiceNo: string;
+  soldAt: string;
+  payable: number;
+  subtotal: number;
+  cgst: number;
+  sgst: number;
+  roundOff: number;
+}
+
+export interface OutboxBillSummary {
+  id: string;
+  invoiceNo: string;
+  soldAt: string;
+  payable: number;
+  paymentMode: string;
+  customerName: string | null;
+  itemCount: number;
+  attempts: number;
+  lastError: string | null;
+  rejectedReason: string | null;
+  payloadJson: string;
 }
 
 export interface RxDesktopBridge {
@@ -119,4 +168,7 @@ export interface RxDesktopBridge {
   openOnlineSite(): Promise<void>;
   getOfflineSnapshotSummary(): Promise<OfflineSnapshotSummary>;
   searchOfflineMedicines(query: string): Promise<OfflineMedicineSearchResult[]>;
+  searchOfflineCustomers(query: string): Promise<SnapshotCustomer[]>;
+  saveOfflineBill(input: SaveOfflineBillInput): Promise<SavedOfflineBillResult>;
+  listPendingBills(): Promise<OutboxBillSummary[]>;
 }

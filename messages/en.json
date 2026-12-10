@@ -3833,6 +3833,13 @@
     "signInBrowserDone": "Signed in. Returning to the RxSync app…",
     "signInBrowserInvalid": "This sign-in link is missing or invalid. Please start again from the RxSync app.",
     "signInBrowserError": "Could not complete Google sign-in. Please try again.",
-    "openDesktopApp": "Open RxSync app"
+    "openDesktopApp": "Open RxSync app",
+    "stockIssuesTitle": "Bills from offline counter with stock problems",
+    "stockIssuesSubtitle": "Another counter sold some of this stock before these bills were sent. Check your shelf and mark fixed.",
+    "stockIssueShortQty": "{qty} short",
+    "stockIssueMarkFixed": "Mark fixed",
+    "stockIssueResolved": "Marked as fixed",
+    "stockIssueResolveError": "Could not update. Try again.",
+    "signOutBlockedPending": "{count} bills are not sent yet. They are safe on this computer and will be sent when the internet is back."
   }
 }

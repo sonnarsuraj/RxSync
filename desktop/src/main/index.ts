@@ -15,7 +15,7 @@ import {
   handleAuthDeepLink,
   registerDeepLinkProtocol,
 } from './auth';
-import { closeDb, getDb } from './db';
+import { closeDb, getDb, getPendingOutboxCount } from './db';
 import { registerIpcHandlers } from './ipc';
 import { startNetMonitor, stopNetMonitor } from './net-status';
 import {
@@ -129,7 +129,7 @@ if (gotSingleInstanceLock) {
     registerIpcHandlers(siteOrigin, siteUrl, () => mainWindow);
     createApplicationMenu(() => mainWindow);
 
-    mainWindow = createMainWindow(siteUrl, ses);
+    mainWindow = createMainWindow(siteUrl, ses, getPendingOutboxCount);
     mainWindow.on('closed', () => {
       mainWindow = null;
     });

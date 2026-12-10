@@ -15,6 +15,7 @@ import { DashboardActivityStream, type ActivityRow } from "@/components/dashboar
 import { DashboardRefillStrip } from "@/components/dashboard/dashboard-refill-strip";
 import { DashboardMarginChip } from "@/components/dashboard/dashboard-margin-chip";
 import { LicenceReminderCard } from "@/components/licence-reminder-card";
+import { OfflineStockIssuesSlot } from "@/components/offline-stock-issues-slot";
 import { BusinessPulse } from "@/components/business-pulse";
 import { loadFollowUps, NO_FOLLOW_UPS } from "@/lib/follow-ups";
 import { SupportWhatsAppLink, WhatsAppIcon } from "@/components/support-whatsapp";
@@ -688,6 +689,9 @@ export default async function DashboardPage() {
       <DashboardAutoRefresh renderedAt={renderedAt} />
       {gallaPrompt}
       {qrPrompt}
+      <Suspense fallback={null}>
+        <OfflineStockIssuesSlot storeId={storeId ?? null} canEdit={canEdit} />
+      </Suspense>
       {/* ======= Desktop & laptop (>= 1024px): the new multi-chart dashboard ======= */}
       <div className="hidden lg:block">
         {checklistCard ? <div className="mb-5">{checklistCard}</div> : null}

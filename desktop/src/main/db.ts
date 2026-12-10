@@ -1,18 +1,71 @@
+import crypto from 'node:crypto';
 import Database from 'better-sqlite3';
 import { app } from 'electron';
 import path from 'node:path';
+import {
+  calculateBillTotals,
+  capAtMrp,
+  formatOfflineInvoiceNo,
+  validateLineRate,
+  type BillLineInput,
+} from '../shared/billing.ts';
 import { todayKeyIST } from '../shared/dates.ts';
 import type {
   DesktopSnapshotPayload,
   OfflineMedicineSearchResult,
   OfflineSnapshotSummary,
+  OutboxBillSummary,
+  SavedOfflineBillResult,
+  SaveOfflineBillInput,
   SnapshotBatch,
+  SnapshotCustomer,
   SnapshotMedicine,
 } from '../shared/types.ts';
 
 let dbInstance: Database.Database | null = null;
 
 const MAX_OFFLINE_AGE_MS = 72 * 60 * 60 * 1000;
+
+export interface RegisteredDevice {
+  deviceId: string;
+  deviceNo: number;
+}
+
+export interface StoredOutboxPayload {
+  clientRequestId: string;
+  soldAt: string;
+  deviceId: string;
+  invoiceNo: string;
+  customerId: number | null;
+  customerName: string | null;
+  discountAmount: number;
+  paymentMode: 'cash' | 'card' | 'upi' | 'credit';
+  amountPaid: number;
+  cashPortion: number | null;
+  roundOff: boolean;
+  prescriptionNote: string | null;
+  doctorName: string | null;
+  doctorRegNo: string | null;
+  payable: number;
+  subtotal: number;
+  cgst: number;
+  sgst: number;
+  roundOffAmount: number;
+  items: Array<{
+    medicine_id: number;
+    batch_id: number;
+    name: string;
+    batch_no: string;
+    expiry_date: string;
+    hsn_code: string | null;
+    quantity: number;
+    free_quantity: number;
+    discount_percent: number;
+    unit_price: number;
+    mrp: number;
+    gst_percent: number;
+  }>;
+}
 
 export function getDb(): Database.Database {
   if (dbInstance) return dbInstance;
@@ -113,6 +166,20 @@ export function setMeta(key: string, value: string): void {
     .run(key, value);
 }
 
+export function getRegisteredDevice(): RegisteredDevice | null {
+  const deviceId = getMeta('device_id');
+  const deviceNoRaw = getMeta('device_no');
+  if (!deviceId || !deviceNoRaw) return null;
+  const deviceNo = Number(deviceNoRaw);
+  if (!Number.isInteger(deviceNo) || deviceNo <= 0) return null;
+  return { deviceId, deviceNo };
+}
+
+export function setRegisteredDevice(device: RegisteredDevice): void {
+  setMeta('device_id', device.deviceId);
+  setMeta('device_no', String(device.deviceNo));
+}
+
 export function replaceSnapshot(snapshot: DesktopSnapshotPayload): void {
   const db = getDb();
   const insertMedicine = db.prepare(`
@@ -205,12 +272,15 @@ export function getOfflineSnapshotSummary(): OfflineSnapshotSummary {
   const storeRaw = getMeta('store_json');
   const userRaw = getMeta('user_json');
   const accountRaw = getMeta('account_json');
+  const device = getRegisteredDevice();
 
   if (!snapshotAt || !storeRaw || !userRaw || !accountRaw) {
     return {
       hasSnapshot: false,
       storeName: null,
       userName: null,
+      canSellBelowCost: false,
+      deviceNo: device?.deviceNo ?? null,
       snapshotAt: null,
       lastOnlineCheckAt,
       medicineCount: 0,
@@ -220,7 +290,11 @@ export function getOfflineSnapshotSummary(): OfflineSnapshotSummary {
   }
 
   const store = JSON.parse(storeRaw) as { name?: string };
-  const user = JSON.parse(userRaw) as { name?: string; canBill?: boolean };
+  const user = JSON.parse(userRaw) as {
+    name?: string;
+    canBill?: boolean;
+    canSellBelowCost?: boolean;
+  };
   const account = JSON.parse(accountRaw) as {
     status?: string;
     checkedAt?: string;
@@ -253,6 +327,8 @@ export function getOfflineSnapshotSummary(): OfflineSnapshotSummary {
     hasSnapshot: true,
     storeName: store.name ?? null,
     userName: user.name ?? null,
+    canSellBelowCost: Boolean(user.canSellBelowCost),
+    deviceNo: device?.deviceNo ?? null,
     snapshotAt,
     lastOnlineCheckAt,
     medicineCount: medCount,
@@ -306,4 +382,332 @@ export function searchOfflineMedicines(
     const totalStock = batches.reduce((sum, b) => sum + b.quantity_on_hand, 0);
     return { medicine, totalStock, batches };
   });
+}
+
+export function searchOfflineCustomers(query: string): SnapshotCustomer[] {
+  const db = getDb();
+  const trimmed = query.trim();
+  if (!trimmed) {
+    return db
+      .prepare(
+        'SELECT id, name, phone, credit_balance, credit_limit FROM customers ORDER BY name ASC LIMIT 30',
+      )
+      .all() as SnapshotCustomer[];
+  }
+  return db
+    .prepare(
+      `SELECT id, name, phone, credit_balance, credit_limit
+       FROM customers
+       WHERE name LIKE ? OR phone LIKE ?
+       ORDER BY name ASC
+       LIMIT 30`,
+    )
+    .all(`%${trimmed}%`, `%${trimmed}%`) as SnapshotCustomer[];
+}
+
+export function saveOfflineBillTransaction(
+  input: SaveOfflineBillInput,
+): SavedOfflineBillResult {
+  const summary = getOfflineSnapshotSummary();
+  if (summary.billingLockedReason === 'no_snapshot') {
+    throw new Error('Open RxSync once with internet to get started.');
+  }
+  if (summary.billingLockedReason !== null) {
+    throw new Error('Connect to the internet to continue.');
+  }
+
+  const device = getRegisteredDevice();
+  if (!device) {
+    throw new Error('Open RxSync once with internet to get started.');
+  }
+
+  if (input.items.length === 0) {
+    throw new Error('Add at least one medicine to the bill.');
+  }
+
+  const db = getDb();
+  const now = new Date();
+  const soldAt = now.toISOString();
+  const dateIst = todayKeyIST(now);
+  const clientRequestId = crypto.randomUUID();
+
+  const tx = db.transaction((): SavedOfflineBillResult => {
+    let customerName: string | null = null;
+    if (input.customerId !== null) {
+      const cust = db
+        .prepare('SELECT id, name FROM customers WHERE id = ?')
+        .get(input.customerId) as { id: number; name: string } | undefined;
+      if (!cust) {
+        throw new Error('Selected customer was not found.');
+      }
+      customerName = cust.name;
+    }
+
+    const billLines: BillLineInput[] = [];
+    const storedItems: StoredOutboxPayload['items'] = [];
+    let anyRxRequired = false;
+
+    for (const item of input.items) {
+      const med = db
+        .prepare('SELECT * FROM medicines WHERE id = ?')
+        .get(item.medicineId) as
+        | (Omit<SnapshotMedicine, 'prescription_required'> & {
+            prescription_required: number;
+          })
+        | undefined;
+      if (!med) {
+        throw new Error(`Medicine #${item.medicineId} was not found.`);
+      }
+
+      if (med.prescription_required) {
+        anyRxRequired = true;
+      }
+
+      const batch = db
+        .prepare('SELECT * FROM batches WHERE id = ? AND medicine_id = ?')
+        .get(item.batchId, item.medicineId) as SnapshotBatch | undefined;
+      if (!batch) {
+        throw new Error(
+          `Batch #${item.batchId} was not found for ${med.name}.`,
+        );
+      }
+      if (batch.expiry_date < dateIst) {
+        throw new Error(
+          `${med.name} (${batch.batch_no}) has expired and cannot be sold.`,
+        );
+      }
+
+      const totalQty = item.quantity + item.freeQuantity;
+      if (batch.quantity_on_hand < totalQty) {
+        throw new Error(
+          `Only ${batch.quantity_on_hand} left in batch ${batch.batch_no} for ${med.name}.`,
+        );
+      }
+
+      const effectivePrice =
+        item.unitPrice !== undefined
+          ? item.unitPrice
+          : capAtMrp(med.selling_price, batch.mrp);
+
+      const rateCheck = validateLineRate({
+        rate: effectivePrice,
+        mrp: batch.mrp,
+        discountPercent: item.discountPercent,
+        purchasePrice: batch.purchase_price,
+        canSellBelowCost: summary.canSellBelowCost,
+      });
+      if (!rateCheck.ok) {
+        throw new Error(`${med.name}: ${rateCheck.reason}`);
+      }
+
+      db.prepare(
+        'UPDATE batches SET quantity_on_hand = quantity_on_hand - ? WHERE id = ?',
+      ).run(totalQty, batch.id);
+
+      billLines.push({
+        medicineId: med.id,
+        batchId: batch.id,
+        quantity: item.quantity,
+        freeQuantity: item.freeQuantity,
+        unitPrice: effectivePrice,
+        mrp: batch.mrp > 0 ? batch.mrp : effectivePrice,
+        discountPercent: item.discountPercent,
+        gstPercent: med.gst_percent,
+      });
+
+      storedItems.push({
+        medicine_id: med.id,
+        batch_id: batch.id,
+        name: med.name,
+        batch_no: batch.batch_no,
+        expiry_date: batch.expiry_date,
+        hsn_code: med.hsn_code,
+        quantity: item.quantity,
+        free_quantity: item.freeQuantity,
+        discount_percent: item.discountPercent,
+        unit_price: effectivePrice,
+        mrp: batch.mrp > 0 ? batch.mrp : effectivePrice,
+        gst_percent: med.gst_percent,
+      });
+    }
+
+    if (
+      anyRxRequired &&
+      (!input.prescriptionNote || input.prescriptionNote.trim() === '')
+    ) {
+      throw new Error(
+        'A prescription note is required for prescription medicines.',
+      );
+    }
+
+    const totals = calculateBillTotals(
+      billLines,
+      input.discountAmount,
+      input.paymentMode,
+      input.roundOff,
+    );
+
+    const amountPaid = Math.min(Math.max(0, input.amountPaid), totals.payable);
+    const creditAmount = totals.payable - amountPaid;
+    if (creditAmount > 0 && input.customerId === null) {
+      throw new Error('Select a customer for Udhaar (credit) sales.');
+    }
+    if (input.cashPortion !== null && input.paymentMode !== 'upi') {
+      throw new Error('Cash split is only valid for UPI payments.');
+    }
+    if (input.cashPortion !== null && input.cashPortion >= amountPaid) {
+      throw new Error('Cash portion must be less than amount paid.');
+    }
+
+    const existingCounter = db
+      .prepare('SELECT last_seq FROM daily_counters WHERE date_ist = ?')
+      .get(dateIst) as { last_seq: number } | undefined;
+    const nextSeq = (existingCounter?.last_seq ?? 0) + 1;
+    db.prepare(
+      'INSERT INTO daily_counters(date_ist, last_seq) VALUES (?, ?) ON CONFLICT(date_ist) DO UPDATE SET last_seq = excluded.last_seq',
+    ).run(dateIst, nextSeq);
+
+    const invoiceNo = formatOfflineInvoiceNo(device.deviceNo, dateIst, nextSeq);
+
+    const payload: StoredOutboxPayload = {
+      clientRequestId,
+      soldAt,
+      deviceId: device.deviceId,
+      invoiceNo,
+      customerId: input.customerId,
+      customerName,
+      discountAmount: totals.discountAmount,
+      paymentMode: input.paymentMode,
+      amountPaid,
+      cashPortion: input.cashPortion,
+      roundOff: input.roundOff,
+      prescriptionNote: input.prescriptionNote,
+      doctorName: input.doctorName,
+      doctorRegNo: input.doctorRegNo,
+      payable: totals.payable,
+      subtotal: totals.subtotal,
+      cgst: totals.cgst,
+      sgst: totals.sgst,
+      roundOffAmount: totals.roundOff,
+      items: storedItems,
+    };
+
+    db.prepare(
+      `INSERT INTO outbox (id, payload, created_at, attempts)
+       VALUES (?, ?, ?, 0)`,
+    ).run(clientRequestId, JSON.stringify(payload), soldAt);
+
+    return {
+      clientRequestId,
+      invoiceNo,
+      soldAt,
+      payable: totals.payable,
+      subtotal: totals.subtotal,
+      cgst: totals.cgst,
+      sgst: totals.sgst,
+      roundOff: totals.roundOff,
+    };
+  });
+
+  return tx();
+}
+
+export function listPendingOutboxBills(): OutboxBillSummary[] {
+  const rows = getDb()
+    .prepare(
+      `SELECT id, payload, created_at, attempts, last_error, rejected_reason
+       FROM outbox
+       WHERE sent_at IS NULL
+       ORDER BY created_at ASC`,
+    )
+    .all() as Array<{
+    id: string;
+    payload: string;
+    created_at: string;
+    attempts: number;
+    last_error: string | null;
+    rejected_reason: string | null;
+  }>;
+
+  return rows.map((row) => {
+    const parsed = JSON.parse(row.payload) as StoredOutboxPayload;
+    return {
+      id: row.id,
+      invoiceNo: parsed.invoiceNo,
+      soldAt: parsed.soldAt,
+      payable: parsed.payable,
+      paymentMode: parsed.paymentMode,
+      customerName: parsed.customerName,
+      itemCount: parsed.items.length,
+      attempts: row.attempts,
+      lastError: row.last_error,
+      rejectedReason: row.rejected_reason,
+      payloadJson: row.payload,
+    };
+  });
+}
+
+export function listSendableOutboxRows(): Array<{
+  id: string;
+  payload: string;
+  createdAt: string;
+  attempts: number;
+  lastError: string | null;
+  rejectedReason: string | null;
+  sentAt: string | null;
+}> {
+  return getDb()
+    .prepare(
+      `SELECT id, payload, created_at as createdAt, attempts, last_error as lastError,
+              rejected_reason as rejectedReason, sent_at as sentAt
+       FROM outbox
+       WHERE sent_at IS NULL AND rejected_reason IS NULL
+       ORDER BY created_at ASC`,
+    )
+    .all() as Array<{
+    id: string;
+    payload: string;
+    createdAt: string;
+    attempts: number;
+    lastError: string | null;
+    rejectedReason: string | null;
+    sentAt: string | null;
+  }>;
+}
+
+export function markOutboxSent(
+  id: string,
+  saleId: number,
+  invoiceNo: string,
+): void {
+  getDb()
+    .prepare(
+      `UPDATE outbox
+       SET sent_at = ?, server_sale_id = ?, server_invoice_no = ?, last_error = NULL
+       WHERE id = ?`,
+    )
+    .run(new Date().toISOString(), saleId, invoiceNo, id);
+}
+
+export function markOutboxTransientError(
+  id: string,
+  errorMessage: string,
+): void {
+  getDb()
+    .prepare(
+      `UPDATE outbox
+       SET attempts = attempts + 1, last_error = ?
+       WHERE id = ?`,
+    )
+    .run(errorMessage, id);
+}
+
+export function markOutboxRejected(id: string, reason: string): void {
+  getDb()
+    .prepare(
+      `UPDATE outbox
+       SET attempts = attempts + 1, last_error = ?, rejected_reason = ?
+       WHERE id = ?`,
+    )
+    .run(reason, reason, id);
 }

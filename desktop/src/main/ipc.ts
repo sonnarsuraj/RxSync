@@ -9,8 +9,15 @@ import type {
   PrinterInfo,
 } from '../shared/types.ts';
 import { cancelGoogleSignIn, startGoogleSignIn } from './auth';
-import { getOfflineSnapshotSummary, searchOfflineMedicines } from './db';
 import {
+  getOfflineSnapshotSummary,
+  listPendingOutboxBills,
+  saveOfflineBillTransaction,
+  searchOfflineCustomers,
+  searchOfflineMedicines,
+} from './db';
+import {
+  broadcastStatus,
   getCurrentStatus,
   openOfflineCounterWindow,
   openOnlineSiteWindow,
@@ -27,6 +34,31 @@ const PrintReceiptSchema = z.object({
 });
 
 const SearchQuerySchema = z.string().max(120);
+
+const SaveOfflineBillSchema = z.object({
+  customerId: z.number().int().nullable(),
+  discountAmount: z.number().min(0).max(1e9),
+  paymentMode: z.enum(['cash', 'card', 'upi', 'credit']),
+  amountPaid: z.number().min(0).max(1e9),
+  cashPortion: z.number().positive().max(1e9).nullable(),
+  roundOff: z.boolean(),
+  prescriptionNote: z.string().max(500).nullable(),
+  doctorName: z.string().max(200).nullable(),
+  doctorRegNo: z.string().max(100).nullable(),
+  items: z
+    .array(
+      z.object({
+        medicineId: z.number().int().positive(),
+        batchId: z.number().int().positive(),
+        quantity: z.number().int().min(1).max(100_000),
+        freeQuantity: z.number().int().min(0).max(100_000),
+        discountPercent: z.number().min(0).max(100),
+        unitPrice: z.number().positive().max(1e9).optional(),
+      }),
+    )
+    .min(1)
+    .max(200),
+});
 
 function assertAllowedSender(
   event: Electron.IpcMainInvokeEvent,
@@ -122,4 +154,23 @@ export function registerIpcHandlers(
       return searchOfflineMedicines(query);
     },
   );
+
+  ipcMain.handle('offline:search-customers', (event, rawQuery: unknown) => {
+    assertOfflineOrigin(event);
+    const query = SearchQuerySchema.parse(rawQuery);
+    return searchOfflineCustomers(query);
+  });
+
+  ipcMain.handle('offline:save-bill', (event, rawInput: unknown) => {
+    assertOfflineOrigin(event);
+    const input = SaveOfflineBillSchema.parse(rawInput);
+    const result = saveOfflineBillTransaction(input);
+    broadcastStatus(getMainWindow());
+    return result;
+  });
+
+  ipcMain.handle('offline:list-pending-bills', (event) => {
+    assertOfflineOrigin(event);
+    return listPendingOutboxBills();
+  });
 }

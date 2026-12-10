@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useTransition } from "react";
+import { useEffect, useMemo, useState, useTransition } from "react";
 import { useTranslations } from "next-intl";
 import { LogOut, Pause } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -45,7 +45,24 @@ export function SignOutDialog({
   onOpenChange: (open: boolean) => void;
 }) {
   const t = useTranslations("Common");
+  const tDesktop = useTranslations("Desktop");
   const [pending, startTransition] = useTransition();
+  const [pendingOfflineBills, setPendingOfflineBills] = useState(0);
+
+  useEffect(() => {
+    if (!open) return;
+    const rxDesktop = (window as unknown as {
+      rxDesktop?: { isDesktop?: boolean; getStatus?: () => Promise<{ pendingBills: number }> };
+    }).rxDesktop;
+    if (!rxDesktop?.isDesktop || !rxDesktop.getStatus) return;
+    let active = true;
+    void rxDesktop.getStatus().then((s) => {
+      if (active) setPendingOfflineBills(s.pendingBills ?? 0);
+    });
+    return () => {
+      active = false;
+    };
+  }, [open]);
   // Only read when the dialog is open (never during server render).
   const heldBills = useMemo(() => (open ? readHeldBillCount() : 0), [open]);
 
@@ -78,6 +95,19 @@ export function SignOutDialog({
             {t("signOutConfirmText")}
           </DialogDescription>
 
+          {pendingOfflineBills > 0 ? (
+            <p
+              className={cn(
+                rise,
+                "mx-auto mt-4 flex max-w-xs items-start gap-2 rounded-lg bg-amber-100 dark:bg-amber-400/15 px-3 py-2 text-left text-xs text-foreground",
+              )}
+              style={{ animationDelay: "180ms" }}
+            >
+              <Pause className="mt-0.5 size-3.5 shrink-0 text-warning" aria-hidden />
+              <span>{tDesktop("signOutBlockedPending", { count: pendingOfflineBills })}</span>
+            </p>
+          ) : null}
+
           {heldBills > 0 ? (
             <p
               className={cn(
@@ -105,7 +135,7 @@ export function SignOutDialog({
           <Button
             type="button"
             autoFocus
-            disabled={pending}
+            disabled={pending || pendingOfflineBills > 0}
             loading={pending}
             onClick={() => {
               clearNavBadgesCache();

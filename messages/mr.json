@@ -3833,6 +3833,13 @@
     "signInBrowserDone": "साइन इन झाले. RxSync अ‍ॅपवर परत जात आहोत…",
     "signInBrowserInvalid": "ही साइन-इन लिंक अपूर्ण किंवा अवैध आहे. कृपया RxSync अ‍ॅपमधून पुन्हा सुरू करा.",
     "signInBrowserError": "Google साइन-इन पूर्ण होऊ शकले नाही. कृपया पुन्हा प्रयत्न करा.",
-    "openDesktopApp": "RxSync अ‍ॅप उघडा"
+    "openDesktopApp": "RxSync अ‍ॅप उघडा",
+    "stockIssuesTitle": "ऑफलाइन काउंटरच्या बिलांमध्ये स्टॉकची कमतरता",
+    "stockIssuesSubtitle": "ही बिले पाठवली जाण्यापूर्वी दुसऱ्या काउंटरवरून हा स्टॉक विकला गेला. रॅक तपासून दुरुस्त करा.",
+    "stockIssueShortQty": "{qty} कमी",
+    "stockIssueMarkFixed": "दुरुस्त केले",
+    "stockIssueResolved": "दुरुस्त म्हणून नोंदवले",
+    "stockIssueResolveError": "अपडेट करता आले नाही. पुन्हा प्रयत्न करा.",
+    "signOutBlockedPending": "{count} बिले अजून पाठवली गेली नाहीत. ती या संगणकावर सुरक्षित आहेत आणि इंटरनेट आल्यावर पाठवली जातील."
   }
 }

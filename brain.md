@@ -160,8 +160,9 @@ src/i18n/   config.ts · request.ts
 - Windows Electron app in `desktop/` (Electron 45 + Forge + Vite + TS, Squirrel installer `RxSyncSetup.exe`). Isolated from root Next.js/Vercel/tsc/eslint.
 - Online mode loads the live site (`RXSYNC_URL`, default `https://rxsync.vercel.app`) inside a sandboxed `BrowserWindow` with `persist:rxsync` session cookies, origin-locked navigation/IPC, and `window.rxDesktop` preload bridge.
 - System-browser Google sign-in (`rxsync://auth` deep link): `/desktop/sign-in` → `POST /api/desktop/auth-code` → `/desktop/complete` (reuses `signInWithIdToken`). Header download dialog (`DesktopDownloadButton`) links to `/download/windows`.
-- Online/offline & snapshot (Phase 3): `GET /api/desktop/ping` (20s poll + `resume`, 2 failures = offline) + `GET /api/desktop/snapshot` (RLS, paged via `fetchAllRows`, stored in local SQLite `better-sqlite3`). Read-only Offline Counter (`app://rxsync`, React + Vite) searches medicines/batches. Offline billing & sync arrive in Phases 4–5.
-- New migrations (NOT applied): `20261210153000_desktop_auth_codes.sql`.
+- Online/offline & snapshot (Phase 3): `GET /api/desktop/ping` (20s poll + `resume`, 2 failures = offline) + `GET /api/desktop/snapshot` (RLS, paged via `fetchAllRows`, stored in local SQLite `better-sqlite3`). Offline Counter (`app://rxsync`, React + Vite) searches medicines/batches and creates offline bills.
+- Offline billing & sending (Phase 4): `POST /api/desktop/register-device` (`desktop_devices` per-computer `INV-D<n>-YYYYMMDD-NNNN` series), `POST /api/desktop/sync` → `public.create_offline_sale` (idempotent on `client_request_id`, 72h limit, records stock shortfalls in `sale_stock_issues` surfaced on dashboard via `OfflineStockIssuesCard`). Local `outbox` sends oldest-first with `5s→30s→2m→5m` backoff and blocks close/sign-out while bills await send.
+- New migrations (NOT applied): `20261210153000_desktop_auth_codes.sql`, `20261210160000_desktop_offline_billing.sql`.
 
 ## Token-saving rules
 - Don't re-read SPECS.md or BRAIN_HISTORY.md unless the task needs the history; grep them.

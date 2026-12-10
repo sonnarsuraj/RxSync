@@ -48,4 +48,6 @@ Signing options for the owner to decide before public release:
 
 ## Offline Pricing Reference
 
-- Not yet implemented in Phase 1 (scheduled for Phase 4). Will be matched line-by-line against the latest `public.create_sale` and `private.next_daily_doc_number` migrations.
+- Matched line-by-line against:
+  - `public.create_sale`: `supabase/migrations/20261207130000_block_staff_below_cost.sql`
+  - `private.next_daily_doc_number`: `supabase/migrations/20261202140000_supplier_returns.sql`
