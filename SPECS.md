@@ -12,6 +12,9 @@ Full original functional/nonfunctional requirements and AI-assisted build plan: 
 
 Newest first. Each entry: date, decision, why.
 
+### 2026-12-10 — Bills print what is owed: this bill's balance + the customer's total outstanding
+Credit / part-paid bills print RECEIVED and BALANCE DUE (A4, thermal, phone view), and, when the customer owes on other bills too, OTHER DUES (other bills + opening balance) + TOTAL OUTSTANDING "as on <today>". The total comes from the live `customers.credit_balance` (udhaar payments are recorded against the customer, not a bill), so it is labelled "other dues" and dated, never "previous balance": a reprinted old bill would otherwise mislabel bills made after it. The Scan & pay QR still asks for this bill's due only.
+
 ### 2026-12-10 — Scan Bill reads for free first; Gemini only as the last option
 Scan Bill now runs Tesseract (tesseract.js, inside the same Vercel route, no separate service) before any AI. Free OCR on phone photos misreads digits, so its result is used ONLY when the bill proves itself: every row's qty × rate (− disc) = amount, and the rows add up to the printed net (GST inside the rates or added below). Anything less goes to Gemini, which also answers "is this a supplier bill?" and "is it in English?" (other scripts → owner types the items). A clearly readable picture with no bill words is refused at once without spending AI quota. Why: per-scan cost and key dependence drop for clean printed bills, while a wrong rate or quantity in stock is still never shown as read. Product names have no maths to check them: when a name looks cut short or misread (pen tick over it), the AI is asked and only its names are taken, and only if its rows match ours amount for amount.
 

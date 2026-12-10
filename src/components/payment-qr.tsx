@@ -106,7 +106,7 @@ export async function PaymentQr({
         <div className="text-[0.6875rem] font-bold text-gray-900 print:text-black">{heading}</div>
         {store.upi_payee_name ? <div className="truncate font-medium uppercase">{store.upi_payee_name}</div> : null}
         {store.upi_vpa ? <div className="break-all">UPI: {store.upi_vpa}</div> : null}
-        <div className="mt-0.5 text-gray-500">{sub}</div>
+        <div className="mt-0.5 text-gray-500 print:text-gray-800">{sub}</div>
       </div>
     </div>
   );

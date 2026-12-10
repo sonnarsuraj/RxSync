@@ -7,7 +7,7 @@ import { formatVoucherTime } from "@/lib/receipt-utils";
 import { ReceiptPrintButton } from "./print-button";
 import { ROLL_COOKIE, parseRoll } from "./roll";
 import { PaymentQr, type StorePaymentQr } from "@/components/payment-qr";
-import { billAmountDue } from "@/lib/bill-due";
+import { billDueSummary, todayInIndia } from "@/lib/bill-due";
 import { paymentModeLabel } from "@/lib/payment-split";
 
 type Customer = {
@@ -78,7 +78,11 @@ export default async function ThermalReceiptPage(props: { params: Promise<{ id: 
   const customer = sale.customers as unknown as Customer | null;
   const store = sale.stores as unknown as Store | null;
   const items = (sale.sale_items as unknown as SaleItem[]) || [];
-  const amountDue = await billAmountDue(supabase, sale);
+  const dueSummary = await billDueSummary(supabase, sale);
+  const amountDue = dueSummary.due;
+  // Live balance (as on today): "other bills", never "previous balance" (a reprint would include later bills).
+  const otherBillsDue = sale.status === "cancelled" ? 0 : dueSummary.otherBillsDue;
+  const asOnToday = todayInIndia();
 
   // Returns: the receipt the customer takes home shows them, same as the A4
   // invoice (the bill's own figures stay as issued; returns are added on top).
@@ -312,7 +316,7 @@ export default async function ThermalReceiptPage(props: { params: Promise<{ id: 
             <div className="flex justify-between text-[10px] pt-0.5">
               <span>Paid ({paymentModeLabel(sale).toUpperCase()})</span>
               {/* With money due, Paid = net bill − due, so Paid + Balance due always adds up (udhaar paid later
-                  is recorded against the customer, not the bill; billAmountDue accounts for it). */}
+                  is recorded against the customer, not the bill; billDueSummary accounts for it). */}
               <span>
                 {formatCurrency(
                   sale.status !== "cancelled" && amountDue > 0
@@ -326,6 +330,20 @@ export default async function ThermalReceiptPage(props: { params: Promise<{ id: 
                 <span>BALANCE DUE</span>
                 <span>{formatCurrency(amountDue)}</span>
               </div>
+            ) : null}
+            {otherBillsDue > 0 ? (
+              <>
+                {amountDue > 0 ? (
+                  <div className="flex justify-between text-[10px]">
+                    <span>Other dues</span>
+                    <span>{formatCurrency(otherBillsDue)}</span>
+                  </div>
+                ) : null}
+                <div className="flex justify-between text-[10px] font-bold">
+                  <span>TOTAL OUTSTANDING ({asOnToday})</span>
+                  <span>{formatCurrency(amountDue + otherBillsDue)}</span>
+                </div>
+              </>
             ) : null}
             {sale.payment_reference ? (
               <div className="flex justify-between text-[10px]">

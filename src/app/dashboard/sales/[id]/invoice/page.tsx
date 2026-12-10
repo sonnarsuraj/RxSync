@@ -18,7 +18,7 @@ import { CancelBillButton } from "./cancel-bill-button";
 import { getCurrentProfile } from "@/lib/auth/get-profile";
 import { InvoiceShareDialog } from "@/components/invoice-share-dialog";
 import { PaymentQr, type StorePaymentQr } from "@/components/payment-qr";
-import { billAmountDue } from "@/lib/bill-due";
+import { billDueSummary, todayInIndia } from "@/lib/bill-due";
 import { normalizeGstin, placeOfSupply } from "@/lib/gst-states";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -229,7 +229,12 @@ export default async function InvoicePage(props: {
     },
   }));
 
-  const amountDue = await billAmountDue(supabase, sale);
+  const dueSummary = await billDueSummary(supabase, sale);
+  const amountDue = dueSummary.due;
+  // The customer's other unpaid bills, printed under this bill's totals. Live balance (as on today), so it is
+  // labelled "other bills", never "previous balance": a reprinted old bill would include bills made after it.
+  const otherBillsDue = sale.status === "cancelled" ? 0 : dueSummary.otherBillsDue;
+  const asOnToday = todayInIndia();
 
   const profile = await getCurrentProfile();
   const canChooseReturnsDisplay = ["owner", "pharmacist", "accountant"].includes(profile?.role ?? "");
@@ -460,8 +465,8 @@ export default async function InvoicePage(props: {
     paper,
     shownItems.map((item) => item.medicines?.name ?? ""),
     (showEditMarks ? billEdits.reduce((n, r) => n + 2 + r.changes.length, 0) : 0) +
-      // RECEIVED + BALANCE DUE rows make the totals block taller.
-      (!isCancelled && amountDue > 0 ? 1 : 0),
+      // RECEIVED / BALANCE DUE / OTHER BILLS / TOTAL OUTSTANDING rows make the totals block taller.
+      (!isCancelled && amountDue > 0 ? 1 : 0) + (otherBillsDue > 0 ? 1 : 0),
     gstSummary.length,
   );
   const customerGstin = normalizeGstin(customer?.gst_number);
@@ -807,6 +812,32 @@ export default async function InvoicePage(props: {
                 <span className="font-heading text-2xl font-black text-foreground">{formatCurrency(netAfterReturns)}</span>
               </div>
             </>
+          ) : null}
+          {!isCancelled && (amountDue > 0 || otherBillsDue > 0) ? (
+            <div className="mt-2 space-y-1 rounded-xl border border-amber-200 dark:border-amber-400/30 bg-amber-50 dark:bg-amber-400/10 p-3.5 text-sm">
+              {amountDue > 0 ? (
+                <div className="flex justify-between font-bold text-foreground">
+                  <span>Balance due</span>
+                  <span>{formatCurrency(amountDue)}</span>
+                </div>
+              ) : null}
+              {otherBillsDue > 0 ? (
+                <>
+                  {amountDue > 0 ? (
+                    <div className="flex justify-between text-xs text-muted-foreground">
+                      <span>Other dues</span>
+                      <span>{formatCurrency(otherBillsDue)}</span>
+                    </div>
+                  ) : null}
+                  <div className="flex justify-between font-semibold text-foreground">
+                    <span>
+                      Total outstanding <span className="text-[10px] font-normal text-muted-foreground">as on {asOnToday}</span>
+                    </span>
+                    <span>{formatCurrency(amountDue + otherBillsDue)}</span>
+                  </div>
+                </>
+              ) : null}
+            </div>
           ) : null}
         </div>
 
@@ -1280,6 +1311,26 @@ export default async function InvoicePage(props: {
                       </tr>
                     </>
                   ) : null}
+                  {/* The customer's whole udhaar. With this bill unpaid: other bills + total. With it paid: one line. */}
+                  {otherBillsDue > 0 ? (
+                    <>
+                      {amountDue > 0 ? (
+                        <tr>
+                          <td className="p-1.5 pl-3 font-semibold text-gray-700">OTHER DUES</td>
+                          <td className="p-1.5 text-right pr-3 font-medium">{otherBillsDue.toFixed(2)}</td>
+                        </tr>
+                      ) : null}
+                      <tr className={amountDue > 0 ? "" : "border-t-[1.5px] border-black"}>
+                        <td className="p-1.5 pl-3 font-bold text-gray-900">
+                          TOTAL OUTSTANDING
+                          <div className="text-[9px] font-normal text-gray-600">as on {asOnToday}</div>
+                        </td>
+                        <td className="p-1.5 text-right pr-3 font-bold text-gray-900 align-top">
+                          {(amountDue + otherBillsDue).toFixed(2)}
+                        </td>
+                      </tr>
+                    </>
+                  ) : null}
                   {shownDiscount > 0 ? (
                     <tr>
                       <td colSpan={2} className="px-3 pb-1.5 text-right text-[10px] text-gray-600">
@@ -1305,17 +1356,17 @@ export default async function InvoicePage(props: {
             {/* Terms & Bank */}
             <div className="w-[65%] border-r-[1.5px] border-black p-3 flex flex-col justify-between">
               <div>
-                <span className="text-gray-600 font-semibold mr-1">{showReturnMarks ? "Net Amount in Words:" : "Amount in Words:"}</span>
-                <span className="font-bold text-gray-900">{numberToWords(hasReturns ? netAfterReturns : Number(sale.total))}</span>
+                <span className="text-gray-600 print:text-black font-semibold mr-1">{showReturnMarks ? "Net Amount in Words:" : "Amount in Words:"}</span>
+                <span className="font-bold text-gray-900 print:text-black">{numberToWords(hasReturns ? netAfterReturns : Number(sale.total))}</span>
               </div>
               <div className="flex gap-4 mt-4">
                 <div className="flex-1 min-w-0">
-                  <h4 className="font-bold text-[10px] text-gray-500 uppercase tracking-wider mb-1">Terms & Conditions</h4>
-                  <p className="text-[10px] leading-relaxed text-gray-700 whitespace-pre-wrap">{termsText}</p>
+                  <h4 className="font-bold text-[10px] text-gray-500 print:text-black uppercase tracking-wider mb-1">Terms & Conditions</h4>
+                  <p className="text-[10px] leading-relaxed text-gray-700 print:text-black whitespace-pre-wrap">{termsText}</p>
                 </div>
                 <div className="flex-1 min-w-0">
-                  <h4 className="font-bold text-[10px] text-gray-500 uppercase tracking-wider mb-1">Bank Details</h4>
-                  <p className="text-[10px] leading-relaxed text-gray-700 whitespace-pre-wrap font-medium">
+                  <h4 className="font-bold text-[10px] text-gray-500 print:text-black uppercase tracking-wider mb-1">Bank Details</h4>
+                  <p className="text-[10px] leading-relaxed text-gray-700 print:text-black whitespace-pre-wrap font-medium">
                     {store?.bank_details || "No Bank Details Provided"}
                   </p>
                 </div>
@@ -1327,17 +1378,17 @@ export default async function InvoicePage(props: {
             
             {/* Signatures */}
             <div className="w-[35%] flex">
-              <div className="w-1/2 border-r-[1px] border-gray-300 p-2 flex flex-col justify-end items-center text-[10px] text-gray-500 font-medium">
+              <div className="w-1/2 border-r-[1px] border-gray-300 p-2 flex flex-col justify-end items-center text-[10px] text-gray-500 print:text-black font-medium">
                 Receiver Signature
               </div>
               <div className="w-1/2 p-2 flex flex-col justify-between items-center text-[10px]">
-                <div className="font-bold text-gray-800 text-center uppercase">For {store?.name || "RXSYNC"}</div>
+                <div className="font-bold text-gray-800 print:text-black text-center uppercase">For {store?.name || "RXSYNC"}</div>
                 <div className="h-12 w-24 flex items-end justify-center">
                   {store?.signature_image || store?.signature_url ? (
                     // eslint-disable-next-line @next/next/no-img-element
                     <img src={(store.signature_image || store.signature_url) as string} alt="Signature" className="h-full w-full object-contain mix-blend-multiply opacity-90" />
                   ) : (
-                    <span className="text-gray-400 italic">Authorized Signatory</span>
+                    <span className="text-gray-400 print:text-gray-700 italic">Authorized Signatory</span>
                   )}
                 </div>
               </div>
@@ -1349,7 +1400,7 @@ export default async function InvoicePage(props: {
         </div>
         
         {/* Absolute bottom footer */}
-        <div className="text-center text-[10px] text-gray-500 py-2 print:py-1">
+        <div className="text-center text-[10px] text-gray-500 print:text-gray-800 py-2 print:py-1">
           {footerText} <span className="mx-1">•</span> Generated securely by <span className="font-bold">RxSync</span>
         </div>
 
