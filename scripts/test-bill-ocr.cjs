@@ -114,6 +114,25 @@ const sadhanaMissing = sadhana.filter((w) => w.y0 !== 643);
 const sm = p.parseBillWords(sadhanaMissing);
 eq("a row missed by OCR -> total check catches it", sm.kind, "unclear");
 
+// Rate misread by Rs 2 (632 -> 630): amount still right, row must NOT pass (9 x 630 = 5670, not 5688).
+const kirtiRate = kirti.map((w) => (w.text === "632.00" ? { ...w, text: "630.00" } : w));
+eq("rate off by Rs 2 -> unclear", p.parseBillWords(kirtiRate).kind, "unclear");
+
+// GST % misread on one row (Harpic 18 -> 5): totals still add up, the printed tax does not -> unclear.
+const sadhanaGst = sadhana.map((w) => (w.text === "18" && w.y0 === 579 ? { ...w, text: "5" } : w));
+const sg = p.parseBillWords(sadhanaGst);
+eq("wrong GST % on a row -> unclear (gstMismatch)", [sg.kind, sg.kind === "unclear" ? sg.reason : null], ["unclear", "gstMismatch"]);
+
+// "CASH / CREDIT" printed as a label says nothing about this bill.
+const sadhanaLabel = sadhana.map((w) => (w.text === "CASH" ? { ...w, text: "CASH/CREDIT" } : w));
+const sl = p.parseBillWords(sadhanaLabel);
+eq("CASH/CREDIT label -> payment unknown", sl.kind === "verified" ? sl.bill.invoice.paymentMode : sl.kind, "unknown");
+
+// A product name wrapped onto a second line joins its row; totals are still found below the table.
+const sadhanaWrap = [...sadhana.filter((w) => !(w.y0 === 675 && w.text === "STRIPS")), ...L(700, [["STRIPS", 620]])];
+const sw = p.parseBillWords(sadhanaWrap);
+eq("wrapped name joins its row, bill still verified", sw.kind === "verified" ? sw.bill.items[5].rawName : sw.kind, "VEET WAX STRIPS");
+
 // ---------------------------------------------------------------- Not a bill / unreadable
 const appScreen = [
   ...L(180, [["Add", 116], ["a", 170], ["customer", 190]]),
@@ -133,5 +152,55 @@ eq("almost nothing readable (blurry / not English) -> unclear, not 'not a bill'"
 eq("parseNum", [p.parseNum("₹1,234.50"), p.parseNum("S688.00"), p.parseNum("79000]"), p.parseNum("12,50"), p.parseNum("abc"), p.parseNum("")], [1234.5, 5688, 79000, 12.5, null, null]);
 eq("parseExpiry", [p.parseExpiry("06/28"), p.parseExpiry("2/30"), p.parseExpiry("JUN-28"), p.parseExpiry("06/2028"), p.parseExpiry("13/28"), p.parseExpiry("")], ["2028-06-30", "2030-02-28", "2028-06-30", "2028-06-30", null, null]);
 eq("parseBillDate is day-first", [p.parseBillDate("04/12/2026"), p.parseBillDate("31/10/26"), p.parseBillDate("31/02/26"), p.parseBillDate("x")], ["2026-12-04", "2026-10-31", null, null]);
-eq("rowMathOk incl. GST-inclusive amount", [p.rowMathOk(6, 38.12, 0, 5, 228.72), p.rowMathOk(2, 100, 0, 12, 224), p.rowMathOk(2, 100, 0, 12, 260)], [true, true, false]);
+eq("rowMathOk: paise rounding ok, Rs 1 rate slip or GST-added amount fails", [p.rowMathOk(6, 38.12, 0, 228.72), p.rowMathOk(9, 632, 0, 5688), p.rowMathOk(9, 631, 0, 5688), p.rowMathOk(2, 100, 0, 224), p.rowMathOk(3, 33.333, 0, 100)], [true, true, false, false, true]);
+// ---------------------------------------------------------------- Real phone-photo problems (from a real Sadhana photo)
+eq("clean bills: names not doubtful", [s.kind === "verified" && s.namesDoubtful, k.kind === "verified" && k.namesDoubtful], [false, false]);
+
+// Pen tick hid "DETTOL" in row 2: numbers still verified, but the name starts far right of the others -> doubtful.
+const ticked = sadhana.filter((w) => !(w.y0 === 547 && w.text === "DETTOL"));
+const tk = p.parseBillWords(ticked);
+eq("name lost its first word -> verified but namesDoubtful", [tk.kind, tk.kind === "verified" && tk.namesDoubtful], ["verified", true]);
+
+// Tilted photo: right half of row 6 lands on its own line a little lower (and Qty header garbled "Tay.").
+const tilted = sadhana.map((w) => {
+  if (w.y0 === 675 && w.x0 >= 1500) return { ...w, y0: 691, y1: 713 };
+  if (w.y0 === 478 && w.text === "Qty.") return { ...w, text: "Tay." };
+  return w;
+});
+const tl = p.parseBillWords(tilted);
+eq("tilted row halves + garbled Qty header still verified", [tl.kind, tl.kind === "verified" ? tl.bill.items[5].quantity : null], ["verified", 6]);
+
+// Bent paper: "Net Amt.:" and its amount slightly apart vertically; SGST/Gross share a line.
+const bent = sadhana.map((w) => (w.text === "2427.00" ? { ...w, y0: 1214, y1: 1236 } : w));
+const bt = p.parseBillWords(bent);
+eq("total a little below its label still found", bt.kind === "verified" ? bt.bill.invoice.netAmount : bt.kind, 2427);
+
+// Stray neighbour digit in the Rate cell ("0 38.12"): the row maths picks 38.12.
+const stray = [...sadhana, ...L(514, [["0", 1745, 1752]])];
+const st = p.parseBillWords(stray);
+eq("stray neighbour digit in a cell ignored", st.kind === "verified" ? st.bill.items[0].rate : st.kind, 38.12);
+
+// Qty unreadable (pen mark): solved from rate x qty = amount only when it divides exactly.
+const noQty = sadhana.filter((w) => !(w.y0 === 579 && w.x0 === 1584));
+const nq = p.parseBillWords(noQty);
+eq("unreadable qty solved from amount / rate (212.64 / 35.44 = 6)", nq.kind === "verified" ? nq.bill.items[2].quantity : nq.kind, 6);
+
+// One GST % unreadable: the printed tax settles it (Kohinoor = 0%).
+const noGst = sadhana.filter((w) => !(w.y0 === 611 && w.x0 === 2128));
+const ng = p.parseBillWords(noGst);
+eq("one unreadable GST % settled by the printed tax", ng.kind === "verified" ? ng.bill.items[3].gstPercent : ng.kind, 0);
+
+eq("GSTIN repair only when the checksum passes", [p.findGstin(":27ABJPG5413D121,PAN"), p.findGstin("27ABJPG5413D1Z1"), p.findGstin("27ABJPG5413D1Z2")], ["27ABJPG5413D1Z1", "27ABJPG5413D1Z1", null]);
+
+// AI names merged only when the AI saw the same rows.
+if (s.kind === "verified") {
+  const ai = JSON.parse(JSON.stringify(s.bill));
+  ai.items[0].rawName = "DETTOL LIQUID 60 ML";
+  ai.items[0].rate = 99; // AI misread a number: must NOT be taken
+  const m = p.mergeAiNames(s.bill, ai);
+  eq("AI names merged, our checked numbers kept", m ? [m.items[0].rawName, m.items[0].rate] : null, ["DETTOL LIQUID 60 ML", 38.12]);
+  const ai2 = JSON.parse(JSON.stringify(s.bill));
+  ai2.items[2].lineAmount = 999;
+  eq("AI rows not lining up -> not merged", p.mergeAiNames(s.bill, ai2), null);
+}
 done();

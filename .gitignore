@@ -46,3 +46,9 @@ supabase/.temp
 
 # QA store state written by scripts/qa/store.cjs (contains throwaway login credentials)
 .qa/
+
+# Real bill photos used for local OCR testing (shop/supplier data - never commit)
+/IMG_*.jpg
+/IMG_*.jpeg
+/IMG_*.png
+/images/

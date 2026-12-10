@@ -6,6 +6,7 @@ import { createOpenRouter } from "@openrouter/ai-sdk-provider";
 import { requireInventoryEditor } from "@/lib/auth/get-profile";
 import { extractedBillSchema, type ExtractedBill } from "@/lib/purchase-bill-scan";
 import { readBillWithOcr } from "@/lib/bill-ocr/read";
+import { mergeAiNames } from "@/lib/bill-ocr/parse";
 
 /**
  * Supplier bill scan. Order (cheapest first, AI only as the last option):
@@ -136,49 +137,66 @@ export async function POST(req: Request) {
     fileParts.map((f) => ({ mimeType: f.mediaType, data: Buffer.from(f.data) })),
     OCR_BUDGET_MS,
   );
-  if (ocr.kind === "verified") {
-    return NextResponse.json({ ok: true, bill: ocr.bill, source: "ocr" });
-  }
   if (ocr.kind === "notABill") {
     return NextResponse.json({ error: "notABill" }, { status: 422 });
   }
+  if (ocr.kind === "verified") {
+    // Every number checked out. If a product name looks cut short / misread and an AI key exists, take ONLY the
+    // names from the AI (when its rows line up with ours); the checked numbers always stay the free read's.
+    if (ocr.namesDoubtful && hasAiKey()) {
+      const ai = await readWithAi(fileParts);
+      const merged = ai.outcome?.ok ? mergeAiNames(ocr.bill, ai.outcome.bill) : null;
+      if (merged) return NextResponse.json({ ok: true, bill: merged, source: "ocr+ai" });
+    }
+    return NextResponse.json({ ok: true, bill: ocr.bill, source: "ocr" });
+  }
 
   // 2. AI, only because the free read could not prove itself.
-  const googleKey = process.env.GOOGLE_GENERATIVE_AI_API_KEY || process.env.GEMINI_API_KEY;
-  const openRouterKey = process.env.OPEN_ROUTER_API_KEY;
-  if (!googleKey && !openRouterKey) {
+  if (!hasAiKey()) {
     // 3. Blurry, tilted, handwritten or not English -> the owner retakes the photo or types the items.
     return NextResponse.json({ error: "unclearPhoto" }, { status: 422 });
   }
-
-  let lastError: unknown = null;
-
-  if (googleKey) {
-    try {
-      const google = createGoogleGenerativeAI({ apiKey: googleKey });
-      const modelId = process.env.PURCHASE_SCAN_MODEL || "gemini-2.5-flash";
-      return aiResponse(await extractWithModel(google(modelId), fileParts));
-    } catch (err) {
-      lastError = err;
-      console.error("Purchase bill scan (Google) failed:", err);
-    }
-  }
-
-  if (openRouterKey) {
-    try {
-      const openrouter = createOpenRouter({ apiKey: openRouterKey });
-      const fallbackModel = process.env.OPEN_ROUTER_VISION_MODEL || "google/gemini-2.5-flash";
-      return aiResponse(await extractWithModel(openrouter(fallbackModel), fileParts));
-    } catch (err) {
-      lastError = err;
-      console.error("Purchase bill scan (OpenRouter) failed:", err);
-    }
-  }
-
-  const msg = lastError instanceof Error ? lastError.message : String(lastError ?? "");
+  const ai = await readWithAi(fileParts);
+  if (ai.outcome) return aiResponse(ai.outcome);
+  const msg = ai.error instanceof Error ? ai.error.message : String(ai.error ?? "");
   const isRateLimit = /429|quota|rate limit|resource exhausted/i.test(msg);
   return NextResponse.json(
     { error: isRateLimit ? "rateLimited" : "extractionFailed" },
     { status: isRateLimit ? 429 : 502 },
   );
 }
+
+function hasAiKey() {
+  return Boolean(process.env.GOOGLE_GENERATIVE_AI_API_KEY || process.env.GEMINI_API_KEY || process.env.OPEN_ROUTER_API_KEY);
+}
+
+/** Gemini first, then OpenRouter. Never throws: { outcome } on an answer, { error } when both failed. */
+async function readWithAi(
+  fileParts: { type: "file"; mediaType: string; data: Uint8Array }[],
+): Promise<{ outcome: AiOutcome; error?: undefined } | { outcome?: undefined; error: unknown }> {
+  const googleKey = process.env.GOOGLE_GENERATIVE_AI_API_KEY || process.env.GEMINI_API_KEY;
+  const openRouterKey = process.env.OPEN_ROUTER_API_KEY;
+  let lastError: unknown = null;
+  if (googleKey) {
+    try {
+      const google = createGoogleGenerativeAI({ apiKey: googleKey });
+      const modelId = process.env.PURCHASE_SCAN_MODEL || "gemini-2.5-flash";
+      return { outcome: await extractWithModel(google(modelId), fileParts) };
+    } catch (err) {
+      lastError = err;
+      console.error("Purchase bill scan (Google) failed:", err);
+    }
+  }
+  if (openRouterKey) {
+    try {
+      const openrouter = createOpenRouter({ apiKey: openRouterKey });
+      const fallbackModel = process.env.OPEN_ROUTER_VISION_MODEL || "google/gemini-2.5-flash";
+      return { outcome: await extractWithModel(openrouter(fallbackModel), fileParts) };
+    } catch (err) {
+      lastError = err;
+      console.error("Purchase bill scan (OpenRouter) failed:", err);
+    }
+  }
+  return { error: lastError };
+}
+
