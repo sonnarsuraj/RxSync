@@ -16,8 +16,23 @@ const config: ForgeConfig = {
     executableName: 'RxSync',
     icon: './assets/icon',
     extraResource: ['./assets/icon.png'],
+    ignore: (file: string) => {
+      if (!file) return false;
+      if (file === '/package.json') return false;
+      if (file.startsWith('/.vite')) return false;
+      if (
+        file === '/node_modules' ||
+        file === '/node_modules/better-sqlite3' ||
+        file.startsWith('/node_modules/better-sqlite3/')
+      ) {
+        return false;
+      }
+      return true;
+    },
   },
-  rebuildConfig: {},
+  rebuildConfig: {
+    onlyModules: [],
+  },
   makers: [
     new MakerSquirrel({
       name: 'RxSync',
