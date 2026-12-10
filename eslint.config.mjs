@@ -14,6 +14,8 @@ const eslintConfig = defineConfig([
     "next-env.d.ts",
     // Local QA scratch scripts (gitignored, throwaway) - not part of the product.
     ".qa/**",
+    // Electron desktop app has its own toolchain, tsconfig, and dependencies.
+    "desktop/**",
   ]),
 ]);
 

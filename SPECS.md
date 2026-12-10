@@ -12,6 +12,9 @@ Full original functional/nonfunctional requirements and AI-assisted build plan: 
 
 Newest first. Each entry: date, decision, why.
 
+### 2026-12-10 — Desktop app loads the live site; offline is a separate counter page
+The Windows desktop app (`desktop/`) loads the live Vercel site when online (because the site relies on Next.js server actions, `src/proxy.ts`, and server rendering) and will switch to a local `app://` Offline Counter page only when the internet drops, keeping desktop updates automatic and avoiding bundling Next.js.
+
 ### 2026-12-10 — Bills print what is owed: this bill's balance + the customer's total outstanding
 Credit / part-paid bills print RECEIVED and BALANCE DUE (A4, thermal, phone view), and, when the customer owes on other bills too, OTHER DUES (other bills + opening balance) + TOTAL OUTSTANDING "as on <today>". The total comes from the live `customers.credit_balance` (udhaar payments are recorded against the customer, not a bill), so it is labelled "other dues" and dated, never "previous balance": a reprinted old bill would otherwise mislabel bills made after it. The Scan & pay QR still asks for this bill's due only.
 

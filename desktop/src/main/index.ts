@@ -1,0 +1,129 @@
+import { app, BrowserWindow, protocol, session } from 'electron';
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import started from 'electron-squirrel-startup';
+import {
+  APP_SCHEME,
+  APP_USER_MODEL_ID,
+  OFFLINE_CSP,
+  resolveSiteUrl,
+  SESSION_PARTITION,
+} from '../shared/config';
+import { resolveSafeRendererPath } from '../shared/security';
+import { registerIpcHandlers } from './ipc';
+import {
+  attachWebContentsLocks,
+  createApplicationMenu,
+  createMainWindow,
+  installSessionSecurity,
+} from './window';
+
+declare const MAIN_WINDOW_VITE_NAME: string;
+
+if (started) {
+  app.quit();
+}
+
+app.setAppUserModelId(APP_USER_MODEL_ID);
+app.enableSandbox();
+
+protocol.registerSchemesAsPrivileged([
+  {
+    scheme: APP_SCHEME,
+    privileges: {
+      standard: true,
+      secure: true,
+      supportFetchAPI: true,
+      corsEnabled: false,
+    },
+  },
+]);
+
+const gotSingleInstanceLock = app.requestSingleInstanceLock();
+if (!gotSingleInstanceLock) {
+  app.quit();
+}
+
+const MIME_TYPES: Record<string, string> = {
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'application/javascript; charset=utf-8',
+  '.mjs': 'application/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.json': 'application/json; charset=utf-8',
+  '.svg': 'image/svg+xml',
+  '.png': 'image/png',
+  '.ico': 'image/x-icon',
+  '.woff2': 'font/woff2',
+};
+
+let mainWindow: BrowserWindow | null = null;
+
+function getRendererRoot(): string {
+  const viteName =
+    typeof MAIN_WINDOW_VITE_NAME !== 'undefined'
+      ? MAIN_WINDOW_VITE_NAME
+      : 'main_window';
+  return path.join(__dirname, '..', 'renderer', viteName);
+}
+
+function registerAppProtocol(ses: Electron.Session): void {
+  const rendererRoot = getRendererRoot();
+
+  ses.protocol.handle(APP_SCHEME, async (request) => {
+    const filePath = resolveSafeRendererPath(request.url, rendererRoot);
+    if (!filePath) {
+      return new Response('Forbidden', { status: 403 });
+    }
+
+    try {
+      const data = await fs.readFile(filePath);
+      const ext = path.extname(filePath).toLowerCase();
+      return new Response(data, {
+        status: 200,
+        headers: {
+          'Content-Type': MIME_TYPES[ext] ?? 'application/octet-stream',
+          'Content-Security-Policy': OFFLINE_CSP,
+          'X-Content-Type-Options': 'nosniff',
+        },
+      });
+    } catch {
+      return new Response('Not Found', { status: 404 });
+    }
+  });
+}
+
+if (gotSingleInstanceLock) {
+  const siteUrl = resolveSiteUrl(process.env.RXSYNC_URL);
+  const siteOrigin = new URL(siteUrl).origin;
+
+  app.on('second-instance', () => {
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      if (mainWindow.isMinimized()) mainWindow.restore();
+      mainWindow.focus();
+    }
+  });
+
+  app.on('web-contents-created', (_event, contents) => {
+    const ses = session.fromPartition(SESSION_PARTITION);
+    attachWebContentsLocks(contents, siteOrigin, ses);
+  });
+
+  app.whenReady().then(() => {
+    const ses = session.fromPartition(SESSION_PARTITION);
+    installSessionSecurity(ses, siteOrigin);
+    registerAppProtocol(ses);
+    registerIpcHandlers(siteOrigin);
+    createApplicationMenu(() => mainWindow);
+
+    mainWindow = createMainWindow(siteUrl, ses);
+    mainWindow.on('closed', () => {
+      mainWindow = null;
+    });
+  });
+
+  app.on('window-all-closed', () => {
+    if (process.platform !== 'darwin') {
+      app.quit();
+    }
+  });
+}

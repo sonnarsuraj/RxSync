@@ -111,7 +111,9 @@ Tracked files, excluding `node_modules/`, `public/`, `New Front end design/`, ve
 
 ```
 Root     AGENTS.md (Next 16 warnings) · SPECS.md (decision log) · AppPrompt (spec) · BRAIN_HISTORY.md (history, grep only)
-         package.json · next.config.ts · eslint.config.mjs · components.json · .env.example · messages/{en,hi,mr}.json
+         package.json · next.config.ts · eslint.config.mjs · components.json · .env.example · .vercelignore · messages/{en,hi,mr}.json
+desktop/ Electron 45 + Forge + Vite + TS Windows shell (own package.json/tsconfig, excluded from root tsc/eslint/Vercel)
+         src/{main,preload,renderer,shared}/ · test/ · assets/icon.{ico,png} · forge.config.mts · README.md
 .github/workflows/  ci.yml · integrity.yml · db-tests.yml
 supabase/migrations/  108 files, chronological (`ls` for the list; `npm run db:status` for applied state)
 scripts/  test-*.cjs (pure tests; DB ones listed in _db-test-list.cjs) · run-pure-tests · run-db-tests · _ts-load (TS loader)
@@ -153,6 +155,11 @@ src/lib/
 src/hooks/  use-auto-close · use-is-mobile-device · use-pagination
 src/i18n/   config.ts · request.ts
 ```
+
+## Desktop app
+- Windows Electron app in `desktop/` (Electron 45 + Forge + Vite + TS, Squirrel installer `RxSyncSetup.exe`). Isolated from root Next.js/Vercel/tsc/eslint.
+- Online mode loads the live site (`RXSYNC_URL`, default `https://rxsync.vercel.app`) inside a sandboxed `BrowserWindow` with `persist:rxsync` session cookies, origin-locked navigation/IPC, and `window.rxDesktop` preload bridge. Offline Counter (`app://rxsync`) and sync routes arrive in Phases 2–5.
+- New migrations: none yet (Phase 1).
 
 ## Token-saving rules
 - Don't re-read SPECS.md or BRAIN_HISTORY.md unless the task needs the history; grep them.

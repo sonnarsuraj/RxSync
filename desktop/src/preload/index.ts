@@ -1,0 +1,35 @@
+import { contextBridge, ipcRenderer } from 'electron';
+import type {
+  DesktopStatus,
+  PrintReceiptOptions,
+  RxDesktopBridge,
+} from '../shared/types';
+
+declare const __APP_VERSION__: string | undefined;
+
+const appVersion =
+  typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : '1.0.0';
+
+const api: RxDesktopBridge = {
+  isDesktop: true,
+  version: appVersion,
+  getStatus: () => ipcRenderer.invoke('desktop:get-status'),
+  onStatus: (cb: (status: DesktopStatus) => void) => {
+    const listener = (
+      _event: Electron.IpcRendererEvent,
+      status: DesktopStatus,
+    ) => {
+      cb(status);
+    };
+    ipcRenderer.on('desktop:status', listener);
+    return () => {
+      ipcRenderer.removeListener('desktop:status', listener);
+    };
+  },
+  signInWithGoogle: () => ipcRenderer.invoke('desktop:sign-in-google'),
+  printReceipt: (html: string, opts?: PrintReceiptOptions) =>
+    ipcRenderer.invoke('desktop:print-receipt', { html, opts }),
+  listPrinters: () => ipcRenderer.invoke('desktop:list-printers'),
+};
+
+contextBridge.exposeInMainWorld('rxDesktop', api);
