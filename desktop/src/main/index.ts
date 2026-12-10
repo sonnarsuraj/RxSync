@@ -15,7 +15,9 @@ import {
   handleAuthDeepLink,
   registerDeepLinkProtocol,
 } from './auth';
+import { closeDb, getDb } from './db';
 import { registerIpcHandlers } from './ipc';
+import { startNetMonitor, stopNetMonitor } from './net-status';
 import {
   attachWebContentsLocks,
   createApplicationMenu,
@@ -120,6 +122,7 @@ if (gotSingleInstanceLock) {
 
   app.whenReady().then(() => {
     registerDeepLinkProtocol();
+    getDb();
     const ses = session.fromPartition(SESSION_PARTITION);
     installSessionSecurity(ses, siteOrigin);
     registerAppProtocol(ses);
@@ -130,10 +133,22 @@ if (gotSingleInstanceLock) {
     mainWindow.on('closed', () => {
       mainWindow = null;
     });
+
+    startNetMonitor({
+      ses,
+      siteUrl,
+      getMainWindow: () => mainWindow,
+    });
+
     if (pendingColdStartDeepLink) {
       handleAuthDeepLink(pendingColdStartDeepLink, mainWindow, siteUrl);
       pendingColdStartDeepLink = null;
     }
+  });
+
+  app.on('will-quit', () => {
+    stopNetMonitor();
+    closeDb();
   });
 
   app.on('window-all-closed', () => {

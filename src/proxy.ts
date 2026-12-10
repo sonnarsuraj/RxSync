@@ -14,7 +14,7 @@ const AUTH_ONLY_PATHS = ["/login", "/signup", "/verify-email", "/forgot-password
 // itself rejects anything without the CRON_SECRET bearer token. /pay/<token>
 // is a customer's payment page, opened from WhatsApp without logging in;
 // the page itself verifies the signed token.
-const ALWAYS_PUBLIC_PATHS = ["/", "/hi", "/mr", "/marg-alternative", "/sitemap.xml", "/robots.txt", "/llms.txt", "/terms", "/privacy", "/faq", "/manifest.webmanifest", "/api/cron", "/pay", "/api/razorpay/webhook", "/desktop/sign-in", "/desktop/complete", "/api/desktop/auth-code", "/download/windows"];
+const ALWAYS_PUBLIC_PATHS = ["/", "/hi", "/mr", "/marg-alternative", "/sitemap.xml", "/robots.txt", "/llms.txt", "/terms", "/privacy", "/faq", "/manifest.webmanifest", "/api/cron", "/pay", "/api/razorpay/webhook", "/desktop/sign-in", "/desktop/complete", "/api/desktop/auth-code", "/api/desktop/ping", "/download/windows"];
 
 // The Hindi and Marathi landing pages are chosen by their address, not by the language cookie.
 const PATH_LOCALES: Record<string, string> = { "/hi": "hi", "/mr": "mr" };

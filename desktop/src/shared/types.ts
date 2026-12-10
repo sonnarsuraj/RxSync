@@ -14,6 +14,98 @@ export interface PrintReceiptOptions {
   silent?: boolean;
 }
 
+export interface SnapshotStore {
+  id: number;
+  name: string;
+  phone: string | null;
+  address: string | null;
+  gstin: string | null;
+  drugLicenseNo: string | null;
+  invoiceTitle: string | null;
+  invoiceFooterText: string | null;
+  invoiceNotes: string | null;
+  upiVpa: string | null;
+  upiPayeeName: string | null;
+  stateCode: string | null;
+}
+
+export interface SnapshotMedicine {
+  id: number;
+  name: string;
+  generic_name: string | null;
+  company: string | null;
+  unit_label: string;
+  pack_size: number;
+  secondary_pack_size: number | null;
+  secondary_unit_label: string | null;
+  selling_price: number;
+  gst_percent: number;
+  hsn_code: string | null;
+  drug_schedule: string | null;
+  prescription_required: boolean;
+  barcode: string | null;
+  rack_location: string | null;
+}
+
+export interface SnapshotBatch {
+  id: number;
+  medicine_id: number;
+  batch_no: string;
+  expiry_date: string;
+  mrp: number;
+  purchase_price: number;
+  quantity_on_hand: number;
+}
+
+export interface SnapshotCustomer {
+  id: number;
+  name: string;
+  phone: string | null;
+  credit_balance: number;
+  credit_limit: number | null;
+}
+
+export interface SnapshotUser {
+  id: string;
+  name: string;
+  role: string;
+  canBill: boolean;
+  canSellBelowCost: boolean;
+}
+
+export interface SnapshotAccount {
+  status: string;
+  trialEndsAt: string | null;
+  checkedAt: string;
+}
+
+export interface DesktopSnapshotPayload {
+  store: SnapshotStore;
+  medicines: SnapshotMedicine[];
+  batches: SnapshotBatch[];
+  customers: SnapshotCustomer[];
+  user: SnapshotUser;
+  account: SnapshotAccount;
+  snapshotAt: string;
+}
+
+export interface OfflineMedicineSearchResult {
+  medicine: SnapshotMedicine;
+  totalStock: number;
+  batches: SnapshotBatch[];
+}
+
+export interface OfflineSnapshotSummary {
+  hasSnapshot: boolean;
+  storeName: string | null;
+  userName: string | null;
+  snapshotAt: string | null;
+  lastOnlineCheckAt: string | null;
+  medicineCount: number;
+  batchCount: number;
+  billingLockedReason: 'no_snapshot' | 'expired_72h' | 'account_blocked' | null;
+}
+
 export interface RxDesktopBridge {
   readonly isDesktop: true;
   readonly version: string;
@@ -23,4 +115,8 @@ export interface RxDesktopBridge {
   cancelGoogleSignIn(): Promise<void>;
   printReceipt(html: string, opts?: PrintReceiptOptions): Promise<void>;
   listPrinters(): Promise<PrinterInfo[]>;
+  openOfflineCounter(): Promise<void>;
+  openOnlineSite(): Promise<void>;
+  getOfflineSnapshotSummary(): Promise<OfflineSnapshotSummary>;
+  searchOfflineMedicines(query: string): Promise<OfflineMedicineSearchResult[]>;
 }

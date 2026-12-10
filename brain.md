@@ -160,7 +160,7 @@ src/i18n/   config.ts · request.ts
 - Windows Electron app in `desktop/` (Electron 45 + Forge + Vite + TS, Squirrel installer `RxSyncSetup.exe`). Isolated from root Next.js/Vercel/tsc/eslint.
 - Online mode loads the live site (`RXSYNC_URL`, default `https://rxsync.vercel.app`) inside a sandboxed `BrowserWindow` with `persist:rxsync` session cookies, origin-locked navigation/IPC, and `window.rxDesktop` preload bridge.
 - System-browser Google sign-in (`rxsync://auth` deep link): `/desktop/sign-in` → `POST /api/desktop/auth-code` → `/desktop/complete` (reuses `signInWithIdToken`). Header download dialog (`DesktopDownloadButton`) links to `/download/windows`.
-- Offline Counter (`app://rxsync`) and sync routes arrive in Phases 3–5.
+- Online/offline & snapshot (Phase 3): `GET /api/desktop/ping` (20s poll + `resume`, 2 failures = offline) + `GET /api/desktop/snapshot` (RLS, paged via `fetchAllRows`, stored in local SQLite `better-sqlite3`). Read-only Offline Counter (`app://rxsync`, React + Vite) searches medicines/batches. Offline billing & sync arrive in Phases 4–5.
 - New migrations (NOT applied): `20261210153000_desktop_auth_codes.sql`.
 
 ## Token-saving rules

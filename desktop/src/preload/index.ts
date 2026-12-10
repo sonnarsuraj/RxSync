@@ -31,6 +31,12 @@ const api: RxDesktopBridge = {
   printReceipt: (html: string, opts?: PrintReceiptOptions) =>
     ipcRenderer.invoke('desktop:print-receipt', { html, opts }),
   listPrinters: () => ipcRenderer.invoke('desktop:list-printers'),
+  openOfflineCounter: () => ipcRenderer.invoke('desktop:open-offline-counter'),
+  openOnlineSite: () => ipcRenderer.invoke('offline:open-online-site'),
+  getOfflineSnapshotSummary: () =>
+    ipcRenderer.invoke('offline:get-snapshot-summary'),
+  searchOfflineMedicines: (query: string) =>
+    ipcRenderer.invoke('offline:search-medicines', query),
 };
 
 contextBridge.exposeInMainWorld('rxDesktop', api);

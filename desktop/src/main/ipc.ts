@@ -1,8 +1,20 @@
 import { app, BrowserWindow, ipcMain } from 'electron';
 import { z } from 'zod';
-import { isAllowedIpcOrigin } from '../shared/security';
-import type { DesktopStatus, PrinterInfo } from '../shared/types';
+import { APP_ORIGIN } from '../shared/config.ts';
+import { isAllowedIpcOrigin } from '../shared/security.ts';
+import type {
+  DesktopStatus,
+  OfflineMedicineSearchResult,
+  OfflineSnapshotSummary,
+  PrinterInfo,
+} from '../shared/types.ts';
 import { cancelGoogleSignIn, startGoogleSignIn } from './auth';
+import { getOfflineSnapshotSummary, searchOfflineMedicines } from './db';
+import {
+  getCurrentStatus,
+  openOfflineCounterWindow,
+  openOnlineSiteWindow,
+} from './net-status';
 
 const PrintReceiptSchema = z.object({
   html: z.string().min(1).max(2_000_000),
@@ -13,6 +25,8 @@ const PrintReceiptSchema = z.object({
     })
     .optional(),
 });
+
+const SearchQuerySchema = z.string().max(120);
 
 function assertAllowedSender(
   event: Electron.IpcMainInvokeEvent,
@@ -26,6 +40,15 @@ function assertAllowedSender(
   }
 }
 
+function assertOfflineOrigin(event: Electron.IpcMainInvokeEvent): void {
+  const origin = event.senderFrame?.origin;
+  if (origin !== APP_ORIGIN) {
+    throw new Error(
+      `Blocked offline IPC call from non-app origin: ${String(origin)}`,
+    );
+  }
+}
+
 export function registerIpcHandlers(
   siteOrigin: string,
   siteUrl: string,
@@ -33,11 +56,7 @@ export function registerIpcHandlers(
 ): void {
   ipcMain.handle('desktop:get-status', (event): DesktopStatus => {
     assertAllowedSender(event, siteOrigin);
-    return {
-      online: true,
-      pendingBills: 0,
-      lastSnapshotAt: null,
-    };
+    return getCurrentStatus();
   });
 
   ipcMain.handle(
@@ -76,4 +95,31 @@ export function registerIpcHandlers(
     assertAllowedSender(event, siteOrigin);
     return app.getVersion();
   });
+
+  ipcMain.handle('desktop:open-offline-counter', (event): void => {
+    assertAllowedSender(event, siteOrigin);
+    openOfflineCounterWindow(getMainWindow());
+  });
+
+  ipcMain.handle('offline:open-online-site', (event): void => {
+    assertOfflineOrigin(event);
+    openOnlineSiteWindow(getMainWindow(), siteUrl);
+  });
+
+  ipcMain.handle(
+    'offline:get-snapshot-summary',
+    (event): OfflineSnapshotSummary => {
+      assertOfflineOrigin(event);
+      return getOfflineSnapshotSummary();
+    },
+  );
+
+  ipcMain.handle(
+    'offline:search-medicines',
+    (event, rawQuery: unknown): OfflineMedicineSearchResult[] => {
+      assertOfflineOrigin(event);
+      const query = SearchQuerySchema.parse(rawQuery);
+      return searchOfflineMedicines(query);
+    },
+  );
 }
