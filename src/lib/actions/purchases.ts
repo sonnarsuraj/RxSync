@@ -345,6 +345,9 @@ const prepareScannedEntitiesSchema = z.object({
         gstPercent: z.number().refine((v) => [0, 5, 18].includes(v)),
         sellingPrice: z.number().min(0),
         unitLabel: z.string().trim().min(1).max(30).default("unit"),
+        // Scan Bill turned a per-strip line into pieces: the medicine is created with that strip size.
+        secondaryPackSize: z.number().int().min(2).max(10000).nullable().optional(),
+        secondaryUnitLabel: z.string().trim().max(30).nullable().optional(),
       }),
     )
     .max(500)
@@ -353,6 +356,8 @@ const prepareScannedEntitiesSchema = z.object({
 
 export type PreparedScannedEntitiesResult = {
   error?: string;
+  /** With error "medicineUnitMismatch": the existing medicine of that name. */
+  errorName?: string;
   supplier?: { id: number; name: string; gst_no: string | null; phone: string | null };
   createdMedicines?: { lineIndex: number; id: number; name: string; unit_label: string; gst_percent: number }[];
 };
@@ -440,6 +445,11 @@ export async function prepareScannedPurchaseEntities(
         .limit(1)
         .maybeSingle<{ id: number; name: string; unit_label: string; gst_percent: number }>();
       if (byName) {
+        // Same name already in stock but counted in another unit (strip vs tablet, bottle vs unit): using it would
+        // put this line's quantity and MRP on the wrong unit, so the owner picks the medicine on that line by hand.
+        if ((byName.unit_label || "unit").toLowerCase() !== (item.unitLabel || "unit").toLowerCase()) {
+          return { error: "medicineUnitMismatch", errorName: byName.name, supplier, createdMedicines };
+        }
         createdMedicines.push({ lineIndex: item.lineIndex, ...byName });
         continue;
       }
@@ -460,6 +470,8 @@ export async function prepareScannedPurchaseEntities(
           selling_price: item.sellingPrice,
           pack_size: 1,
           unit_label: item.unitLabel || "unit",
+          secondary_pack_size: item.secondaryPackSize ?? null,
+          secondary_unit_label: item.secondaryPackSize ? item.secondaryUnitLabel || "strip" : null,
         })
         .select("id, name, unit_label, gst_percent")
         .single<{ id: number; name: string; unit_label: string; gst_percent: number }>();

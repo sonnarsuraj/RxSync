@@ -1508,6 +1508,26 @@
         "packOn": "Will add {qty} {unit} @ {rate} each (tap to undo)"
       },
       "flagPack": "Bill may be per {pack}: tap 📦 to convert (1 {pack} = {size} {unit})",
+      "pack": {
+        "pkg": "Pkg on bill: {text}",
+        "offer": "an offer, not a pack size",
+        "choose": "Is this bill per {pack} or per {unit}? Choose one.",
+        "perPack": "Per {pack}: {qty} × {size} = {total} {unit} @ {rate} each",
+        "perPiece": "As billed: {qty} {unit} @ {rate} each",
+        "blocked": "{count, plural, one {Choose per strip or per piece on 1 line} other {Choose per strip or per piece on # lines}} before applying.",
+        "flagConverted": "Bill was per {pack}: {qty} {pack} → {total} {unit}",
+        "unitMismatch": "\"{name}\" is already in your stock with a different unit. Pick that medicine on its line yourself, then save.",
+        "why": {
+          "priceHistory": "",
+          "billPack": "",
+          "billPackMismatch": "The bill's pack size is different from this medicine's strip size.",
+          "priceConflict": "The price does not match what you usually pay per strip or per piece.",
+          "noEvidence": "No past price to compare yet.",
+          "notSplit": "",
+          "newStrip": "",
+          "newPlain": ""
+        }
+      },
       "addPage": "Add page {count}",
       "matchReason": { "gstin": "GSTIN", "phone": "phone", "name": "name", "selected": "selected" },
       "errors": {

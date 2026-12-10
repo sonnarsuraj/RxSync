@@ -1508,6 +1508,26 @@
         "packOn": "{qty} {unit} @ {rate} प्रति जुड़ेंगे (वापस करने के लिए दबाएँ)"
       },
       "flagPack": "बिल शायद प्रति {pack} है: बदलने के लिए 📦 दबाएँ (1 {pack} = {size} {unit})",
+      "pack": {
+        "pkg": "बिल पर पैक: {text}",
+        "offer": "यह ऑफर है, पैक साइज़ नहीं",
+        "choose": "यह बिल प्रति {pack} है या प्रति {unit}? एक चुनें।",
+        "perPack": "प्रति {pack}: {qty} × {size} = {total} {unit}, हर एक {rate}",
+        "perPiece": "बिल जैसा: {qty} {unit}, हर एक {rate}",
+        "blocked": "{count, plural, one {1 लाइन पर} other {# लाइनों पर}} प्रति स्ट्रिप या प्रति पीस चुनें, फिर लागू करें।",
+        "flagConverted": "बिल प्रति {pack} था: {qty} {pack} → {total} {unit}",
+        "unitMismatch": "\"{name}\" पहले से स्टॉक में दूसरी यूनिट में है। उस लाइन पर वही दवा खुद चुनें, फिर सेव करें।",
+        "why": {
+          "priceHistory": "",
+          "billPack": "",
+          "billPackMismatch": "बिल का पैक साइज़ इस दवा के स्ट्रिप साइज़ से अलग है।",
+          "priceConflict": "कीमत आपकी आम प्रति स्ट्रिप या प्रति पीस कीमत से मेल नहीं खाती।",
+          "noEvidence": "तुलना के लिए पुरानी कीमत अभी नहीं है।",
+          "notSplit": "",
+          "newStrip": "",
+          "newPlain": ""
+        }
+      },
       "addPage": "पेज {count} जोड़ें",
       "matchReason": { "gstin": "GSTIN", "phone": "फ़ोन", "name": "नाम", "selected": "चुना हुआ" },
       "errors": {

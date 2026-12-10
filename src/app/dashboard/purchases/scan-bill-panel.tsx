@@ -46,6 +46,8 @@ export type AppliedScannedBill = {
       gstPercent: 0 | 5 | 18;
       sellingPrice: number;
       unitLabel: string;
+      secondaryPackSize?: number | null;
+      secondaryUnitLabel?: string | null;
     };
     batchNo: string;
     expiryDate: string;
@@ -169,8 +171,9 @@ export function ScanBillPanel({
     stagedRef.current = staged;
   }, [staged]);
   const [preparing, setPreparing] = useState(false);
-  // Lines the owner marked "billed per strip/box": read as tablets on Apply.
-  const [packConverted, setPackConverted] = useState<Set<number>>(new Set());
+  // Per line: the bill counts strips/boxes ("convert" -> stock in pieces) or pieces ("asBilled"). Pre-filled from
+  // lib/pack-text.ts; a line it is unsure about has no entry until the owner picks, and Apply waits for that.
+  const [packMode, setPackMode] = useState<Record<number, "convert" | "asBilled">>({});
 
   const [scanning, setScanning] = useState(false);
   const [scanError, setScanError] = useState<string | null>(null);
@@ -285,7 +288,7 @@ export function ScanBillPanel({
     setScanError(null);
     setDuplicateInfo(null);
     setFillOtcDefaults(false);
-    setPackConverted(new Set());
+    setPackMode({});
 
     try {
       const pages: File[] = [];
@@ -319,6 +322,11 @@ export function ScanBillPanel({
 
       setRawBill(payload.bill);
       setAnalysis(analyzed);
+      const initialPack: Record<number, "convert" | "asBilled"> = {};
+      analyzed.items.forEach((it, i) => {
+        if (it.pack.mode !== "ask") initialPack[i] = it.pack.mode;
+      });
+      setPackMode(initialPack);
 
       const matchedId = analyzed.supplierMatch.matchedSupplier?.id ?? null;
       // Opened from a supplier's page and the bill matched nobody: keep that supplier rather than
@@ -350,38 +358,43 @@ export function ScanBillPanel({
     }
   }
 
-  function togglePack(index: number) {
-    setPackConverted((prev) => {
-      const next = new Set(prev);
-      if (next.has(index)) next.delete(index);
-      else next.add(index);
-      return next;
-    });
+  function choosePack(index: number, mode: "convert" | "asBilled") {
+    setPackMode((prev) => ({ ...prev, [index]: mode }));
   }
+
+  const unansweredPack = analysis ? analysis.items.filter((it, i) => it.pack.mode === "ask" && !packMode[i]).length : 0;
 
   function applyToForm() {
     if (!rawBill || !analysis) return;
+    if (unansweredPack > 0) {
+      toast.error(t("scan.pack.blocked", { count: unansweredPack }));
+      return;
+    }
 
     const invNo = rawBill.invoice.invoiceNumber?.trim() ?? "";
     const otcBatch = defaultOtcBatchNo(invNo);
     const otcExpiry = defaultOtcExpiry(todayYmd, 3);
 
     const mappedItems = analysis.items.map((item, index) => {
-      const packSize = item.matchedMedicine?.secondary_pack_size ?? 0;
-      const converted = packConverted.has(index) && packSize > 1
+      // Quantity, free, cost and MRP always change together, so one piece of stock always has one price.
+      const packSize = item.pack.size;
+      const converted = packMode[index] === "convert" && packSize > 1
         ? convertPackLineToUnits({ quantity: item.quantity, freeQuantity: item.freeQuantity, rate: item.rate, mrp: item.mrp }, packSize)
         : null;
+      // A new medicine is created in the same unit the line is stocked in.
+      const setup = item.pack.newMedicine;
+      const newMed = converted
+        ? { unitLabel: setup?.unitLabel ?? "unit", secondaryPackSize: packSize, secondaryUnitLabel: setup?.secondaryUnitLabel ?? item.pack.packLabel }
+        : setup?.secondaryPackSize
+          ? { unitLabel: setup.secondaryUnitLabel ?? "strip", secondaryPackSize: null, secondaryUnitLabel: null }
+          : { unitLabel: setup?.unitLabel ?? "unit", secondaryPackSize: null, secondaryUnitLabel: null };
       const batchNo = item.normalizedBatch || (fillOtcDefaults ? otcBatch : "");
       const expiryDate = item.normalizedExpiry || (fillOtcDefaults ? otcExpiry : "");
       const flags: string[] = [];
       if (item.mathMismatch) flags.push(t("scan.flagMath"));
       if (item.gstAdjusted) flags.push(t("scan.flagGst"));
       if (!batchNo || !expiryDate) flags.push(t("scan.flagMissingBatch"));
-      const pack = item.matchedMedicine?.secondary_pack_size;
-      const packLabel = item.matchedMedicine?.secondary_unit_label;
-      if (!converted && pack && pack > 1 && packLabel) {
-        flags.push(t("scan.flagPack", { size: pack, pack: packLabel, unit: item.matchedMedicine?.unit_label ?? "unit" }));
-      }
+      if (converted) flags.push(t("scan.pack.flagConverted", { qty: item.quantity, pack: item.pack.packLabel, total: converted.quantity, unit: item.pack.unitLabel }));
 
       return {
         medicineId: item.matchedMedicine ? String(item.matchedMedicine.id) : "",
@@ -393,8 +406,8 @@ export function ScanBillPanel({
                 company: item.manufacturerCode || null,
                 hsnCode: item.hsnCode || null,
                 gstPercent: item.snappedGst,
-                sellingPrice: Number(item.mrp ?? item.rate ?? 0),
-                unitLabel: "unit",
+                sellingPrice: Number(converted ? (converted.mrp ?? converted.unitCost) : (item.mrp ?? item.rate ?? 0)),
+                ...newMed,
               },
             }),
         batchNo,
@@ -450,7 +463,7 @@ export function ScanBillPanel({
 
   function resetScan() {
     clearStaged();
-    setPackConverted(new Set());
+    setPackMode({});
     setRawBill(null);
     setAnalysis(null);
     setScanError(null);
@@ -725,8 +738,8 @@ export function ScanBillPanel({
             billTotal={rawBill.invoice.netAmount}
             otcBatch={fillOtcDefaults ? defaultOtcBatchNo(rawBill.invoice.invoiceNumber) : null}
             otcExpiry={fillOtcDefaults ? defaultOtcExpiry(todayYmd, 3) : null}
-            packConverted={packConverted}
-            onTogglePack={togglePack}
+            packMode={packMode}
+            onPackChoice={choosePack}
           />
 
           {analysis.mathMismatchCount > 0 ? (
@@ -736,10 +749,13 @@ export function ScanBillPanel({
           ) : null}
 
           <div className="sticky bottom-0 z-10 flex flex-wrap items-center justify-end gap-2 border-t border-border bg-card/95 pt-2.5 pb-1 backdrop-blur-sm">
+            {unansweredPack > 0 ? (
+              <p className="mr-auto text-xs font-semibold text-amber-700 dark:text-amber-300">{t("scan.pack.blocked", { count: unansweredPack })}</p>
+            ) : null}
             <Button type="button" variant="outline" onClick={resetScan} className="min-h-10 sm:min-h-9">
               {t("scan.cancel")}
             </Button>
-            <Button type="button" onClick={applyToForm} className="min-h-10 sm:min-h-9 gap-1.5">
+            <Button type="button" onClick={applyToForm} disabled={unansweredPack > 0} className="min-h-10 sm:min-h-9 gap-1.5">
               <Upload className="h-3.5 w-3.5" />
               {t("scan.applyToForm")}
             </Button>

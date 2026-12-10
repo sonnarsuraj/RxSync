@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { editDistance } from "./company-names";
 import { isValidGSTIN } from "./validators";
+import { decidePackLine, type PackDecision } from "./pack-text";
 
 /**
  * Pure extraction schema, supplier/medicine matching, GST-mode detection, and row-level math validation
@@ -72,6 +73,9 @@ export type KnownMedicine = {
   unit_label?: string | null;
   secondary_pack_size?: number | null;
   secondary_unit_label?: string | null;
+  /** Average past cost per piece and selling price per piece: tell a per-strip bill line from a per-tablet one. */
+  avgPurchaseCost?: number | null;
+  selling_price?: number | null;
 };
 
 const round2 = (v: number) => Math.round((v + Number.EPSILON) * 100) / 100;
@@ -338,6 +342,8 @@ export type AnalyzedBillItem = ExtractedBillItem & {
   mathMismatch: boolean;
   missingBatch: boolean;
   missingExpiry: boolean;
+  /** Per strip/box or per piece (see lib/pack-text.ts); "ask" must be answered by the owner before Apply. */
+  pack: PackDecision;
 };
 
 export type AnalyzedBill = {
@@ -410,6 +416,7 @@ export function analyzeExtractedBill(input: {
       mathMismatch,
       missingBatch: normalizedBatch.length === 0,
       missingExpiry: normalizedExpiry.length === 0,
+      pack: decidePackLine({ packText: item.packText, productName: item.rawName, rate: item.rate, mrp: item.mrp, medicine: matchedMedicine }),
     };
   });
 

@@ -46,6 +46,7 @@ Strict rules:
 2. Supplier header: extract the distributor/agency's printed name, 15-character GSTIN (if present), phone/contact number, address, and drug license number.
 3. Billed To: extract the customer/medical store name and GSTIN under "To:" / "Buyer" if printed.
 4. Dates: normalize invoiceDate to YYYY-MM-DD (Indian bills use DD/MM/YYYY). For each item's expiryDate, if printed as MM/YY (e.g. 02/30), convert to the last day of that month (e.g. 2030-02-28). If Batch or Expiry is BLANK on the paper, return null — NEVER invent or copy from another row.
+5a. packText: copy the Pack / Pkg / Packing column exactly as printed (e.g. "10S", "1X10", "15CAP", "60ML", "200M", "10PC", "3+1*"); null if that column is blank or absent. Never put a scheme there unless the bill printed it there.
 5. Quantities: separate billed quantity and free/bonus/scheme quantity (e.g. "8" + "2" or "10+1" -> quantity=10, freeQuantity=1).
 6. Rates & GST:
    - Extract the printed unit Rate, Discount %, GST % (0, 5, 12, 18), and printed line Amount.

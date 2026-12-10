@@ -20,17 +20,17 @@ export function ScannedItemsPreview({
   billTotal,
   otcBatch,
   otcExpiry,
-  packConverted,
-  onTogglePack,
+  packMode,
+  onPackChoice,
 }: {
   analysis: AnalyzedBill;
   billTotal: number | null | undefined;
   /** Filled in when the owner pressed "Fill OTC defaults"; shown greyed in place of a blank batch / expiry. */
   otcBatch: string | null;
   otcExpiry: string | null;
-  /** Line indexes the owner marked as billed per strip/box. */
-  packConverted: Set<number>;
-  onTogglePack: (index: number) => void;
+  /** Per line: bill counts outer packs ("convert") or pieces ("asBilled"). Missing on an "ask" line = not answered. */
+  packMode: Record<number, "convert" | "asBilled">;
+  onPackChoice: (index: number, mode: "convert" | "asBilled") => void;
 }) {
   const t = useTranslations("Purchases");
   const totals = computeScanTotals(analysis, billTotal);
@@ -40,15 +40,16 @@ export function ScannedItemsPreview({
     const gst = item.gstPercent ?? item.snappedGst;
     const batch = item.normalizedBatch || otcBatch;
     const expiry = item.normalizedExpiry || otcExpiry;
-    const med = item.matchedMedicine;
-    const packSize = med?.secondary_pack_size ?? 0;
-    const pack = packSize > 1 && med?.secondary_unit_label
+    const d = item.pack;
+    const pack = d.size > 1
       ? {
-          size: packSize,
-          packLabel: med.secondary_unit_label,
-          unit: med.unit_label || "unit",
-          on: packConverted.has(index),
-          result: convertPackLineToUnits({ quantity: item.quantity, freeQuantity: item.freeQuantity, rate: item.rate, mrp: item.mrp }, packSize),
+          size: d.size,
+          packLabel: d.packLabel,
+          unit: d.unitLabel,
+          mode: packMode[index] ?? null,
+          ask: d.mode === "ask",
+          why: d.why,
+          result: convertPackLineToUnits({ quantity: item.quantity, freeQuantity: item.freeQuantity, rate: item.rate, mrp: item.mrp }, d.size),
         }
       : null;
     return { item, index, amount, gst, batch, expiry, pack, batchIsDefault: !item.normalizedBatch && !!otcBatch, expiryIsDefault: !item.normalizedExpiry && !!otcExpiry };
@@ -68,26 +69,50 @@ export function ScannedItemsPreview({
       </span>
     );
 
-  // Stock is counted in tablets but the agency bills strips: one tap so stock isn't 10× short.
+  // Per strip or per piece decides what one unit of stock costs and sells for: a wrong pick bills a tablet at the
+  // strip's MRP. Decided from the store's price history + the Pkg column; when unsure the owner MUST pick here.
   const packControl = (row: (typeof rows)[number]) => {
     const p = row.pack;
-    if (!p) return null;
-    return (
+    const info = row.item.pack.pack;
+    const pkgLine = row.item.packText ? (
+      <p className="text-[0.6875rem] text-muted-foreground">
+        {t("scan.pack.pkg", { text: row.item.packText })}
+        {info?.kind === "offer" ? ` · ${t("scan.pack.offer")}` : ""}
+      </p>
+    ) : null;
+    if (!p) return pkgLine;
+    const unanswered = p.ask && !p.mode;
+    const option = (mode: "convert" | "asBilled", label: string) => (
       <button
         type="button"
-        onClick={() => onTogglePack(row.index)}
+        onClick={() => onPackChoice(row.index, mode)}
+        aria-pressed={p.mode === mode}
         className={cn(
-          "mt-1 inline-flex min-h-8 items-center gap-1.5 rounded-md border px-2 py-1 text-left text-[0.6875rem] font-medium transition-colors",
-          p.on
-            ? "border-primary/40 bg-primary/10 text-primary"
-            : "border-amber-300 bg-amber-50 text-amber-900 hover:bg-amber-100 dark:border-amber-400/30 dark:bg-amber-400/15 dark:text-amber-200",
+          "min-h-9 rounded-md border px-2 py-1 text-left text-[0.6875rem] font-medium transition-colors",
+          p.mode === mode
+            ? "border-primary bg-primary/10 text-primary"
+            : "border-border bg-background text-foreground hover:bg-muted",
         )}
       >
-        {p.on ? <CheckCircle2 className="h-3.5 w-3.5 shrink-0" /> : <Package className="h-3.5 w-3.5 shrink-0" />}
-        {p.on
-          ? t("scan.preview.packOn", { qty: p.result.quantity, unit: p.unit, rate: formatCurrency(p.result.unitCost) })
-          : t("scan.preview.packOff", { qty: row.item.quantity, pack: p.packLabel, total: row.item.quantity * p.size, unit: p.unit })}
+        {p.mode === mode ? <CheckCircle2 className="mr-1 inline h-3.5 w-3.5 align-[-2px]" /> : null}
+        {label}
       </button>
+    );
+    return (
+      <div className={cn("mt-1 space-y-1 rounded-md", unanswered && "border border-amber-400 bg-amber-50 p-1.5 dark:border-amber-400/40 dark:bg-amber-400/10")}>
+        {pkgLine}
+        {unanswered ? (
+          <p className="flex items-start gap-1 text-[0.6875rem] font-semibold text-amber-800 dark:text-amber-200">
+            <Package className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+            {t("scan.pack.choose", { pack: p.packLabel, unit: p.unit })} {t(`scan.pack.why.${p.why}` as Parameters<typeof t>[0])}
+          </p>
+        ) : null}
+        <div className="grid grid-cols-1 gap-1 sm:grid-cols-2">
+          {option("convert", t("scan.pack.perPack", { qty: row.item.quantity, pack: p.packLabel, size: p.size, total: p.result.quantity, unit: p.unit, rate: formatCurrency(p.result.unitCost) }))}
+          {/* as billed: a known medicine keeps its own piece; a new one is then counted in whole strips */}
+          {option("asBilled", t("scan.pack.perPiece", { qty: row.item.quantity, unit: row.item.matchedMedicine ? p.unit : p.packLabel, rate: formatCurrency(row.item.rate) }))}
+        </div>
+      </div>
     );
   };
 

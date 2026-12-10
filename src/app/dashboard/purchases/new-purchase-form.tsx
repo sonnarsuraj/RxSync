@@ -208,6 +208,9 @@ type LineItem = {
     gstPercent: 0 | 5 | 18;
     sellingPrice: number;
     unitLabel: string;
+    /** Strip size when the line was turned into pieces (1 strip = 10 tablets); null = counted as billed. */
+    secondaryPackSize?: number | null;
+    secondaryUnitLabel?: string | null;
   };
   scanFlag?: string;
 };
@@ -629,7 +632,11 @@ export function NewPurchaseForm({
         }
 
         if (prep.error || !createdSup) {
-          toast.error(t("errorSaveFailed"));
+          toast.error(
+            prep.error === "medicineUnitMismatch"
+              ? t("scan.pack.unitMismatch", { name: prep.errorName ?? "" })
+              : t("errorSaveFailed"),
+          );
           return;
         }
         resolvedSupplierId = createdSup.id;
