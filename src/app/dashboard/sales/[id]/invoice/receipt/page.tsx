@@ -311,8 +311,22 @@ export default async function ThermalReceiptPage(props: { params: Promise<{ id: 
             ) : null}
             <div className="flex justify-between text-[10px] pt-0.5">
               <span>Paid ({paymentModeLabel(sale).toUpperCase()})</span>
-              <span>{formatCurrency(cleanReturns ? Math.min(Number(sale.amount_paid), shownTotal) : sale.amount_paid)}</span>
+              {/* With money due, Paid = net bill − due, so Paid + Balance due always adds up (udhaar paid later
+                  is recorded against the customer, not the bill; billAmountDue accounts for it). */}
+              <span>
+                {formatCurrency(
+                  sale.status !== "cancelled" && amountDue > 0
+                    ? Math.max(0, (hasReturns ? netAfterReturns : Number(sale.total)) - amountDue)
+                    : cleanReturns ? Math.min(Number(sale.amount_paid), shownTotal) : sale.amount_paid,
+                )}
+              </span>
             </div>
+            {sale.status !== "cancelled" && amountDue > 0 ? (
+              <div className="flex justify-between text-[11px] font-bold">
+                <span>BALANCE DUE</span>
+                <span>{formatCurrency(amountDue)}</span>
+              </div>
+            ) : null}
             {sale.payment_reference ? (
               <div className="flex justify-between text-[10px]">
                 <span>Ref</span>

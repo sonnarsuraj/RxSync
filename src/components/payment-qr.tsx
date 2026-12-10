@@ -60,7 +60,8 @@ export async function PaymentQr({
   const amount = due > 0 ? due : payingByUpiNow ? Math.round(billTotal * 100) / 100 : 0;
   if (amount <= 0 && store.upi_qr_mode === "due") return null;
 
-  const size = variant === "a4" ? 96 : 120;
+  // A4 sheets print zoomed down (~0.75), so 112px lands near 22mm on paper: easy for phone cameras.
+  const size = variant === "a4" ? 112 : 120;
   let qrSvg: string | null = null;
   // Only a code we generate can carry the amount (not a signed code, not a cropped image).
   let amountInQr = false;
@@ -71,7 +72,7 @@ export async function PaymentQr({
       `Bill ${billNo}`,
     );
     amountInQr = amount > 0 && !store.upi_qr_signed;
-    qrSvg = await QRCode.toString(payload, { type: "svg", errorCorrectionLevel: "M", margin: 0, width: size });
+    qrSvg = await QRCode.toString(payload, { type: "svg", errorCorrectionLevel: "M", margin: 0, width: size, color: { dark: "#000000", light: "#ffffff" } });
   }
 
   // Neutral wording: the bill never claims "paid" (the store decides that, not
@@ -101,8 +102,8 @@ export async function PaymentQr({
   return (
     <div className="flex items-center gap-2">
       {code}
-      <div className="min-w-0 text-[0.625rem] leading-snug text-gray-700">
-        <div className="text-[0.6875rem] font-bold text-gray-900">{heading}</div>
+      <div className="min-w-0 text-[0.625rem] leading-snug text-gray-700 print:text-black">
+        <div className="text-[0.6875rem] font-bold text-gray-900 print:text-black">{heading}</div>
         {store.upi_payee_name ? <div className="truncate font-medium uppercase">{store.upi_payee_name}</div> : null}
         {store.upi_vpa ? <div className="break-all">UPI: {store.upi_vpa}</div> : null}
         <div className="mt-0.5 text-gray-500">{sub}</div>

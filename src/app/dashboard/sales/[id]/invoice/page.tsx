@@ -459,7 +459,9 @@ export default async function InvoicePage(props: {
   const printFlow = !fitsOnePage(
     paper,
     shownItems.map((item) => item.medicines?.name ?? ""),
-    showEditMarks ? billEdits.reduce((n, r) => n + 2 + r.changes.length, 0) : 0,
+    (showEditMarks ? billEdits.reduce((n, r) => n + 2 + r.changes.length, 0) : 0) +
+      // RECEIVED + BALANCE DUE rows make the totals block taller.
+      (!isCancelled && amountDue > 0 ? 1 : 0),
     gstSummary.length,
   );
   const customerGstin = normalizeGstin(customer?.gst_number);
@@ -1260,6 +1262,21 @@ export default async function InvoicePage(props: {
                       <tr className="border-t-[1.5px] border-black text-sm bg-gray-50 print:bg-transparent">
                         <td className="p-2 pl-3 font-black text-gray-900 tracking-wide">NET AMOUNT</td>
                         <td className="p-2 text-right pr-3 font-black text-gray-900">{netAfterReturns.toFixed(2)}</td>
+                      </tr>
+                    </>
+                  ) : null}
+                  {/* Money still owed on this bill (udhaar / part payment), so the customer and owner see it on paper. */}
+                  {!isCancelled && amountDue > 0 ? (
+                    <>
+                      <tr>
+                        <td className="p-1.5 pl-3 font-semibold text-gray-700">RECEIVED</td>
+                        <td className="p-1.5 text-right pr-3 font-medium">
+                          {Math.max(0, (showReturnMarks ? netAfterReturns : shownTotal) - amountDue).toFixed(2)}
+                        </td>
+                      </tr>
+                      <tr className="border-t-[1.5px] border-black text-sm">
+                        <td className="p-2 pl-3 font-black text-gray-900 tracking-wide">BALANCE DUE</td>
+                        <td className="p-2 text-right pr-3 font-black text-gray-900">{amountDue.toFixed(2)}</td>
                       </tr>
                     </>
                   ) : null}
