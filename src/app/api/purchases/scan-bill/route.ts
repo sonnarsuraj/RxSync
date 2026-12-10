@@ -1,11 +1,22 @@
 import { NextResponse } from "next/server";
 import { generateText, Output } from "ai";
+import { z } from "zod";
 import { createGoogleGenerativeAI } from "@ai-sdk/google";
 import { createOpenRouter } from "@openrouter/ai-sdk-provider";
 import { requireInventoryEditor } from "@/lib/auth/get-profile";
 import { extractedBillSchema, type ExtractedBill } from "@/lib/purchase-bill-scan";
+import { readBillWithOcr } from "@/lib/bill-ocr/read";
 
-export const maxDuration = 45;
+/**
+ * Supplier bill scan. Order (cheapest first, AI only as the last option):
+ *  1. Free OCR on our own server (Tesseract, src/lib/bill-ocr). Used ONLY when the bill checks itself: every row's
+ *     qty x rate = amount and the rows add up to the printed total. A clearly readable non-bill stops here.
+ *  2. Gemini (then OpenRouter) when the free read is unsure: it also says whether this is a supplier bill and
+ *     whether it is in English (other languages -> owner adds items by hand).
+ *  3. No AI key and the free read is unsure -> ask for a clearer photo / manual entry. Never a guessed bill.
+ */
+export const maxDuration = 60;
+const OCR_BUDGET_MS = 25_000; // leaves ~30 s for the AI fallback inside maxDuration
 
 const MAX_FILES = 4;
 const MAX_TOTAL_BYTES = 4 * 1024 * 1024; // stay safely under Vercel's 4.5 MB request body cap
@@ -39,15 +50,29 @@ Strict rules:
    - Extract the printed unit Rate, Discount %, GST % (0, 5, 12, 18), and printed line Amount.
    - Set isGstInclusive to false when item rates and line Amounts are GST-exclusive (taxable value) and CGST/SGST/IGST is added below Gross; set true when item rates already include GST.
    - Extract grossAmount (taxable/goods value before tax), taxAmount (sum of CGST + SGST or IGST if printed separately), and netAmount (final payable total).
-7. Return all line items across all pages in order.`;
+7. Return all line items across all pages in order.
+8. First decide two things:
+   - isSupplierBill: true only for a supplier's purchase bill / tax invoice with item rows. A selfie, screenshot,
+     prescription, receipt with no items, letter or any other picture -> false and bill = null.
+   - isEnglish: true when the item rows are printed in English (Latin letters). If the item names are in Hindi,
+     Marathi or any other script -> false and bill = null (the owner will type those items by hand).
+   Only when both are true, fill bill.`;
+
+const aiResultSchema = z.object({
+  isSupplierBill: z.boolean(),
+  isEnglish: z.boolean(),
+  bill: extractedBillSchema.nullable(),
+});
+
+type AiOutcome = { ok: true; bill: ExtractedBill } | { ok: false; error: "notABill" | "notEnglish" };
 
 async function extractWithModel(
   model: unknown,
   fileParts: { type: "file"; mediaType: string; data: Uint8Array }[],
-): Promise<ExtractedBill> {
+): Promise<AiOutcome> {
   const { output } = await generateText({
     model: model as Parameters<typeof generateText>[0]["model"],
-    output: Output.object({ schema: extractedBillSchema }),
+    output: Output.object({ schema: aiResultSchema }),
     messages: [
       {
         role: "user",
@@ -55,7 +80,16 @@ async function extractWithModel(
       },
     ],
   });
-  return output;
+  if (!output.isSupplierBill) return { ok: false, error: "notABill" };
+  if (!output.isEnglish) return { ok: false, error: "notEnglish" };
+  if (!output.bill) throw new Error("AI returned no bill"); // -> next provider / extractionFailed
+  return { ok: true, bill: output.bill };
+}
+
+function aiResponse(r: AiOutcome) {
+  return r.ok
+    ? NextResponse.json({ ok: true, bill: r.bill, source: "ai" })
+    : NextResponse.json({ error: r.error }, { status: 422 });
 }
 
 export async function POST(req: Request) {
@@ -97,10 +131,24 @@ export async function POST(req: Request) {
     fileParts.push({ type: "file", mediaType, data: buf });
   }
 
+  // 1. Free read first.
+  const ocr = await readBillWithOcr(
+    fileParts.map((f) => ({ mimeType: f.mediaType, data: Buffer.from(f.data) })),
+    OCR_BUDGET_MS,
+  );
+  if (ocr.kind === "verified") {
+    return NextResponse.json({ ok: true, bill: ocr.bill, source: "ocr" });
+  }
+  if (ocr.kind === "notABill") {
+    return NextResponse.json({ error: "notABill" }, { status: 422 });
+  }
+
+  // 2. AI, only because the free read could not prove itself.
   const googleKey = process.env.GOOGLE_GENERATIVE_AI_API_KEY || process.env.GEMINI_API_KEY;
   const openRouterKey = process.env.OPEN_ROUTER_API_KEY;
   if (!googleKey && !openRouterKey) {
-    return NextResponse.json({ error: "noApiKey" }, { status: 503 });
+    // 3. Blurry, tilted, handwritten or not English -> the owner retakes the photo or types the items.
+    return NextResponse.json({ error: "unclearPhoto" }, { status: 422 });
   }
 
   let lastError: unknown = null;
@@ -109,8 +157,7 @@ export async function POST(req: Request) {
     try {
       const google = createGoogleGenerativeAI({ apiKey: googleKey });
       const modelId = process.env.PURCHASE_SCAN_MODEL || "gemini-2.5-flash";
-      const bill = await extractWithModel(google(modelId), fileParts);
-      return NextResponse.json({ ok: true, bill });
+      return aiResponse(await extractWithModel(google(modelId), fileParts));
     } catch (err) {
       lastError = err;
       console.error("Purchase bill scan (Google) failed:", err);
@@ -121,8 +168,7 @@ export async function POST(req: Request) {
     try {
       const openrouter = createOpenRouter({ apiKey: openRouterKey });
       const fallbackModel = process.env.OPEN_ROUTER_VISION_MODEL || "google/gemini-2.5-flash";
-      const bill = await extractWithModel(openrouter(fallbackModel), fileParts);
-      return NextResponse.json({ ok: true, bill });
+      return aiResponse(await extractWithModel(openrouter(fallbackModel), fileParts));
     } catch (err) {
       lastError = err;
       console.error("Purchase bill scan (OpenRouter) failed:", err);

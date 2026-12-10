@@ -63,7 +63,7 @@ const MAX_IMAGE_DIM = 2048;
 // Mirrors the limits in app/api/purchases/scan-bill/route.ts.
 const MAX_FILES = 4;
 const MAX_TOTAL_BYTES = 4 * 1024 * 1024;
-const KNOWN_SCAN_ERRORS = new Set(["noApiKey", "rateLimited", "invalidFile", "fileTooLarge", "extractionFailed", "notAuthorized"]);
+const KNOWN_SCAN_ERRORS = new Set(["noApiKey", "notABill", "notEnglish", "unclearPhoto", "rateLimited", "invalidFile", "fileTooLarge", "extractionFailed", "notAuthorized"]);
 
 async function prepareUploadFile(file: File): Promise<File> {
   const lower = file.name.toLowerCase();

@@ -1516,7 +1516,10 @@
         "invalidFile": "Please upload a valid image (.jpg, .png, .heic) or PDF (max 4 files).",
         "fileTooLarge": "Total file size must be under 4 MB.",
         "extractionFailed": "Could not read this bill clearly. Please try a clearer photo or enter manually.",
-        "notAuthorized": "You do not have permission to add purchases."
+        "notAuthorized": "You do not have permission to add purchases.",
+        "notABill": "This does not look like a supplier bill. Please take a photo of the bill itself.",
+        "notEnglish": "This bill is not in English, so it cannot be read automatically. Please add the items by hand.",
+        "unclearPhoto": "Could not read this bill for sure. Take a clear, straight photo in good light (whole bill, no shadow). If the bill is not in English, add the items by hand."
       }
     }
   },

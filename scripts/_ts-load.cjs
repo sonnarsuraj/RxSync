@@ -9,7 +9,7 @@ function load(rel) {
   const file = path.join(root, rel);
   if (cache.has(file)) return cache.get(file);
   const src = fs.readFileSync(file, "utf8");
-  const js = ts.transpileModule(src, { compilerOptions: { module: "commonjs", target: "es2020" } }).outputText;
+  const js = ts.transpileModule(src, { compilerOptions: { module: "commonjs", target: "es2020", esModuleInterop: true } }).outputText;
   const mod = { exports: {} };
   cache.set(file, mod.exports);
   const req = (id) => (id.startsWith("@/") ? load(`src/${id.slice(2)}.ts`) : id.startsWith("./") ? load(path.join(path.dirname(rel), `${id.slice(2)}.ts`)) : require(id));

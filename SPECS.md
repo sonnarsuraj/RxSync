@@ -12,6 +12,9 @@ Full original functional/nonfunctional requirements and AI-assisted build plan: 
 
 Newest first. Each entry: date, decision, why.
 
+### 2026-12-10 — Scan Bill reads for free first; Gemini only as the last option
+Scan Bill now runs Tesseract (tesseract.js, inside the same Vercel route, no separate service) before any AI. Free OCR on phone photos misreads digits, so its result is used ONLY when the bill proves itself: every row's qty × rate (− disc) = amount, and the rows add up to the printed net (GST inside the rates or added below). Anything less goes to Gemini, which also answers "is this a supplier bill?" and "is it in English?" (other scripts → owner types the items). A clearly readable picture with no bill words is refused at once without spending AI quota. Why: per-scan cost and key dependence drop for clean printed bills, while a wrong rate or quantity in stock is still never shown as read.
+
 ### 2026-12-07 — Purchase Bill scan is the one AI feature
 The assistant stays AI-free, but reading a printed distributor bill (rotated photos, many layouts) is something a rule-based parser can't do, so Scan Bill sends it to Gemini Flash (OpenRouter fallback). The AI only fills the form; nothing is saved until the user checks it and presses Save, and the DB billing gate still applies.
 

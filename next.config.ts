@@ -79,6 +79,25 @@ const invoiceFrameHeaders = [
 ];
 
 const nextConfig: NextConfig = {
+  // Free bill OCR (src/lib/bill-ocr/read.ts). Tesseract runs its engine in a worker thread loaded from a file path,
+  // which the bundler cannot follow, so the package stays a plain node_module and its runtime files are listed for
+  // the scan route by hand: the worker script and its requires, the LSTM-only wasm builds (we use OEM 1), and the
+  // English model.
+  serverExternalPackages: ["tesseract.js", "tesseract.js-core", "sharp"],
+  outputFileTracingIncludes: {
+    "/api/purchases/scan-bill": [
+      "./node_modules/tesseract.js/package.json",
+      "./node_modules/tesseract.js/src/**/*",
+      "./node_modules/tesseract.js-core/package.json",
+      "./node_modules/tesseract.js-core/tesseract-core*lstm*",
+      "./node_modules/wasm-feature-detect/**/*",
+      "./node_modules/zlibjs/**/*",
+      "./node_modules/bmp-js/**/*",
+      "./node_modules/is-url/**/*",
+      "./node_modules/regenerator-runtime/**/*",
+      "./node_modules/@tesseract.js-data/eng/4.0.0_best_int/**/*",
+    ],
+  },
   async headers() {
     return [
       {
