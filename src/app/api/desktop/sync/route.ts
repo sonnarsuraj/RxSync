@@ -33,7 +33,7 @@ const SyncBillSchema = z.object({
 });
 
 function isPermanentRejection(message: string): boolean {
-  return /exceeds MRP|below cost|not found|not authorized|role not permitted|72-hour|in the future|duplicate invoice|prescription note|customer must be selected|discount cannot|cash portion|invalid quantity|rate must be positive/i.test(
+  return /exceeds MRP|below cost|not found|not authorized|role not permitted|72-hour|in the future|duplicate invoice|prescription note|customer must be selected|credit limit|discount cannot|cash portion|invalid quantity|rate must be positive/i.test(
     message,
   );
 }

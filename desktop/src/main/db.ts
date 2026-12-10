@@ -436,14 +436,27 @@ export function saveOfflineBillTransaction(
 
   const tx = db.transaction((): SavedOfflineBillResult => {
     let customerName: string | null = null;
+    let customerBalance = 0;
+    let customerCreditLimit: number | null = null;
     if (input.customerId !== null) {
       const cust = db
-        .prepare('SELECT id, name FROM customers WHERE id = ?')
-        .get(input.customerId) as { id: number; name: string } | undefined;
+        .prepare(
+          'SELECT id, name, credit_balance, credit_limit FROM customers WHERE id = ?',
+        )
+        .get(input.customerId) as
+        | {
+            id: number;
+            name: string;
+            credit_balance: number;
+            credit_limit: number | null;
+          }
+        | undefined;
       if (!cust) {
         throw new Error('Selected customer was not found.');
       }
       customerName = cust.name;
+      customerBalance = cust.credit_balance ?? 0;
+      customerCreditLimit = cust.credit_limit ?? null;
     }
 
     const billLines: BillLineInput[] = [];
@@ -554,6 +567,15 @@ export function saveOfflineBillTransaction(
     const creditAmount = totals.payable - amountPaid;
     if (creditAmount > 0 && input.customerId === null) {
       throw new Error('Select a customer for Udhaar (credit) sales.');
+    }
+    if (
+      creditAmount > 0 &&
+      customerCreditLimit !== null &&
+      customerBalance + creditAmount > customerCreditLimit
+    ) {
+      throw new Error(
+        `Customer credit limit (₹${customerCreditLimit.toFixed(2)}) would be exceeded.`,
+      );
     }
     if (input.cashPortion !== null && input.paymentMode !== 'upi') {
       throw new Error('Cash split is only valid for UPI payments.');

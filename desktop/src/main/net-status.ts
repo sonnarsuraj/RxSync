@@ -194,8 +194,12 @@ export function startNetMonitor(opts: {
 
     win.webContents.on('did-finish-load', () => {
       const url = win.webContents.getURL();
-      if (url.startsWith(opts.siteUrl)) {
-        runCheck();
+      try {
+        if (new URL(url).origin === new URL(opts.siteUrl).origin) {
+          runCheck();
+        }
+      } catch {
+        // Ignore invalid URLs.
       }
       broadcastStatus(win);
     });

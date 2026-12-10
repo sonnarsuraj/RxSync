@@ -98,7 +98,7 @@ declare
   v_existing_invoice_no text;
   v_device_last_seen timestamptz;
   v_sale_id bigint;
-  v_sale_date date;
+  v_sale_ist_date date;
   v_subtotal numeric(12, 2) := 0;
   v_cgst numeric := 0;
   v_sgst numeric := 0;
@@ -132,6 +132,8 @@ declare
   v_alt_batch record;
   v_stock_issues jsonb := '[]'::jsonb;
   v_discount_ratio numeric;
+  v_customer_balance numeric(12, 2);
+  v_customer_credit_limit numeric(12, 2);
 begin
   select store_id, role into v_caller_store_id, v_caller_role
   from public.profiles
@@ -223,14 +225,14 @@ begin
     end if;
   end if;
 
-  v_sale_date := (p_sold_at at time zone 'Asia/Kolkata')::date;
+  v_sale_ist_date := (p_sold_at at time zone 'Asia/Kolkata')::date;
 
   insert into public.sales (
     store_id, sale_number, sale_date, customer_id, user_id, payment_mode,
     prescription_note, status, doctor_name, doctor_reg_no, client_request_id,
     source, desktop_device_id, created_at
   ) values (
-    p_store_id, p_invoice_no, v_sale_date, p_customer_id, (select auth.uid()), p_payment_mode,
+    p_store_id, p_invoice_no, p_sold_at, p_customer_id, (select auth.uid()), p_payment_mode,
     p_prescription_note, 'completed', p_doctor_name, p_doctor_reg_no, p_client_request_id,
     'desktop_offline', p_device_id, p_sold_at
   )
@@ -332,7 +334,7 @@ begin
           and medicine_id = v_medicine_id
           and id <> v_batch_id
           and quantity_on_hand > 0
-          and expiry_date >= v_sale_date
+          and expiry_date >= v_sale_ist_date
         order by expiry_date asc, id asc
         for update
       loop
@@ -407,34 +409,45 @@ begin
   end if;
 
   v_credit_amount := v_payable - p_amount_paid;
+  if v_credit_amount > 0 then
+    if p_customer_id is null then
+      raise exception 'a customer must be selected for credit sales';
+    end if;
+
+    select credit_balance, credit_limit into v_customer_balance, v_customer_credit_limit
+    from public.customers
+    where id = p_customer_id and store_id = p_store_id
+    for update;
+
+    if v_customer_credit_limit is not null and (v_customer_balance + v_credit_amount) > v_customer_credit_limit then
+      raise exception 'sale declined: would put customer balance at % against a credit limit of %',
+        v_customer_balance + v_credit_amount, v_customer_credit_limit;
+    end if;
+  end if;
 
   update public.sales
-  set subtotal = v_subtotal,
-      cgst = v_cgst,
-      sgst = v_sgst,
-      total = v_total,
+  set subtotal = round(v_subtotal, 2),
       discount_amount = p_discount_amount,
+      cgst_amount = v_cgst,
+      sgst_amount = v_sgst,
       round_off = v_round_off,
+      total = v_payable,
       amount_paid = p_amount_paid,
       cash_portion = p_cash_portion
   where id = v_sale_id;
 
   if v_credit_amount > 0 then
-    if p_customer_id is null then
-      raise exception 'a customer must be selected for credit sales';
-    end if;
     insert into public.customer_credit_transactions (
-      store_id, customer_id, sale_id, type, amount, notes, created_by
+      store_id, customer_id, sale_id, type, amount, created_by
     ) values (
-      p_store_id, p_customer_id, v_sale_id, 'credit_sale', v_credit_amount,
-      'Offline bill ' || p_invoice_no, (select auth.uid())
+      p_store_id, p_customer_id, v_sale_id, 'sale_credit', v_credit_amount, (select auth.uid())
     );
   end if;
 
   insert into public.audit_logs (
-    store_id, actor_id, action, entity_type, entity_id, details
+    actor_id, store_id, action, target_id, details
   ) values (
-    p_store_id, (select auth.uid()), 'sale.created', 'sale', v_sale_id::text,
+    (select auth.uid()), p_store_id, 'sale.created', v_sale_id::text,
     jsonb_build_object(
       'sale_number', p_invoice_no,
       'total', v_payable,
