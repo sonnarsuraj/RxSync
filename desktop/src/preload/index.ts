@@ -27,6 +27,7 @@ const api: RxDesktopBridge = {
     };
   },
   signInWithGoogle: () => ipcRenderer.invoke('desktop:sign-in-google'),
+  cancelGoogleSignIn: () => ipcRenderer.invoke('desktop:cancel-google-sign-in'),
   printReceipt: (html: string, opts?: PrintReceiptOptions) =>
     ipcRenderer.invoke('desktop:print-receipt', { html, opts }),
   listPrinters: () => ipcRenderer.invoke('desktop:list-printers'),

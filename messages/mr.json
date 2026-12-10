@@ -3818,5 +3818,21 @@
       "invalidInput": "नग आणि रक्कम तपासा.",
       "saveFailed": "सेव झाले नाही. पुन्हा करा."
     }
+  },
+  "Desktop": {
+    "headerTooltip": "Windows अ‍ॅप",
+    "dialogTitle": "RxSync Windows अ‍ॅप मिळवा",
+    "dialogDescription": "इंटरनेट बंद पडल्यावरही काउंटर बिलिंग सुरू ठेवा.",
+    "dialogBody": "इंटरनेट गेल्यावरही बिलिंग सुरू ठेवा. बिले या संगणकावर सेव्ह राहतात आणि इंटरनेट परत आल्यावर आपोआप पाठवली जातात.",
+    "versionLabel": "आवृत्ती {version} · Windows 10 / 11",
+    "windowsOnlyNote": "फक्त Windows संगणकांसाठी उपलब्ध.",
+    "downloadButton": "Windows साठी डाउनलोड करा",
+    "closeButton": "बंद करा",
+    "signInBrowserTitle": "RxSync डेस्कटॉपमध्ये साइन इन करा",
+    "signInBrowserSubtitle": "या ब्राउझरमध्ये तुमच्या Google खात्याने साइन इन करा आणि RxSync अ‍ॅपवर परत या.",
+    "signInBrowserDone": "साइन इन झाले. RxSync अ‍ॅपवर परत जात आहोत…",
+    "signInBrowserInvalid": "ही साइन-इन लिंक अपूर्ण किंवा अवैध आहे. कृपया RxSync अ‍ॅपमधून पुन्हा सुरू करा.",
+    "signInBrowserError": "Google साइन-इन पूर्ण होऊ शकले नाही. कृपया पुन्हा प्रयत्न करा.",
+    "openDesktopApp": "RxSync अ‍ॅप उघडा"
   }
 }

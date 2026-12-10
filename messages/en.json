@@ -3818,5 +3818,21 @@
       "invalidInput": "Please check the quantities and amounts.",
       "saveFailed": "Could not save. Try again."
     }
+  },
+  "Desktop": {
+    "headerTooltip": "Windows app",
+    "dialogTitle": "Get the RxSync Windows app",
+    "dialogDescription": "Keep billing at the counter even when the internet drops.",
+    "dialogBody": "Keep billing when the internet goes off. Bills are saved on this computer and sent automatically when it comes back.",
+    "versionLabel": "Version {version} · Windows 10 / 11",
+    "windowsOnlyNote": "Available for Windows computers.",
+    "downloadButton": "Download for Windows",
+    "closeButton": "Close",
+    "signInBrowserTitle": "Sign in to RxSync Desktop",
+    "signInBrowserSubtitle": "Continue with your Google account in this browser, then return to the RxSync app.",
+    "signInBrowserDone": "Signed in. Returning to the RxSync app…",
+    "signInBrowserInvalid": "This sign-in link is missing or invalid. Please start again from the RxSync app.",
+    "signInBrowserError": "Could not complete Google sign-in. Please try again.",
+    "openDesktopApp": "Open RxSync app"
   }
 }

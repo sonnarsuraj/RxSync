@@ -3818,5 +3818,21 @@
       "invalidInput": "मात्रा और रकम जांचें।",
       "saveFailed": "सेव नहीं हुआ। फिर कोशिश करें।"
     }
+  },
+  "Desktop": {
+    "headerTooltip": "Windows ऐप",
+    "dialogTitle": "RxSync Windows ऐप डाउनलोड करें",
+    "dialogDescription": "इंटरनेट बंद होने पर भी काउंटर बिलिंग चालू रखें।",
+    "dialogBody": "इंटरनेट जाने पर भी बिल बनाते रहें। बिल इस कंप्यूटर पर सेव रहते हैं और इंटरनेट आते ही अपने आप भेज दिए जाते हैं।",
+    "versionLabel": "वर्ज़न {version} · Windows 10 / 11",
+    "windowsOnlyNote": "केवल Windows कंप्यूटर के लिए उपलब्ध।",
+    "downloadButton": "Windows के लिए डाउनलोड करें",
+    "closeButton": "बंद करें",
+    "signInBrowserTitle": "RxSync डेस्कटॉप में साइन इन करें",
+    "signInBrowserSubtitle": "इस ब्राउज़र में अपने Google खाते से साइन इन करें, फिर RxSync ऐप पर लौटें।",
+    "signInBrowserDone": "साइन इन हो गया। RxSync ऐप पर वापस जा रहे हैं…",
+    "signInBrowserInvalid": "यह साइन-इन लिंक अधूरा या अमान्य है। कृपया RxSync ऐप से फिर शुरू करें।",
+    "signInBrowserError": "Google साइन-इन पूरा नहीं हो सका। कृपया फिर कोशिश करें।",
+    "openDesktopApp": "RxSync ऐप खोलें"
   }
 }

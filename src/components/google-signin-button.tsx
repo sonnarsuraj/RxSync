@@ -146,6 +146,13 @@ export function GoogleSignInSection({ next }: { next?: string }) {
     setErrorKind("none");
     setPending(true);
     try {
+      const rxDesktop = (window as unknown as { rxDesktop?: { isDesktop?: boolean; signInWithGoogle?: () => Promise<void> } }).rxDesktop;
+      if (rxDesktop?.isDesktop && rxDesktop.signInWithGoogle) {
+        await rxDesktop.signInWithGoogle();
+        setPending(false);
+        return;
+      }
+
       const result = await signInWithPopup(firebaseAuth, googleAuthProvider);
       const credential = GoogleAuthProvider.credentialFromResult(result);
       if (!credential?.idToken) {

@@ -20,6 +20,7 @@ export interface RxDesktopBridge {
   getStatus(): Promise<DesktopStatus>;
   onStatus(cb: (status: DesktopStatus) => void): () => void;
   signInWithGoogle(): Promise<void>;
+  cancelGoogleSignIn(): Promise<void>;
   printReceipt(html: string, opts?: PrintReceiptOptions): Promise<void>;
   listPrinters(): Promise<PrinterInfo[]>;
 }

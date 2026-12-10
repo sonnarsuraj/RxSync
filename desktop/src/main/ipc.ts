@@ -1,7 +1,8 @@
-import { app, ipcMain } from 'electron';
+import { app, BrowserWindow, ipcMain } from 'electron';
 import { z } from 'zod';
 import { isAllowedIpcOrigin } from '../shared/security';
 import type { DesktopStatus, PrinterInfo } from '../shared/types';
+import { cancelGoogleSignIn, startGoogleSignIn } from './auth';
 
 const PrintReceiptSchema = z.object({
   html: z.string().min(1).max(2_000_000),
@@ -25,7 +26,11 @@ function assertAllowedSender(
   }
 }
 
-export function registerIpcHandlers(siteOrigin: string): void {
+export function registerIpcHandlers(
+  siteOrigin: string,
+  siteUrl: string,
+  getMainWindow: () => BrowserWindow | null,
+): void {
   ipcMain.handle('desktop:get-status', (event): DesktopStatus => {
     assertAllowedSender(event, siteOrigin);
     return {
@@ -47,9 +52,18 @@ export function registerIpcHandlers(siteOrigin: string): void {
     },
   );
 
-  ipcMain.handle('desktop:sign-in-google', (event): void => {
+  ipcMain.handle('desktop:sign-in-google', async (event): Promise<void> => {
     assertAllowedSender(event, siteOrigin);
-    throw new Error('Google desktop sign-in will be enabled in Phase 2.');
+    const win = getMainWindow();
+    if (!win || win.isDestroyed()) {
+      throw new Error('Main window is not available.');
+    }
+    await startGoogleSignIn(win, siteUrl);
+  });
+
+  ipcMain.handle('desktop:cancel-google-sign-in', (event): void => {
+    assertAllowedSender(event, siteOrigin);
+    cancelGoogleSignIn(getMainWindow());
   });
 
   ipcMain.handle('desktop:print-receipt', (event, rawArgs: unknown): void => {

@@ -10,6 +10,11 @@ import {
   SESSION_PARTITION,
 } from '../shared/config';
 import { resolveSafeRendererPath } from '../shared/security';
+import {
+  findDeepLinkInArgv,
+  handleAuthDeepLink,
+  registerDeepLinkProtocol,
+} from './auth';
 import { registerIpcHandlers } from './ipc';
 import {
   attachWebContentsLocks,
@@ -95,11 +100,16 @@ function registerAppProtocol(ses: Electron.Session): void {
 if (gotSingleInstanceLock) {
   const siteUrl = resolveSiteUrl(process.env.RXSYNC_URL);
   const siteOrigin = new URL(siteUrl).origin;
+  let pendingColdStartDeepLink = findDeepLinkInArgv(process.argv);
 
-  app.on('second-instance', () => {
+  app.on('second-instance', (_event, commandLine) => {
     if (mainWindow && !mainWindow.isDestroyed()) {
       if (mainWindow.isMinimized()) mainWindow.restore();
       mainWindow.focus();
+    }
+    const deepLink = findDeepLinkInArgv(commandLine);
+    if (deepLink) {
+      handleAuthDeepLink(deepLink, mainWindow, siteUrl);
     }
   });
 
@@ -109,16 +119,21 @@ if (gotSingleInstanceLock) {
   });
 
   app.whenReady().then(() => {
+    registerDeepLinkProtocol();
     const ses = session.fromPartition(SESSION_PARTITION);
     installSessionSecurity(ses, siteOrigin);
     registerAppProtocol(ses);
-    registerIpcHandlers(siteOrigin);
+    registerIpcHandlers(siteOrigin, siteUrl, () => mainWindow);
     createApplicationMenu(() => mainWindow);
 
     mainWindow = createMainWindow(siteUrl, ses);
     mainWindow.on('closed', () => {
       mainWindow = null;
     });
+    if (pendingColdStartDeepLink) {
+      handleAuthDeepLink(pendingColdStartDeepLink, mainWindow, siteUrl);
+      pendingColdStartDeepLink = null;
+    }
   });
 
   app.on('window-all-closed', () => {

@@ -158,8 +158,10 @@ src/i18n/   config.ts · request.ts
 
 ## Desktop app
 - Windows Electron app in `desktop/` (Electron 45 + Forge + Vite + TS, Squirrel installer `RxSyncSetup.exe`). Isolated from root Next.js/Vercel/tsc/eslint.
-- Online mode loads the live site (`RXSYNC_URL`, default `https://rxsync.vercel.app`) inside a sandboxed `BrowserWindow` with `persist:rxsync` session cookies, origin-locked navigation/IPC, and `window.rxDesktop` preload bridge. Offline Counter (`app://rxsync`) and sync routes arrive in Phases 2–5.
-- New migrations: none yet (Phase 1).
+- Online mode loads the live site (`RXSYNC_URL`, default `https://rxsync.vercel.app`) inside a sandboxed `BrowserWindow` with `persist:rxsync` session cookies, origin-locked navigation/IPC, and `window.rxDesktop` preload bridge.
+- System-browser Google sign-in (`rxsync://auth` deep link): `/desktop/sign-in` → `POST /api/desktop/auth-code` → `/desktop/complete` (reuses `signInWithIdToken`). Header download dialog (`DesktopDownloadButton`) links to `/download/windows`.
+- Offline Counter (`app://rxsync`) and sync routes arrive in Phases 3–5.
+- New migrations (NOT applied): `20261210153000_desktop_auth_codes.sql`.
 
 ## Token-saving rules
 - Don't re-read SPECS.md or BRAIN_HISTORY.md unless the task needs the history; grep them.

@@ -11,6 +11,7 @@ import { HeaderStorePill } from "@/components/header-store-pill";
 import { HeaderLiveTime } from "@/components/header-live-time";
 import { HeaderHeldBills } from "@/components/header-held-bills";
 import { HeaderNewBillButton } from "@/components/header-new-bill-button";
+import { DesktopDownloadButton } from "@/components/desktop-download-button";
 import { getCurrentProfile, getCurrentStore } from "@/lib/auth/get-profile";
 import { getSubscriptionDisplay, type SubscriptionDisplay } from "@/lib/subscription-status";
 import { getUnseenFeedbackReplyCount } from "@/lib/actions/feedback";
@@ -106,6 +107,9 @@ export async function AppHeader({
         {/* Language (English / हिंदी / मराठी): one tap from every screen, the same अ/A icon as the login page.
             Also still in the profile menu. */}
         <LanguageSwitcher compact />
+
+        {/* Get the Windows desktop app (hidden inside desktop app and on phones) */}
+        <DesktopDownloadButton />
 
         {/* Profile menu */}
         {profile && (

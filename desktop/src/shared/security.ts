@@ -1,5 +1,5 @@
 import path from 'node:path';
-import { APP_ORIGIN, APP_SCHEME } from './config.ts';
+import { APP_ORIGIN, APP_SCHEME, DEEP_LINK_SCHEME } from './config.ts';
 
 const ALLOWED_EXTERNAL_SCHEMES = new Set(['https:', 'mailto:', 'tel:', 'upi:']);
 
@@ -135,4 +135,26 @@ export function resolveSafeRendererPath(
     return null;
   }
   return resolvedTarget;
+}
+
+/**
+ * Parses and validates an incoming `rxsync://auth?code=...&state=...` deep link.
+ */
+export function parseDesktopAuthDeepLink(
+  rawUrl: string,
+): { code: string; state: string } | null {
+  let parsed: URL;
+  try {
+    parsed = new URL(rawUrl);
+  } catch {
+    return null;
+  }
+  if (parsed.protocol !== `${DEEP_LINK_SCHEME}:`) return null;
+  if (parsed.hostname !== 'auth') return null;
+
+  const code = parsed.searchParams.get('code') ?? '';
+  const state = parsed.searchParams.get('state') ?? '';
+  if (!/^[a-f0-9]{64}$/.test(code)) return null;
+  if (!/^[a-zA-Z0-9_-]{16,128}$/.test(state)) return null;
+  return { code, state };
 }

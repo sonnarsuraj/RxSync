@@ -7,6 +7,7 @@ import {
   isAllowedExternalUrl,
   isAllowedIpcOrigin,
   isAllowedPermission,
+  parseDesktopAuthDeepLink,
   resolveSafeRendererPath,
 } from '../src/shared/security.ts';
 
@@ -134,5 +135,28 @@ describe('desktop security helpers', () => {
       null,
     );
     assert.equal(resolveSafeRendererPath('app://other/index.html', root), null);
+  });
+
+  it('validates rxsync://auth deep links strictly', () => {
+    const code = 'a'.repeat(64);
+    const state = 'valid_state_token_1234';
+    assert.deepEqual(
+      parseDesktopAuthDeepLink(`rxsync://auth?code=${code}&state=${state}`),
+      { code, state },
+    );
+    assert.equal(
+      parseDesktopAuthDeepLink(
+        `https://rxsync.vercel.app/auth?code=${code}&state=${state}`,
+      ),
+      null,
+    );
+    assert.equal(
+      parseDesktopAuthDeepLink(`rxsync://other?code=${code}&state=${state}`),
+      null,
+    );
+    assert.equal(
+      parseDesktopAuthDeepLink(`rxsync://auth?code=short&state=${state}`),
+      null,
+    );
   });
 });
