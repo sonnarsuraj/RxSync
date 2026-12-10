@@ -162,6 +162,7 @@ src/i18n/   config.ts · request.ts
 - System-browser Google sign-in (`rxsync://auth` deep link): `/desktop/sign-in` → `POST /api/desktop/auth-code` → `/desktop/complete` (reuses `signInWithIdToken`). Header download dialog (`DesktopDownloadButton`) links to `/download/windows`.
 - Online/offline & snapshot (Phase 3): `GET /api/desktop/ping` (20s poll + `resume`, 2 failures = offline) + `GET /api/desktop/snapshot` (RLS, paged via `fetchAllRows`, stored in local SQLite `better-sqlite3`). Offline Counter (`app://rxsync`, React + Vite) searches medicines/batches and creates offline bills.
 - Offline billing & sending (Phase 4): `POST /api/desktop/register-device` (`desktop_devices` per-computer `INV-D<n>-YYYYMMDD-NNNN` series), `POST /api/desktop/sync` → `public.create_offline_sale` (idempotent on `client_request_id`, 72h limit, records stock shortfalls in `sale_stock_issues` surfaced on dashboard via `OfflineStockIssuesCard`). Local `outbox` sends oldest-first with `5s→30s→2m→5m` backoff and blocks close/sign-out while bills await send.
+- Printing, updates & release (Phase 5): Hidden `app://` print window (`print.ts` + `receipt.ts`, 80mm thermal & A4), `update-electron-app` (`updater.ts`, quiet "New version ready — Restart" bar, blocked while bills await send), and `.github/workflows/desktop-release.yml` (draft release on `desktop-v*` tags).
 - New migrations (NOT applied): `20261210153000_desktop_auth_codes.sql`, `20261210160000_desktop_offline_billing.sql`.
 
 ## Token-saving rules

@@ -1,5 +1,6 @@
 import type { ForgeConfig } from '@electron-forge/shared-types';
 import { MakerSquirrel } from '@electron-forge/maker-squirrel';
+import { PublisherGitHub } from '@electron-forge/publisher-github';
 import { VitePlugin } from '@electron-forge/plugin-vite';
 import { AutoUnpackNativesPlugin } from '@electron-forge/plugin-auto-unpack-natives';
 import { FusesPlugin } from '@electron-forge/plugin-fuses';
@@ -25,6 +26,15 @@ const config: ForgeConfig = {
       ...(certificateFile && certificatePassword
         ? { certificateFile, certificatePassword }
         : {}),
+    }),
+  ],
+  publishers: [
+    new PublisherGitHub({
+      repository: {
+        owner: 'sonnarsuraj',
+        name: 'RxSync',
+      },
+      draft: true,
     }),
   ],
   plugins: [

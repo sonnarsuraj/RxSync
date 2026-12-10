@@ -31,6 +31,7 @@ const api: RxDesktopBridge = {
   printReceipt: (html: string, opts?: PrintReceiptOptions) =>
     ipcRenderer.invoke('desktop:print-receipt', { html, opts }),
   listPrinters: () => ipcRenderer.invoke('desktop:list-printers'),
+  restartToUpdate: () => ipcRenderer.invoke('desktop:restart-to-update'),
   openOfflineCounter: () => ipcRenderer.invoke('desktop:open-offline-counter'),
   openOnlineSite: () => ipcRenderer.invoke('offline:open-online-site'),
   getOfflineSnapshotSummary: () =>
@@ -41,6 +42,11 @@ const api: RxDesktopBridge = {
     ipcRenderer.invoke('offline:search-customers', query),
   saveOfflineBill: (input) => ipcRenderer.invoke('offline:save-bill', input),
   listPendingBills: () => ipcRenderer.invoke('offline:list-pending-bills'),
+  getPrinterSettings: () => ipcRenderer.invoke('offline:get-printer-settings'),
+  savePrinterSettings: (settings) =>
+    ipcRenderer.invoke('offline:save-printer-settings', settings),
+  printOfflineBill: (clientRequestId: string) =>
+    ipcRenderer.invoke('offline:print-bill', clientRequestId),
 };
 
 contextBridge.exposeInMainWorld('rxDesktop', api);

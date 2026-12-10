@@ -10,16 +10,19 @@ import {
   type BillLineInput,
 } from '../shared/billing.ts';
 import { todayKeyIST } from '../shared/dates.ts';
+import { buildReceiptHtml, type ReceiptPaperSize } from '../shared/receipt.ts';
 import type {
   DesktopSnapshotPayload,
   OfflineMedicineSearchResult,
   OfflineSnapshotSummary,
   OutboxBillSummary,
+  PrinterSettings,
   SavedOfflineBillResult,
   SaveOfflineBillInput,
   SnapshotBatch,
   SnapshotCustomer,
   SnapshotMedicine,
+  SnapshotStore,
 } from '../shared/types.ts';
 
 let dbInstance: Database.Database | null = null;
@@ -710,4 +713,50 @@ export function markOutboxRejected(id: string, reason: string): void {
        WHERE id = ?`,
     )
     .run(reason, reason, id);
+}
+
+export function getPrinterSettings(): PrinterSettings {
+  const printerName = getMeta('printer_name');
+  const rawPaper = getMeta('paper_size');
+  const paperSize: ReceiptPaperSize = rawPaper === 'a4' ? 'a4' : '80mm';
+  return { printerName, paperSize };
+}
+
+export function setPrinterSettings(settings: PrinterSettings): void {
+  setMeta('printer_name', settings.printerName ?? '');
+  setMeta('paper_size', settings.paperSize);
+}
+
+export function buildOutboxReceiptHtml(clientRequestId: string): string {
+  const row = getDb()
+    .prepare('SELECT payload FROM outbox WHERE id = ?')
+    .get(clientRequestId) as { payload: string } | undefined;
+  if (!row) {
+    throw new Error('Bill not found on this computer.');
+  }
+  const storeRaw = getMeta('store_json');
+  if (!storeRaw) {
+    throw new Error('Store details are not available yet.');
+  }
+  const store = JSON.parse(storeRaw) as SnapshotStore;
+  const payload = JSON.parse(row.payload) as StoredOutboxPayload;
+  const { paperSize } = getPrinterSettings();
+
+  return buildReceiptHtml(
+    store,
+    {
+      invoiceNo: payload.invoiceNo,
+      soldAt: payload.soldAt,
+      paymentMode: payload.paymentMode,
+      customerName: payload.customerName,
+      subtotal: payload.subtotal,
+      cgst: payload.cgst,
+      sgst: payload.sgst,
+      discountAmount: payload.discountAmount,
+      roundOffAmount: payload.roundOffAmount,
+      payable: payload.payable,
+      items: payload.items,
+    },
+    paperSize,
+  );
 }

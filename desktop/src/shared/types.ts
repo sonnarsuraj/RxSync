@@ -9,6 +9,11 @@ export interface PrinterInfo {
   isDefault: boolean;
 }
 
+export interface PrinterSettings {
+  printerName: string | null;
+  paperSize: '80mm' | 'a4';
+}
+
 export interface PrintReceiptOptions {
   printer?: string;
   silent?: boolean;
@@ -164,6 +169,7 @@ export interface RxDesktopBridge {
   cancelGoogleSignIn(): Promise<void>;
   printReceipt(html: string, opts?: PrintReceiptOptions): Promise<void>;
   listPrinters(): Promise<PrinterInfo[]>;
+  restartToUpdate(): Promise<{ ok: boolean; reason?: string }>;
   openOfflineCounter(): Promise<void>;
   openOnlineSite(): Promise<void>;
   getOfflineSnapshotSummary(): Promise<OfflineSnapshotSummary>;
@@ -171,4 +177,7 @@ export interface RxDesktopBridge {
   searchOfflineCustomers(query: string): Promise<SnapshotCustomer[]>;
   saveOfflineBill(input: SaveOfflineBillInput): Promise<SavedOfflineBillResult>;
   listPendingBills(): Promise<OutboxBillSummary[]>;
+  getPrinterSettings(): Promise<PrinterSettings>;
+  savePrinterSettings(settings: PrinterSettings): Promise<void>;
+  printOfflineBill(clientRequestId: string): Promise<void>;
 }

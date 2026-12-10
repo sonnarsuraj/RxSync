@@ -10,11 +10,14 @@ import type {
 } from '../shared/types.ts';
 import { cancelGoogleSignIn, startGoogleSignIn } from './auth';
 import {
+  buildOutboxReceiptHtml,
   getOfflineSnapshotSummary,
+  getPrinterSettings,
   listPendingOutboxBills,
   saveOfflineBillTransaction,
   searchOfflineCustomers,
   searchOfflineMedicines,
+  setPrinterSettings,
 } from './db';
 import {
   broadcastStatus,
@@ -22,6 +25,8 @@ import {
   openOfflineCounterWindow,
   openOnlineSiteWindow,
 } from './net-status';
+import { printReceiptHtml } from './print';
+import { tryRestartToUpdate } from './updater';
 
 const PrintReceiptSchema = z.object({
   html: z.string().min(1).max(2_000_000),
@@ -34,6 +39,13 @@ const PrintReceiptSchema = z.object({
 });
 
 const SearchQuerySchema = z.string().max(120);
+
+const PrinterSettingsSchema = z.object({
+  printerName: z.string().max(256).nullable(),
+  paperSize: z.enum(['80mm', 'a4']),
+});
+
+const UuidSchema = z.string().uuid();
 
 const SaveOfflineBillSchema = z.object({
   customerId: z.number().int().nullable(),
@@ -84,6 +96,7 @@ function assertOfflineOrigin(event: Electron.IpcMainInvokeEvent): void {
 export function registerIpcHandlers(
   siteOrigin: string,
   siteUrl: string,
+  ses: Electron.Session,
   getMainWindow: () => BrowserWindow | null,
 ): void {
   ipcMain.handle('desktop:get-status', (event): DesktopStatus => {
@@ -117,10 +130,18 @@ export function registerIpcHandlers(
     cancelGoogleSignIn(getMainWindow());
   });
 
-  ipcMain.handle('desktop:print-receipt', (event, rawArgs: unknown): void => {
+  ipcMain.handle(
+    'desktop:print-receipt',
+    async (event, rawArgs: unknown): Promise<void> => {
+      assertAllowedSender(event, siteOrigin);
+      const parsed = PrintReceiptSchema.parse(rawArgs);
+      await printReceiptHtml(parsed.html, parsed.opts, ses);
+    },
+  );
+
+  ipcMain.handle('desktop:restart-to-update', (event) => {
     assertAllowedSender(event, siteOrigin);
-    PrintReceiptSchema.parse(rawArgs);
-    throw new Error('Silent receipt printing will be enabled in Phase 5.');
+    return tryRestartToUpdate();
   });
 
   ipcMain.handle('desktop:get-version', (event): string => {
@@ -172,5 +193,34 @@ export function registerIpcHandlers(
   ipcMain.handle('offline:list-pending-bills', (event) => {
     assertOfflineOrigin(event);
     return listPendingOutboxBills();
+  });
+
+  ipcMain.handle('offline:get-printer-settings', (event) => {
+    assertOfflineOrigin(event);
+    return getPrinterSettings();
+  });
+
+  ipcMain.handle(
+    'offline:save-printer-settings',
+    (event, rawSettings: unknown) => {
+      assertOfflineOrigin(event);
+      const settings = PrinterSettingsSchema.parse(rawSettings);
+      setPrinterSettings(settings);
+    },
+  );
+
+  ipcMain.handle('offline:print-bill', async (event, rawId: unknown) => {
+    assertOfflineOrigin(event);
+    const id = UuidSchema.parse(rawId);
+    const html = buildOutboxReceiptHtml(id);
+    const { printerName } = getPrinterSettings();
+    await printReceiptHtml(
+      html,
+      {
+        silent: Boolean(printerName),
+        ...(printerName ? { printer: printerName } : {}),
+      },
+      ses,
+    );
   });
 }

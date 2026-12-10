@@ -9,6 +9,8 @@ import type {
   OfflineMedicineSearchResult,
   OfflineSnapshotSummary,
   OutboxBillSummary,
+  PrinterInfo,
+  PrinterSettings,
   RxDesktopBridge,
   SavedOfflineBillResult,
   SnapshotBatch,
@@ -69,6 +71,12 @@ export function App() {
   const [inspectedBill, setInspectedBill] = useState<OutboxBillSummary | null>(
     null,
   );
+  const [printerModalOpen, setPrinterModalOpen] = useState(false);
+  const [printers, setPrinters] = useState<PrinterInfo[]>([]);
+  const [printerSettings, setPrinterSettings] = useState<PrinterSettings>({
+    printerName: null,
+    paperSize: '80mm',
+  });
 
   const reloadAll = useCallback(async () => {
     const bridge = getBridge();
@@ -225,6 +233,33 @@ export function App() {
     }
   }
 
+  async function openPrinterSettings() {
+    const bridge = getBridge();
+    const [list, current] = await Promise.all([
+      bridge.listPrinters(),
+      bridge.getPrinterSettings(),
+    ]);
+    setPrinters(list);
+    setPrinterSettings(current);
+    setPrinterModalOpen(true);
+  }
+
+  async function handleSavePrinterSettings() {
+    await getBridge().savePrinterSettings(printerSettings);
+    setPrinterModalOpen(false);
+  }
+
+  async function handlePrintBill(clientRequestId: string) {
+    setErrorMsg(null);
+    try {
+      await getBridge().printOfflineBill(clientRequestId);
+    } catch (err) {
+      setErrorMsg(
+        err instanceof Error ? err.message : 'Could not print receipt.',
+      );
+    }
+  }
+
   const bridge = getBridge();
   const locked = !summary?.hasSnapshot || summary.billingLockedReason !== null;
 
@@ -261,6 +296,13 @@ export function App() {
         </div>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+          <button
+            type="button"
+            className="btn"
+            onClick={() => void openPrinterSettings()}
+          >
+            Printer
+          </button>
           {status.online ? (
             <button
               type="button"
@@ -289,10 +331,28 @@ export function App() {
       ) : (
         <div style={{ display: 'grid', gap: 16 }}>
           {lastSaved ? (
-            <div className="alert-success">
-              <strong>Saved bill {lastSaved.invoiceNo}</strong> · Total ₹
-              {lastSaved.payable.toFixed(2)}. It will be sent automatically when
-              internet returns.
+            <div
+              className="alert-success"
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: 12,
+                flexWrap: 'wrap',
+              }}
+            >
+              <div>
+                <strong>Saved bill {lastSaved.invoiceNo}</strong> · Total ₹
+                {lastSaved.payable.toFixed(2)}. It will be sent automatically
+                when internet returns.
+              </div>
+              <button
+                type="button"
+                className="btn btn-sm"
+                onClick={() => void handlePrintBill(lastSaved.clientRequestId)}
+              >
+                Print receipt
+              </button>
             </div>
           ) : null}
 
@@ -732,7 +792,15 @@ export function App() {
                           <span className="muted">Waiting for internet</span>
                         )}
                       </td>
-                      <td style={{ textAlign: 'right' }}>
+                      <td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
+                        <button
+                          type="button"
+                          className="btn btn-sm"
+                          style={{ marginRight: 6 }}
+                          onClick={() => void handlePrintBill(b.id)}
+                        >
+                          Print
+                        </button>
                         <button
                           type="button"
                           className="btn btn-sm"
@@ -749,6 +817,84 @@ export function App() {
           ) : null}
         </div>
       )}
+
+      {printerModalOpen ? (
+        <div
+          className="modal-backdrop"
+          onClick={() => setPrinterModalOpen(false)}
+        >
+          <div className="modal" onClick={(e) => e.stopPropagation()}>
+            <div
+              style={{
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                marginBottom: 12,
+              }}
+            >
+              <strong>Receipt Printer Settings</strong>
+              <button
+                type="button"
+                className="btn btn-sm"
+                onClick={() => setPrinterModalOpen(false)}
+              >
+                Close
+              </button>
+            </div>
+            <div style={{ display: 'grid', gap: 12 }}>
+              <div>
+                <div className="muted" style={{ marginBottom: 4 }}>
+                  Receipt printer
+                </div>
+                <select
+                  className="input"
+                  value={printerSettings.printerName ?? ''}
+                  onChange={(e) =>
+                    setPrinterSettings((s) => ({
+                      ...s,
+                      printerName: e.target.value || null,
+                    }))
+                  }
+                >
+                  <option value="">System print dialog</option>
+                  {printers.map((p) => (
+                    <option key={p.name} value={p.name}>
+                      {p.name}
+                      {p.isDefault ? ' (Default)' : ''}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <div className="muted" style={{ marginBottom: 4 }}>
+                  Paper layout
+                </div>
+                <div style={{ display: 'flex', gap: 8 }}>
+                  {(['80mm', 'a4'] as const).map((sz) => (
+                    <button
+                      key={sz}
+                      type="button"
+                      className={`mode-btn ${printerSettings.paperSize === sz ? 'active' : ''}`}
+                      onClick={() =>
+                        setPrinterSettings((s) => ({ ...s, paperSize: sz }))
+                      }
+                    >
+                      {sz === '80mm' ? '80 mm Thermal' : 'A4'}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <button
+                type="button"
+                className="btn btn-primary"
+                onClick={() => void handleSavePrinterSettings()}
+              >
+                Save printer settings
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
 
       {inspectedBill ? (
         <div className="modal-backdrop" onClick={() => setInspectedBill(null)}>

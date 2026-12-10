@@ -18,6 +18,8 @@ import {
 import { closeDb, getDb, getPendingOutboxCount } from './db';
 import { registerIpcHandlers } from './ipc';
 import { startNetMonitor, stopNetMonitor } from './net-status';
+import { getPrintJobHtml } from './print';
+import { initAutoUpdater } from './updater';
 import {
   attachWebContentsLocks,
   createApplicationMenu,
@@ -77,6 +79,23 @@ function registerAppProtocol(ses: Electron.Session): void {
   const rendererRoot = getRendererRoot();
 
   ses.protocol.handle(APP_SCHEME, async (request) => {
+    try {
+      const parsed = new URL(request.url);
+      const printHtml = getPrintJobHtml(parsed.pathname);
+      if (printHtml !== null) {
+        return new Response(printHtml, {
+          status: 200,
+          headers: {
+            'Content-Type': 'text/html; charset=utf-8',
+            'Content-Security-Policy': OFFLINE_CSP,
+            'X-Content-Type-Options': 'nosniff',
+          },
+        });
+      }
+    } catch {
+      return new Response('Forbidden', { status: 403 });
+    }
+
     const filePath = resolveSafeRendererPath(request.url, rendererRoot);
     if (!filePath) {
       return new Response('Forbidden', { status: 403 });
@@ -126,7 +145,7 @@ if (gotSingleInstanceLock) {
     const ses = session.fromPartition(SESSION_PARTITION);
     installSessionSecurity(ses, siteOrigin);
     registerAppProtocol(ses);
-    registerIpcHandlers(siteOrigin, siteUrl, () => mainWindow);
+    registerIpcHandlers(siteOrigin, siteUrl, ses, () => mainWindow);
     createApplicationMenu(() => mainWindow);
 
     mainWindow = createMainWindow(siteUrl, ses, getPendingOutboxCount);
@@ -139,6 +158,7 @@ if (gotSingleInstanceLock) {
       siteUrl,
       getMainWindow: () => mainWindow,
     });
+    initAutoUpdater(() => mainWindow);
 
     if (pendingColdStartDeepLink) {
       handleAuthDeepLink(pendingColdStartDeepLink, mainWindow, siteUrl);

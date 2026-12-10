@@ -51,3 +51,13 @@ Signing options for the owner to decide before public release:
 - Matched line-by-line against:
   - `public.create_sale`: `supabase/migrations/20261207130000_block_staff_below_cost.sql`
   - `private.next_daily_doc_number`: `supabase/migrations/20261202140000_supplier_returns.sql`
+
+## Manual Verification Script (Owner)
+
+1. Install `RxSyncSetup.exe` from `desktop/out/make/squirrel.windows/x64/` (or a GitHub draft release).
+2. Sign in with **email + password**, then sign out and sign in with **Google** (confirms system-browser sign-in + `rxsync://auth` return).
+3. Wait ~10 seconds on the dashboard so the store's medicines, batches, and customers are saved locally.
+4. Unplug the network / turn off Wi-Fi. Confirm the banner appears and open the **Offline Counter**.
+5. Make **3 bills** (e.g., cash, UPI, and Udhaar with a customer). Print one receipt to confirm your thermal/A4 printer.
+6. Close and reopen the app while offline; confirm the 3 bills are still listed under **Bills waiting to send** and stock remains reduced.
+7. Plug the network back in; watch **"3 bills sent"** / **"All bills sent"** and verify all 3 bills appear in the website's sales list with their `INV-D<n>-...` numbers.
