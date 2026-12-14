@@ -1,4 +1,4 @@
-import { app, BrowserWindow, dialog, Menu, shell } from 'electron';
+import { app, autoUpdater, BrowserWindow, dialog, Menu, shell } from 'electron';
 import fs from 'node:fs';
 import path from 'node:path';
 import {
@@ -234,6 +234,10 @@ export function createMainWindow(
   win.on('resize', persistState);
   win.on('move', persistState);
   let forceClose = false;
+  // "Restart and update": bills are kept in the local database, so don't block the restart.
+  autoUpdater.on('before-quit-for-update', () => {
+    forceClose = true;
+  });
   win.on('close', (event) => {
     persistState();
     if (forceClose) return;

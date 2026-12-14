@@ -101,6 +101,8 @@ eq("docs: one row per series (website first, then each computer)", twoSeries.doc
   ["Invoices for outward supply", "INV-20261102-0001", "INV-20261130-0001", 5, 1],
   ["Invoices for outward supply", "INV-D2-20261105-0001", "INV-D2-20261106-0001", 2, 0],
 ]);
+const late = g.buildGstr1({ period: { label: nov.label, fp: nov.fp, key: nov.key }, storeGstin: STORE, returns, sales: [...sales, { ...sales[0], id: 903, sale_number: "INV-D1-20261130-0001", arrived_late: true }] });
+eq("late offline bills are flagged with their numbers", late.checks.find((c) => c.code === "offline_arrived_late")?.refs, ["INV-D1-20261130-0001"]);
 eq("counts", r.counts, { b2bInvoices: 2, b2cInvoices: 2, cancelled: 1, creditNotes: 2 });
 eq("3B taxed taxable", r.gstr3b[0][1], (190.48 + 1000 + 100 - creditTaxable).toFixed(2));
 eq("3B nil", r.gstr3b[1][1], "40.00");

@@ -19,7 +19,9 @@ export class Gstr1Error extends Error {
   }
 }
 
-type SaleRow = Omit<Gstr1Sale, "customer" | "lines"> & {
+type SaleRow = Omit<Gstr1Sale, "customer" | "lines" | "arrived_late"> & {
+  source: string | null;
+  updated_at: string;
   customers: { name: string | null; gst_number: string | null } | null;
   sale_items:
     | { quantity: number; free_quantity: number | null; unit_price: number; discount_percent: number | null; gst_percent: number | null; medicines: { name: string | null; hsn_code: string | null } | null }[]
@@ -54,7 +56,7 @@ export async function loadGstr1(period: FilingPeriod): Promise<{ gstr1: Gstr1; s
         supabase
           .from("sales")
           .select(
-            "id, sale_number, sale_date, status, subtotal, cgst_amount, sgst_amount, igst_amount, total, customers(name, gst_number), sale_items(quantity, free_quantity, unit_price, discount_percent, gst_percent, medicines(name, hsn_code))",
+            "id, sale_number, sale_date, status, source, updated_at, subtotal, cgst_amount, sgst_amount, igst_amount, total, customers(name, gst_number), sale_items(quantity, free_quantity, unit_price, discount_percent, gst_percent, medicines(name, hsn_code))",
           )
           .eq("store_id", storeId)
           .in("status", ["completed", "cancelled"])
@@ -96,6 +98,8 @@ export async function loadGstr1(period: FilingPeriod): Promise<{ gstr1: Gstr1; s
     igst_amount: s.igst_amount,
     total: s.total,
     customer: s.customers,
+    // create_offline_sale stamps updated_at when the bill arrives; later than the period end = late.
+    arrived_late: s.source === "desktop_offline" && Date.parse(s.updated_at) >= Date.parse(endIso),
     lines: (s.sale_items ?? []).map((l) => ({
       medicine_name: l.medicines?.name ?? null,
       hsn_code: l.medicines?.hsn_code ?? null,

@@ -72,6 +72,19 @@ export async function POST(request: Request) {
   const d = parsed.data;
   const supabase = await createClient();
 
+  // A bill can't be older than the computer that made it: a date before the computer was
+  // registered means its clock was wrong (e.g. dead clock battery). Use the time it reached
+  // us instead, so it never lands in an old (maybe already filed) GST month.
+  const { data: device } = await supabase
+    .from("desktop_devices")
+    .select("created_at")
+    .eq("id", d.deviceId)
+    .eq("store_id", profile.store_id)
+    .maybeSingle<{ created_at: string }>();
+  if (device && Date.parse(d.soldAt) < Date.parse(device.created_at) - 60 * 60_000) {
+    d.soldAt = new Date().toISOString();
+  }
+
   const { data, error } = await supabase.rpc("create_offline_sale", {
     p_store_id: profile.store_id,
     p_client_request_id: d.clientRequestId,

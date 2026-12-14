@@ -192,6 +192,16 @@ function migrateDb(db: Database.Database): void {
   `);
 }
 
+/**
+ * "Now" corrected by this computer's clock error, learned from the server at every connection
+ * check. A shop PC with a wrong date (dead clock battery) must not date bills in the past or
+ * dodge the 72-hour offline lock.
+ */
+export function nowCorrected(): Date {
+  const skew = Number(getMeta('clock_skew_ms'));
+  return new Date(Date.now() + (Number.isFinite(skew) ? skew : 0));
+}
+
 export function getMeta(key: string): string | null {
   const row = getDb()
     .prepare('SELECT value FROM meta WHERE key = ?')
@@ -349,7 +359,7 @@ function reapplyUnsentBills(db: Database.Database, storeId: number): void {
  */
 export function applySnapshotDelta(data: DesktopSnapshotPayload): void {
   const db = getDb();
-  const today = todayKeyIST();
+  const today = todayKeyIST(nowCorrected());
   const upsertMedicine = db.prepare(`
     INSERT OR REPLACE INTO medicines (
       id, name, generic_name, company, unit_label, pack_size,
@@ -524,7 +534,11 @@ export function replaceSnapshot(snapshot: DesktopSnapshotPayload): void {
 
 export function getPendingOutboxCount(): number {
   const row = getDb()
-    .prepare('SELECT COUNT(*) as count FROM outbox WHERE sent_at IS NULL')
+    // Refused bills are never retried (the owner sees them on the website), so they don't
+    // count as "waiting": otherwise every close would warn and the badge would say "sending" forever.
+    .prepare(
+      'SELECT COUNT(*) as count FROM outbox WHERE sent_at IS NULL AND rejected_reason IS NULL',
+    )
     .get() as { count: number };
   return row.count;
 }
@@ -629,12 +643,12 @@ export function getOfflineSnapshotSummary(
       .prepare(
         'SELECT COUNT(*) as c FROM batches WHERE quantity_on_hand > 0 AND expiry_date >= ?',
       )
-      .get(todayKeyIST()) as { c: number }
+      .get(todayKeyIST(nowCorrected())) as { c: number }
   ).c;
 
   let billingLockedReason: OfflineSnapshotSummary['billingLockedReason'] = null;
   const checkAnchor = lastOnlineCheckAt ?? account.checkedAt ?? snapshotAt;
-  const ageMs = Date.now() - new Date(checkAnchor).getTime();
+  const ageMs = nowCorrected().getTime() - new Date(checkAnchor).getTime();
   if (!Number.isFinite(ageMs) || ageMs > MAX_OFFLINE_AGE_MS) {
     billingLockedReason = 'expired_72h';
   } else if (
@@ -672,7 +686,7 @@ export function searchOfflineMedicines(
 ): OfflineMedicineSearchResult[] {
   const db = getDb();
   const trimmed = query.trim();
-  const todayIst = todayKeyIST();
+  const todayIst = todayKeyIST(nowCorrected());
 
   const medRows = trimmed
     ? (db
@@ -765,7 +779,7 @@ export function saveOfflineBillTransaction(
   }
 
   const db = getDb();
-  const now = new Date();
+  const now = nowCorrected();
   const soldAt = now.toISOString();
   const dateIst = todayKeyIST(now);
   const clientRequestId = crypto.randomUUID();

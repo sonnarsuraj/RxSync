@@ -23,7 +23,15 @@ let onChange: ((s: UpdateStatus) => void) | null = null;
 let openSettings: (() => void) | null = null;
 let notifiedVersion: string | null = null;
 
+let busySince = 0;
+
 function set(patch: Partial<UpdateStatus>): void {
+  if (
+    (patch.state === 'checking' || patch.state === 'downloading') &&
+    patch.state !== status.state
+  ) {
+    busySince = Date.now();
+  }
   status = { ...status, ...patch };
   onChange?.(status);
 }
@@ -99,10 +107,15 @@ export function checkForUpdates(): void {
     set({ state: 'dev', checkedAt: new Date().toISOString() });
     return;
   }
+  // A download that never finished (internet dropped mid-way) must not block checking forever.
+  const stuck =
+    (status.state === 'checking' || status.state === 'downloading') &&
+    Date.now() - busySince > 45 * 60 * 1000;
   if (
-    status.state === 'checking' ||
-    status.state === 'downloading' ||
-    status.state === 'ready'
+    !stuck &&
+    (status.state === 'checking' ||
+      status.state === 'downloading' ||
+      status.state === 'ready')
   ) {
     if (status.state === 'ready') void loadLatestRelease();
     return;

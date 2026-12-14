@@ -42,6 +42,8 @@ export type Gstr1Sale = {
   total: number | string;
   customer: { name: string | null; gst_number: string | null } | null;
   lines: Gstr1SaleLine[];
+  /** Offline (Windows app) bill that reached RxSync after this period ended. */
+  arrived_late?: boolean;
 };
 
 export type Gstr1ReturnLine = {
@@ -404,6 +406,8 @@ export function buildGstr1(input: {
     const refs = [...badHsn.entries()].map(([m, raw]) => (raw ? `${m} (HSN "${raw}")` : `${m} (no HSN)`)).sort();
     checks.push({ level: "error", code: "hsn_missing", message: `${badHsn.size} medicine(s) sold this period have a missing or invalid HSN code (needs 4, 6 or 8 digits). Their rows have a blank HSN in the HSN sheets: fix them in Inventory, then download again.`, refs });
   }
+  const lateOffline = input.sales.filter((s) => s.arrived_late).map((s) => s.sale_number);
+  if (lateOffline.length) checks.push({ level: "warning", code: "offline_arrived_late", message: `${lateOffline.length} bill(s) made on the Windows app without internet reached RxSync after this month ended. They belong to this month (their bill date). If this month's GSTR-1 is already filed, ask your accountant to add them in the next return.`, refs: lateOffline });
   if (noLines.length) checks.push({ level: "error", code: "no_lines", message: `${noLines.length} bill(s) have no item lines, so their tax could not be placed under a rate. They are left out of every table.`, refs: noLines });
   if (igstNoGstin.length) checks.push({ level: "error", code: "igst_without_gstin", message: `${igstNoGstin.length} bill(s) carry IGST but the customer no longer has a valid GSTIN, so they are reported as B2CS at the store's state. Restore the customer's GSTIN or ask your accountant.`, refs: igstNoGstin });
   if (taxTypeMismatch.length) checks.push({ level: "warning", code: "tax_type_mismatch", message: `${taxTypeMismatch.length} B2B bill(s) charge tax (CGST+SGST vs IGST) differently from what the customer's GSTIN state implies (the GSTIN was probably changed after billing). The offline tool decides the tax type from Place of Supply, so check these bills.`, refs: taxTypeMismatch });

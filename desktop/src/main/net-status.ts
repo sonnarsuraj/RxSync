@@ -156,6 +156,10 @@ export async function checkConnectivityOnce(
 
     if (data.serverTime) {
       setMeta('last_online_check_at', data.serverTime);
+      // How wrong this computer's clock is (server time is the truth).
+      const skew = Date.parse(data.serverTime) - Date.now();
+      if (Number.isFinite(skew))
+        setMeta('clock_skew_ms', String(Math.round(skew)));
     }
 
     const win = getMainWindow();
