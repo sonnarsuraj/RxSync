@@ -4,6 +4,7 @@ import { FileCheck2, Headphones, Lock, ShieldCheck } from "lucide-react";
 import { AuthHeader } from "@/components/auth-header";
 import { LoginForm } from "./login-form";
 import { DesktopLoginNote } from "@/components/desktop-login-note";
+import { PlatformCards } from "./platform-cards";
 
 export default async function LoginPage({
   searchParams,
@@ -46,7 +47,7 @@ export default async function LoginPage({
                 {t("loginTitle")}
               </h1>
               <p className="text-xs text-muted-foreground sm:text-sm">
-                {t("loginSubtitle")}
+                {t("loginSubtitleBoth")}
               </p>
             </div>
 
@@ -75,19 +76,23 @@ export default async function LoginPage({
 
         {/* Trust & workspace context: full editorial column on desktop, compact scannable trust card below form on mobile */}
         <section className="order-2 mx-auto flex w-full max-w-[420px] flex-col gap-4 lg:order-1 lg:mx-0 lg:max-w-none lg:gap-6">
-          <div className="hidden space-y-3 lg:block">
+          {/* One account, two ways to work: website + Windows app (shown on phones too) */}
+          <div className="space-y-2 lg:space-y-3">
             <p className="text-xs font-semibold tracking-wide text-primary uppercase">
-              {t("heroEyebrow")}
+              {t("platformsEyebrow")}
             </p>
-            <h2 className="font-heading text-3xl font-bold leading-tight tracking-tight text-foreground">
-              {t("heroTitle")}
+            <h2 className="font-heading text-xl font-bold leading-tight tracking-tight text-foreground lg:text-3xl">
+              {t("platformsTitle")}
             </h2>
-            <p className="max-w-md text-sm leading-relaxed text-muted-foreground">
-              {t("heroDescription")}
+            <p className="max-w-lg text-xs leading-relaxed text-muted-foreground lg:text-sm">
+              {t("platformsDescription")}
             </p>
           </div>
 
-          <ul className="space-y-3 rounded-2xl border border-border/70 bg-muted/25 p-4 lg:space-y-4 lg:rounded-none lg:border-0 lg:border-t lg:bg-transparent lg:p-0 lg:pt-6">
+          <PlatformCards />
+
+          <p className="pt-1 text-xs font-semibold text-foreground lg:pt-2">{t("trustTitle")}</p>
+          <ul className="space-y-3 rounded-2xl border border-border/70 bg-muted/25 p-4 lg:grid lg:grid-cols-3 lg:gap-4 lg:space-y-0 lg:rounded-none lg:border-0 lg:bg-transparent lg:p-0">
             {trustPoints.map(({ icon: Icon, title, description }) => (
               <li key={title} className="flex items-start gap-3">
                 <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-primary/20 bg-primary/10 text-primary lg:h-9 lg:w-9">
