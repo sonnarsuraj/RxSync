@@ -24,7 +24,7 @@ export function LandingJsonLd({ locale }: { locale: string }) {
       name: "RxSync",
       url: base,
       applicationCategory: "BusinessApplication",
-      operatingSystem: "Web browser (computer, tablet, phone)",
+      operatingSystem: "Web browser (computer, tablet, phone), Windows 10/11",
       description: c.hero.sub,
       inLanguage: ["en", "hi", "mr"],
       offers: [

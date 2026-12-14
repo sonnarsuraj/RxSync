@@ -54,7 +54,7 @@ export type LandingCopy = {
     voucherBalance: string;
     sampleNote: string;
   };
-  nav: { features: string; demo: string; howItWorks: string; pricing: string; faq: string };
+  nav: { features: string; demo: string; howItWorks: string; pricing: string; faq: string; windowsApp: string };
   login: string;
   startTrial: string;
   menu: { open: string; tagline: string; support: string; whatsapp: string };
@@ -229,7 +229,7 @@ const en: LandingCopy = {
     voucherBalance: "Balance after payment: ₹4,260",
     sampleNote: "Sample preview",
   },
-  nav: { features: "Features", demo: "Live Demo", howItWorks: "How it works", pricing: "Pricing", faq: "FAQ" },
+  nav: { features: "Features", demo: "Live Demo", howItWorks: "How it works", pricing: "Pricing", faq: "FAQ", windowsApp: "Windows app" },
   login: "Log in",
   startTrial: "Start free trial",
   menu: {
@@ -254,7 +254,7 @@ const en: LandingCopy = {
     sub: "Billing, stock, expiry, Udhaar and GST invoices for Indian pharmacies — fast at the counter, clear for the owner, in English, Hindi and Marathi.",
     cta: "Start your 14-day free trial →",
     demo: "See how billing works",
-    ticks: ["Works on computer & phone", "Setup in minutes", "Your data stays private"],
+    ticks: ["Website + Windows app", "Setup in minutes", "Your data stays private"],
     photoAlt: "Pharmacist scanning a medicine box at the counter, with a billing screen open on a laptop",
     billLine: "Bill #INV-0142 · ₹1,240",
     paid: "Paid via UPI",
@@ -264,7 +264,7 @@ const en: LandingCopy = {
   stats: {
     eyebrow: "Built for Indian medical stores",
     items: [
-      ["1", "App for billing, stock & Udhaar"],
+      ["2", "Ways to work: website & Windows app"],
       ["3", "Languages: English, हिंदी, मराठी"],
       ["0", "Notebooks needed for Udhaar"],
       ["GST", "Invoicing & credit notes built in"],
@@ -481,7 +481,7 @@ const en: LandingCopy = {
     cta: "Create my store →",
   },
   desktop: {
-    eyebrow: "Windows app",
+    eyebrow: "Website + Windows app",
     title: "Internet gone? Keep billing.",
     text: "Install RxSync on your shop computer. When the internet drops, the counter keeps making bills. They are saved on the computer and sent to your RxSync account by themselves when the internet comes back.",
     points: [
@@ -595,7 +595,11 @@ const en: LandingCopy = {
     items: [
       {
         q: "Do I need a new computer or barcode scanner?",
-        a: "No. RxSync runs in the browser on any computer, laptop, tablet or phone. A USB barcode scanner works like a keyboard, phones can scan with the camera, and bills print from the browser on A4 or 80mm receipt printers.",
+        a: "No. RxSync runs in the browser on any computer, laptop, tablet or phone. A USB barcode scanner works like a keyboard, phones can scan with the camera, and bills print from the browser on A4 or 80mm receipt printers. There is also a free Windows app for the counter computer.",
+      },
+      {
+        q: "Does RxSync work without internet?",
+        a: "Yes, with the free Windows app on your counter computer: billing keeps working when the internet goes off. Bills are saved on the computer and sent to your account by themselves when the internet comes back. Purchases, reports and settings need internet, and so does the website.",
       },
       {
         q: "Does it work in Hindi and Marathi?",
@@ -636,7 +640,7 @@ const en: LandingCopy = {
   final: {
     chip: "14-day free trial · No card needed",
     title: "Give your counter 14 days. You won't go back to the notebook.",
-    text: "Set up your store in minutes and run billing, stock and Udhaar from one screen.",
+    text: "Set up your store in minutes and run billing, stock and Udhaar from one screen, on the website or the Windows app.",
     cta: "Start your free trial →",
     email: "Email us",
     whatsapp: "Talk on WhatsApp",
@@ -688,7 +692,7 @@ const hi: LandingCopy = {
     voucherBalance: "भुगतान के बाद बकाया: ₹4,260",
     sampleNote: "नमूना प्रीव्यू",
   },
-  nav: { features: "सुविधाएँ", demo: "लाइव डेमो", howItWorks: "कैसे काम करता है", pricing: "कीमत", faq: "सवाल-जवाब" },
+  nav: { features: "सुविधाएँ", demo: "लाइव डेमो", howItWorks: "कैसे काम करता है", pricing: "कीमत", faq: "सवाल-जवाब", windowsApp: "Windows ऐप" },
   login: "लॉग इन",
   startTrial: "मुफ़्त ट्रायल शुरू करें",
   menu: {
@@ -713,7 +717,7 @@ const hi: LandingCopy = {
     sub: "भारतीय फ़ार्मेसी के लिए बिलिंग, स्टॉक, एक्सपायरी, उधार और GST इनवॉइस — काउंटर पर तेज़, मालिक के लिए साफ़, अंग्रेज़ी, हिंदी और मराठी में।",
     cta: "14 दिन का मुफ़्त ट्रायल शुरू करें →",
     demo: "देखें बिलिंग कैसे काम करती है",
-    ticks: ["कंप्यूटर और फ़ोन पर चलता है", "मिनटों में सेटअप", "आपका डेटा निजी रहता है"],
+    ticks: ["वेबसाइट + Windows ऐप", "मिनटों में सेटअप", "आपका डेटा निजी रहता है"],
     photoAlt: "काउंटर पर दवा का डिब्बा स्कैन करती फ़ार्मासिस्ट, लैपटॉप पर बिलिंग स्क्रीन खुली हुई",
     billLine: "बिल #INV-0142 · ₹1,240",
     paid: "UPI से भुगतान हुआ",
@@ -723,7 +727,7 @@ const hi: LandingCopy = {
   stats: {
     eyebrow: "भारतीय मेडिकल स्टोर के लिए बना",
     items: [
-      ["1", "बिलिंग, स्टॉक और उधार के लिए एक ऐप"],
+      ["2", "काम के दो तरीके: वेबसाइट और Windows ऐप"],
       ["3", "भाषाएँ: English, हिंदी, मराठी"],
       ["0", "उधार के लिए नोटबुक की ज़रूरत"],
       ["GST", "इनवॉइस और क्रेडिट नोट पहले से मौजूद"],
@@ -940,7 +944,7 @@ const hi: LandingCopy = {
     cta: "मेरी दुकान बनाएँ →",
   },
   desktop: {
-    eyebrow: "Windows ऐप",
+    eyebrow: "वेबसाइट + Windows ऐप",
     title: "इंटरनेट गया? बिलिंग चालू रखें।",
     text: "अपनी दुकान के कंप्यूटर पर RxSync इंस्टॉल करें। इंटरनेट बंद होने पर भी काउंटर पर बिल बनते रहेंगे। बिल कंप्यूटर में सुरक्षित रहते हैं और इंटरनेट वापस आते ही अपने-आप आपके RxSync खाते में चले जाते हैं।",
     points: [
@@ -1054,7 +1058,11 @@ const hi: LandingCopy = {
     items: [
       {
         q: "क्या मुझे नया कंप्यूटर या बारकोड स्कैनर चाहिए?",
-        a: "नहीं। RxSync किसी भी कंप्यूटर, लैपटॉप, टैबलेट या फ़ोन के ब्राउज़र में चलता है। USB बारकोड स्कैनर कीबोर्ड की तरह काम करता है, फ़ोन कैमरे से स्कैन कर सकते हैं, और बिल ब्राउज़र से A4 या 80mm रसीद प्रिंटर पर निकलते हैं।",
+        a: "नहीं। RxSync किसी भी कंप्यूटर, लैपटॉप, टैबलेट या फ़ोन के ब्राउज़र में चलता है। USB बारकोड स्कैनर कीबोर्ड की तरह काम करता है, फ़ोन कैमरे से स्कैन कर सकते हैं, और बिल ब्राउज़र से A4 या 80mm रसीद प्रिंटर पर निकलते हैं। काउंटर कंप्यूटर के लिए मुफ़्त Windows ऐप भी है।",
+      },
+      {
+        q: "क्या RxSync बिना इंटरनेट चलता है?",
+        a: "हाँ, काउंटर कंप्यूटर पर मुफ़्त Windows ऐप के साथ: इंटरनेट बंद होने पर भी बिलिंग चलती रहती है। बिल कंप्यूटर में सेव होते हैं और इंटरनेट आते ही अपने-आप आपके खाते में चले जाते हैं। खरीद, रिपोर्ट और सेटिंग के लिए इंटरनेट चाहिए, और वेबसाइट के लिए भी।",
       },
       {
         q: "क्या यह हिंदी और मराठी में चलता है?",
@@ -1095,7 +1103,7 @@ const hi: LandingCopy = {
   final: {
     chip: "14 दिन मुफ़्त ट्रायल · कार्ड की ज़रूरत नहीं",
     title: "अपने काउंटर को 14 दिन दें। फिर आप नोटबुक पर नहीं लौटेंगे।",
-    text: "मिनटों में अपनी दुकान सेट करें और बिलिंग, स्टॉक व उधार एक ही स्क्रीन से चलाएँ।",
+    text: "मिनटों में अपनी दुकान सेट करें और बिलिंग, स्टॉक व उधार एक ही स्क्रीन से चलाएँ, वेबसाइट पर या Windows ऐप में।",
     cta: "मुफ़्त ट्रायल शुरू करें →",
     email: "हमें ईमेल करें",
     whatsapp: "WhatsApp पर बात करें",
@@ -1147,7 +1155,7 @@ const mr: LandingCopy = {
     voucherBalance: "पेमेंटनंतर बाकी: ₹4,260",
     sampleNote: "नमुना प्रीव्ह्यू",
   },
-  nav: { features: "वैशिष्ट्ये", demo: "लाइव्ह डेमो", howItWorks: "कसे काम करते", pricing: "किंमत", faq: "प्रश्नोत्तरे" },
+  nav: { features: "वैशिष्ट्ये", demo: "लाइव्ह डेमो", howItWorks: "कसे काम करते", pricing: "किंमत", faq: "प्रश्नोत्तरे", windowsApp: "Windows ॲप" },
   login: "लॉग इन",
   startTrial: "मोफत ट्रायल सुरू करा",
   menu: {
@@ -1172,7 +1180,7 @@ const mr: LandingCopy = {
     sub: "भारतीय फार्मसीसाठी बिलिंग, स्टॉक, एक्स्पायरी, उधारी आणि GST इन्व्हॉइस — काउंटरवर वेगवान, मालकासाठी स्पष्ट, इंग्रजी, हिंदी आणि मराठीत.",
     cta: "14 दिवसांचा मोफत ट्रायल सुरू करा →",
     demo: "बिलिंग कसे चालते ते पहा",
-    ticks: ["कॉम्प्युटर आणि फोनवर चालते", "काही मिनिटांत सेटअप", "तुमचा डेटा खाजगी राहतो"],
+    ticks: ["वेबसाइट + Windows ॲप", "काही मिनिटांत सेटअप", "तुमचा डेटा खाजगी राहतो"],
     photoAlt: "काउंटरवर औषधाचा बॉक्स स्कॅन करणारी फार्मासिस्ट, लॅपटॉपवर बिलिंग स्क्रीन उघडलेली",
     billLine: "बिल #INV-0142 · ₹1,240",
     paid: "UPI ने भरले",
@@ -1182,7 +1190,7 @@ const mr: LandingCopy = {
   stats: {
     eyebrow: "भारतीय मेडिकल स्टोअरसाठी बनवलेले",
     items: [
-      ["1", "बिलिंग, स्टॉक आणि उधारीसाठी एक ॲप"],
+      ["2", "कामाचे दोन मार्ग: वेबसाइट आणि Windows ॲप"],
       ["3", "भाषा: English, हिंदी, मराठी"],
       ["0", "उधारीसाठी वह्यांची गरज"],
       ["GST", "इन्व्हॉइस आणि क्रेडिट नोट आधीच आहेत"],
@@ -1399,7 +1407,7 @@ const mr: LandingCopy = {
     cta: "माझे दुकान तयार करा →",
   },
   desktop: {
-    eyebrow: "Windows ॲप",
+    eyebrow: "वेबसाइट + Windows ॲप",
     title: "इंटरनेट गेलं? बिलिंग चालू ठेवा.",
     text: "दुकानाच्या कॉम्प्युटरवर RxSync इंस्टॉल करा. इंटरनेट बंद झालं तरी काउंटरवर बिलं बनत राहतात. बिलं कॉम्प्युटरमध्ये सुरक्षित राहतात आणि इंटरनेट परत आलं की आपोआप तुमच्या RxSync खात्यात जातात.",
     points: [
@@ -1513,7 +1521,11 @@ const mr: LandingCopy = {
     items: [
       {
         q: "मला नवीन कॉम्प्युटर किंवा बारकोड स्कॅनर लागेल का?",
-        a: "नाही. RxSync कोणत्याही कॉम्प्युटर, लॅपटॉप, टॅबलेट किंवा फोनच्या ब्राउझरमध्ये चालते. USB बारकोड स्कॅनर कीबोर्डसारखा चालतो, फोन कॅमेऱ्याने स्कॅन करता येते, आणि बिले ब्राउझरमधून A4 किंवा 80mm पावती प्रिंटरवर निघतात.",
+        a: "नाही. RxSync कोणत्याही कॉम्प्युटर, लॅपटॉप, टॅबलेट किंवा फोनच्या ब्राउझरमध्ये चालते. USB बारकोड स्कॅनर कीबोर्डसारखा चालतो, फोन कॅमेऱ्याने स्कॅन करता येते, आणि बिले ब्राउझरमधून A4 किंवा 80mm पावती प्रिंटरवर निघतात. काउंटर कॉम्प्युटरसाठी मोफत Windows ॲपही आहे.",
+      },
+      {
+        q: "RxSync इंटरनेटशिवाय चालतं का?",
+        a: "हो, काउंटर कॉम्प्युटरवरील मोफत Windows ॲपसोबत: इंटरनेट बंद झालं तरी बिलिंग चालू राहतं. बिलं कॉम्प्युटरमध्ये सेव्ह होतात आणि इंटरनेट आलं की आपोआप तुमच्या खात्यात जातात. खरेदी, रिपोर्ट आणि सेटिंगसाठी इंटरनेट लागतं, आणि वेबसाइटसाठीही.",
       },
       {
         q: "हे हिंदी आणि मराठीत चालते का?",
@@ -1554,7 +1566,7 @@ const mr: LandingCopy = {
   final: {
     chip: "14 दिवस मोफत ट्रायल · कार्ड नको",
     title: "तुमच्या काउंटरला 14 दिवस द्या. तुम्ही परत वहीकडे जाणार नाही.",
-    text: "काही मिनिटांत तुमचे दुकान सेट करा आणि बिलिंग, स्टॉक व उधारी एकाच स्क्रीनवरून चालवा.",
+    text: "काही मिनिटांत तुमचे दुकान सेट करा आणि बिलिंग, स्टॉक व उधारी एकाच स्क्रीनवरून चालवा, वेबसाइटवर किंवा Windows ॲपमध्ये.",
     cta: "मोफत ट्रायल सुरू करा →",
     email: "आम्हाला ईमेल करा",
     whatsapp: "WhatsApp वर बोला",

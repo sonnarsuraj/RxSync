@@ -162,6 +162,7 @@ export async function LandingPage() {
   const NAV = [
     { href: "#features", label: c.nav.features },
     { href: "#how-it-works", label: c.nav.howItWorks },
+    ...(installer ? [{ href: "#windows-app", label: c.nav.windowsApp }] : []),
     { href: "#pricing", label: c.nav.pricing },
     { href: "#faq", label: c.nav.faq },
   ];
