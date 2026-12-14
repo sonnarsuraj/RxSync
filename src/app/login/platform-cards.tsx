@@ -1,5 +1,5 @@
 import { getTranslations } from "next-intl/server";
-import { Check, Globe, MonitorDown, WifiOff } from "lucide-react";
+import { ArrowRight, Check, Globe, MonitorDown, WifiOff } from "lucide-react";
 import { getDesktopInstaller } from "@/lib/desktop-release";
 import { WindowsAppAction } from "./windows-app-action";
 
@@ -14,7 +14,7 @@ export async function PlatformCards() {
   return (
     <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
       {/* Website */}
-      <article className="flex flex-col rounded-2xl border border-border bg-card p-4 shadow-sm">
+      <article className="flex h-full flex-col rounded-3xl border border-border bg-card/90 p-4 shadow-sm backdrop-blur transition-shadow hover:shadow-md sm:p-5">
         <div aria-hidden className="mb-3 overflow-hidden rounded-xl border border-border bg-muted/50">
           <div className="flex items-center gap-1.5 border-b border-border bg-card px-2.5 py-1.5">
             <span className="size-2 rounded-full bg-rose-300" />
@@ -52,10 +52,16 @@ export async function PlatformCards() {
             </li>
           ))}
         </ul>
+        <div className="mt-auto pt-3">
+          <p className="flex h-9 items-center justify-center gap-1.5 rounded-xl border border-dashed border-primary/30 bg-primary/[0.04] px-3 text-xs font-medium text-primary">
+            {t("webFooter")}
+            <ArrowRight className="size-3.5 max-lg:rotate-[-90deg]" aria-hidden />
+          </p>
+        </div>
       </article>
 
       {/* Windows app */}
-      <article className="flex flex-col rounded-2xl border border-primary/30 bg-gradient-to-b from-primary/[0.06] to-card p-4 shadow-sm">
+      <article className="flex h-full flex-col rounded-3xl border border-primary/30 bg-gradient-to-b from-primary/[0.07] to-card p-4 shadow-sm transition-shadow hover:shadow-md sm:p-5">
         <div aria-hidden className="mb-3 overflow-hidden rounded-xl border border-border bg-card">
           <div className="flex items-center justify-between border-b border-border bg-[#14532d] px-2.5 py-1.5">
             <span className="text-[9px] font-semibold text-white">RxSync</span>
