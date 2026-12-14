@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { LANGS, setLang, useLang } from './i18n';
 
 // First screen on a new computer (nothing downloaded yet): a visual 3-step guide that
 // explains, in plain shop language, that RxSync needs the internet ONCE to sign in and copy
@@ -6,7 +6,6 @@ import { useState } from 'react';
 // Works fully offline (inline SVG + CSS animation, no images or network).
 
 type Lang = 'en' | 'hi' | 'mr';
-const LANG_KEY = 'rx_offline_lang';
 
 const T: Record<
   Lang,
@@ -99,16 +98,6 @@ const T: Record<
   },
 };
 
-function readLang(): Lang {
-  try {
-    const v = localStorage.getItem(LANG_KEY);
-    if (v === 'hi' || v === 'mr' || v === 'en') return v;
-  } catch {
-    // ignore
-  }
-  return 'en';
-}
-
 function WifiIcon() {
   return (
     <svg viewBox="0 0 48 48" className="frg-icon" aria-hidden>
@@ -168,33 +157,18 @@ export function FirstRunGuide({
   online: boolean;
   onSignIn: () => void;
 }) {
-  const [lang, setLang] = useState<Lang>(readLang);
+  const lang = useLang();
   const t = T[lang];
-
-  function chooseLang(next: Lang) {
-    setLang(next);
-    try {
-      localStorage.setItem(LANG_KEY, next);
-    } catch {
-      // ignore
-    }
-  }
 
   return (
     <div className="card frg">
       <div className="frg-langs" role="group" aria-label="Language">
-        {(
-          [
-            ['en', 'English'],
-            ['hi', 'हिंदी'],
-            ['mr', 'मराठी'],
-          ] as const
-        ).map(([code, label]) => (
+        {LANGS.map(([code, label]) => (
           <button
             key={code}
             type="button"
             className={`frg-lang ${lang === code ? 'frg-lang-on' : ''}`}
-            onClick={() => chooseLang(code)}
+            onClick={() => setLang(code)}
           >
             {label}
           </button>

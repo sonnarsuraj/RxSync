@@ -21,6 +21,8 @@ import { registerIpcHandlers } from './ipc';
 import { startNetMonitor, stopNetMonitor } from './net-status';
 import { getPrintJobHtml } from './print';
 import { initAutoUpdater } from './updater';
+import { openSettingsWindow } from './settings-window';
+import { initCrashReporting, reportError } from './crash-report';
 import {
   attachWebContentsLocks,
   createApplicationMenu,
@@ -146,12 +148,24 @@ if (gotSingleInstanceLock) {
     const ses = session.fromPartition(SESSION_PARTITION);
     installSessionSecurity(ses, siteOrigin);
     registerAppProtocol(ses);
+    initCrashReporting(ses, siteUrl);
     registerIpcHandlers(siteOrigin, siteUrl, ses, () => mainWindow);
-    createApplicationMenu(() => mainWindow);
+    createApplicationMenu(
+      () => mainWindow,
+      () => openSettingsWindow(ses, mainWindow),
+    );
 
     mainWindow = createMainWindow(siteUrl, ses, getPendingOutboxCount);
     mainWindow.on('closed', () => {
       mainWindow = null;
+    });
+    mainWindow.webContents.on('render-process-gone', (_e, details) => {
+      if (details.reason !== 'clean-exit') {
+        reportError(
+          `Window crashed: ${details.reason} (exit ${details.exitCode})`,
+          'main',
+        );
+      }
     });
 
     startNetMonitor({
@@ -159,7 +173,16 @@ if (gotSingleInstanceLock) {
       siteUrl,
       getMainWindow: () => mainWindow,
     });
-    initAutoUpdater(() => mainWindow);
+    initAutoUpdater({
+      getMainWindow: () => mainWindow,
+      // Every window (website, offline counter, settings) hears about update progress.
+      broadcast: (s) => {
+        for (const w of BrowserWindow.getAllWindows()) {
+          if (!w.isDestroyed()) w.webContents.send('desktop:update-status', s);
+        }
+      },
+      openSettings: () => openSettingsWindow(ses, mainWindow),
+    });
 
     if (pendingColdStartDeepLink) {
       handleAuthDeepLink(pendingColdStartDeepLink, mainWindow, siteUrl);

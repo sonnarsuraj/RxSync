@@ -139,6 +139,7 @@ export function attachWebContentsLocks(
 
 export function createApplicationMenu(
   getMainWindow: () => BrowserWindow | null,
+  openSettings: () => void,
 ): void {
   const viewSubmenu: Electron.MenuItemConstructorOptions[] = [
     { role: 'reload' },
@@ -186,6 +187,12 @@ export function createApplicationMenu(
     {
       label: 'View',
       submenu: viewSubmenu,
+    },
+    {
+      label: 'Help',
+      submenu: [
+        { label: 'App settings && updates…', click: () => openSettings() },
+      ],
     },
   ];
 

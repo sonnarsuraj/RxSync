@@ -50,6 +50,8 @@ export interface SnapshotMedicine {
   prescription_required: boolean;
   barcode: string | null;
   rack_location: string | null;
+  /** Only in changes-only downloads: false = remove from this computer. */
+  is_active?: boolean;
 }
 
 export interface SnapshotBatch {
@@ -70,6 +72,8 @@ export interface SnapshotCustomer {
   phone: string | null;
   credit_balance: number;
   credit_limit: number | null;
+  /** Only in changes-only downloads: false = remove from this computer. */
+  is_active?: boolean;
 }
 
 export interface SnapshotUser {
@@ -87,6 +91,10 @@ export interface SnapshotAccount {
 }
 
 export interface DesktopSnapshotPayload {
+  /** true when only rows changed since the last download were sent. */
+  delta?: boolean;
+  /** Active people who may bill (offline PINs of anyone else are removed). */
+  team?: { id: string; name: string | null; role: string }[];
   store: SnapshotStore;
   medicines: SnapshotMedicine[];
   batches: SnapshotBatch[];
@@ -113,6 +121,41 @@ export interface OfflineSnapshotSummary {
   medicineCount: number;
   batchCount: number;
   billingLockedReason: 'no_snapshot' | 'expired_72h' | 'account_blocked' | null;
+  /** Some staff of this store set an offline PIN: billing needs "who is billing?" first. */
+  pinRequired: boolean;
+  /** Name of the person unlocked with their PIN (bills are recorded under them). */
+  activeCashierName: string | null;
+  /** The signed-in person already has an offline PIN on this computer. */
+  signedInUserHasPin: boolean;
+}
+
+export interface UpdateStatus {
+  /** dev = running unpackaged (no updates). ready = downloaded, restart to install. */
+  state:
+    | 'idle'
+    | 'checking'
+    | 'up-to-date'
+    | 'downloading'
+    | 'ready'
+    | 'error'
+    | 'dev';
+  current: string;
+  latest: string | null;
+  /** Release notes ("What's new"), plain text / markdown from the GitHub release. */
+  notes: string | null;
+  publishedAt: string | null;
+  checkedAt: string | null;
+  error: string | null;
+}
+
+export interface OfflineCashier {
+  userId: string;
+  name: string;
+  role: string;
+}
+
+export interface ActiveCashier extends OfflineCashier {
+  storeId: number;
 }
 
 export interface SaveOfflineBillLineInput {
@@ -171,7 +214,11 @@ export interface RxDesktopBridge {
   cancelGoogleSignIn(): Promise<void>;
   printReceipt(html: string, opts?: PrintReceiptOptions): Promise<void>;
   listPrinters(): Promise<PrinterInfo[]>;
-  restartToUpdate(): Promise<{ ok: boolean; reason?: string }>;
+  getUpdateStatus(): Promise<UpdateStatus>;
+  onUpdateStatus(cb: (status: UpdateStatus) => void): () => void;
+  checkForUpdates(): Promise<void>;
+  installUpdate(): Promise<{ ok: boolean; reason?: string }>;
+  openAppSettings(): Promise<void>;
   openOfflineCounter(): Promise<void>;
   openOnlineSite(): Promise<void>;
   getOfflineSnapshotSummary(): Promise<OfflineSnapshotSummary>;
@@ -182,4 +229,9 @@ export interface RxDesktopBridge {
   getPrinterSettings(): Promise<PrinterSettings>;
   savePrinterSettings(settings: PrinterSettings): Promise<void>;
   printOfflineBill(clientRequestId: string): Promise<void>;
+  listCashiers(): Promise<OfflineCashier[]>;
+  unlockCashier(userId: string, pin: string): Promise<OfflineCashier>;
+  lockCashier(): Promise<void>;
+  setOfflinePin(pin: string): Promise<void>;
+  reportRendererError(message: string, stack?: string): Promise<void>;
 }

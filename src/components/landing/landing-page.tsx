@@ -39,7 +39,8 @@ import {
   X,
   Zap,
 } from "lucide-react";
-import { getLocale } from "next-intl/server";
+import { getLocale, getTranslations } from "next-intl/server";
+import { DesktopSmartScreenHelp } from "@/components/desktop-smartscreen-help";
 import { getLandingCopy } from "@/components/landing/landing-copy";
 import { InteractiveShowcase } from "@/components/landing/interactive-showcase";
 import { LandingJsonLd } from "@/components/landing/landing-jsonld";
@@ -153,6 +154,7 @@ export async function LandingPage() {
   const c = getLandingCopy(locale);
   // Windows app: links appear only once an installer is published on GitHub Releases.
   const installer = await getDesktopInstaller();
+  const tDesktop = await getTranslations("Desktop");
   // Where the single "contact" buttons go: WhatsApp when a number is set, otherwise e-mail.
   const contactHref = WHATSAPP_NUMBER
     ? waLink(c.wa.msgGeneral)
@@ -587,6 +589,10 @@ export async function LandingPage() {
                       {c.desktop.meta.replace("{size}", String(installer.sizeMb)).replace("{version}", installer.version)}
                     </span>
                   </div>
+                  <DesktopSmartScreenHelp
+                    className="mt-5 max-w-xl"
+                    labels={{ title: tDesktop("ssTitle"), text: tDesktop("ssText"), moreInfo: tDesktop("ssMoreInfo"), runAnyway: tDesktop("ssRunAnyway") }}
+                  />
                   <p className="mt-4 max-w-xl text-xs leading-relaxed text-muted-foreground">{c.desktop.note}</p>
                 </div>
                 {/* A small picture of the counter: offline, then back online */}

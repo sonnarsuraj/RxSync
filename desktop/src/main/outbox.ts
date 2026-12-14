@@ -8,6 +8,8 @@ import {
   getLegacyRegisteredDevice,
   getRegisteredDevice,
   listSendableOutboxRows,
+  listUnreportedRefused,
+  markOutboxReported,
   markOutboxRejected,
   markOutboxSent,
   markOutboxTransientError,
@@ -75,6 +77,38 @@ export async function ensureDeviceRegistered(
   })();
 
   return registerInFlight;
+}
+
+/** Tell the owner's dashboard about bills the server refused (this store's only). */
+async function reportRefusedBills(
+  ses: Electron.Session,
+  siteUrl: string,
+): Promise<void> {
+  if (signedInStoreId === null) return;
+  for (const row of listUnreportedRefused()) {
+    const bill = JSON.parse(row.payload) as StoredOutboxPayload;
+    if (bill.storeId !== undefined && bill.storeId !== signedInStoreId)
+      continue;
+    try {
+      const res = await ses.fetch(`${siteUrl}/api/desktop/report-refused`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          deviceId: bill.deviceId ?? null,
+          clientRequestId: bill.clientRequestId,
+          invoiceNo: bill.invoiceNo,
+          soldAt: bill.soldAt,
+          payable: bill.payable,
+          reason: row.reason.slice(0, 500),
+          payload: bill,
+        }),
+      });
+      if (res.ok) markOutboxReported(row.id);
+      else break;
+    } catch {
+      break;
+    }
+  }
 }
 
 export function stopOutboxSender(): void {
@@ -206,6 +240,8 @@ export async function triggerOutboxSend(
         clearTimeout(timer);
       }
     }
+
+    await reportRefusedBills(ses, siteUrl);
 
     if (sentAny) {
       await refreshSnapshot(ses, siteUrl, true);

@@ -7,7 +7,19 @@ import { todayKeyIST } from "@/lib/date-utils";
 
 export const dynamic = "force-dynamic";
 
-export async function GET() {
+/**
+ * Store data the Windows app needs to bill offline. Full copy by default; with
+ * ?since=<ISO time> only rows changed since then (`delta: true`), including rows that left
+ * (inactive medicines/customers, batches now empty or expired) so the computer drops them.
+ */
+export async function GET(request: Request) {
+  const sinceRaw = new URL(request.url).searchParams.get("since");
+  const sinceMs = sinceRaw ? Date.parse(sinceRaw) : NaN;
+  // A "since" older than 2 days or in the future: send everything.
+  const since =
+    Number.isFinite(sinceMs) && sinceMs <= Date.now() && Date.now() - sinceMs < 2 * 86_400_000
+      ? new Date(sinceMs).toISOString()
+      : null;
   const serverTime = new Date().toISOString();
   const profile = await getCurrentProfile(true);
 
@@ -42,39 +54,44 @@ export async function GET() {
 
   const todayIst = todayKeyIST();
 
-  const [medicinesRes, batchesRes, customersRes] = await Promise.all([
-    fetchAllRows((from, to) =>
-      supabase
+  const storeId = profile.store_id!;
+  const [medicinesRes, batchesRes, customersRes, teamRes] = await Promise.all([
+    fetchAllRows((from, to) => {
+      let q = supabase
         .from("medicines")
         .select(
-          "id, name, generic_name, company, unit_label, pack_size, secondary_pack_size, secondary_unit_label, selling_price, gst_percent, hsn_code, drug_schedule, prescription_required, barcode, rack_location",
+          "id, name, generic_name, company, unit_label, pack_size, secondary_pack_size, secondary_unit_label, selling_price, gst_percent, hsn_code, drug_schedule, prescription_required, barcode, rack_location, is_active",
         )
-        .eq("store_id", profile.store_id!)
-        .eq("is_active", true)
-        .order("id")
-        .range(from, to),
-    ),
-    fetchAllRows((from, to) =>
-      supabase
+        .eq("store_id", storeId);
+      q = since ? q.gte("updated_at", since) : q.eq("is_active", true);
+      return q.order("id").range(from, to);
+    }),
+    fetchAllRows((from, to) => {
+      let q = supabase
         .from("medicine_batches")
         .select("id, medicine_id, batch_no, expiry_date, mrp, purchase_price, quantity_on_hand")
-        .eq("store_id", profile.store_id!)
-        .gt("quantity_on_hand", 0)
-        .gte("expiry_date", todayIst)
-        .order("expiry_date", { ascending: true })
-        .order("id", { ascending: true })
-        .range(from, to),
-    ),
+        .eq("store_id", storeId);
+      q = since ? q.gte("updated_at", since) : q.gt("quantity_on_hand", 0).gte("expiry_date", todayIst);
+      return q.order("expiry_date", { ascending: true }).order("id", { ascending: true }).range(from, to);
+    }),
+    (() => {
+      let q = supabase
+        .from("customers")
+        .select("id, name, phone, credit_balance, credit_limit, is_active")
+        .eq("store_id", storeId);
+      q = since ? q.gte("updated_at", since) : q.eq("is_active", true);
+      return q.order("id", { ascending: false }).limit(since ? 5000 : 2000);
+    })(),
+    // Who may still bill: the computer drops offline PINs of removed / deactivated people.
     supabase
-      .from("customers")
-      .select("id, name, phone, credit_balance, credit_limit")
-      .eq("store_id", profile.store_id!)
+      .from("profiles")
+      .select("id, full_name, role")
+      .eq("store_id", storeId)
       .eq("is_active", true)
-      .order("id", { ascending: false })
-      .limit(2000),
+      .in("role", ["owner", "pharmacist", "staff"]),
   ]);
 
-  if (medicinesRes.error || batchesRes.error || customersRes.error) {
+  if (medicinesRes.error || batchesRes.error || customersRes.error || teamRes.error) {
     return NextResponse.json({ error: "snapshotFailed" }, { status: 500 });
   }
 
@@ -124,7 +141,9 @@ export async function GET() {
         trialEndsAt: store.trial_ends_at,
         checkedAt: serverTime,
       },
+      team: (teamRes.data ?? []).map((p) => ({ id: p.id, name: p.full_name, role: p.role })),
       snapshotAt: serverTime,
+      delta: since !== null,
     },
     { headers: { "Cache-Control": "no-store" } },
   );

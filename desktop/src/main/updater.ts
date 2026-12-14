@@ -1,73 +1,183 @@
-import { app, autoUpdater, BrowserWindow } from 'electron';
-import { updateElectronApp, UpdateSourceType } from 'update-electron-app';
-import { getPendingOutboxCount } from './db';
+import { app, autoUpdater, BrowserWindow, net, Notification } from 'electron';
+import type { UpdateStatus } from '../shared/types.ts';
 
-let updateDownloaded = false;
+// Automatic updates from this repo's GitHub Releases (published by CI on every push that
+// changes desktop/), served through the free update.electronjs.org feed (public repo).
+// Windows (Squirrel) downloads a found update by itself; we tell the user when it's ready
+// and install on "Restart and update". Bills waiting to send are kept: they live in the
+// local database, which updates never touch.
 
-function showUpdateReadyBanner(win: BrowserWindow): void {
-  if (win.isDestroyed()) return;
+const REPO = 'sonnarsuraj/RxSync';
+const CHECK_EVERY_MS = 30 * 60 * 1000;
+
+let status: UpdateStatus = {
+  state: 'idle',
+  current: app.getVersion(),
+  latest: null,
+  notes: null,
+  publishedAt: null,
+  checkedAt: null,
+  error: null,
+};
+let onChange: ((s: UpdateStatus) => void) | null = null;
+let openSettings: (() => void) | null = null;
+let notifiedVersion: string | null = null;
+
+function set(patch: Partial<UpdateStatus>): void {
+  status = { ...status, ...patch };
+  onChange?.(status);
+}
+
+export function getUpdateStatus(): UpdateStatus {
+  return status;
+}
+
+/** Latest release name + notes for the settings screen ("What's new"). Best effort. */
+async function loadLatestRelease(): Promise<void> {
+  try {
+    const res = await net.fetch(
+      `https://api.github.com/repos/${REPO}/releases/latest`,
+      {
+        headers: { Accept: 'application/vnd.github+json' },
+      },
+    );
+    if (!res.ok) return;
+    const rel = (await res.json()) as {
+      tag_name?: string;
+      body?: string | null;
+      published_at?: string | null;
+    };
+    const latest = (rel.tag_name ?? '').replace(/^[^0-9]*/, '') || null;
+    set({
+      latest,
+      notes: rel.body ? rel.body.slice(0, 4000) : null,
+      publishedAt: rel.published_at ?? null,
+    });
+  } catch {
+    // offline: keep what we had
+  }
+}
+
+function notifyReady(version: string): void {
+  if (notifiedVersion === version || !Notification.isSupported()) return;
+  notifiedVersion = version;
+  const n = new Notification({
+    title: `RxSync ${version} is ready`,
+    body: 'Restart RxSync to finish the update. Your bills are kept safe.',
+  });
+  n.on('click', () => openSettings?.());
+  n.show();
+}
+
+function showReadyBar(win: BrowserWindow | null, version: string): void {
+  if (!win || win.isDestroyed()) return;
   const script = `(() => {
     if (document.getElementById('rx-desktop-update-bar')) return;
     const bar = document.createElement('div');
     bar.id = 'rx-desktop-update-bar';
-    bar.style.cssText = 'position:fixed;top:12px;right:16px;z-index:2147483646;background:#0f172a;color:#f8fafc;border:1px solid #334155;border-radius:10px;padding:10px 14px;display:flex;align-items:center;gap:10px;box-shadow:0 10px 25px rgba(0,0,0,0.2);font-family:system-ui,sans-serif;font-size:13px;';
+    bar.style.cssText = 'position:fixed;top:12px;right:16px;z-index:2147483646;background:#065f46;color:#ecfdf5;border-radius:12px;padding:10px 14px;display:flex;align-items:center;gap:10px;box-shadow:0 10px 25px rgba(0,0,0,0.25);font-family:system-ui,sans-serif;font-size:13px;';
     const msg = document.createElement('span');
-    msg.textContent = 'New version ready';
+    msg.textContent = ${JSON.stringify(`New RxSync ${version} is ready`)};
     const btn = document.createElement('button');
     btn.type = 'button';
-    btn.textContent = 'Restart';
-    btn.style.cssText = 'background:#10b981;color:#052e16;border:none;border-radius:6px;padding:5px 10px;font-weight:700;font-size:12px;cursor:pointer;';
-    btn.onclick = async () => {
-      if (window.rxDesktop && typeof window.rxDesktop.restartToUpdate === 'function') {
-        const res = await window.rxDesktop.restartToUpdate();
-        if (!res.ok && res.reason) {
-          msg.textContent = res.reason;
-        }
-      }
-    };
-    const close = document.createElement('button');
-    close.type = 'button';
-    close.textContent = '×';
-    close.style.cssText = 'background:transparent;color:#94a3b8;border:none;font-size:16px;cursor:pointer;';
-    close.onclick = () => bar.remove();
-    bar.append(msg, btn, close);
+    btn.textContent = 'Restart and update';
+    btn.style.cssText = 'background:#ecfdf5;color:#065f46;border:none;border-radius:8px;padding:6px 12px;font-weight:700;font-size:12px;cursor:pointer;';
+    btn.onclick = () => window.rxDesktop && window.rxDesktop.installUpdate && window.rxDesktop.installUpdate();
+    const later = document.createElement('button');
+    later.type = 'button';
+    later.textContent = 'Later';
+    later.style.cssText = 'background:transparent;color:#a7f3d0;border:none;font-size:12px;cursor:pointer;';
+    later.onclick = () => bar.remove();
+    bar.append(msg, btn, later);
     document.body.appendChild(bar);
   })();`;
   void win.webContents.executeJavaScript(script).catch(() => {});
 }
 
-export function initAutoUpdater(
-  getMainWindow: () => BrowserWindow | null,
-): void {
-  if (!app.isPackaged) return;
-
-  updateElectronApp({
-    updateSource: {
-      type: UpdateSourceType.ElectronPublicUpdateService,
-      repo: 'sonnarsuraj/RxSync',
-    },
-    updateInterval: '10 minutes',
-    notifyUser: false,
-  });
-
-  autoUpdater.on('update-downloaded', () => {
-    updateDownloaded = true;
-    const win = getMainWindow();
-    if (win) showUpdateReadyBanner(win);
-  });
+export function checkForUpdates(): void {
+  if (!app.isPackaged) {
+    set({ state: 'dev', checkedAt: new Date().toISOString() });
+    return;
+  }
+  if (
+    status.state === 'checking' ||
+    status.state === 'downloading' ||
+    status.state === 'ready'
+  ) {
+    if (status.state === 'ready') void loadLatestRelease();
+    return;
+  }
+  set({ state: 'checking', error: null });
+  void loadLatestRelease();
+  try {
+    autoUpdater.checkForUpdates();
+  } catch (err) {
+    set({
+      state: 'error',
+      error: err instanceof Error ? err.message : String(err),
+    });
+  }
 }
 
-export function tryRestartToUpdate(): { ok: boolean; reason?: string } {
-  if (!updateDownloaded) {
-    return { ok: false, reason: 'No update ready yet.' };
-  }
-  const pending = getPendingOutboxCount();
-  if (pending > 0) {
-    return {
-      ok: false,
-      reason: `${pending} ${pending === 1 ? 'bill is' : 'bills are'} waiting to send — sending first.`,
-    };
+export function installUpdate(): { ok: boolean; reason?: string } {
+  if (status.state !== 'ready') {
+    return { ok: false, reason: 'No update is ready yet.' };
   }
   autoUpdater.quitAndInstall();
   return { ok: true };
+}
+
+export function initAutoUpdater(opts: {
+  getMainWindow: () => BrowserWindow | null;
+  broadcast: (s: UpdateStatus) => void;
+  openSettings: () => void;
+}): void {
+  onChange = opts.broadcast;
+  openSettings = opts.openSettings;
+  if (!app.isPackaged) {
+    set({ state: 'dev' });
+    return;
+  }
+
+  autoUpdater.setFeedURL({
+    url: `https://update.electronjs.org/${REPO}/${process.platform}-${process.arch}/${app.getVersion()}`,
+  });
+
+  autoUpdater.on('checking-for-update', () => set({ state: 'checking' }));
+  autoUpdater.on('update-available', () =>
+    set({ state: 'downloading', checkedAt: new Date().toISOString() }),
+  );
+  autoUpdater.on('update-not-available', () =>
+    set({ state: 'up-to-date', checkedAt: new Date().toISOString() }),
+  );
+  autoUpdater.on('update-downloaded', (_event, _notes, releaseName) => {
+    const version =
+      (releaseName ?? '').replace(/^[^0-9]*/, '') || status.latest || 'update';
+    set({
+      state: 'ready',
+      latest: version,
+      checkedAt: new Date().toISOString(),
+    });
+    notifyReady(version);
+    showReadyBar(opts.getMainWindow(), version);
+  });
+  autoUpdater.on('error', (err) =>
+    set({
+      state: 'error',
+      error: err?.message ?? 'Update failed',
+      checkedAt: new Date().toISOString(),
+    }),
+  );
+
+  // The very first start after installing holds a file lock for a while (Squirrel): wait.
+  const firstRun = process.argv.includes('--squirrel-firstrun');
+  setTimeout(checkForUpdates, firstRun ? 90_000 : 15_000);
+  setInterval(checkForUpdates, CHECK_EVERY_MS);
+
+  // Re-show the "ready" bar whenever a page loads (website or offline counter).
+  const win = opts.getMainWindow();
+  win?.webContents.on('did-finish-load', () => {
+    if (status.state === 'ready' && status.latest)
+      showReadyBar(opts.getMainWindow(), status.latest);
+  });
 }

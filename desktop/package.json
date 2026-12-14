@@ -1,7 +1,7 @@
 {
   "name": "rxsync",
   "productName": "RxSync",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "type": "module",
   "private": true,
   "description": "RxSync Windows Desktop App — Pharmacy Counter & Store Management",
@@ -47,7 +47,6 @@
     "electron-squirrel-startup": "^1.0.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "update-electron-app": "^3.3.0",
     "zod": "^4.3.6"
   }
 }

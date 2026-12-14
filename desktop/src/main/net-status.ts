@@ -1,7 +1,14 @@
 import { BrowserWindow, net, powerMonitor } from 'electron';
 import { APP_ORIGIN } from '../shared/config.ts';
 import type { DesktopStatus } from '../shared/types.ts';
-import { getMeta, getPendingOutboxCount, setMeta } from './db';
+import { app } from 'electron';
+import {
+  getMeta,
+  getOutboxCounts,
+  getPendingOutboxCount,
+  getRegisteredDevice,
+  setMeta,
+} from './db';
 import {
   ensureDeviceRegistered,
   setSignedInStoreId,
@@ -24,6 +31,8 @@ const PING_TIMEOUT_MS = 5_000;
 
 let isOnline = net.isOnline();
 let consecutiveFailures = 0;
+let lastStatusKey = '';
+let lastStatusAt = 0;
 let pingTimer: NodeJS.Timeout | null = null;
 let onOnlineCallback: (() => void) | null = null;
 
@@ -104,7 +113,23 @@ export async function checkConnectivityOnce(
   const timer = setTimeout(() => controller.abort(), PING_TIMEOUT_MS);
 
   try {
-    const res = await ses.fetch(`${siteUrl}/api/desktop/ping`, {
+    // The owner's dashboard shows each computer's waiting / refused bills.
+    // Sent only when the counts change or every 5 minutes (not every 20 s) to spare the server.
+    const device = getRegisteredDevice();
+    const counts = getOutboxCounts();
+    const countsKey = `${device?.deviceId}|${counts.pending}|${counts.refused}`;
+    const sendStatus =
+      device !== null &&
+      (countsKey !== lastStatusKey || Date.now() - lastStatusAt > 5 * 60_000);
+    if (sendStatus) {
+      lastStatusKey = countsKey;
+      lastStatusAt = Date.now();
+    }
+    const statusQuery =
+      sendStatus && device
+        ? `?device=${device.deviceId}&pending=${counts.pending}&refused=${counts.refused}&v=${encodeURIComponent(app.getVersion())}`
+        : '';
+    const res = await ses.fetch(`${siteUrl}/api/desktop/ping${statusQuery}`, {
       cache: 'no-store',
       signal: controller.signal,
     });

@@ -10,6 +10,14 @@ import type {
 } from '../shared/types.ts';
 import { cancelGoogleSignIn, startGoogleSignIn } from './auth';
 import {
+  getActiveCashier,
+  listCashiers,
+  lockCashier,
+  setOfflinePin,
+  unlockCashier,
+} from './cashiers';
+import { reportError } from './crash-report';
+import {
   buildOutboxReceiptHtml,
   getOfflineSnapshotSummary,
   getPrinterSettings,
@@ -26,7 +34,8 @@ import {
   openOnlineSiteWindow,
 } from './net-status';
 import { printReceiptHtml } from './print';
-import { tryRestartToUpdate } from './updater';
+import { checkForUpdates, getUpdateStatus, installUpdate } from './updater';
+import { openSettingsWindow } from './settings-window';
 
 const PrintReceiptSchema = z.object({
   html: z.string().min(1).max(2_000_000),
@@ -46,6 +55,7 @@ const PrinterSettingsSchema = z.object({
 });
 
 const UuidSchema = z.string().uuid();
+const PinSchema = z.string().regex(/^\d{4,6}$/, 'PIN must be 4 to 6 digits.');
 
 const SaveOfflineBillSchema = z.object({
   customerId: z.number().int().nullable(),
@@ -139,9 +149,24 @@ export function registerIpcHandlers(
     },
   );
 
-  ipcMain.handle('desktop:restart-to-update', (event) => {
+  ipcMain.handle('app:get-update-status', (event) => {
     assertAllowedSender(event, siteOrigin);
-    return tryRestartToUpdate();
+    return getUpdateStatus();
+  });
+
+  ipcMain.handle('app:check-for-updates', (event) => {
+    assertAllowedSender(event, siteOrigin);
+    checkForUpdates();
+  });
+
+  ipcMain.handle('app:install-update', (event) => {
+    assertAllowedSender(event, siteOrigin);
+    return installUpdate();
+  });
+
+  ipcMain.handle('app:open-settings', (event) => {
+    assertAllowedSender(event, siteOrigin);
+    openSettingsWindow(ses, getMainWindow());
   });
 
   ipcMain.handle('desktop:get-version', (event): string => {
@@ -163,7 +188,7 @@ export function registerIpcHandlers(
     'offline:get-snapshot-summary',
     (event): OfflineSnapshotSummary => {
       assertOfflineOrigin(event);
-      return getOfflineSnapshotSummary();
+      return getOfflineSnapshotSummary(getActiveCashier());
     },
   );
 
@@ -185,7 +210,7 @@ export function registerIpcHandlers(
   ipcMain.handle('offline:save-bill', (event, rawInput: unknown) => {
     assertOfflineOrigin(event);
     const input = SaveOfflineBillSchema.parse(rawInput);
-    const result = saveOfflineBillTransaction(input);
+    const result = saveOfflineBillTransaction(input, getActiveCashier());
     broadcastStatus(getMainWindow());
     return result;
   });
@@ -206,6 +231,45 @@ export function registerIpcHandlers(
       assertOfflineOrigin(event);
       const settings = PrinterSettingsSchema.parse(rawSettings);
       setPrinterSettings(settings);
+    },
+  );
+
+  ipcMain.handle('offline:list-cashiers', (event) => {
+    assertOfflineOrigin(event);
+    return listCashiers();
+  });
+
+  ipcMain.handle(
+    'offline:unlock-cashier',
+    (event, rawUserId: unknown, rawPin: unknown) => {
+      assertOfflineOrigin(event);
+      const userId = UuidSchema.parse(rawUserId);
+      const pin = PinSchema.parse(rawPin);
+      return unlockCashier(userId, pin);
+    },
+  );
+
+  ipcMain.handle('offline:lock-cashier', (event) => {
+    assertOfflineOrigin(event);
+    lockCashier();
+  });
+
+  ipcMain.handle('offline:set-pin', (event, rawPin: unknown) => {
+    assertOfflineOrigin(event);
+    setOfflinePin(PinSchema.parse(rawPin), getCurrentStatus().online);
+  });
+
+  ipcMain.handle(
+    'offline:report-error',
+    (event, rawMsg: unknown, rawStack: unknown) => {
+      assertOfflineOrigin(event);
+      const message = z.string().min(1).max(2000).parse(rawMsg);
+      const stack = z
+        .string()
+        .max(8000)
+        .optional()
+        .parse(rawStack ?? undefined);
+      reportError(message, 'offline-counter', stack);
     },
   );
 

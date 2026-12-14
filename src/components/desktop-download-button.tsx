@@ -12,6 +12,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { DesktopSmartScreenHelp } from "@/components/desktop-smartscreen-help";
 
 const PROMO_DISMISSED_KEY = "rx_desktop_promo_dismissed";
 
@@ -103,6 +104,11 @@ export function DesktopDownloadButton({ version, sizeMb }: { version: string; si
             <p className="text-xs font-medium text-foreground/80">
               {t("versionLabel", { version })} · {sizeMb} MB
             </p>
+            {isWindows ? (
+              <DesktopSmartScreenHelp
+                labels={{ title: t("ssTitle"), text: t("ssText"), moreInfo: t("ssMoreInfo"), runAnyway: t("ssRunAnyway") }}
+              />
+            ) : null}
             {!isWindows ? (
               <p className="rounded-lg border border-border bg-muted/50 px-3 py-2 text-xs text-foreground">
                 {t("windowsOnlyNote")}

@@ -69,7 +69,12 @@ const config: ForgeConfig = {
         owner: 'sonnarsuraj',
         name: 'RxSync',
       },
-      draft: true,
+      // Published (not draft) so installed apps update and the website's download link
+      // (latest release) picks it up. Tag "v1.1.N" = what update.electronjs.org expects.
+      draft: false,
+      prerelease: false,
+      tagPrefix: 'v',
+      generateReleaseNotes: true,
     }),
   ],
   plugins: [

@@ -3845,6 +3845,18 @@
     "loginNoteStep1": "Internet on: Wi-Fi or your phone's hotspot",
     "loginNoteStep2": "Sign in below, same as on the website",
     "loginNoteStep3": "Your medicines copy to this computer",
-    "loginNoteAfter": "Needed only once. After this, billing works even without internet."
+    "loginNoteAfter": "Needed only once. After this, billing works even without internet.",
+    "refusedTitle": "Offline bills RxSync could not save",
+    "refusedHelp": "The customer has this bill, but it could not be saved online. Make it again on the website if needed, then mark it done.",
+    "refusedReason": "Why: {reason}",
+    "markDone": "Done",
+    "computersTitle": "Shop computers with bills waiting",
+    "computerWaiting": "{name} (computer {no}): {count, plural, one {# bill} other {# bills}} waiting to send",
+    "computerLastSeen": "last online {when}",
+    "attentionTitle": "From your shop computers: please check",
+    "ssTitle": "Windows may show a blue warning the first time",
+    "ssMoreInfo": "Click \"More info\"",
+    "ssRunAnyway": "Click \"Run anyway\"",
+    "ssText": "It appears because RxSync's Windows app is new. It installs only RxSync."
   }
 }

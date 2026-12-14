@@ -12,6 +12,7 @@ import {
 import { todayKeyIST } from '../shared/dates.ts';
 import { buildReceiptHtml, type ReceiptPaperSize } from '../shared/receipt.ts';
 import type {
+  ActiveCashier,
   DesktopSnapshotPayload,
   OfflineMedicineSearchResult,
   OfflineSnapshotSummary,
@@ -167,6 +168,28 @@ function migrateDb(db: Database.Database): void {
       'ALTER TABLE batches ADD COLUMN cost_includes_gst INTEGER NOT NULL DEFAULT 1',
     );
   }
+  const outboxCols = db.prepare('PRAGMA table_info(outbox)').all() as {
+    name: string;
+  }[];
+  if (!outboxCols.some((c) => c.name === 'reported_at')) {
+    // When a refused bill was reported to the owner's dashboard.
+    db.exec('ALTER TABLE outbox ADD COLUMN reported_at TEXT');
+  }
+  // Offline PINs: who may bill on this computer while the internet is off.
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS cashiers (
+      store_id INTEGER NOT NULL,
+      user_id TEXT NOT NULL,
+      name TEXT NOT NULL,
+      role TEXT NOT NULL,
+      pin_salt TEXT NOT NULL,
+      pin_hash TEXT NOT NULL,
+      failed INTEGER NOT NULL DEFAULT 0,
+      locked_until TEXT,
+      updated_at TEXT NOT NULL,
+      PRIMARY KEY (store_id, user_id)
+    );
+  `);
 }
 
 export function getMeta(key: string): string | null {
@@ -196,7 +219,7 @@ export function getSnapshotStoreId(): number | null {
   }
 }
 
-function getSnapshotUserId(): string | null {
+export function getSnapshotUserId(): string | null {
   const raw = getMeta('user_json');
   if (!raw) return null;
   try {
@@ -248,26 +271,170 @@ export function setRegisteredDevice(
   setMeta(`device_json:${storeId}`, JSON.stringify(device));
 }
 
-function reapplyUnsentBills(db: Database.Database, storeId: number): void {
+/**
+ * Stock and udhaar of bills still waiting to be sent (not refused ones: those are reported to
+ * the owner, who fixes them on the website). The server's copy doesn't include them yet.
+ */
+function unsentTotals(
+  db: Database.Database,
+  storeId: number,
+): { stock: Map<number, number>; credit: Map<number, number> } {
   const rows = db
-    .prepare('SELECT payload FROM outbox WHERE sent_at IS NULL')
+    .prepare(
+      'SELECT payload FROM outbox WHERE sent_at IS NULL AND rejected_reason IS NULL',
+    )
     .all() as { payload: string }[];
+  const stock = new Map<number, number>();
+  const credit = new Map<number, number>();
+  for (const row of rows) {
+    const bill = JSON.parse(row.payload) as StoredOutboxPayload;
+    if (bill.storeId !== undefined && bill.storeId !== storeId) continue;
+    for (const it of bill.items) {
+      stock.set(
+        it.batch_id,
+        (stock.get(it.batch_id) ?? 0) + it.quantity + it.free_quantity,
+      );
+    }
+    const owed = bill.payable - bill.amountPaid;
+    if (owed > 0 && bill.customerId !== null) {
+      credit.set(bill.customerId, (credit.get(bill.customerId) ?? 0) + owed);
+    }
+  }
+  return { stock, credit };
+}
+
+/**
+ * Offline PINs follow the team: removed or deactivated people lose theirs, role and name
+ * changes are copied. Skipped when the list is missing (older website) or empty.
+ */
+function syncCashiersWithTeam(
+  db: Database.Database,
+  storeId: number,
+  team: DesktopSnapshotPayload['team'],
+): void {
+  if (!Array.isArray(team) || team.length === 0) return;
+  const ids = new Set(team.map((p) => p.id));
+  const rows = db
+    .prepare('SELECT user_id FROM cashiers WHERE store_id = ?')
+    .all(storeId) as { user_id: string }[];
+  for (const r of rows) {
+    if (!ids.has(r.user_id)) {
+      db.prepare('DELETE FROM cashiers WHERE store_id = ? AND user_id = ?').run(
+        storeId,
+        r.user_id,
+      );
+    }
+  }
+  const update = db.prepare(
+    'UPDATE cashiers SET role = ?, name = COALESCE(?, name) WHERE store_id = ? AND user_id = ?',
+  );
+  for (const p of team) update.run(p.role, p.name, storeId, p.id);
+}
+
+function reapplyUnsentBills(db: Database.Database, storeId: number): void {
+  const { stock, credit } = unsentTotals(db, storeId);
   const takeStock = db.prepare(
     'UPDATE batches SET quantity_on_hand = MAX(0, quantity_on_hand - ?) WHERE id = ?',
   );
   const addCredit = db.prepare(
     'UPDATE customers SET credit_balance = credit_balance + ? WHERE id = ?',
   );
-  for (const row of rows) {
-    const bill = JSON.parse(row.payload) as StoredOutboxPayload;
-    if (bill.storeId !== undefined && bill.storeId !== storeId) continue;
-    for (const it of bill.items) {
-      takeStock.run(it.quantity + it.free_quantity, it.batch_id);
+  for (const [batchId, qty] of stock) takeStock.run(qty, batchId);
+  for (const [customerId, owed] of credit) addCredit.run(owed, customerId);
+}
+
+/**
+ * Changes-only download: upsert what changed, drop what left (inactive, empty, expired).
+ * Only changed rows get this computer's unsent bills taken off again.
+ */
+export function applySnapshotDelta(data: DesktopSnapshotPayload): void {
+  const db = getDb();
+  const today = todayKeyIST();
+  const upsertMedicine = db.prepare(`
+    INSERT OR REPLACE INTO medicines (
+      id, name, generic_name, company, unit_label, pack_size,
+      secondary_pack_size, secondary_unit_label, selling_price, gst_percent,
+      hsn_code, drug_schedule, prescription_required, barcode, rack_location
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+  `);
+  const upsertBatch = db.prepare(`
+    INSERT OR REPLACE INTO batches (id, medicine_id, batch_no, expiry_date, mrp, purchase_price, quantity_on_hand, cost_includes_gst)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+  `);
+  const upsertCustomer = db.prepare(`
+    INSERT OR REPLACE INTO customers (id, name, phone, credit_balance, credit_limit)
+    VALUES (?, ?, ?, ?, ?)
+  `);
+  const upsertMeta = db.prepare(
+    'INSERT INTO meta(key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value',
+  );
+  const tx = db.transaction(() => {
+    const { stock, credit } = unsentTotals(db, data.store.id);
+    for (const m of data.medicines) {
+      if (m.is_active === false) {
+        db.prepare('DELETE FROM batches WHERE medicine_id = ?').run(m.id);
+        db.prepare('DELETE FROM medicines WHERE id = ?').run(m.id);
+        continue;
+      }
+      upsertMedicine.run(
+        m.id,
+        m.name,
+        m.generic_name ?? null,
+        m.company ?? null,
+        m.unit_label ?? 'strip',
+        m.pack_size ?? 1,
+        m.secondary_pack_size ?? null,
+        m.secondary_unit_label ?? null,
+        m.selling_price ?? 0,
+        m.gst_percent ?? 0,
+        m.hsn_code ?? null,
+        m.drug_schedule ?? null,
+        m.prescription_required ? 1 : 0,
+        m.barcode ?? null,
+        m.rack_location ?? null,
+      );
     }
-    const credit = bill.payable - bill.amountPaid;
-    if (credit > 0 && bill.customerId !== null)
-      addCredit.run(credit, bill.customerId);
-  }
+    for (const b of data.batches) {
+      const qty = Math.max(
+        0,
+        (b.quantity_on_hand ?? 0) - (stock.get(b.id) ?? 0),
+      );
+      if (qty <= 0 || b.expiry_date < today) {
+        db.prepare('DELETE FROM batches WHERE id = ?').run(b.id);
+        continue;
+      }
+      upsertBatch.run(
+        b.id,
+        b.medicine_id,
+        b.batch_no,
+        b.expiry_date,
+        b.mrp ?? 0,
+        b.purchase_price ?? 0,
+        qty,
+        b.cost_includes_gst === false ? 0 : 1,
+      );
+    }
+    for (const c of data.customers) {
+      if (c.is_active === false) {
+        db.prepare('DELETE FROM customers WHERE id = ?').run(c.id);
+        continue;
+      }
+      upsertCustomer.run(
+        c.id,
+        c.name,
+        c.phone ?? null,
+        (c.credit_balance ?? 0) + (credit.get(c.id) ?? 0),
+        c.credit_limit ?? null,
+      );
+    }
+    upsertMeta.run('store_json', JSON.stringify(data.store));
+    upsertMeta.run('user_json', JSON.stringify(data.user));
+    upsertMeta.run('account_json', JSON.stringify(data.account));
+    syncCashiersWithTeam(db, data.store.id, data.team);
+    upsertMeta.run('last_snapshot_at', data.snapshotAt);
+    upsertMeta.run('last_online_check_at', data.account.checkedAt);
+  });
+  tx();
 }
 
 export function replaceSnapshot(snapshot: DesktopSnapshotPayload): void {
@@ -342,11 +509,13 @@ export function replaceSnapshot(snapshot: DesktopSnapshotPayload): void {
     // The server doesn't know the bills still waiting on this computer: take their stock
     // (and udhaar) off again, or a refresh would "give back" stock that was already sold.
     reapplyUnsentBills(db, data.store.id);
+    syncCashiersWithTeam(db, data.store.id, data.team);
 
     upsertMeta.run('store_json', JSON.stringify(data.store));
     upsertMeta.run('user_json', JSON.stringify(data.user));
     upsertMeta.run('account_json', JSON.stringify(data.account));
     upsertMeta.run('last_snapshot_at', data.snapshotAt);
+    upsertMeta.run('last_full_snapshot_at', data.snapshotAt);
     upsertMeta.run('last_online_check_at', data.account.checkedAt);
   });
 
@@ -360,7 +529,59 @@ export function getPendingOutboxCount(): number {
   return row.count;
 }
 
-export function getOfflineSnapshotSummary(): OfflineSnapshotSummary {
+/** Bills waiting to send and bills the server refused, for the owner's dashboard. */
+export function getOutboxCounts(): { pending: number; refused: number } {
+  const row = getDb()
+    .prepare(
+      `SELECT
+         SUM(CASE WHEN rejected_reason IS NULL THEN 1 ELSE 0 END) AS pending,
+         SUM(CASE WHEN rejected_reason IS NOT NULL THEN 1 ELSE 0 END) AS refused
+       FROM outbox WHERE sent_at IS NULL`,
+    )
+    .get() as { pending: number | null; refused: number | null };
+  return { pending: row.pending ?? 0, refused: row.refused ?? 0 };
+}
+
+/** Refused bills not yet reported to the owner's dashboard. */
+export function listUnreportedRefused(): Array<{
+  id: string;
+  payload: string;
+  reason: string;
+}> {
+  return getDb()
+    .prepare(
+      `SELECT id, payload, rejected_reason AS reason FROM outbox
+       WHERE sent_at IS NULL AND rejected_reason IS NOT NULL AND reported_at IS NULL
+       ORDER BY created_at ASC LIMIT 20`,
+    )
+    .all() as Array<{ id: string; payload: string; reason: string }>;
+}
+
+export function markOutboxReported(id: string): void {
+  getDb()
+    .prepare('UPDATE outbox SET reported_at = ? WHERE id = ?')
+    .run(new Date().toISOString(), id);
+}
+
+/** Store id of the snapshot plus whether any offline PIN exists for it. */
+export function storeHasOfflinePins(storeId: number): boolean {
+  const row = getDb()
+    .prepare('SELECT COUNT(*) AS c FROM cashiers WHERE store_id = ?')
+    .get(storeId) as { c: number };
+  return row.c > 0;
+}
+
+export function userHasOfflinePin(storeId: number, userId: string): boolean {
+  return Boolean(
+    getDb()
+      .prepare('SELECT 1 FROM cashiers WHERE store_id = ? AND user_id = ?')
+      .get(storeId, userId),
+  );
+}
+
+export function getOfflineSnapshotSummary(
+  activeCashier: ActiveCashier | null = null,
+): OfflineSnapshotSummary {
   const db = getDb();
   const snapshotAt = getMeta('last_snapshot_at');
   const lastOnlineCheckAt = getMeta('last_online_check_at');
@@ -381,10 +602,15 @@ export function getOfflineSnapshotSummary(): OfflineSnapshotSummary {
       medicineCount: 0,
       batchCount: 0,
       billingLockedReason: 'no_snapshot',
+      pinRequired: false,
+      activeCashierName: null,
+      signedInUserHasPin: false,
     };
   }
 
   const store = JSON.parse(storeRaw) as { name?: string };
+  const storeId = getSnapshotStoreId();
+  const signedInId = getSnapshotUserId();
   const user = JSON.parse(userRaw) as {
     name?: string;
     canBill?: boolean;
@@ -429,6 +655,15 @@ export function getOfflineSnapshotSummary(): OfflineSnapshotSummary {
     medicineCount: medCount,
     batchCount,
     billingLockedReason,
+    pinRequired: storeId !== null && storeHasOfflinePins(storeId),
+    activeCashierName:
+      activeCashier && activeCashier.storeId === storeId
+        ? activeCashier.name
+        : null,
+    signedInUserHasPin:
+      storeId !== null &&
+      signedInId !== null &&
+      userHasOfflinePin(storeId, signedInId),
   };
 }
 
@@ -502,8 +737,17 @@ export function searchOfflineCustomers(query: string): SnapshotCustomer[] {
 
 export function saveOfflineBillTransaction(
   input: SaveOfflineBillInput,
+  cashier: ActiveCashier | null = null,
 ): SavedOfflineBillResult {
-  const summary = getOfflineSnapshotSummary();
+  const summary = getOfflineSnapshotSummary(cashier);
+  if (summary.pinRequired && !summary.activeCashierName) {
+    throw new Error('Choose who is billing and enter the PIN first.');
+  }
+  // Below-cost needs both the person billing and the signed-in account to be allowed:
+  // the server checks the account that sends the bill.
+  const activeOk = Boolean(cashier && summary.activeCashierName);
+  const canSellBelowCost =
+    summary.canSellBelowCost && (!activeOk || cashier!.role !== 'staff');
   if (summary.billingLockedReason === 'no_snapshot') {
     throw new Error('Open RxSync once with internet to get started.');
   }
@@ -602,7 +846,7 @@ export function saveOfflineBillTransaction(
         mrp: batch.mrp,
         discountPercent: item.discountPercent,
         purchasePrice: batch.purchase_price,
-        canSellBelowCost: summary.canSellBelowCost,
+        canSellBelowCost,
         gstPercent: med.gst_percent,
         costIncludesGst: Number(batch.cost_includes_gst ?? 1) !== 0,
       });
@@ -707,7 +951,7 @@ export function saveOfflineBillTransaction(
     const payload: StoredOutboxPayload = {
       clientRequestId,
       storeId: getSnapshotStoreId() ?? undefined,
-      userId: getSnapshotUserId() ?? undefined,
+      userId: (activeOk ? cashier!.userId : getSnapshotUserId()) ?? undefined,
       soldAt,
       deviceId: device.deviceId,
       invoiceNo,

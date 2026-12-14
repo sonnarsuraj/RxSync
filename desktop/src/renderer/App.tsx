@@ -1,5 +1,7 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { FirstRunGuide } from './FirstRunGuide';
+import { SetPinModal, WhoIsBilling } from './PinScreens';
+import { LANGS, setLang, useErrorText, useLang, useT, type TKey } from './i18n';
 import {
   calculateBillTotals,
   capAtMrp,
@@ -28,6 +30,29 @@ interface CartLine {
   unitPrice: number;
 }
 
+/** What a saved bill looks like inside the waiting list (subset of the stored payload). */
+interface StoredBillView {
+  invoiceNo: string;
+  customerName: string | null;
+  paymentMode: PaymentMode;
+  payable: number;
+  items: {
+    name: string;
+    batch_no: string;
+    expiry_date: string;
+    quantity: number;
+    free_quantity: number;
+    unit_price: number;
+  }[];
+}
+
+const MODE_KEY: Record<PaymentMode, TKey> = {
+  cash: 'cash',
+  upi: 'upi',
+  card: 'card',
+  credit: 'udhaar',
+};
+
 function getBridge(): RxDesktopBridge {
   return (window as unknown as { rxDesktop: RxDesktopBridge }).rxDesktop;
 }
@@ -45,6 +70,9 @@ function formatTimeIST(iso: string | null): string {
 }
 
 export function App() {
+  const t = useT();
+  const lang = useLang();
+  const errText = useErrorText();
   const [status, setStatus] = useState<DesktopStatus>({
     online: false,
     pendingBills: 0,
@@ -73,11 +101,19 @@ export function App() {
     null,
   );
   const [printerModalOpen, setPrinterModalOpen] = useState(false);
+  const [pinModalOpen, setPinModalOpen] = useState(false);
   const [printers, setPrinters] = useState<PrinterInfo[]>([]);
   const [printerSettings, setPrinterSettings] = useState<PrinterSettings>({
     printerName: null,
     paperSize: '80mm',
   });
+  const searchRef = useRef<HTMLInputElement>(null);
+
+  const showError = useCallback(
+    (err: unknown, fallback: string) =>
+      setErrorMsg(errText(err instanceof Error ? err.message : fallback)),
+    [errText],
+  );
 
   const reloadAll = useCallback(async () => {
     const bridge = getBridge();
@@ -150,29 +186,30 @@ export function App() {
     [cart],
   );
 
-  function addToCart(med: SnapshotMedicine, batch: SnapshotBatch) {
+  /**
+   * One more of this medicine: from the earliest-expiry batch that still has stock left after
+   * what is already on the bill (the next batch once one runs out), like the website counter.
+   */
+  function addToCart(med: SnapshotMedicine, batches: SnapshotBatch[]) {
     setErrorMsg(null);
     setLastSaved(null);
     setCart((prev) => {
-      const idx = prev.findIndex(
-        (l) => l.medicine.id === med.id && l.batch.id === batch.id,
-      );
+      const used = (batchId: number) =>
+        prev
+          .filter((l) => l.batch.id === batchId)
+          .reduce((n, l) => n + l.quantity + l.freeQuantity, 0);
+      const batch = batches.find((b) => used(b.id) < b.quantity_on_hand);
+      if (!batch) {
+        const total = batches.reduce((n, b) => n + b.quantity_on_hand, 0);
+        setErrorMsg(t('onlyLeft', { n: total, name: med.name }));
+        return prev;
+      }
+      const idx = prev.findIndex((l) => l.batch.id === batch.id);
       if (idx >= 0) {
-        const current = prev[idx];
-        if (
-          current.quantity + current.freeQuantity + 1 >
-          batch.quantity_on_hand
-        ) {
-          setErrorMsg(
-            `Only ${batch.quantity_on_hand} left in batch ${batch.batch_no}.`,
-          );
-          return prev;
-        }
         const next = prev.slice();
-        next[idx] = { ...current, quantity: current.quantity + 1 };
+        next[idx] = { ...prev[idx], quantity: prev[idx].quantity + 1 };
         return next;
       }
-      if (batch.quantity_on_hand < 1) return prev;
       return [
         ...prev,
         {
@@ -185,6 +222,39 @@ export function App() {
         },
       ];
     });
+    searchRef.current?.focus();
+  }
+
+  /** Barcode scanners type the code and press Enter: add straight to the bill. */
+  async function handleSearchEnter() {
+    const code = query.trim();
+    if (!code) return;
+    const rows = await getBridge().searchOfflineMedicines(code);
+    const exact = rows.find(
+      (r) => r.medicine.barcode && r.medicine.barcode === code,
+    );
+    const pick = exact ?? (rows.length === 1 ? rows[0] : null);
+    if (pick && pick.batches.length > 0) {
+      addToCart(pick.medicine, pick.batches);
+      setQuery('');
+    }
+  }
+
+  function setLineQty(
+    i: number,
+    raw: string,
+    field: 'quantity' | 'freeQuantity',
+  ) {
+    setCart((prev) =>
+      prev.map((p, idx) => {
+        if (idx !== i) return p;
+        const min = field === 'quantity' ? 1 : 0;
+        const other = field === 'quantity' ? p.freeQuantity : p.quantity;
+        const max = Math.max(min, p.batch.quantity_on_hand - other);
+        const v = Math.min(max, Math.max(min, Math.floor(Number(raw) || min)));
+        return { ...p, [field]: v };
+      }),
+    );
   }
 
   async function handleSaveBill() {
@@ -227,8 +297,9 @@ export function App() {
       setAmountPaid('');
       setPrescriptionNote('');
       await reloadAll();
+      searchRef.current?.focus();
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Could not save bill.');
+      showError(err, 'Could not save bill.');
     } finally {
       setSaving(false);
     }
@@ -255,54 +326,109 @@ export function App() {
     try {
       await getBridge().printOfflineBill(clientRequestId);
     } catch (err) {
-      setErrorMsg(
-        err instanceof Error ? err.message : 'Could not print receipt.',
-      );
+      showError(err, 'Could not print receipt.');
     }
+  }
+
+  async function switchPerson() {
+    await getBridge().lockCashier();
+    setCart([]);
+    await reloadAll();
   }
 
   const bridge = getBridge();
   const locked = !summary?.hasSnapshot || summary.billingLockedReason !== null;
+  const needsCashier = Boolean(
+    summary?.hasSnapshot &&
+    !locked &&
+    summary.pinRequired &&
+    !summary.activeCashierName,
+  );
+  const inspected: StoredBillView | null = inspectedBill
+    ? (JSON.parse(inspectedBill.payloadJson) as StoredBillView)
+    : null;
 
   return (
-    <div className="shell">
+    <div className="shell" lang={lang}>
       <header className="topbar">
         <div>
-          <div
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: 10,
-              flexWrap: 'wrap',
-            }}
-          >
+          <div className="topbar-row">
             <strong style={{ fontSize: 16 }}>
-              {summary?.storeName ?? 'RxSync — Offline Counter'}
+              {summary?.storeName ?? t('title')}
             </strong>
             <span
               className={`badge ${status.online ? 'badge-online' : 'badge-offline'}`}
             >
               {status.online
                 ? status.pendingBills > 0
-                  ? `Back online — sending ${status.pendingBills} bills…`
-                  : 'All bills sent'
-                : 'No internet — bills are saved on this computer'}
+                  ? t('sending', { n: status.pendingBills })
+                  : t('allSent')
+                : t('noInternet')}
             </span>
+            {summary?.activeCashierName ? (
+              <span className="badge badge-person">
+                {t('billingAs', { name: summary.activeCashierName })}
+              </span>
+            ) : null}
           </div>
-          <div className="muted" style={{ marginTop: 4 }}>
-            {summary?.hasSnapshot
-              ? `Data on this computer updated ${formatTimeIST(summary.snapshotAt)} · Bills waiting to send: ${pendingBills.length}`
-              : 'Open RxSync once with internet to get started.'}
-          </div>
+          {summary?.hasSnapshot ? (
+            <div className="muted" style={{ marginTop: 4 }}>
+              {t('dataUpdated', {
+                time: formatTimeIST(summary.snapshotAt),
+                n: pendingBills.length,
+              })}
+            </div>
+          ) : null}
         </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+        <div className="topbar-actions">
+          <div
+            className="frg-langs frg-langs-inline"
+            role="group"
+            aria-label="Language"
+          >
+            {LANGS.map(([code, label]) => (
+              <button
+                key={code}
+                type="button"
+                className={`frg-lang ${lang === code ? 'frg-lang-on' : ''}`}
+                onClick={() => setLang(code)}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+          {summary?.activeCashierName ? (
+            <button
+              type="button"
+              className="btn"
+              onClick={() => void switchPerson()}
+            >
+              {t('switchPerson')}
+            </button>
+          ) : null}
+          {summary?.hasSnapshot ? (
+            <button
+              type="button"
+              className="btn"
+              onClick={() => setPinModalOpen(true)}
+            >
+              {t('offlinePin')}
+            </button>
+          ) : null}
           <button
             type="button"
             className="btn"
             onClick={() => void openPrinterSettings()}
           >
-            Printer
+            {t('printer')}
+          </button>
+          <button
+            type="button"
+            className="btn"
+            onClick={() => void bridge.openAppSettings()}
+          >
+            {t('appSettings')}
           </button>
           {status.online ? (
             <button
@@ -310,7 +436,7 @@ export function App() {
               className="btn btn-primary"
               onClick={() => void bridge.openOnlineSite()}
             >
-              Return to website
+              {t('backToWebsite')}
             </button>
           ) : null}
         </div>
@@ -324,40 +450,32 @@ export function App() {
       ) : locked ? (
         <div className="card">
           <h2 style={{ margin: '0 0 6px', fontSize: 16 }}>
-            {!summary?.hasSnapshot
-              ? 'Open RxSync once with internet to get started.'
-              : 'Connect to the internet to continue.'}
+            {t('lockedTitle')}
           </h2>
           <p className="muted" style={{ margin: 0 }}>
-            {!summary?.hasSnapshot
-              ? 'Sign in while connected to download your medicines and stock.'
-              : 'Offline billing is locked until RxSync checks your account online.'}
+            {summary.billingLockedReason === 'expired_72h'
+              ? t('locked72')
+              : t('lockedAccount')}
           </p>
         </div>
+      ) : needsCashier ? (
+        <WhoIsBilling onUnlocked={() => void reloadAll()} />
       ) : (
         <div style={{ display: 'grid', gap: 16 }}>
           {lastSaved ? (
-            <div
-              className="alert-success"
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                gap: 12,
-                flexWrap: 'wrap',
-              }}
-            >
+            <div className="alert-success alert-row">
               <div>
-                <strong>Saved bill {lastSaved.invoiceNo}</strong> · Total ₹
-                {lastSaved.payable.toFixed(2)}. It will be sent automatically
-                when internet returns.
+                {t('savedBill', {
+                  no: lastSaved.invoiceNo,
+                  amt: lastSaved.payable.toFixed(2),
+                })}
               </div>
               <button
                 type="button"
                 className="btn btn-sm"
                 onClick={() => void handlePrintBill(lastSaved.clientRequestId)}
               >
-                Print receipt
+                {t('printReceipt')}
               </button>
             </div>
           ) : null}
@@ -365,30 +483,34 @@ export function App() {
           {errorMsg ? <div className="alert-danger">{errorMsg}</div> : null}
 
           <div className="grid-2">
-            {/* Left: Medicine search & batches */}
+            {/* Left: medicine search */}
             <div className="card">
               <div style={{ marginBottom: 10 }}>
-                <strong style={{ fontSize: 15 }}>Search Medicines</strong>
-                <div className="muted">
-                  Purchases, reports, accounts, settings, and team need
-                  internet.
-                </div>
+                <strong style={{ fontSize: 15 }}>{t('searchTitle')}</strong>
+                <div className="muted">{t('needsInternet')}</div>
               </div>
               <input
+                ref={searchRef}
                 type="search"
                 className="search-input"
-                placeholder="Search medicine name, generic, or barcode…"
+                placeholder={t('searchPlaceholder')}
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    e.preventDefault();
+                    void handleSearchEnter();
+                  }
+                }}
                 autoFocus
               />
               <table>
                 <thead>
                   <tr>
-                    <th>Medicine</th>
-                    <th>Price / GST</th>
-                    <th>Stock</th>
-                    <th>Batch (FEFO)</th>
+                    <th>{t('colMedicine')}</th>
+                    <th>{t('colPrice')}</th>
+                    <th>{t('colStock')}</th>
+                    <th>{t('colBatch')}</th>
                     <th />
                   </tr>
                 </thead>
@@ -396,7 +518,7 @@ export function App() {
                   {results.length === 0 ? (
                     <tr>
                       <td colSpan={5} className="muted">
-                        No matching medicines found.
+                        {t('noMatch')}
                       </td>
                     </tr>
                   ) : (
@@ -426,12 +548,12 @@ export function App() {
                               <>
                                 {first.batch_no}
                                 <div className="muted">
-                                  Exp {first.expiry_date} · MRP ₹
+                                  {t('exp')} {first.expiry_date} · MRP ₹
                                   {Number(first.mrp).toFixed(2)}
                                 </div>
                               </>
                             ) : (
-                              <span className="muted">Out of stock</span>
+                              <span className="muted">{t('outOfStock')}</span>
                             )}
                           </td>
                           <td style={{ textAlign: 'right' }}>
@@ -439,11 +561,9 @@ export function App() {
                               type="button"
                               className="btn btn-sm btn-primary"
                               disabled={!first}
-                              onClick={() =>
-                                first && addToCart(medicine, first)
-                              }
+                              onClick={() => addToCart(medicine, batches)}
                             >
-                              Add
+                              {t('add')}
                             </button>
                           </td>
                         </tr>
@@ -454,23 +574,23 @@ export function App() {
               </table>
             </div>
 
-            {/* Right: Counter Bill Cart */}
+            {/* Right: the bill */}
             <div className="card">
-              <strong style={{ fontSize: 15 }}>Counter Bill</strong>
+              <strong style={{ fontSize: 15 }}>{t('counterBill')}</strong>
               {cart.length === 0 ? (
                 <p className="muted" style={{ marginTop: 12 }}>
-                  Add medicines from the left to start a bill.
+                  {t('emptyBill')}
                 </p>
               ) : (
                 <>
                   <table>
                     <thead>
                       <tr>
-                        <th>Item</th>
-                        <th>Qty</th>
-                        <th>Free</th>
-                        <th>Rate</th>
-                        <th>Amt</th>
+                        <th>{t('colItem')}</th>
+                        <th>{t('colQty')}</th>
+                        <th>{t('colFree')}</th>
+                        <th>{t('colRate')}</th>
+                        <th>{t('colAmount')}</th>
                         <th />
                       </tr>
                     </thead>
@@ -485,8 +605,8 @@ export function App() {
                             <td>
                               <strong>{line.medicine.name}</strong>
                               <div className="muted">
-                                {line.batch.batch_no} · Max{' '}
-                                {line.batch.quantity_on_hand}
+                                {line.batch.batch_no} ·{' '}
+                                {t('max', { n: line.batch.quantity_on_hand })}
                               </div>
                             </td>
                             <td>
@@ -496,17 +616,9 @@ export function App() {
                                 max={line.batch.quantity_on_hand}
                                 className="input-num"
                                 value={line.quantity}
-                                onChange={(e) => {
-                                  const q = Math.max(
-                                    1,
-                                    Number(e.target.value) || 1,
-                                  );
-                                  setCart((prev) =>
-                                    prev.map((p, idx) =>
-                                      idx === i ? { ...p, quantity: q } : p,
-                                    ),
-                                  );
-                                }}
+                                onChange={(e) =>
+                                  setLineQty(i, e.target.value, 'quantity')
+                                }
                               />
                             </td>
                             <td>
@@ -515,19 +627,9 @@ export function App() {
                                 min={0}
                                 className="input-num"
                                 value={line.freeQuantity}
-                                onChange={(e) => {
-                                  const fq = Math.max(
-                                    0,
-                                    Number(e.target.value) || 0,
-                                  );
-                                  setCart((prev) =>
-                                    prev.map((p, idx) =>
-                                      idx === i
-                                        ? { ...p, freeQuantity: fq }
-                                        : p,
-                                    ),
-                                  );
-                                }}
+                                onChange={(e) =>
+                                  setLineQty(i, e.target.value, 'freeQuantity')
+                                }
                               />
                             </td>
                             <td>
@@ -552,6 +654,7 @@ export function App() {
                               <button
                                 type="button"
                                 className="btn btn-sm"
+                                aria-label="Remove"
                                 onClick={() =>
                                   setCart((prev) =>
                                     prev.filter((_, idx) => idx !== i),
@@ -570,44 +673,38 @@ export function App() {
                   <div style={{ display: 'grid', gap: 10, marginTop: 14 }}>
                     <div>
                       <div className="muted" style={{ marginBottom: 4 }}>
-                        Customer (optional, required for Udhaar)
+                        {t('customerLabel')}
                       </div>
-                      <input
-                        type="search"
-                        className="input"
-                        placeholder={
-                          selectedCustomer
-                            ? `${selectedCustomer.name} (${selectedCustomer.phone ?? 'No phone'})`
-                            : 'Search customer name or phone…'
-                        }
-                        value={customerQuery}
-                        onChange={(e) => setCustomerQuery(e.target.value)}
-                      />
-                      {customerQuery.trim() !== '' ? (
-                        <div
-                          style={{
-                            border: '1px solid var(--border)',
-                            borderRadius: 8,
-                            marginTop: 4,
-                            maxHeight: 130,
-                            overflow: 'auto',
-                          }}
-                        >
+                      {selectedCustomer ? (
+                        <div className="chip-row">
+                          <span className="chip">
+                            {selectedCustomer.name} ·{' '}
+                            {selectedCustomer.phone ?? t('noPhone')}
+                          </span>
+                          <button
+                            type="button"
+                            className="btn btn-sm"
+                            onClick={() => setSelectedCustomer(null)}
+                          >
+                            {t('removeCustomer')}
+                          </button>
+                        </div>
+                      ) : (
+                        <input
+                          type="search"
+                          className="input"
+                          placeholder={t('customerPlaceholder')}
+                          value={customerQuery}
+                          onChange={(e) => setCustomerQuery(e.target.value)}
+                        />
+                      )}
+                      {!selectedCustomer && customerQuery.trim() !== '' ? (
+                        <div className="pick-list">
                           {customers.map((c) => (
                             <button
                               key={c.id}
                               type="button"
-                              style={{
-                                display: 'block',
-                                width: '100%',
-                                textAlign: 'left',
-                                padding: '6px 10px',
-                                border: 'none',
-                                borderBottom: '1px solid var(--border)',
-                                background: '#fff',
-                                cursor: 'pointer',
-                                fontSize: 12,
-                              }}
+                              className="pick-item"
                               onClick={() => {
                                 setSelectedCustomer(c);
                                 setCustomerQuery('');
@@ -623,12 +720,12 @@ export function App() {
                     {anyRxRequired ? (
                       <div>
                         <div className="muted" style={{ marginBottom: 4 }}>
-                          Prescription note (required)
+                          {t('rxLabel')}
                         </div>
                         <input
                           type="text"
                           className="input"
-                          placeholder="Doctor / prescription note"
+                          placeholder={t('rxPlaceholder')}
                           value={prescriptionNote}
                           onChange={(e) => setPrescriptionNote(e.target.value)}
                         />
@@ -643,14 +740,14 @@ export function App() {
                           className={`mode-btn ${paymentMode === m ? 'active' : ''}`}
                           onClick={() => setPaymentMode(m)}
                         >
-                          {m === 'credit' ? 'Udhaar' : m.toUpperCase()}
+                          {t(MODE_KEY[m])}
                         </button>
                       ))}
                     </div>
 
                     <div style={{ display: 'flex', gap: 10 }}>
                       <div style={{ flex: 1 }}>
-                        <div className="muted">Bill discount (₹)</div>
+                        <div className="muted">{t('discount')}</div>
                         <input
                           type="number"
                           min={0}
@@ -661,7 +758,7 @@ export function App() {
                         />
                       </div>
                       <div style={{ flex: 1 }}>
-                        <div className="muted">Amount paid (₹)</div>
+                        <div className="muted">{t('amountPaid')}</div>
                         <input
                           type="number"
                           min={0}
@@ -675,64 +772,32 @@ export function App() {
                     </div>
 
                     {paymentMode === 'cash' ? (
-                      <label
-                        style={{
-                          display: 'flex',
-                          alignItems: 'center',
-                          gap: 8,
-                          fontSize: 12,
-                        }}
-                      >
+                      <label className="check-row">
                         <input
                           type="checkbox"
                           checked={roundOff}
                           onChange={(e) => setRoundOff(e.target.checked)}
                         />
-                        Round cash total to nearest rupee
+                        {t('roundCash')}
                       </label>
                     ) : null}
 
-                    <div
-                      style={{
-                        borderTop: '1px solid var(--border)',
-                        paddingTop: 10,
-                        display: 'grid',
-                        gap: 4,
-                        fontSize: 13,
-                      }}
-                    >
-                      <div
-                        style={{
-                          display: 'flex',
-                          justifyContent: 'space-between',
-                        }}
-                      >
-                        <span className="muted">Subtotal + GST</span>
+                    <div className="totals">
+                      <div className="totals-row">
+                        <span className="muted">{t('subtotalGst')}</span>
                         <span>
                           ₹{totals.subtotal.toFixed(2)} + ₹
                           {(totals.cgst + totals.sgst).toFixed(2)}
                         </span>
                       </div>
                       {totals.roundOff !== 0 ? (
-                        <div
-                          style={{
-                            display: 'flex',
-                            justifyContent: 'space-between',
-                          }}
-                        >
-                          <span className="muted">Round off</span>
+                        <div className="totals-row">
+                          <span className="muted">{t('roundOff')}</span>
                           <span>₹{totals.roundOff.toFixed(2)}</span>
                         </div>
                       ) : null}
-                      <div
-                        style={{
-                          display: 'flex',
-                          justifyContent: 'space-between',
-                          fontSize: 16,
-                          fontWeight: 700,
-                        }}
-                      >
-                        <span>Total</span>
+                      <div className="totals-row totals-grand">
+                        <span>{t('total')}</span>
                         <span>₹{totals.payable.toFixed(2)}</span>
                       </div>
                     </div>
@@ -743,7 +808,7 @@ export function App() {
                       disabled={saving}
                       onClick={() => void handleSaveBill()}
                     >
-                      {saving ? 'Saving bill…' : 'Save Bill'}
+                      {saving ? t('savingBill') : t('saveBill')}
                     </button>
                   </div>
                 </>
@@ -755,16 +820,16 @@ export function App() {
           {pendingBills.length > 0 ? (
             <div className="card">
               <strong style={{ fontSize: 15 }}>
-                Bills waiting to send ({pendingBills.length})
+                {t('waitingTitle', { n: pendingBills.length })}
               </strong>
               <table>
                 <thead>
                   <tr>
-                    <th>Invoice</th>
-                    <th>Time</th>
-                    <th>Mode</th>
-                    <th>Total</th>
-                    <th>Status</th>
+                    <th>{t('colInvoice')}</th>
+                    <th>{t('colTime')}</th>
+                    <th>{t('colMode')}</th>
+                    <th>{t('total')}</th>
+                    <th>{t('colStatus')}</th>
                     <th />
                   </tr>
                 </thead>
@@ -772,11 +837,7 @@ export function App() {
                   {pendingBills.map((b) => (
                     <tr
                       key={b.id}
-                      style={
-                        b.rejectedReason
-                          ? { background: '#fef2f2', color: '#991b1b' }
-                          : undefined
-                      }
+                      className={b.rejectedReason ? 'row-refused' : undefined}
                     >
                       <td>
                         <strong>{b.invoiceNo}</strong>
@@ -785,17 +846,21 @@ export function App() {
                         ) : null}
                       </td>
                       <td>{formatTimeIST(b.soldAt)}</td>
-                      <td>{b.paymentMode.toUpperCase()}</td>
+                      <td>
+                        {t(MODE_KEY[b.paymentMode as PaymentMode] ?? 'cash')}
+                      </td>
                       <td>₹{b.payable.toFixed(2)}</td>
                       <td>
                         {b.rejectedReason ? (
                           <span style={{ fontWeight: 600 }}>
-                            Needs attention: {b.rejectedReason}
+                            {t('needsAttention', {
+                              reason: errText(b.rejectedReason),
+                            })}
                           </span>
                         ) : b.lastError ? (
-                          <span className="muted">Waiting ({b.lastError})</span>
+                          <span className="muted">{t('willRetry')}</span>
                         ) : (
-                          <span className="muted">Waiting for internet</span>
+                          <span className="muted">{t('waitingInternet')}</span>
                         )}
                       </td>
                       <td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
@@ -805,14 +870,14 @@ export function App() {
                           style={{ marginRight: 6 }}
                           onClick={() => void handlePrintBill(b.id)}
                         >
-                          Print
+                          {t('print')}
                         </button>
                         <button
                           type="button"
                           className="btn btn-sm"
                           onClick={() => setInspectedBill(b)}
                         >
-                          Show bill
+                          {t('showBill')}
                         </button>
                       </td>
                     </tr>
@@ -830,27 +895,20 @@ export function App() {
           onClick={() => setPrinterModalOpen(false)}
         >
           <div className="modal" onClick={(e) => e.stopPropagation()}>
-            <div
-              style={{
-                display: 'flex',
-                justifyContent: 'space-between',
-                alignItems: 'center',
-                marginBottom: 12,
-              }}
-            >
-              <strong>Receipt Printer Settings</strong>
+            <div className="modal-head">
+              <strong>{t('printerTitle')}</strong>
               <button
                 type="button"
                 className="btn btn-sm"
                 onClick={() => setPrinterModalOpen(false)}
               >
-                Close
+                {t('close')}
               </button>
             </div>
-            <div style={{ display: 'grid', gap: 12 }}>
+            <div style={{ display: 'grid', gap: 12, marginTop: 12 }}>
               <div>
                 <div className="muted" style={{ marginBottom: 4 }}>
-                  Receipt printer
+                  {t('printerLabel')}
                 </div>
                 <select
                   className="input"
@@ -862,18 +920,18 @@ export function App() {
                     }))
                   }
                 >
-                  <option value="">System print dialog</option>
+                  <option value="">{t('systemDialog')}</option>
                   {printers.map((p) => (
                     <option key={p.name} value={p.name}>
                       {p.name}
-                      {p.isDefault ? ' (Default)' : ''}
+                      {p.isDefault ? t('defaultMark') : ''}
                     </option>
                   ))}
                 </select>
               </div>
               <div>
                 <div className="muted" style={{ marginBottom: 4 }}>
-                  Paper layout
+                  {t('paperSize')}
                 </div>
                 <div style={{ display: 'flex', gap: 8 }}>
                   {(['80mm', 'a4'] as const).map((sz) => (
@@ -885,7 +943,7 @@ export function App() {
                         setPrinterSettings((s) => ({ ...s, paperSize: sz }))
                       }
                     >
-                      {sz === '80mm' ? '80 mm Thermal' : 'A4'}
+                      {sz === '80mm' ? t('thermal') : t('a4')}
                     </button>
                   ))}
                 </div>
@@ -895,49 +953,84 @@ export function App() {
                 className="btn btn-primary"
                 onClick={() => void handleSavePrinterSettings()}
               >
-                Save printer settings
+                {t('savePrinter')}
               </button>
             </div>
           </div>
         </div>
       ) : null}
 
-      {inspectedBill ? (
+      {pinModalOpen && summary?.hasSnapshot ? (
+        <SetPinModal
+          name={summary.userName ?? ''}
+          online={status.online}
+          onClose={() => {
+            setPinModalOpen(false);
+            void reloadAll();
+          }}
+        />
+      ) : null}
+
+      {inspectedBill && inspected ? (
         <div className="modal-backdrop" onClick={() => setInspectedBill(null)}>
           <div className="modal" onClick={(e) => e.stopPropagation()}>
-            <div
-              style={{
-                display: 'flex',
-                justifyContent: 'space-between',
-                alignItems: 'center',
-              }}
-            >
-              <strong>{inspectedBill.invoiceNo}</strong>
+            <div className="modal-head">
+              <strong>{inspected.invoiceNo}</strong>
               <button
                 type="button"
                 className="btn btn-sm"
                 onClick={() => setInspectedBill(null)}
               >
-                Close
+                {t('close')}
               </button>
             </div>
             {inspectedBill.rejectedReason ? (
               <div className="alert-danger" style={{ marginTop: 10 }}>
-                {inspectedBill.rejectedReason}
+                {errText(inspectedBill.rejectedReason)}
               </div>
             ) : null}
-            <pre
-              style={{
-                marginTop: 12,
-                padding: 10,
-                background: '#f8fafc',
-                borderRadius: 8,
-                fontSize: 12,
-                overflow: 'auto',
-              }}
-            >
-              {JSON.stringify(JSON.parse(inspectedBill.payloadJson), null, 2)}
-            </pre>
+            <div className="muted" style={{ marginTop: 10 }}>
+              {t('billCustomer')}: {inspected.customerName ?? t('walkIn')} ·{' '}
+              {formatTimeIST(inspectedBill.soldAt)}
+            </div>
+            <table>
+              <thead>
+                <tr>
+                  <th>{t('colItem')}</th>
+                  <th>{t('colQty')}</th>
+                  <th>{t('colRate')}</th>
+                  <th>{t('colAmount')}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {inspected.items.map((it, i) => (
+                  <tr key={i}>
+                    <td>
+                      <strong>{it.name}</strong>
+                      <div className="muted">
+                        {it.batch_no} · {t('exp')} {it.expiry_date}
+                      </div>
+                    </td>
+                    <td>
+                      {it.quantity}
+                      {it.free_quantity > 0
+                        ? ` + ${it.free_quantity} ${t('colFree')}`
+                        : ''}
+                    </td>
+                    <td>₹{Number(it.unit_price).toFixed(2)}</td>
+                    <td>₹{(it.quantity * it.unit_price).toFixed(2)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            <div className="totals-row totals-grand" style={{ marginTop: 10 }}>
+              <span>
+                {t('billPaidBy', {
+                  mode: t(MODE_KEY[inspected.paymentMode] ?? 'cash'),
+                })}
+              </span>
+              <span>₹{Number(inspected.payable).toFixed(2)}</span>
+            </div>
           </div>
         </div>
       ) : null}

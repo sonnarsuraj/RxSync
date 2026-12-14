@@ -3845,6 +3845,18 @@
     "loginNoteStep1": "इंटरनेट चालू: Wi-Fi या फ़ोन का हॉटस्पॉट",
     "loginNoteStep2": "नीचे लॉगिन करें, वेबसाइट जैसा ही",
     "loginNoteStep3": "आपकी दवाइयाँ इस कंप्यूटर में आ जाएँगी",
-    "loginNoteAfter": "सिर्फ़ एक बार ज़रूरी। इसके बाद बिना इंटरनेट भी बिलिंग चलेगी।"
+    "loginNoteAfter": "सिर्फ़ एक बार ज़रूरी। इसके बाद बिना इंटरनेट भी बिलिंग चलेगी।",
+    "refusedTitle": "ऑफ़लाइन बिल जो RxSync सेव नहीं कर सका",
+    "refusedHelp": "ग्राहक के पास यह बिल है, पर यह ऑनलाइन सेव नहीं हुआ। ज़रूरत हो तो वेबसाइट पर फिर से बनाएँ, फिर हो गया दबाएँ।",
+    "refusedReason": "कारण: {reason}",
+    "markDone": "हो गया",
+    "computersTitle": "दुकान के कंप्यूटर जिनमें बिल भेजने बाकी हैं",
+    "computerWaiting": "{name} (कंप्यूटर {no}): {count, plural, one {# बिल} other {# बिल}} भेजने बाकी",
+    "computerLastSeen": "आख़िरी बार ऑनलाइन {when}",
+    "attentionTitle": "दुकान के कंप्यूटर से: कृपया देखें",
+    "ssTitle": "पहली बार Windows एक नीली चेतावनी दिखा सकता है",
+    "ssMoreInfo": "\"More info\" पर क्लिक करें",
+    "ssRunAnyway": "\"Run anyway\" पर क्लिक करें",
+    "ssText": "यह इसलिए दिखता है क्योंकि RxSync का Windows ऐप नया है। यह सिर्फ़ RxSync इंस्टॉल करता है।"
   }
 }

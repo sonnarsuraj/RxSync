@@ -3,6 +3,7 @@ import type {
   DesktopStatus,
   PrintReceiptOptions,
   RxDesktopBridge,
+  UpdateStatus,
 } from '../shared/types';
 
 declare const __APP_VERSION__: string | undefined;
@@ -31,7 +32,18 @@ const api: RxDesktopBridge = {
   printReceipt: (html: string, opts?: PrintReceiptOptions) =>
     ipcRenderer.invoke('desktop:print-receipt', { html, opts }),
   listPrinters: () => ipcRenderer.invoke('desktop:list-printers'),
-  restartToUpdate: () => ipcRenderer.invoke('desktop:restart-to-update'),
+  getUpdateStatus: () => ipcRenderer.invoke('app:get-update-status'),
+  onUpdateStatus: (cb: (status: UpdateStatus) => void) => {
+    const listener = (_event: Electron.IpcRendererEvent, s: UpdateStatus) =>
+      cb(s);
+    ipcRenderer.on('desktop:update-status', listener);
+    return () => {
+      ipcRenderer.removeListener('desktop:update-status', listener);
+    };
+  },
+  checkForUpdates: () => ipcRenderer.invoke('app:check-for-updates'),
+  installUpdate: () => ipcRenderer.invoke('app:install-update'),
+  openAppSettings: () => ipcRenderer.invoke('app:open-settings'),
   openOfflineCounter: () => ipcRenderer.invoke('desktop:open-offline-counter'),
   openOnlineSite: () => ipcRenderer.invoke('offline:open-online-site'),
   getOfflineSnapshotSummary: () =>
@@ -47,6 +59,13 @@ const api: RxDesktopBridge = {
     ipcRenderer.invoke('offline:save-printer-settings', settings),
   printOfflineBill: (clientRequestId: string) =>
     ipcRenderer.invoke('offline:print-bill', clientRequestId),
+  listCashiers: () => ipcRenderer.invoke('offline:list-cashiers'),
+  unlockCashier: (userId: string, pin: string) =>
+    ipcRenderer.invoke('offline:unlock-cashier', userId, pin),
+  lockCashier: () => ipcRenderer.invoke('offline:lock-cashier'),
+  setOfflinePin: (pin: string) => ipcRenderer.invoke('offline:set-pin', pin),
+  reportRendererError: (message: string, stack?: string) =>
+    ipcRenderer.invoke('offline:report-error', message, stack),
 };
 
 contextBridge.exposeInMainWorld('rxDesktop', api);

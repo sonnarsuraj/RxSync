@@ -61,3 +61,15 @@ Signing options for the owner to decide before public release:
 5. Make **3 bills** (e.g., cash, UPI, and Udhaar with a customer). Print one receipt to confirm your thermal/A4 printer.
 6. Close and reopen the app while offline; confirm the 3 bills are still listed under **Bills waiting to send** and stock remains reduced.
 7. Plug the network back in; watch **"3 bills sent"** / **"All bills sent"** and verify all 3 bills appear in the website's sales list with their `INV-D<n>-...` numbers.
+
+## Real offline day test (owner, on the shop computer)
+
+1. Install `RxSyncSetup.exe`, open RxSync with internet, sign in. Wait for "Data on this computer updated …".
+2. Open **Offline PIN** and set a 4-digit PIN (ask each staff member to do the same after signing in once).
+3. Pull out the internet cable / turn off Wi-Fi. The badge says "No internet — bills are saved on this computer".
+4. Choose your name, type the PIN, then make 4 bills: one plain, one scanned with the barcode scanner,
+   one Udhaar (pick a customer), one with a Free quantity. Print one receipt.
+5. Restart the computer, open RxSync: the 4 bills are under "Bills waiting to send".
+6. Connect the internet again. Within a minute: "All bills sent".
+7. On the website: Sales shows 4 bills numbered `INV-D<n>-…`, stock went down, the Udhaar customer's
+   balance went up. The dashboard shows nothing to check (or explains what to check).

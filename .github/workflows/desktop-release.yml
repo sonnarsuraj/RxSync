@@ -1,18 +1,34 @@
-name: Desktop Release (Windows)
+name: Desktop app release (Windows)
+
+# Every push to main that changes the Windows app builds a new version and publishes it on
+# GitHub Releases. Then:
+#  - the website's "Download for Windows" link always gives this newest installer, and
+#  - every installed app finds it within 30 minutes, downloads it by itself and asks to restart.
+# Website-only changes don't need this: the app shows the live website, which Vercel updates.
+#
+# Version = <major.minor from desktop/package.json>.<run number>, e.g. 1.1.57.
+# To start a new series (1.2.x), change "version" in desktop/package.json.
 
 on:
   push:
-    tags:
-      - "desktop-v*"
+    branches: [main]
+    paths:
+      - "desktop/**"
+      - ".github/workflows/desktop-release.yml"
+  workflow_dispatch:
 
 permissions:
   contents: write
 
+concurrency:
+  group: desktop-release
+  cancel-in-progress: false
+
 jobs:
-  build-windows:
+  release:
     runs-on: windows-latest
     steps:
-      - name: Checkout repository
+      - name: Checkout
         uses: actions/checkout@v4
 
       - name: Setup Node.js
@@ -22,18 +38,35 @@ jobs:
           cache: "npm"
           cache-dependency-path: desktop/package-lock.json
 
-      - name: Install desktop dependencies
+      - name: Install
         working-directory: desktop
         run: npm ci
 
-      - name: Typecheck and run desktop tests
+      # (Formatting is checked locally: Windows runners change line endings on checkout.)
+      - name: Type check and tests
         working-directory: desktop
         run: |
           npx tsc --noEmit -p .
           npm test
 
-      - name: Build and publish draft Windows release
+      - name: Set version
+        working-directory: desktop
+        shell: bash
+        run: |
+          base=$(node -p "require('./package.json').version.split('.').slice(0,2).join('.')")
+          version="$base.${{ github.run_number }}"
+          npm version "$version" --no-git-tag-version --allow-same-version
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+          echo "Building RxSync $version"
+
+      - name: Build and publish
         working-directory: desktop
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: npm run release
+        run: npx electron-forge publish
+
+      - name: Summary
+        shell: bash
+        run: |
+          echo "### RxSync ${VERSION} published" >> "$GITHUB_STEP_SUMMARY"
+          echo "Installed apps update within 30 minutes. Website download now gives ${VERSION}." >> "$GITHUB_STEP_SUMMARY"
