@@ -3840,6 +3840,11 @@
     "stockIssueMarkFixed": "Mark fixed",
     "stockIssueResolved": "Marked as fixed",
     "stockIssueResolveError": "Could not update. Try again.",
-    "signOutBlockedPending": "{count} bills are not sent yet. They are safe on this computer and will be sent when the internet is back."
+    "signOutBlockedPending": "{count} bills are not sent yet. They are safe on this computer and will be sent when the internet is back.",
+    "loginNoteTitle": "First time on this computer?",
+    "loginNoteStep1": "Internet on: Wi-Fi or your phone's hotspot",
+    "loginNoteStep2": "Sign in below, same as on the website",
+    "loginNoteStep3": "Your medicines copy to this computer",
+    "loginNoteAfter": "Needed only once. After this, billing works even without internet."
   }
 }

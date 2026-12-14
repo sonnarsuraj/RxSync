@@ -3,6 +3,7 @@ import { getTranslations } from "next-intl/server";
 import { FileCheck2, Headphones, Lock, ShieldCheck } from "lucide-react";
 import { AuthHeader } from "@/components/auth-header";
 import { LoginForm } from "./login-form";
+import { DesktopLoginNote } from "@/components/desktop-login-note";
 
 export default async function LoginPage({
   searchParams,
@@ -37,6 +38,8 @@ export default async function LoginPage({
       <main className="my-auto flex w-full max-w-5xl flex-col gap-6 py-4 sm:py-6 lg:grid lg:grid-cols-[1.05fr_420px] lg:items-center lg:gap-12">
         {/* Sign-In Card FIRST on mobile so the form is above the fold; right column on desktop */}
         <section className="order-1 mx-auto flex w-full max-w-[420px] flex-col gap-4 sm:gap-5 lg:order-2 lg:mx-0">
+          {/* Only inside the Windows app: "needs internet once" steps */}
+          <DesktopLoginNote />
           <div className="flex flex-col gap-4 rounded-2xl border border-border bg-card p-5 shadow-sm sm:gap-5 sm:p-8">
             <div className="space-y-1 border-b border-border/70 pb-3.5 sm:pb-4">
               <h1 className="font-heading text-xl font-bold tracking-tight text-foreground sm:text-2xl">

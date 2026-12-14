@@ -52,7 +52,8 @@ const config: ForgeConfig = {
       title: 'RxSync',
       authors: 'RxSync',
       owners: 'RxSync',
-      description: 'RxSync — Pharmacy billing & stock, works even without internet',
+      description:
+        'RxSync — Pharmacy billing & stock, works even without internet',
       // Icon shown in Windows "Installed apps" / "Add or remove programs".
       iconUrl: 'https://rxsync.vercel.app/favicon.ico',
       // No extra MSI; one installer only.

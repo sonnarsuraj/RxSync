@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { FirstRunGuide } from './FirstRunGuide';
 import {
   calculateBillTotals,
   capAtMrp,
@@ -315,7 +316,12 @@ export function App() {
         </div>
       </header>
 
-      {locked ? (
+      {!summary?.hasSnapshot ? (
+        <FirstRunGuide
+          online={status.online}
+          onSignIn={() => void bridge.openOnlineSite()}
+        />
+      ) : locked ? (
         <div className="card">
           <h2 style={{ margin: '0 0 6px', fontSize: 16 }}>
             {!summary?.hasSnapshot
