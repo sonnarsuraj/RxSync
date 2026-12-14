@@ -61,9 +61,25 @@ jobs:
 
       - name: Build and publish
         working-directory: desktop
+        shell: bash
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: npx electron-forge publish
+        run: |
+          set -o pipefail
+          npx electron-forge publish 2>&1 | tee publish.log
+
+      # Job logs need admin rights to read through the API; annotations don't. On failure,
+      # post the end of the build output as annotations so the cause can be read anywhere.
+      - name: Report failure
+        if: failure()
+        working-directory: desktop
+        shell: bash
+        run: |
+          if [ -f publish.log ]; then
+            tail -n 40 publish.log | sed 's/\x1b\[[0-9;]*m//g' | grep -v '^[[:space:]]*$' | while IFS= read -r line; do
+              echo "::error title=publish::${line:0:900}"
+            done
+          fi
 
       - name: Summary
         shell: bash
