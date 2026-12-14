@@ -169,7 +169,7 @@ src/i18n/   config.ts · request.ts
 - Local copy stays right (2026-12-14): a snapshot refresh re-applies every unsent bill of that store (stock and udhaar), offline credit bills raise the local udhaar balance, and the staff below-cost check uses the batch's GST basis like create_sale (`cost_includes_gst` from `desktop_gst_exclusive_cost_batches()`, staff snapshots only). Print windows have no preload, no JS, `PRINT_CSP`. A ping that reaches the server but gets no usable answer (old website) counts as online, not "No internet".
 - Installer branding: `desktop/assets/installing.gif` (Squirrel `loadingGif`, made with sharp from `public/icon.png`), company/description in `win32metadata` + Squirrel `title/authors/description/iconUrl`, `noMsi`. Only code signing removes the SmartScreen warning.
 - GSTR-1 Table 13 has one row per invoice series (`docSeries()` in `lib/gstr1.ts`: `INV` and each `INV-D<n>`).
-- Header button + `/download/windows` stay off until `NEXT_PUBLIC_DESKTOP_APP_LIVE=1` (owner sets it after applying the migrations and publishing the first GitHub Release).
+- Windows app links (header button via `DesktopDownloadSlot`, landing hero link + `#windows-app` section, `/download/windows`) show only when this repo's latest GitHub Release has a `*Setup.exe` (`lib/desktop-release.ts`, GitHub API cached 10 min; `NEXT_PUBLIC_DESKTOP_APP_LIVE=0` hides all). Publish = upload RxSyncSetup.exe + RELEASES + .nupkg to a release (auto-update reads the same). `.vercelignore` must be `/desktop` (a bare `desktop` dropped src/app/desktop + api/desktop from deploys).
 
 ## Token-saving rules
 - Don't re-read SPECS.md or BRAIN_HISTORY.md unless the task needs the history; grep them.

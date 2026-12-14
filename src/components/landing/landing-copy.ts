@@ -147,6 +147,8 @@ export type LandingCopy = {
     cashUpi: string;
   };
   steps: { eyebrow: string; title: string; items: Item[]; cta: string };
+  /** Windows app section (shown only when an installer is published). {size} = MB, {version}. */
+  desktop: { eyebrow: string; title: string; text: string; points: string[]; cta: string; meta: string; note: string; heroLink: string; offline: string; backOnline: string };
   /** For owners who already use other billing software: bring your lists across. */
   switching: { eyebrow: string; title: string; sub: string; items: Item[]; bringsTitle: string; brings: string[]; reassure: string; guide: string; note: string; cta: string; help: string; msg: string };
   compare: {
@@ -477,6 +479,23 @@ const en: LandingCopy = {
       { title: "Start billing", text: "Scan your first medicine and print a GST bill on a thermal or A4 printer." },
     ],
     cta: "Create my store →",
+  },
+  desktop: {
+    eyebrow: "Windows app",
+    title: "Internet gone? Keep billing.",
+    text: "Install RxSync on your shop computer. When the internet drops, the counter keeps making bills. They are saved on the computer and sent to your RxSync account by themselves when the internet comes back.",
+    points: [
+      "Counter billing works without internet",
+      "Bills are sent automatically when you are back online",
+      "Prints on your shop's receipt printer",
+      "Same login as the website, no extra cost",
+    ],
+    cta: "Download for Windows",
+    meta: "Windows 10 / 11 · {size} MB · Version {version}",
+    note: "Purchases, reports and settings need internet. Open the app once with internet so it can copy your medicines and stock.",
+    heroLink: "Also for Windows: billing even without internet →",
+    offline: "No internet: bills saved on this computer",
+    backOnline: "Back online: 3 bills sent",
   },
   switching: {
     eyebrow: "Switching is easy",
@@ -920,6 +939,23 @@ const hi: LandingCopy = {
     ],
     cta: "मेरी दुकान बनाएँ →",
   },
+  desktop: {
+    eyebrow: "Windows ऐप",
+    title: "इंटरनेट गया? बिलिंग चालू रखें।",
+    text: "अपनी दुकान के कंप्यूटर पर RxSync इंस्टॉल करें। इंटरनेट बंद होने पर भी काउंटर पर बिल बनते रहेंगे। बिल कंप्यूटर में सुरक्षित रहते हैं और इंटरनेट वापस आते ही अपने-आप आपके RxSync खाते में चले जाते हैं।",
+    points: [
+      "बिना इंटरनेट के काउंटर बिलिंग",
+      "इंटरनेट आते ही बिल अपने-आप भेजे जाते हैं",
+      "दुकान के रसीद प्रिंटर पर प्रिंट",
+      "वेबसाइट वाला ही लॉगिन, कोई अलग खर्च नहीं",
+    ],
+    cta: "Windows के लिए डाउनलोड करें",
+    meta: "Windows 10 / 11 · {size} MB · वर्ज़न {version}",
+    note: "खरीद, रिपोर्ट और सेटिंग के लिए इंटरनेट ज़रूरी है। ऐप को एक बार इंटरनेट के साथ खोलें ताकि आपकी दवाइयाँ और स्टॉक कंप्यूटर में आ जाएँ।",
+    heroLink: "Windows पर भी: बिना इंटरनेट बिलिंग →",
+    offline: "इंटरनेट नहीं: बिल कंप्यूटर में सुरक्षित",
+    backOnline: "इंटरनेट वापस: 3 बिल भेजे गए",
+  },
   switching: {
     eyebrow: "बदलना आसान है",
     title: "क्या आप Marg, Busy या कोई और सॉफ़्टवेयर इस्तेमाल करते हैं?",
@@ -1361,6 +1397,23 @@ const mr: LandingCopy = {
       { title: "बिलिंग सुरू करा", text: "पहिले औषध स्कॅन करा आणि थर्मल किंवा A4 प्रिंटरवर GST बिल काढा." },
     ],
     cta: "माझे दुकान तयार करा →",
+  },
+  desktop: {
+    eyebrow: "Windows ॲप",
+    title: "इंटरनेट गेलं? बिलिंग चालू ठेवा.",
+    text: "दुकानाच्या कॉम्प्युटरवर RxSync इंस्टॉल करा. इंटरनेट बंद झालं तरी काउंटरवर बिलं बनत राहतात. बिलं कॉम्प्युटरमध्ये सुरक्षित राहतात आणि इंटरनेट परत आलं की आपोआप तुमच्या RxSync खात्यात जातात.",
+    points: [
+      "इंटरनेटशिवाय काउंटर बिलिंग",
+      "इंटरनेट आलं की बिलं आपोआप पाठवली जातात",
+      "दुकानाच्या पावती प्रिंटरवर प्रिंट",
+      "वेबसाइटचाच लॉगिन, वेगळा खर्च नाही",
+    ],
+    cta: "Windows साठी डाउनलोड करा",
+    meta: "Windows 10 / 11 · {size} MB · आवृत्ती {version}",
+    note: "खरेदी, रिपोर्ट आणि सेटिंगसाठी इंटरनेट लागतं. ॲप एकदा इंटरनेटसह उघडा म्हणजे तुमची औषधं आणि स्टॉक कॉम्प्युटरमध्ये येईल.",
+    heroLink: "Windows वरही: इंटरनेटशिवाय बिलिंग →",
+    offline: "इंटरनेट नाही: बिलं कॉम्प्युटरमध्ये सुरक्षित",
+    backOnline: "इंटरनेट परत: 3 बिलं पाठवली",
   },
   switching: {
     eyebrow: "बदलणे सोपे आहे",

@@ -1,12 +1,12 @@
 import { NextResponse } from "next/server";
+import { getDesktopInstaller } from "@/lib/desktop-release";
 
-const WINDOWS_INSTALLER_URL =
-  "https://github.com/sonnarsuraj/RxSync/releases/latest/download/RxSyncSetup.exe";
-
-export function GET(request: Request) {
-  // Same switch as the header button: no installer published yet → back to the app, not a 404.
-  if (process.env.NEXT_PUBLIC_DESKTOP_APP_LIVE !== "1") {
-    return NextResponse.redirect(new URL("/dashboard", request.url), 302);
+// Stable link for the Windows app: always the latest published installer.
+// Nothing published yet → back to the home page instead of a "not found" page.
+export async function GET(request: Request) {
+  const installer = await getDesktopInstaller();
+  if (!installer) {
+    return NextResponse.redirect(new URL("/", request.url), 302);
   }
-  return NextResponse.redirect(WINDOWS_INSTALLER_URL, 302);
+  return NextResponse.redirect(installer.url, 302);
 }

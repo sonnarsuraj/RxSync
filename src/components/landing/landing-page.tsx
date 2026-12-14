@@ -21,6 +21,7 @@ import {
   Mail,
   MessageCircle,
   Mic,
+  MonitorDown,
   Pill,
   PlayCircle,
   QrCode,
@@ -34,6 +35,7 @@ import {
   TimerReset,
   Truck,
   UserRound,
+  WifiOff,
   X,
   Zap,
 } from "lucide-react";
@@ -43,13 +45,15 @@ import { InteractiveShowcase } from "@/components/landing/interactive-showcase";
 import { LandingJsonLd } from "@/components/landing/landing-jsonld";
 import { LandingHeader } from "@/components/landing/landing-header";
 import { BrandLogo } from "@/components/brand-logo";
+import { getDesktopInstaller } from "@/lib/desktop-release";
 import { cn } from "@/lib/utils";
 
 // Home page, built from the Google Stitch "Apothecary Editorial" design
 // (stitch_rxsync_pharmacy_saas_landing/). Copy is limited to what RxSync
 // actually does — the Stitch draft invented customer counts, savings figures,
 // certifications, a medicine database, offline mode and testimonials, none of
-// which are shown here.
+// which are shown here. (Since 2026-12 the Windows app really does offline counter
+// billing; its section shows only when an installer is published.)
 
 // ---------------------------------------------------------------------------
 // Business settings — edit here.
@@ -147,6 +151,8 @@ const ROLE_ICONS = [Store, Stethoscope, Landmark, UserRound];
 export async function LandingPage() {
   const locale = await getLocale();
   const c = getLandingCopy(locale);
+  // Windows app: links appear only once an installer is published on GitHub Releases.
+  const installer = await getDesktopInstaller();
   // Where the single "contact" buttons go: WhatsApp when a number is set, otherwise e-mail.
   const contactHref = WHATSAPP_NUMBER
     ? waLink(c.wa.msgGeneral)
@@ -203,6 +209,15 @@ export async function LandingPage() {
                 </a>
               </div>
               <p className="max-w-lg text-sm text-muted-foreground">{c.hero.priceLine}</p>
+              {installer ? (
+                <a
+                  href="#windows-app"
+                  className="inline-flex items-center gap-1.5 text-sm font-medium text-primary underline-offset-2 hover:underline"
+                >
+                  <MonitorDown className="size-4 shrink-0" aria-hidden />
+                  {c.desktop.heroLink}
+                </a>
+              ) : null}
               <ul className="flex flex-wrap gap-x-5 gap-y-2 pt-1 text-sm text-muted-foreground">
                 {c.hero.ticks.map((t) => (
                   <li key={t} className="flex items-center gap-1.5">
@@ -546,6 +561,65 @@ export async function LandingPage() {
             </div>
           </div>
         </section>
+
+        {/* 10a. Windows app (only when an installer is published) */}
+        {installer ? (
+          <section id="windows-app" className="scroll-mt-24 py-10 sm:py-20">
+            <div className="mx-auto max-w-[1200px] px-4 sm:px-8">
+              <div className="grid grid-cols-1 items-center gap-8 overflow-hidden rounded-3xl border border-border/70 bg-card p-6 shadow-sm sm:p-10 lg:grid-cols-12 lg:gap-12">
+                <div className="lg:col-span-7">
+                  <Eyebrow className="mb-2">{c.desktop.eyebrow}</Eyebrow>
+                  <h2 className={cn(serif.className, "text-[24px] font-medium leading-tight tracking-tight text-foreground sm:text-[36px]")}>
+                    {c.desktop.title}
+                  </h2>
+                  <p className="mt-3 max-w-xl text-[15px] leading-relaxed text-muted-foreground">{c.desktop.text}</p>
+                  <ul className="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    {c.desktop.points.map((p) => (
+                      <Tick key={p}>{p}</Tick>
+                    ))}
+                  </ul>
+                  <div className="mt-8 flex flex-col items-start gap-2">
+                    <a href="/download/windows" className={cn(primaryCta, "px-8")}>
+                      <MonitorDown className="size-[18px]" aria-hidden />
+                      {c.desktop.cta}
+                    </a>
+                    <span className="text-xs text-muted-foreground">
+                      {c.desktop.meta.replace("{size}", String(installer.sizeMb)).replace("{version}", installer.version)}
+                    </span>
+                  </div>
+                  <p className="mt-4 max-w-xl text-xs leading-relaxed text-muted-foreground">{c.desktop.note}</p>
+                </div>
+                {/* A small picture of the counter: offline, then back online */}
+                <div aria-hidden className="lg:col-span-5">
+                  <div className="rounded-2xl border border-border bg-muted/60 p-3 shadow-inner">
+                    <div className="flex items-center gap-1.5 pb-3">
+                      <span className="size-2.5 rounded-full bg-border" />
+                      <span className="size-2.5 rounded-full bg-border" />
+                      <span className="size-2.5 rounded-full bg-border" />
+                      <span className="ml-2 text-[11px] font-semibold text-muted-foreground">RxSync</span>
+                    </div>
+                    <div className="space-y-2 rounded-xl bg-card p-4 shadow-sm">
+                      <span className="inline-flex items-center gap-1.5 rounded-full bg-warning/15 px-2.5 py-1 text-[11px] font-semibold text-foreground">
+                        <WifiOff className="size-3.5 text-warning" />
+                        {c.desktop.offline}
+                      </span>
+                      {[70, 55, 85].map((w) => (
+                        <div key={w} className="flex items-center justify-between gap-3">
+                          <span className="h-2.5 rounded-full bg-muted" style={{ width: `${w}%` }} />
+                          <span className="h-2.5 w-10 rounded-full bg-primary/25" />
+                        </div>
+                      ))}
+                      <span className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-success/10 px-2.5 py-1 text-[11px] font-semibold text-success">
+                        <CheckCircle2 className="size-3.5" />
+                        {c.desktop.backOnline}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </section>
+        ) : null}
 
         {/* 10b. Switching from other software */}
         <section id="switching" className="scroll-mt-24 border-y border-border/70 bg-muted/60 py-10 sm:py-20">

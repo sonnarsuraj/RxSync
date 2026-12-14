@@ -1,1 +1,3 @@
-desktop
+# Only the Electron app folder at the repo root. A bare "desktop" also matched
+# src/app/desktop and src/app/api/desktop, so the live site had no desktop routes.
+/desktop

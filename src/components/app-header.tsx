@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import { UserNav } from "@/components/user-nav";
 import { LanguageSwitcher } from "@/components/language-switcher";
 import { AssistantTrigger } from "@/components/assistant-trigger";
@@ -11,7 +12,7 @@ import { HeaderStorePill } from "@/components/header-store-pill";
 import { HeaderLiveTime } from "@/components/header-live-time";
 import { HeaderHeldBills } from "@/components/header-held-bills";
 import { HeaderNewBillButton } from "@/components/header-new-bill-button";
-import { DesktopDownloadButton } from "@/components/desktop-download-button";
+import { DesktopDownloadSlot } from "@/components/desktop-download-slot";
 import { getCurrentProfile, getCurrentStore } from "@/lib/auth/get-profile";
 import { getSubscriptionDisplay, type SubscriptionDisplay } from "@/lib/subscription-status";
 import { getUnseenFeedbackReplyCount } from "@/lib/actions/feedback";
@@ -109,7 +110,9 @@ export async function AppHeader({
         <LanguageSwitcher compact />
 
         {/* Get the Windows desktop app (hidden inside desktop app and on phones) */}
-        <DesktopDownloadButton />
+        <Suspense fallback={null}>
+          <DesktopDownloadSlot />
+        </Suspense>
 
         {/* Profile menu */}
         {profile && (
