@@ -20,11 +20,15 @@ export async function printReceiptHtml(
   const jobId = crypto.randomUUID();
   printJobs.set(jobId, html);
 
+  // A receipt is plain HTML: no bridge to the app (no preload) and no scripts (PRINT_CSP),
+  // so printed text can never call the offline counter's functions.
+  const { preload: _noPreload, ...printPrefs } = buildLockedWebPreferences(ses);
+  void _noPreload;
   const printWin = new BrowserWindow({
     show: false,
     width: 800,
     height: 900,
-    webPreferences: buildLockedWebPreferences(ses),
+    webPreferences: { ...printPrefs, javascript: false },
   });
 
   try {

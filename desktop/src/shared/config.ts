@@ -8,6 +8,10 @@ export const DEEP_LINK_SCHEME = 'rxsync';
 export const SESSION_PARTITION = 'persist:rxsync';
 export const APP_USER_MODEL_ID = 'com.squirrel.RxSync.RxSync';
 
+/** Receipts sent to the printer: styles and inline images only, nothing that runs. */
+export const PRINT_CSP =
+  "default-src 'none'; style-src 'unsafe-inline'; img-src data:";
+
 export const OFFLINE_CSP =
   "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'none'";
 

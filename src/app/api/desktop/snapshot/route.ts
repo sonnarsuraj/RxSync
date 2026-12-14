@@ -78,6 +78,18 @@ export async function GET() {
     return NextResponse.json({ error: "snapshotFailed" }, { status: 500 });
   }
 
+  // Staff can't sell below cost; create_sale compares a GST-exclusive cost with the rate without
+  // GST. Tell the counter which batches have such a cost so it refuses the same bills offline
+  // (a bill the server would refuse later is one the customer already took home).
+  let gstExclusiveCost = new Set<number>();
+  if (profile.role === "staff") {
+    const { data: excl, error: exclErr } = await supabase.rpc("desktop_gst_exclusive_cost_batches");
+    if (exclErr) {
+      return NextResponse.json({ error: "snapshotFailed" }, { status: 500 });
+    }
+    gstExclusiveCost = new Set(((excl ?? []) as { batch_id: number }[]).map((r) => Number(r.batch_id)));
+  }
+
   return NextResponse.json(
     {
       store: {
@@ -95,7 +107,10 @@ export async function GET() {
         stateCode: store.gstin ? store.gstin.slice(0, 2) : null,
       },
       medicines: medicinesRes.data ?? [],
-      batches: batchesRes.data ?? [],
+      batches: (batchesRes.data ?? []).map((b) => ({
+        ...b,
+        cost_includes_gst: !gstExclusiveCost.has(Number((b as { id: number }).id)),
+      })),
       customers: customersRes.data ?? [],
       user: {
         id: profile.id,

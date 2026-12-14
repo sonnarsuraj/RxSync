@@ -9,6 +9,7 @@ const SyncBillSchema = z.object({
   soldAt: z.string().datetime(),
   deviceId: z.string().uuid(),
   invoiceNo: z.string().trim().min(1).max(64),
+  billedBy: z.string().uuid().nullable().optional(),
   customerId: z.number().int().nullable().optional(),
   discountAmount: z.number().min(0).default(0),
   paymentMode: z.enum(["cash", "card", "upi", "credit"]),
@@ -32,8 +33,11 @@ const SyncBillSchema = z.object({
     .min(1),
 });
 
+// Only bad or not-allowed bill data is "refused" (the computer stops retrying and shows it).
+// Plan lapses, sign-outs and server errors are retried: the customer already has the bill.
+// Old bills (after a long closure) and credit over the limit are saved, never refused.
 function isPermanentRejection(message: string): boolean {
-  return /exceeds MRP|below cost|not found|not authorized|role not permitted|72-hour|in the future|duplicate invoice|prescription note|customer must be selected|credit limit|discount cannot|cash portion|invalid quantity|rate must be positive/i.test(
+  return /exceeds MRP|below cost|not found|not registered|not authorized|role not permitted|duplicate invoice|prescription note|customer must be selected|discount cannot|cash portion|invalid quantity|rate must be positive/i.test(
     message,
   );
 }
@@ -46,8 +50,9 @@ export async function POST(request: Request) {
 
   const store = await getCurrentStore();
   if (!store || getAccountAccessBlock(store) !== null) {
+    // Not a refusal: the bill is kept on the computer and sent once the plan is renewed.
     return NextResponse.json(
-      { rejected: true, error: "Your store plan is not active." },
+      { rejected: false, error: "Your store plan is not active." },
       { status: 403 },
     );
   }
@@ -73,6 +78,7 @@ export async function POST(request: Request) {
     p_sold_at: d.soldAt,
     p_device_id: d.deviceId,
     p_invoice_no: d.invoiceNo,
+    p_billed_by: d.billedBy ?? null,
     p_items: d.items,
     p_customer_id: d.customerId ?? null,
     p_discount_amount: d.discountAmount,

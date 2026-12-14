@@ -4,6 +4,7 @@ import type { DesktopStatus } from '../shared/types.ts';
 import { getMeta, getPendingOutboxCount, setMeta } from './db';
 import {
   ensureDeviceRegistered,
+  setSignedInStoreId,
   stopOutboxSender,
   triggerOutboxSend,
 } from './outbox';
@@ -107,12 +108,21 @@ export async function checkConnectivityOnce(
       cache: 'no-store',
       signal: controller.signal,
     });
-    if (!res.ok) {
-      throw new Error(`Ping status ${res.status}`);
+    // The server answered, so the internet works. An answer we can't use (website without the
+    // desktop routes yet, sign-in page, error page) must not show "No internet": stay online and
+    // simply skip sending/downloading until the server gives a real ping answer.
+    let data: PingResponse | null = null;
+    if (res.ok) {
+      data = (await res.json().catch(() => null)) as PingResponse | null;
     }
-    const data = (await res.json()) as PingResponse;
     if (!data?.ok) {
-      throw new Error('Ping not ok');
+      const wasOfflineNoPing = !isOnline;
+      isOnline = true;
+      consecutiveFailures = 0;
+      const w = getMainWindow();
+      if (w) removeOfflineBanner(w);
+      if (wasOfflineNoPing) broadcastStatus(w);
+      return true;
     }
 
     const wasOffline = !isOnline;
@@ -126,8 +136,9 @@ export async function checkConnectivityOnce(
     const win = getMainWindow();
     if (win) removeOfflineBanner(win);
 
-    if (data.signedIn && data.canBill) {
-      await ensureDeviceRegistered(ses, siteUrl);
+    setSignedInStoreId(data.signedIn ? data.storeId : null);
+    if (data.signedIn && data.canBill && data.storeId) {
+      await ensureDeviceRegistered(ses, siteUrl, data.storeId);
       await triggerOutboxSend(
         ses,
         siteUrl,

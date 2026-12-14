@@ -133,6 +133,25 @@ export function cleanHsn(v: string | null | undefined): string | null {
 /** Every row uses NOS-NUMBERS: always a valid UQC, and the app's unit labels are free text ("bott", "stri"...). */
 export const UQC = "NOS-NUMBERS";
 
+/** Series of a document number: "INV-20261210-0007" → "INV", "INV-D2-20261210-0007" → "INV-D2". */
+export function docSeries(number: string): string {
+  return number.replace(/-\d{8}-\d+$/, "") || number;
+}
+
+/** Groups documents by series, the website's own series first, then by name. */
+function groupBySeries<T>(items: T[], numberOf: (item: T) => string): T[][] {
+  const map = new Map<string, T[]>();
+  for (const item of items) {
+    const key = docSeries(numberOf(item));
+    const list = map.get(key);
+    if (list) list.push(item);
+    else map.set(key, [item]);
+  }
+  return [...map.entries()]
+    .sort(([a], [b]) => (a.length !== b.length ? a.length - b.length : a < b ? -1 : a > b ? 1 : 0))
+    .map(([, list]) => list);
+}
+
 type Tax = { taxable: number; cgst: number; sgst: number; igst: number };
 const zeroTax = (): Tax => ({ taxable: 0, cgst: 0, sgst: 0, igst: 0 });
 const addTax = (a: Tax, b: Tax, sign = 1) => {
@@ -348,10 +367,15 @@ export function buildGstr1(input: {
       });
 
   // ---- documents issued (Table 13). Invoice numbers restart daily (INV-YYYYMMDD-NNNN), so one row spans the period.
+  // One row per series: the website's INV-… and each desktop computer's offline INV-D<n>-… series.
   const docs: (string | number)[][] = [];
-  const allSales = [...input.sales].sort((a, b) => (a.sale_date < b.sale_date ? -1 : a.sale_date > b.sale_date ? 1 : a.id - b.id));
-  const cancelled = allSales.filter((s) => s.status === "cancelled").length;
-  if (allSales.length) docs.push(["Invoices for outward supply", allSales[0].sale_number, allSales[allSales.length - 1].sale_number, allSales.length, cancelled]);
+  const cancelled = input.sales.filter((s) => s.status === "cancelled").length;
+  const bySale = (a: Gstr1Sale, b: Gstr1Sale) => (a.sale_date < b.sale_date ? -1 : a.sale_date > b.sale_date ? 1 : a.id - b.id);
+  for (const group of groupBySeries(input.sales, (s) => s.sale_number)) {
+    const list = [...group].sort(bySale);
+    const seriesCancelled = list.filter((s) => s.status === "cancelled").length;
+    docs.push(["Invoices for outward supply", list[0].sale_number, list[list.length - 1].sale_number, list.length, seriesCancelled]);
+  }
   const rets = [...input.returns].sort((a, b) => (a.return_date < b.return_date ? -1 : a.return_date > b.return_date ? 1 : a.id - b.id));
   if (rets.length) docs.push(["Credit Note", rets[0].return_number, rets[rets.length - 1].return_number, rets.length, 0]);
 

@@ -1,6 +1,11 @@
 -- Desktop offline billing support: devices, offline sales source, stock shortfall tracking,
 -- and idempotent create_offline_sale RPC.
 -- Written in Phase 4; NOT applied to production yet.
+--
+-- The customer already has an offline bill, so this RPC refuses only bad or not-allowed data
+-- (price above MRP, staff below cost, unknown medicine/batch/customer, duplicate number, missing
+-- prescription note). Late bills (after a long closure), a computer clock running ahead,
+-- stock sold meanwhile by another counter and credit over the limit are SAVED and flagged.
 
 CREATE TABLE IF NOT EXISTS public.desktop_devices (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -35,8 +40,7 @@ ALTER TABLE public.sales
   ADD COLUMN IF NOT EXISTS source text,
   ADD COLUMN IF NOT EXISTS desktop_device_id uuid REFERENCES public.desktop_devices(id);
 
-CREATE UNIQUE INDEX IF NOT EXISTS sales_store_sale_number_uidx
-  ON public.sales (store_id, sale_number);
+-- (store_id, sale_number) is already unique: sales_store_sale_number_key (init schema).
 
 CREATE TABLE IF NOT EXISTS public.sale_stock_issues (
   id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
@@ -84,7 +88,8 @@ CREATE OR REPLACE FUNCTION public.create_offline_sale(
   p_doctor_name text DEFAULT NULL::text,
   p_doctor_reg_no text DEFAULT NULL::text,
   p_cash_portion numeric DEFAULT NULL::numeric,
-  p_round_cash boolean DEFAULT false
+  p_round_cash boolean DEFAULT false,
+  p_billed_by uuid DEFAULT NULL::uuid
 )
 RETURNS jsonb
 LANGUAGE plpgsql
@@ -134,6 +139,21 @@ declare
   v_discount_ratio numeric;
   v_customer_balance numeric(12, 2);
   v_customer_credit_limit numeric(12, 2);
+  v_over_credit_limit boolean := false;
+  v_clock_ahead boolean := false;
+  v_billed_by uuid;
+  v_orig_take integer;
+  v_alt_portions jsonb;
+  v_portions jsonb;
+  v_k integer;
+  v_paid_rows integer;
+  v_paid_left integer;
+  v_i integer;
+  v_p jsonb;
+  v_p_qty integer;
+  v_p_paid integer;
+  v_p_add integer;
+  v_last_item_id bigint;
 begin
   select store_id, role into v_caller_store_id, v_caller_role
   from public.profiles
@@ -147,7 +167,7 @@ begin
     raise exception 'role not permitted to bill';
   end if;
 
-  if not private.store_in_good_standing() then
+  if not private.store_in_good_standing(p_store_id) then
     raise exception 'store subscription is not active';
   end if;
 
@@ -186,12 +206,24 @@ begin
     raise exception 'desktop device % not registered for this store', p_device_id;
   end if;
 
-  if p_sold_at > (now() + interval '5 minutes') then
-    raise exception 'offline sale timestamp cannot be in the future';
+  if p_sold_at is null then
+    raise exception 'sale time is required';
   end if;
 
-  if p_sold_at < (v_device_last_seen - interval '72 hours') then
-    raise exception 'offline sale is older than the 72-hour offline limit';
+  -- A shop computer's clock running ahead must not lose the bill: record it as sold now.
+  -- No "too old" limit here: the computer itself stops billing after 72 h offline, and a bill
+  -- made then may reach us days later (shop closed, internet down), which is still a real sale.
+  if p_sold_at > now() + interval '5 minutes' then
+    v_clock_ahead := true;
+    p_sold_at := now();
+  end if;
+
+  -- The cashier who made the bill (from the computer), when still a member of this store.
+  v_billed_by := (select auth.uid());
+  if p_billed_by is not null and exists (
+    select 1 from public.profiles where id = p_billed_by and store_id = p_store_id
+  ) then
+    v_billed_by := p_billed_by;
   end if;
 
   if p_invoice_no is null or btrim(p_invoice_no) = '' then
@@ -232,7 +264,7 @@ begin
     prescription_note, status, doctor_name, doctor_reg_no, client_request_id,
     source, desktop_device_id, created_at
   ) values (
-    p_store_id, p_invoice_no, p_sold_at, p_customer_id, (select auth.uid()), p_payment_mode,
+    p_store_id, p_invoice_no, p_sold_at, p_customer_id, v_billed_by, p_payment_mode,
     p_prescription_note, 'completed', p_doctor_name, p_doctor_reg_no, p_client_request_id,
     'desktop_offline', p_device_id, p_sold_at
   )
@@ -316,19 +348,23 @@ begin
 
     v_mrp := case when v_batch_mrp > 0 then v_batch_mrp else v_unit_price end;
 
-    -- Deduct from requested batch, then next FEFO batches, and record any remaining shortfall.
+    -- Take stock from the billed batch, then the next FEFO batches (another counter may have sold
+    -- it meanwhile). Each batch that gave stock gets its own sale line, so a later return puts the
+    -- stock back where it came from. Whatever no batch had is recorded as a stock issue for the
+    -- owner and stays on the billed batch's line.
     v_remaining_to_deduct := v_total_qty_to_deduct;
-    if v_batch_qty > 0 then
-      v_take_qty := least(v_batch_qty, v_remaining_to_deduct);
+    v_orig_take := least(greatest(v_batch_qty, 0), v_remaining_to_deduct);
+    if v_orig_take > 0 then
       update public.medicine_batches
-      set quantity_on_hand = quantity_on_hand - v_take_qty
+      set quantity_on_hand = quantity_on_hand - v_orig_take
       where id = v_batch_id;
-      v_remaining_to_deduct := v_remaining_to_deduct - v_take_qty;
+      v_remaining_to_deduct := v_remaining_to_deduct - v_orig_take;
     end if;
 
+    v_alt_portions := '[]'::jsonb;
     if v_remaining_to_deduct > 0 then
       for v_alt_batch in
-        select id, quantity_on_hand
+        select id, quantity_on_hand, mrp
         from public.medicine_batches
         where store_id = p_store_id
           and medicine_id = v_medicine_id
@@ -344,6 +380,11 @@ begin
         set quantity_on_hand = quantity_on_hand - v_take_qty
         where id = v_alt_batch.id;
         v_remaining_to_deduct := v_remaining_to_deduct - v_take_qty;
+        v_alt_portions := v_alt_portions || jsonb_build_array(jsonb_build_object(
+          'batch_id', v_alt_batch.id,
+          'qty', v_take_qty,
+          'mrp', case when coalesce(v_alt_batch.mrp, 0) > 0 then v_alt_batch.mrp else v_unit_price end
+        ));
       end loop;
     end if;
 
@@ -360,11 +401,42 @@ begin
       );
     end if;
 
-    insert into public.sale_items (
-      sale_id, medicine_id, batch_id, quantity, free_quantity, unit_price, mrp, discount_percent, gst_percent
-    ) values (
-      v_sale_id, v_medicine_id, v_batch_id, v_quantity, v_free_quantity, v_unit_price, v_mrp, v_discount_percent, v_gst_percent
-    );
+    -- Billed batch first (what it had + any shortfall), then the FEFO batches.
+    v_portions := '[]'::jsonb;
+    if v_orig_take + v_remaining_to_deduct > 0 then
+      v_portions := jsonb_build_array(jsonb_build_object(
+        'batch_id', v_batch_id, 'qty', v_orig_take + v_remaining_to_deduct, 'mrp', v_mrp
+      ));
+    end if;
+    v_portions := v_portions || v_alt_portions;
+
+    -- Split paid and free units over the lines: every line needs >= 1 paid unit
+    -- (sale_items_quantity_positive). Rare case of more batches than paid units
+    -- (e.g. 1 + 5 free over 3 batches): the extra free units ride on the last paid line.
+    v_k := jsonb_array_length(v_portions);
+    v_paid_rows := least(v_k, v_quantity);
+    v_paid_left := v_quantity - v_paid_rows;
+    v_last_item_id := null;
+    for v_i in 0 .. v_k - 1 loop
+      v_p := v_portions -> v_i;
+      v_p_qty := (v_p ->> 'qty')::integer;
+      if v_i < v_paid_rows then
+        v_p_add := least(v_p_qty - 1, v_paid_left);
+        v_p_paid := 1 + v_p_add;
+        v_paid_left := v_paid_left - v_p_add;
+        insert into public.sale_items (
+          sale_id, medicine_id, batch_id, quantity, free_quantity, unit_price, mrp, discount_percent, gst_percent
+        ) values (
+          v_sale_id, v_medicine_id, (v_p ->> 'batch_id')::bigint, v_p_paid, v_p_qty - v_p_paid,
+          v_unit_price, (v_p ->> 'mrp')::numeric, v_discount_percent, v_gst_percent
+        )
+        returning id into v_last_item_id;
+      else
+        update public.sale_items
+        set free_quantity = free_quantity + v_p_qty
+        where id = v_last_item_id;
+      end if;
+    end loop;
 
     v_line_total_inclusive := v_quantity * v_unit_price * (1 - (v_discount_percent / 100));
     v_line_taxable_value := v_line_total_inclusive / (1 + (v_gst_percent / 100));
@@ -419,9 +491,10 @@ begin
     where id = p_customer_id and store_id = p_store_id
     for update;
 
+    -- The counter already checked the limit with its copy of the balance; if the balance grew
+    -- meanwhile the sale is still saved (the customer has the goods) and flagged in the audit log.
     if v_customer_credit_limit is not null and (v_customer_balance + v_credit_amount) > v_customer_credit_limit then
-      raise exception 'sale declined: would put customer balance at % against a credit limit of %',
-        v_customer_balance + v_credit_amount, v_customer_credit_limit;
+      v_over_credit_limit := true;
     end if;
   end if;
 
@@ -452,22 +525,51 @@ begin
       'sale_number', p_invoice_no,
       'total', v_payable,
       'source', 'desktop_offline',
-      'device_id', p_device_id
+      'device_id', p_device_id,
+      'sent_by', (select auth.uid()),
+      'clock_ahead', v_clock_ahead,
+      'over_credit_limit', v_over_credit_limit
     )
   );
 
   return jsonb_build_object(
     'saleId', v_sale_id,
     'invoiceNo', p_invoice_no,
-    'stockIssues', v_stock_issues
+    'stockIssues', v_stock_issues,
+    'overCreditLimit', v_over_credit_limit
   );
 end;
 $function$;
 
 REVOKE ALL ON FUNCTION public.create_offline_sale(
-  bigint, uuid, timestamptz, uuid, text, jsonb, bigint, numeric, payment_mode, numeric, text, text, text, numeric, boolean
+  bigint, uuid, timestamptz, uuid, text, jsonb, bigint, numeric, payment_mode, numeric, text, text, text, numeric, boolean, uuid
 ) FROM PUBLIC, anon;
 
 GRANT EXECUTE ON FUNCTION public.create_offline_sale(
-  bigint, uuid, timestamptz, uuid, text, jsonb, bigint, numeric, payment_mode, numeric, text, text, text, numeric, boolean
+  bigint, uuid, timestamptz, uuid, text, jsonb, bigint, numeric, payment_mode, numeric, text, text, text, numeric, boolean, uuid
 ) TO authenticated;
+
+-- Batches whose latest purchase bill had rates WITHOUT GST (their purchase_price is GST-exclusive).
+-- The desktop counter needs this to run the same staff below-cost check as create_sale offline.
+-- SECURITY INVOKER: RLS limits it to the caller's own store.
+CREATE OR REPLACE FUNCTION public.desktop_gst_exclusive_cost_batches()
+RETURNS TABLE (batch_id bigint)
+LANGUAGE sql
+STABLE
+SECURITY INVOKER
+SET search_path TO ''
+AS $function$
+  select latest.batch_id
+  from (
+    select distinct on (pi.batch_id) pi.batch_id, p.is_gst_inclusive
+    from public.purchase_items pi
+    join public.purchases p on p.id = pi.purchase_id
+    where pi.batch_id is not null
+      and p.store_id = private.current_store_id()
+    order by pi.batch_id, pi.id desc
+  ) latest
+  where latest.is_gst_inclusive = false;
+$function$;
+
+REVOKE ALL ON FUNCTION public.desktop_gst_exclusive_cost_batches() FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.desktop_gst_exclusive_cost_batches() TO authenticated;

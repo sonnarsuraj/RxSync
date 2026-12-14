@@ -12,6 +12,9 @@ Full original functional/nonfunctional requirements and AI-assisted build plan: 
 
 Newest first. Each entry: date, decision, why.
 
+### 2026-12-10 — Offline bills are saved and flagged, never refused for timing, stock or credit
+The customer already holds an offline bill, so `create_offline_sale` only refuses tampered or not-allowed data. Late arrival (long closures), a fast computer clock, stock sold by another counter and credit over the limit are saved and flagged for the owner; a lapsed plan or sign-out only delays sending. Bills carry their store and cashier, so switching store on one computer can't orphan them. GSTR-1 Table 13 lists each invoice series on its own row.
+
 ### 2026-12-10 — Desktop app loads the live site; offline is a separate counter page
 The Windows desktop app (`desktop/`) loads the live Vercel site when online (because the site relies on Next.js server actions, `src/proxy.ts`, and server rendering) and will switch to a local `app://` Offline Counter page only when the internet drops, keeping desktop updates automatic and avoiding bundling Next.js.
 

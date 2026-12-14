@@ -86,6 +86,21 @@ eq("docs: range, total incl. cancelled", r.docs, [
   ["Invoices for outward supply", "INV-20261102-0001", "INV-20261130-0001", 5, 1],
   ["Credit Note", "RET-20261106-0001", "RET-20261107-0001", 2, 0],
 ]);
+eq("docSeries: website and desktop series", [g.docSeries("INV-20261210-0007"), g.docSeries("INV-D2-20261210-0007"), g.docSeries("ODD")], ["INV", "INV-D2", "ODD"]);
+const twoSeries = g.buildGstr1({
+  period: { label: nov.label, fp: nov.fp, key: nov.key },
+  storeGstin: STORE,
+  returns,
+  sales: [
+    ...sales,
+    { ...sales[0], id: 901, sale_number: "INV-D2-20261105-0001", sale_date: "2026-11-05T06:00:00Z", status: "completed" },
+    { ...sales[0], id: 902, sale_number: "INV-D2-20261106-0001", sale_date: "2026-11-06T06:00:00Z", status: "completed" },
+  ],
+});
+eq("docs: one row per series (website first, then each computer)", twoSeries.docs.slice(0, 2), [
+  ["Invoices for outward supply", "INV-20261102-0001", "INV-20261130-0001", 5, 1],
+  ["Invoices for outward supply", "INV-D2-20261105-0001", "INV-D2-20261106-0001", 2, 0],
+]);
 eq("counts", r.counts, { b2bInvoices: 2, b2cInvoices: 2, cancelled: 1, creditNotes: 2 });
 eq("3B taxed taxable", r.gstr3b[0][1], (190.48 + 1000 + 100 - creditTaxable).toFixed(2));
 eq("3B nil", r.gstr3b[1][1], "40.00");

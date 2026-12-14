@@ -208,4 +208,39 @@ describe('offline billing rules (create_sale parity)', () => {
       'INV-D2-20261211-0001',
     );
   });
+
+  it('staff below-cost check uses the GST basis of the batch cost, like create_sale', () => {
+    // Cost 100 without GST, 12% GST: rate 110 is 98.21 before GST, below cost.
+    const base = {
+      mrp: 200,
+      discountPercent: 0,
+      purchasePrice: 100,
+      canSellBelowCost: false,
+      gstPercent: 12,
+    };
+    assert.equal(
+      validateLineRate({ ...base, rate: 110, costIncludesGst: false }).ok,
+      false,
+    );
+    assert.equal(
+      validateLineRate({ ...base, rate: 112, costIncludesGst: false }).ok,
+      true,
+    );
+    // Cost already includes GST (or unknown): rate 110 is above cost.
+    assert.equal(
+      validateLineRate({ ...base, rate: 110, costIncludesGst: true }).ok,
+      true,
+    );
+    assert.equal(validateLineRate({ ...base, rate: 110 }).ok, true);
+    // Owner/pharmacist may sell below cost.
+    assert.equal(
+      validateLineRate({
+        ...base,
+        rate: 50,
+        costIncludesGst: false,
+        canSellBelowCost: true,
+      }).ok,
+      true,
+    );
+  });
 });

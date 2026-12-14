@@ -60,6 +60,8 @@ export interface SnapshotBatch {
   mrp: number;
   purchase_price: number;
   quantity_on_hand: number;
+  /** false when the batch's latest purchase bill had rates WITHOUT GST (cost is then GST-exclusive). Sent for staff only. */
+  cost_includes_gst?: boolean;
 }
 
 export interface SnapshotCustomer {

@@ -36,6 +36,10 @@ export interface RegisteredDevice {
 
 export interface StoredOutboxPayload {
   clientRequestId: string;
+  /** Store the bill belongs to. Only sent while that store is signed in. Missing on bills saved before 2026-12-10. */
+  storeId?: number;
+  /** Cashier who made the bill (from the snapshot), recorded on the sale instead of whoever sends it. */
+  userId?: string;
   soldAt: string;
   deviceId: string;
   invoiceNo: string;
@@ -122,7 +126,8 @@ function migrateDb(db: Database.Database): void {
       expiry_date TEXT NOT NULL,
       mrp REAL NOT NULL,
       purchase_price REAL NOT NULL DEFAULT 0,
-      quantity_on_hand REAL NOT NULL
+      quantity_on_hand REAL NOT NULL,
+      cost_includes_gst INTEGER NOT NULL DEFAULT 1
     );
     CREATE INDEX IF NOT EXISTS idx_batches_medicine ON batches(medicine_id, expiry_date, id);
 
@@ -152,6 +157,16 @@ function migrateDb(db: Database.Database): void {
       last_seq INTEGER NOT NULL
     );
   `);
+
+  // Added 2026-12-14: installs made before then have the old batches table.
+  const batchCols = db.prepare('PRAGMA table_info(batches)').all() as {
+    name: string;
+  }[];
+  if (!batchCols.some((c) => c.name === 'cost_includes_gst')) {
+    db.exec(
+      'ALTER TABLE batches ADD COLUMN cost_includes_gst INTEGER NOT NULL DEFAULT 1',
+    );
+  }
 }
 
 export function getMeta(key: string): string | null {
@@ -169,18 +184,90 @@ export function setMeta(key: string, value: string): void {
     .run(key, value);
 }
 
-export function getRegisteredDevice(): RegisteredDevice | null {
+/** Store id of the downloaded snapshot (the store this computer bills for offline). */
+export function getSnapshotStoreId(): number | null {
+  const raw = getMeta('store_json');
+  if (!raw) return null;
+  try {
+    const id = Number((JSON.parse(raw) as { id?: unknown }).id);
+    return Number.isInteger(id) && id > 0 ? id : null;
+  } catch {
+    return null;
+  }
+}
+
+function getSnapshotUserId(): string | null {
+  const raw = getMeta('user_json');
+  if (!raw) return null;
+  try {
+    const id = (JSON.parse(raw) as { id?: unknown }).id;
+    return typeof id === 'string' && id ? id : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * The computer's number is per store: one computer used for two stores has a separate
+ * device (and its own invoice series) in each. With no store given, the snapshot's store.
+ */
+export function getRegisteredDevice(
+  storeId?: number | null,
+): RegisteredDevice | null {
+  const sid = storeId ?? getSnapshotStoreId();
+  if (!sid) return null;
+  const raw = getMeta(`device_json:${sid}`);
+  if (!raw) return null;
+  try {
+    const d = JSON.parse(raw) as { deviceId?: unknown; deviceNo?: unknown };
+    const deviceNo = Number(d.deviceNo);
+    if (
+      typeof d.deviceId !== 'string' ||
+      !Number.isInteger(deviceNo) ||
+      deviceNo <= 0
+    )
+      return null;
+    return { deviceId: d.deviceId, deviceNo };
+  } catch {
+    return null;
+  }
+}
+
+/** Device saved by builds before 2026-12-10 (no store attached). Only used as a hint when registering. */
+export function getLegacyRegisteredDevice(): RegisteredDevice | null {
   const deviceId = getMeta('device_id');
-  const deviceNoRaw = getMeta('device_no');
-  if (!deviceId || !deviceNoRaw) return null;
-  const deviceNo = Number(deviceNoRaw);
-  if (!Number.isInteger(deviceNo) || deviceNo <= 0) return null;
+  const deviceNo = Number(getMeta('device_no'));
+  if (!deviceId || !Number.isInteger(deviceNo) || deviceNo <= 0) return null;
   return { deviceId, deviceNo };
 }
 
-export function setRegisteredDevice(device: RegisteredDevice): void {
-  setMeta('device_id', device.deviceId);
-  setMeta('device_no', String(device.deviceNo));
+export function setRegisteredDevice(
+  storeId: number,
+  device: RegisteredDevice,
+): void {
+  setMeta(`device_json:${storeId}`, JSON.stringify(device));
+}
+
+function reapplyUnsentBills(db: Database.Database, storeId: number): void {
+  const rows = db
+    .prepare('SELECT payload FROM outbox WHERE sent_at IS NULL')
+    .all() as { payload: string }[];
+  const takeStock = db.prepare(
+    'UPDATE batches SET quantity_on_hand = MAX(0, quantity_on_hand - ?) WHERE id = ?',
+  );
+  const addCredit = db.prepare(
+    'UPDATE customers SET credit_balance = credit_balance + ? WHERE id = ?',
+  );
+  for (const row of rows) {
+    const bill = JSON.parse(row.payload) as StoredOutboxPayload;
+    if (bill.storeId !== undefined && bill.storeId !== storeId) continue;
+    for (const it of bill.items) {
+      takeStock.run(it.quantity + it.free_quantity, it.batch_id);
+    }
+    const credit = bill.payable - bill.amountPaid;
+    if (credit > 0 && bill.customerId !== null)
+      addCredit.run(credit, bill.customerId);
+  }
 }
 
 export function replaceSnapshot(snapshot: DesktopSnapshotPayload): void {
@@ -193,8 +280,8 @@ export function replaceSnapshot(snapshot: DesktopSnapshotPayload): void {
     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
   `);
   const insertBatch = db.prepare(`
-    INSERT INTO batches (id, medicine_id, batch_no, expiry_date, mrp, purchase_price, quantity_on_hand)
-    VALUES (?, ?, ?, ?, ?, ?, ?)
+    INSERT INTO batches (id, medicine_id, batch_no, expiry_date, mrp, purchase_price, quantity_on_hand, cost_includes_gst)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?)
   `);
   const insertCustomer = db.prepare(`
     INSERT INTO customers (id, name, phone, credit_balance, credit_limit)
@@ -238,6 +325,7 @@ export function replaceSnapshot(snapshot: DesktopSnapshotPayload): void {
         b.mrp ?? 0,
         b.purchase_price ?? 0,
         b.quantity_on_hand ?? 0,
+        b.cost_includes_gst === false ? 0 : 1,
       );
     }
 
@@ -250,6 +338,10 @@ export function replaceSnapshot(snapshot: DesktopSnapshotPayload): void {
         c.credit_limit ?? null,
       );
     }
+
+    // The server doesn't know the bills still waiting on this computer: take their stock
+    // (and udhaar) off again, or a refresh would "give back" stock that was already sold.
+    reapplyUnsentBills(db, data.store.id);
 
     upsertMeta.run('store_json', JSON.stringify(data.store));
     upsertMeta.run('user_json', JSON.stringify(data.user));
@@ -511,6 +603,8 @@ export function saveOfflineBillTransaction(
         discountPercent: item.discountPercent,
         purchasePrice: batch.purchase_price,
         canSellBelowCost: summary.canSellBelowCost,
+        gstPercent: med.gst_percent,
+        costIncludesGst: Number(batch.cost_includes_gst ?? 1) !== 0,
       });
       if (!rateCheck.ok) {
         throw new Error(`${med.name}: ${rateCheck.reason}`);
@@ -580,22 +674,40 @@ export function saveOfflineBillTransaction(
     if (input.cashPortion !== null && input.paymentMode !== 'upi') {
       throw new Error('Cash split is only valid for UPI payments.');
     }
+    // Keep the local udhaar balance right, so the next bill checks the limit correctly.
+    if (creditAmount > 0 && input.customerId !== null) {
+      db.prepare(
+        'UPDATE customers SET credit_balance = credit_balance + ? WHERE id = ?',
+      ).run(creditAmount, input.customerId);
+    }
     if (input.cashPortion !== null && input.cashPortion >= amountPaid) {
       throw new Error('Cash portion must be less than amount paid.');
     }
 
-    const existingCounter = db
-      .prepare('SELECT last_seq FROM daily_counters WHERE date_ist = ?')
-      .get(dateIst) as { last_seq: number } | undefined;
-    const nextSeq = (existingCounter?.last_seq ?? 0) + 1;
+    // One counter per device and India day (key "deviceId|YYYY-MM-DD"), so each series stays
+    // consecutive when this computer bills for more than one store. Builds before 2026-12-10 kept
+    // one counter per day (key "YYYY-MM-DD"): never go below it, or today's numbers would repeat.
+    const counterKey = `${device.deviceId}|${dateIst}`;
+    const readSeq = (key: string) =>
+      (
+        db
+          .prepare('SELECT last_seq FROM daily_counters WHERE date_ist = ?')
+          .get(key) as { last_seq: number } | undefined
+      )?.last_seq ?? 0;
+    const legacy = getLegacyRegisteredDevice();
+    const legacySeq =
+      legacy && legacy.deviceId === device.deviceId ? readSeq(dateIst) : 0;
+    const nextSeq = Math.max(readSeq(counterKey), legacySeq) + 1;
     db.prepare(
       'INSERT INTO daily_counters(date_ist, last_seq) VALUES (?, ?) ON CONFLICT(date_ist) DO UPDATE SET last_seq = excluded.last_seq',
-    ).run(dateIst, nextSeq);
+    ).run(counterKey, nextSeq);
 
     const invoiceNo = formatOfflineInvoiceNo(device.deviceNo, dateIst, nextSeq);
 
     const payload: StoredOutboxPayload = {
       clientRequestId,
+      storeId: getSnapshotStoreId() ?? undefined,
+      userId: getSnapshotUserId() ?? undefined,
       soldAt,
       deviceId: device.deviceId,
       invoiceNo,

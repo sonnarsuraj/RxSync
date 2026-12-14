@@ -46,6 +46,9 @@ export function validateLineRate(opts: {
   discountPercent: number;
   purchasePrice: number;
   canSellBelowCost: boolean;
+  /** GST % of the medicine and whether the batch cost includes GST (unknown = includes), as create_sale compares. */
+  gstPercent?: number;
+  costIncludesGst?: boolean;
 }): { ok: true } | { ok: false; reason: string } {
   if (!Number.isFinite(opts.rate) || opts.rate <= 0 || opts.rate >= 1e9) {
     return { ok: false, reason: 'Rate must be greater than zero.' };
@@ -57,7 +60,10 @@ export function validateLineRate(opts: {
     };
   }
   if (!opts.canSellBelowCost && opts.purchasePrice > 0) {
-    const netSelling = opts.rate * (1 - opts.discountPercent / 100);
+    // Same comparison as create_sale: a GST-exclusive cost is compared with the rate without GST.
+    const divisor =
+      opts.costIncludesGst === false ? 1 + (opts.gstPercent ?? 0) / 100 : 1;
+    const netSelling = (opts.rate * (1 - opts.discountPercent / 100)) / divisor;
     if (netSelling < opts.purchasePrice - 0.005) {
       return { ok: false, reason: 'Staff cannot sell below purchase cost.' };
     }

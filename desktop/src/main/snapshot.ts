@@ -21,7 +21,7 @@ export async function refreshSnapshot(
 
   snapshotInFlight = (async () => {
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 15_000);
+    const timer = setTimeout(() => controller.abort(), 90_000); // big stores on slow shop internet
     try {
       const res = await ses.fetch(`${siteUrl}/api/desktop/snapshot`, {
         cache: 'no-store',

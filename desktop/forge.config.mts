@@ -16,6 +16,15 @@ const config: ForgeConfig = {
     executableName: 'RxSync',
     icon: './assets/icon',
     extraResource: ['./assets/icon.png'],
+    // What Windows shows in the file's Properties and in Task Manager (looks trustworthy, not "Electron").
+    appCopyright: `© ${new Date().getFullYear()} RxSync`,
+    win32metadata: {
+      CompanyName: 'RxSync',
+      FileDescription: 'RxSync — Pharmacy billing & stock',
+      ProductName: 'RxSync',
+      InternalName: 'RxSync',
+      OriginalFilename: 'RxSync.exe',
+    },
     ignore: (file: string) => {
       if (!file) return false;
       if (file === '/package.json') return false;
@@ -38,6 +47,16 @@ const config: ForgeConfig = {
       name: 'RxSync',
       setupExe: 'RxSyncSetup.exe',
       setupIcon: './assets/icon.ico',
+      // Branded install screen instead of Squirrel's green placeholder animation.
+      loadingGif: './assets/installing.gif',
+      title: 'RxSync',
+      authors: 'RxSync',
+      owners: 'RxSync',
+      description: 'RxSync — Pharmacy billing & stock, works even without internet',
+      // Icon shown in Windows "Installed apps" / "Add or remove programs".
+      iconUrl: 'https://rxsync.vercel.app/favicon.ico',
+      // No extra MSI; one installer only.
+      noMsi: true,
       ...(certificateFile && certificatePassword
         ? { certificateFile, certificatePassword }
         : {}),

@@ -14,6 +14,12 @@ import {
 } from "@/components/ui/dialog";
 
 const PROMO_DISMISSED_KEY = "rx_desktop_promo_dismissed";
+/**
+ * Off until the owner has applied the desktop migrations and published the first installer on
+ * GitHub Releases; then set NEXT_PUBLIC_DESKTOP_APP_LIVE=1 on Vercel and redeploy.
+ * Until then the button stays hidden (the download would be a "not found" page).
+ */
+const DESKTOP_APP_LIVE = process.env.NEXT_PUBLIC_DESKTOP_APP_LIVE === "1";
 const DESKTOP_VERSION = "1.0.0";
 
 const emptySubscribe = () => () => {};
@@ -52,7 +58,7 @@ export function DesktopDownloadButton() {
   const isWindows = isWindowsFlag === "1";
   const showDot = promoDismissedFlag !== "1" && !dotDismissedNow;
 
-  if (!mounted || isDesktopApp) return null;
+  if (!DESKTOP_APP_LIVE || !mounted || isDesktopApp) return null;
 
   function dismissDot() {
     setDotDismissedNow(true);

@@ -5,6 +5,7 @@ import {
   pickNextSendableBill,
 } from '../shared/outbox-logic.ts';
 import {
+  getLegacyRegisteredDevice,
   getRegisteredDevice,
   listSendableOutboxRows,
   markOutboxRejected,
@@ -18,14 +19,24 @@ import { refreshSnapshot } from './snapshot';
 let sendingInFlight = false;
 let retryTimer: NodeJS.Timeout | null = null;
 let registerInFlight: Promise<boolean> | null = null;
+/** Store signed in right now (from the last ping). Bills of other stores wait until it signs in again. */
+let signedInStoreId: number | null = null;
+
+export function setSignedInStoreId(storeId: number | null): void {
+  signedInStoreId = storeId;
+}
 
 export async function ensureDeviceRegistered(
   ses: Electron.Session,
   siteUrl: string,
+  storeId: number,
 ): Promise<boolean> {
   if (registerInFlight) return registerInFlight;
   registerInFlight = (async () => {
-    const existing = getRegisteredDevice();
+    // The server only reuses a device id that belongs to this store, so the old
+    // store-less id is a safe hint: another store's id simply gets a new device.
+    const existing =
+      getRegisteredDevice(storeId) ?? getLegacyRegisteredDevice();
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 10_000);
     try {
@@ -48,7 +59,7 @@ export async function ensureDeviceRegistered(
         typeof data.deviceNo === 'number' &&
         data.deviceNo > 0
       ) {
-        setRegisteredDevice({
+        setRegisteredDevice(storeId, {
           deviceId: data.deviceId,
           deviceNo: data.deviceNo,
         });
@@ -90,7 +101,15 @@ export async function triggerOutboxSend(
 
   try {
     for (;;) {
-      const next = pickNextSendableBill(listSendableOutboxRows());
+      // Only this store's bills (old bills without a store go with whoever is signed in).
+      const sendable = listSendableOutboxRows().filter((row) => {
+        const sid = (JSON.parse(row.payload) as StoredOutboxPayload).storeId;
+        return (
+          sid === undefined ||
+          (signedInStoreId !== null && sid === signedInStoreId)
+        );
+      });
+      const next = pickNextSendableBill(sendable);
       if (!next) break;
 
       const payload = JSON.parse(next.payload) as StoredOutboxPayload;
@@ -106,6 +125,7 @@ export async function triggerOutboxSend(
             soldAt: payload.soldAt,
             deviceId: payload.deviceId,
             invoiceNo: payload.invoiceNo,
+            billedBy: payload.userId ?? null,
             customerId: payload.customerId,
             discountAmount: payload.discountAmount,
             paymentMode: payload.paymentMode,
@@ -145,13 +165,9 @@ export async function triggerOutboxSend(
           continue;
         }
 
-        if (
-          body.rejected ||
-          (res.status >= 400 &&
-            res.status < 500 &&
-            res.status !== 401 &&
-            res.status !== 429)
-        ) {
+        // Only the server's explicit "refused" (bad data / not allowed) stops retrying. Anything
+        // else - plan lapsed, signed out, server down - is retried, so no bill is given up on.
+        if (body.rejected === true) {
           markOutboxRejected(
             next.id,
             body.error || 'Bill was not accepted by the server.',

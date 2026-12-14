@@ -6,6 +6,7 @@ import {
   APP_SCHEME,
   APP_USER_MODEL_ID,
   OFFLINE_CSP,
+  PRINT_CSP,
   resolveSiteUrl,
   SESSION_PARTITION,
 } from '../shared/config';
@@ -87,7 +88,7 @@ function registerAppProtocol(ses: Electron.Session): void {
           status: 200,
           headers: {
             'Content-Type': 'text/html; charset=utf-8',
-            'Content-Security-Policy': OFFLINE_CSP,
+            'Content-Security-Policy': PRINT_CSP,
             'X-Content-Type-Options': 'nosniff',
           },
         });
