@@ -507,6 +507,20 @@ html:has([data-text-fixed]) {
     animation: card-shimmer 2.2s infinite;
   }
 
+  @keyframes hero-slide-progress {
+    from {
+      transform: scaleX(0);
+    }
+    to {
+      transform: scaleX(1);
+    }
+  }
+
+  .hero-slide-progress {
+    transform-origin: left;
+    animation: hero-slide-progress var(--hero-slide-ms, 5500ms) linear forwards;
+  }
+
   @media (prefers-reduced-motion: reduce) {
     .receipt-line,
     .receipt-card-feed,
@@ -519,8 +533,13 @@ html:has([data-text-fixed]) {
     .waveform-bar-2,
     .waveform-bar-3,
     .waveform-bar-4,
-    .card-shimmer {
+    .card-shimmer,
+    .hero-slide-progress {
       animation: none;
+    }
+
+    .hero-slide-progress {
+      transform: scaleX(1);
     }
 
     .day-progress-line {

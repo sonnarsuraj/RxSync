@@ -79,6 +79,9 @@ const invoiceFrameHeaders = [
 ];
 
 const nextConfig: NextConfig = {
+  images: {
+    qualities: [75, 95],
+  },
   // Free bill OCR (src/lib/bill-ocr/read.ts). Tesseract runs its engine in a worker thread loaded from a file path,
   // which the bundler cannot follow, so the package stays a plain node_module and its runtime files are listed for
   // the scan route by hand: the worker script and its requires, the LSTM-only wasm builds (we use OEM 1), and the
