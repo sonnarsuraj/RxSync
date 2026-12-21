@@ -18,6 +18,9 @@ import {
   type KnownSupplier,
 } from "@/lib/purchase-bill-scan";
 import { checkDuplicatePurchaseInvoice } from "@/lib/actions/purchases";
+import { getStoreCompanyNames } from "@/lib/actions/companies";
+import { resolveBillCompany, type CompanyCount } from "@/lib/company-names";
+import { CompanyInput } from "@/components/company-input";
 import { ScannedItemsPreview } from "./scanned-items-preview";
 import { cn, formatCurrency } from "@/lib/utils";
 
@@ -60,6 +63,23 @@ export type AppliedScannedBill = {
     scanFlag?: string;
   }[];
 };
+
+const MAKER_NAMES_KEY = "rxsync_maker_names";
+function readMakerNames(): Record<string, string> {
+  try {
+    return JSON.parse(localStorage.getItem(MAKER_NAMES_KEY) ?? "{}") as Record<string, string>;
+  } catch {
+    return {};
+  }
+}
+function rememberMakerNames(names: Record<string, string>) {
+  try {
+    const filled = Object.fromEntries(Object.entries(names).filter(([, v]) => v.trim()));
+    localStorage.setItem(MAKER_NAMES_KEY, JSON.stringify({ ...readMakerNames(), ...filled }));
+  } catch {
+    /* storage blocked: asked again next time */
+  }
+}
 
 const MAX_IMAGE_DIM = 2048;
 // Mirrors the limits in app/api/purchases/scan-bill/route.ts.
@@ -174,6 +194,21 @@ export function ScanBillPanel({
   // Per line: the bill counts strips/boxes ("convert" -> stock in pieces) or pieces ("asBilled"). Pre-filled from
   // lib/pack-text.ts; a line it is unsure about has no entry until the owner picks, and Apply waits for that.
   const [packMode, setPackMode] = useState<Record<number, "convert" | "asBilled">>({});
+  const [storeCompanies, setStoreCompanies] = useState<CompanyCount[]>([]);
+  const [makerNames, setMakerNames] = useState<Record<string, string>>({});
+  useEffect(() => {
+    let alive = true;
+    void getStoreCompanyNames()
+      .then((list) => {
+        if (!alive) return;
+        setStoreCompanies(list);
+        setMakerNames((prev) => ({ ...readMakerNames(), ...prev }));
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, []);
 
   const [scanning, setScanning] = useState(false);
   const [scanError, setScanError] = useState<string | null>(null);
@@ -362,6 +397,17 @@ export function ScanBillPanel({
     setPackMode((prev) => ({ ...prev, [index]: mode }));
   }
 
+  // Maker codes printed on the bill ("SKM") for lines that become NEW medicines: matched to the store's companies, else
+  // asked here once and remembered on this device. An unknown code is never saved as a company.
+  const makerCodes = analysis
+    ? [...new Set(analysis.items.flatMap((i) => (!i.matchedMedicine && i.manufacturerCode?.trim() ? [i.manufacturerCode.trim()] : [])))]
+    : [];
+  const companyFor = (code: string | null | undefined): string => {
+    const key = code?.trim();
+    if (!key) return "";
+    return makerNames[key] ?? resolveBillCompany(key, storeCompanies) ?? "";
+  };
+
   const unansweredPack = analysis ? analysis.items.filter((it, i) => it.pack.mode === "ask" && !packMode[i]).length : 0;
 
   function applyToForm() {
@@ -371,6 +417,7 @@ export function ScanBillPanel({
       return;
     }
 
+    rememberMakerNames(makerNames);
     const invNo = rawBill.invoice.invoiceNumber?.trim() ?? "";
     const otcBatch = defaultOtcBatchNo(invNo);
     const otcExpiry = defaultOtcExpiry(todayYmd, 3);
@@ -403,7 +450,7 @@ export function ScanBillPanel({
           : {
               pendingNewMedicine: {
                 name: item.rawName,
-                company: item.manufacturerCode || null,
+                company: companyFor(item.manufacturerCode).trim() || null,
                 hsnCode: item.hsnCode || null,
                 gstPercent: item.snappedGst,
                 sellingPrice: Number(converted ? (converted.mrp ?? converted.unitCost) : (item.mrp ?? item.rate ?? 0)),
@@ -730,6 +777,29 @@ export function ScanBillPanel({
               >
                 {fillOtcDefaults ? t("scan.otcDefaultsApplied") : t("scan.fillOtcDefaults")}
               </Button>
+            </div>
+          ) : null}
+
+          {makerCodes.length > 0 ? (
+            <div className="space-y-2 rounded-lg border border-border bg-muted/30 p-3">
+              <p className="text-xs font-semibold">{t("scan.companyTitle")}</p>
+              <p className="text-[0.6875rem] text-muted-foreground">{t("scan.companyHint")}</p>
+              <div className="grid gap-2 md:grid-cols-2">
+                {makerCodes.map((code, i) => (
+                  <div key={code} className="flex items-start gap-2">
+                    <Label htmlFor={`maker-${i}`} className="block w-20 shrink-0 truncate pt-3 font-mono text-xs" title={code}>{code}</Label>
+                    <div className="min-w-0 flex-1">
+                      <CompanyInput
+                        id={`maker-${i}`}
+                        name={`maker-${i}`}
+                        value={companyFor(code)}
+                        onChange={(next) => setMakerNames((prev) => ({ ...prev, [code]: next }))}
+                        placeholder={t("scan.companyPlaceholder")}
+                      />
+                    </div>
+                  </div>
+                ))}
+              </div>
             </div>
           ) : null}
 

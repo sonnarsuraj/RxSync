@@ -279,14 +279,14 @@ export function PaymentQrCard({ storeName, saved }: { storeName: string; saved: 
         {stage === "idle" ? (
           <>
             {hasSaved ? (
-              <div className="flex flex-col gap-4 rounded-xl border border-border bg-muted/30 p-4 sm:flex-row sm:items-center">
+              <div className="flex flex-col gap-4 rounded-xl border border-border bg-muted/30 p-4 sm:flex-row sm:flex-wrap sm:items-center">
                 {shownSaved ? (
                   // eslint-disable-next-line @next/next/no-img-element
                   <img src={shownSaved} alt="" className="h-28 w-28 shrink-0 rounded-lg border border-border bg-white object-contain p-1" />
                 ) : (
                   <div className="h-28 w-28 shrink-0 animate-pulse rounded-lg bg-muted" />
                 )}
-                <div className="min-w-0 flex-1 text-sm">
+                <div className="min-w-0 text-sm sm:flex-[1_1_15rem]">
                   <p className="font-semibold">{saved.vpa ? t("savedUpi") : t("savedImage")}</p>
                   {saved.vpa ? <p className="break-all text-muted-foreground">{saved.vpa}</p> : null}
                   {saved.payeeName ? <p className="text-muted-foreground">{saved.payeeName}</p> : null}
@@ -294,7 +294,7 @@ export function PaymentQrCard({ storeName, saved }: { storeName: string; saved: 
                     {saved.vpa ? (saved.signed ? t("signedNote") : t("amountNote")) : t("imageNote")}
                   </p>
                 </div>
-                <div className="flex shrink-0 flex-wrap gap-2">
+                <div className="flex flex-wrap gap-2">
                   <Button variant="outline" size="sm" onClick={() => fileRef.current?.click()} disabled={pending}>
                     {t("change")}
                   </Button>

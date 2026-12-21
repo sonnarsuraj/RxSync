@@ -24,6 +24,8 @@ export function CartItemRow({
   onRate,
   canViewCost = false,
   lastRate = null,
+  oddQuantity = null,
+  onConfirmQuantity,
   onRemove,
   onChangeBatch,
 }: {
@@ -37,6 +39,9 @@ export function CartItemRow({
   onRate?: (next: number) => void;
   canViewCost?: boolean;
   lastRate?: LastCustomerRate | null;
+  /** Far more than this store usually sells at once: asks "is this right?" until confirmed. */
+  oddQuantity?: { usualMax: number } | null;
+  onConfirmQuantity?: () => void;
   onRemove: () => void;
   onChangeBatch: () => void;
 }) {
@@ -67,7 +72,7 @@ export function CartItemRow({
     : null;
 
   return (
-    <div className={cn("rounded-2xl border bg-card p-3 shadow-[0_1px_3px_rgba(15,23,42,0.04)]", state === "expired" ? "border-destructive/50" : "border-border")}>
+    <div id={`cart-line-${item.batchId}`} className={cn("rounded-2xl border bg-card p-3 shadow-[0_1px_3px_rgba(15,23,42,0.04)]", state === "expired" ? "border-destructive/50" : "border-border")}>
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-1.5">
@@ -118,7 +123,7 @@ export function CartItemRow({
           type="button"
           onClick={onRemove}
           aria-label={`${tb("remove")} ${item.medicineName}`}
-          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive"
+          className="flex h-8 w-8 shrink-0 pointer-coarse:size-10 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive"
         >
           <X className="h-4 w-4" strokeWidth={1.75} />
         </button>
@@ -150,7 +155,7 @@ export function CartItemRow({
             aria-label={t("decrease")}
             disabled={item.quantity - step < 1}
             onClick={() => onQuantity(item.quantity - step)}
-            className="flex h-10 w-10 items-center justify-center rounded-l-xl text-foreground transition-colors hover:bg-muted active:scale-95 disabled:opacity-40"
+            className="flex h-10 w-10 items-center justify-center rounded-l-xl pointer-coarse:size-12 text-foreground transition-colors hover:bg-muted active:scale-95 disabled:opacity-40"
           >
             <Minus className="h-4 w-4" strokeWidth={1.75} />
           </button>
@@ -162,14 +167,14 @@ export function CartItemRow({
             value={item.quantity}
             aria-label={`Quantity for ${item.medicineName}`}
             onCommit={onQuantity}
-            className="h-10 w-14 rounded-none border-x border-y-0 border-border px-1 text-center text-sm font-semibold tabular-nums shadow-none focus-visible:ring-0"
+            className="h-10 w-14 rounded-none pointer-coarse:h-12 border-x border-y-0 border-border px-1 text-center text-sm font-semibold tabular-nums shadow-none focus-visible:ring-0"
           />
           <button
             type="button"
             aria-label={t("increase")}
             disabled={item.quantity + step > item.availableQty}
             onClick={() => onQuantity(item.quantity + step)}
-            className="flex h-10 w-10 items-center justify-center rounded-r-xl text-foreground transition-colors hover:bg-muted active:scale-95 disabled:opacity-40"
+            className="flex h-10 w-10 items-center justify-center rounded-r-xl pointer-coarse:size-12 text-foreground transition-colors hover:bg-muted active:scale-95 disabled:opacity-40"
           >
             <Plus className="h-4 w-4" strokeWidth={1.75} />
           </button>
@@ -184,6 +189,15 @@ export function CartItemRow({
         </button>
         <p className="ml-auto text-right text-base font-semibold tabular-nums">{formatCurrency(lineTotal)}</p>
       </div>
+
+      {oddQuantity ? (
+        <div role="alert" className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-300 bg-amber-50 px-2.5 py-2 text-xs font-medium text-amber-900 dark:border-amber-400/40 dark:bg-amber-400/10 dark:text-amber-200">
+          <span>{t("oddQty", { qty: item.quantity, max: oddQuantity.usualMax })}</span>
+          <button type="button" onClick={onConfirmQuantity} className="rounded-md border border-amber-400 bg-card px-2.5 py-1 font-semibold text-foreground">
+            {t("oddQtyYes")}
+          </button>
+        </div>
+      ) : null}
 
       <p className="mt-1.5 text-[0.6875rem] text-muted-foreground tabular-nums">
         {t("perUnit", { price: formatCurrency(item.unitPrice), unit: item.unitLabel })}

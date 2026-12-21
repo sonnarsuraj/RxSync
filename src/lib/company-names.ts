@@ -70,11 +70,11 @@ export function isLikelySameCompany(a: string, b: string): boolean {
   return editDistance(ka, kb, allowed) <= allowed;
 }
 
-/** The spelling a save should use: the existing name with the same key (the most used one), else the cleaned input. */
+/** The spelling a save should use: the existing name with the same key (the most used one), else the cleaned input.
+ *  Also when the input is itself an existing duplicate spelling, so a duplicate never gains another medicine. */
 export function canonicalCompany(input: string | null | undefined, existing: CompanyCount[]): string | null {
   const cleaned = cleanCompanyName(input ?? "");
   if (!cleaned) return null;
-  if (existing.some((c) => c.name === cleaned)) return cleaned;
   const key = companyKey(cleaned);
   if (!key) return cleaned;
   const same = existing.filter((c) => companyKey(c.name) === key).sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
@@ -109,7 +109,7 @@ export function suggestCompanies(input: string, existing: CompanyCount[], limit 
   const matches = scored.map((x) => x.c).slice(0, limit);
 
   const canonical = canonicalCompany(input, existing);
-  const savedAs = !exact && canonical && canonical !== cleanCompanyName(input) ? canonical : null;
+  const savedAs = canonical && canonical !== cleanCompanyName(input) ? canonical : null;
   const didYouMean =
     exact || savedAs
       ? []
@@ -150,4 +150,31 @@ export function findDuplicateGroups(existing: CompanyCount[]): CompanyGroup[] {
       return { target: members[0].name, names: members, certain };
     })
     .sort((a, b) => Number(b.certain) - Number(a.certain) || b.names.reduce((s, n) => s + n.count, 0) - a.names.reduce((s, n) => s + n.count, 0));
+}
+
+/** A short maker code as printed in a bill's Mfg column ("SKM", "HIM."), not a company's full name. */
+export function isCompanyCode(text: string): boolean {
+  const cleaned = cleanCompanyName(text);
+  return !cleaned.includes(" ") && cleaned.replace(/[^a-z0-9]/gi, "").length <= 5;
+}
+
+/**
+ * The company a maker code / name from a supplier bill stands for. A full name goes through canonicalCompany. A code
+ * resolves only when exactly one of the store's companies fits (the name starts with it, or its initials spell it);
+ * null = unknown or ambiguous, so the owner is asked instead of the code being saved as a company.
+ */
+export function resolveBillCompany(text: string | null | undefined, existing: CompanyCount[]): string | null {
+  const cleaned = cleanCompanyName(text ?? "");
+  if (!cleaned) return null;
+  const key = companyKey(cleaned);
+  const same = existing.some((c) => key !== "" && companyKey(c.name) === key);
+  if (same || !isCompanyCode(cleaned)) return canonicalCompany(cleaned, existing);
+  if (key.length < 2) return null;
+  const fits = new Map<string, string>();
+  for (const c of existing) {
+    const initials = c.name.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean).map((w) => w[0]).join("");
+    const ck = companyKey(c.name);
+    if ((key.length >= 3 && ck.startsWith(key)) || initials === key) fits.set(ck, c.name);
+  }
+  return fits.size === 1 ? canonicalCompany([...fits.values()][0], existing) : null;
 }

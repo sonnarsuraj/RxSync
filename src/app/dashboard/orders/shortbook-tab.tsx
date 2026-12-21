@@ -92,7 +92,7 @@ export function ShortbookTab({ entries, canWrite, storeName, loadFailed }: { ent
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-sm text-muted-foreground">{t("shortbook.intro")}</p>
         <ShortbookQuickAdd onAdded={() => router.refresh()} className="h-11 sm:h-9" />
       </div>

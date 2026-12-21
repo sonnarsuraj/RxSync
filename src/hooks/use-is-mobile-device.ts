@@ -9,7 +9,9 @@ function subscribe() {
 }
 
 function getSnapshot() {
-  return MOBILE_UA_PATTERN.test(navigator.userAgent);
+  if (MOBILE_UA_PATTERN.test(navigator.userAgent)) return true;
+  // iPads say "Macintosh" by default (desktop-class Safari). No Mac has a touch screen, so touch points give them away.
+  return /Macintosh/i.test(navigator.userAgent) && navigator.maxTouchPoints > 1;
 }
 
 function getServerSnapshot() {

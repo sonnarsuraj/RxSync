@@ -119,7 +119,7 @@ export default async function DeadStockPage({ searchParams }: { searchParams: Pr
         </p>
       ) : null}
 
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <PillLinks
           ariaLabel={t("idleWindow")}
           active={String(days)}

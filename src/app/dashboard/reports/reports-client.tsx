@@ -1271,9 +1271,9 @@ const VALID_TABS = ["sales", "invoices", "gst", "scheduleH", "companyWise", "bre
 
         <TabsContent value="sales" className="mt-4 flex flex-col gap-4">
           <Card>
-            <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between pb-2">
+            <CardHeader className="flex flex-wrap items-center justify-between gap-3 pb-2">
               <CardTitle className="text-base font-semibold">Sales Trend</CardTitle>
-              <div className="flex items-center gap-2 flex-wrap sm:flex-nowrap">
+              <div className="flex flex-wrap items-center gap-2">
                 <Button variant="outline" size="sm" onClick={() => downloadCSV("sales")} className="h-8 gap-2 flex-1 sm:flex-initial justify-center">
                   <Download className="w-3.5 h-3.5" /> Export Summary
                 </Button>
@@ -1313,7 +1313,7 @@ const VALID_TABS = ["sales", "invoices", "gst", "scheduleH", "companyWise", "bre
           </Card>
 
           <Card>
-            <CardHeader className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+            <CardHeader className="flex flex-wrap items-center justify-between gap-3">
               <div>
                 <CardTitle className="text-base font-semibold">Daily Sales Breakdown</CardTitle>
                 <p className="text-xs text-muted-foreground mt-0.5">
@@ -1349,10 +1349,10 @@ const VALID_TABS = ["sales", "invoices", "gst", "scheduleH", "companyWise", "bre
                   <TableRow>
                     <TableHead>{t("date")}</TableHead>
                     <TableHead className="text-right">Orders</TableHead>
-                    <TableHead className="hidden text-right sm:table-cell">Avg Order Value</TableHead>
+                    <TableHead className="hidden text-right @3xl/table:table-cell">Avg Order Value</TableHead>
                     <TableHead className="text-right">Cash Sales</TableHead>
-                    <TableHead className="hidden text-right sm:table-cell">UPI / Card</TableHead>
-                    <TableHead className="hidden text-right sm:table-cell">Udhaar / Credit</TableHead>
+                    <TableHead className="hidden text-right @3xl/table:table-cell">UPI / Card</TableHead>
+                    <TableHead className="hidden text-right @3xl/table:table-cell">Udhaar / Credit</TableHead>
                     <TableHead className="text-right">{t("total")}</TableHead>
                   </TableRow>
                 </TableHeader>
@@ -1361,22 +1361,22 @@ const VALID_TABS = ["sales", "invoices", "gst", "scheduleH", "companyWise", "bre
                     <TableRow key={row.date}>
                       <TableCell className="font-medium">
                         {formatDate(row.date)}
-                        <span className="block text-[0.6875rem] font-normal text-muted-foreground sm:hidden">
+                        <span className="block text-[0.6875rem] font-normal text-muted-foreground @3xl/table:hidden">
                           UPI/Card {formatCurrency((row.upiTotal ?? 0) + (row.cardTotal ?? 0))}
                           {(row.creditTotal ?? 0) > 0 ? ` · Udhaar ${formatCurrency(row.creditTotal ?? 0)}` : ""}
                         </span>
                       </TableCell>
                       <TableCell className="text-right font-medium">{row.orderCount ?? 0}</TableCell>
-                      <TableCell className="hidden text-right sm:table-cell">
+                      <TableCell className="hidden text-right @3xl/table:table-cell">
                         {row.orderCount && row.orderCount > 0
                           ? formatCurrency(row.total / row.orderCount)
                           : formatCurrency(0)}
                       </TableCell>
                       <TableCell className="text-right">{formatCurrency(row.cashTotal ?? 0)}</TableCell>
-                      <TableCell className="hidden text-right sm:table-cell">
+                      <TableCell className="hidden text-right @3xl/table:table-cell">
                         {formatCurrency((row.upiTotal ?? 0) + (row.cardTotal ?? 0))}
                       </TableCell>
-                      <TableCell className="hidden text-right font-medium text-warning sm:table-cell">
+                      <TableCell className="hidden text-right font-medium text-warning @3xl/table:table-cell">
                         {formatCurrency(row.creditTotal ?? 0)}
                       </TableCell>
                       <TableCell className="text-right font-semibold">{formatCurrency(row.total)}</TableCell>
@@ -1395,7 +1395,7 @@ const VALID_TABS = ["sales", "invoices", "gst", "scheduleH", "companyWise", "bre
                     <TableRow className="font-semibold bg-muted/50 border-t-2 border-border">
                       <TableCell className="font-bold">Total</TableCell>
                       <TableCell className="text-right font-bold">{salesData.reduce((s, r) => s + (r.orderCount ?? 0), 0)}</TableCell>
-                      <TableCell className="hidden text-right font-bold sm:table-cell">
+                      <TableCell className="hidden text-right font-bold @3xl/table:table-cell">
                         {(() => {
                           const totOrders = salesData.reduce((s, r) => s + (r.orderCount ?? 0), 0);
                           const totRev = salesData.reduce((s, r) => s + r.total, 0);
@@ -1403,8 +1403,8 @@ const VALID_TABS = ["sales", "invoices", "gst", "scheduleH", "companyWise", "bre
                         })()}
                       </TableCell>
                       <TableCell className="text-right font-bold">{formatCurrency(salesData.reduce((s, r) => s + (r.cashTotal ?? 0), 0))}</TableCell>
-                      <TableCell className="hidden text-right font-bold sm:table-cell">{formatCurrency(salesData.reduce((s, r) => s + (r.upiTotal ?? 0) + (r.cardTotal ?? 0), 0))}</TableCell>
-                      <TableCell className="hidden text-right font-bold text-warning sm:table-cell">{formatCurrency(salesData.reduce((s, r) => s + (r.creditTotal ?? 0), 0))}</TableCell>
+                      <TableCell className="hidden text-right font-bold @3xl/table:table-cell">{formatCurrency(salesData.reduce((s, r) => s + (r.upiTotal ?? 0) + (r.cardTotal ?? 0), 0))}</TableCell>
+                      <TableCell className="hidden text-right font-bold text-warning @3xl/table:table-cell">{formatCurrency(salesData.reduce((s, r) => s + (r.creditTotal ?? 0), 0))}</TableCell>
                       <TableCell className="text-right font-bold">{formatCurrency(salesData.reduce((s, r) => s + r.total, 0))}</TableCell>
                     </TableRow>
                   </TableFooter>
@@ -1423,7 +1423,7 @@ const VALID_TABS = ["sales", "invoices", "gst", "scheduleH", "companyWise", "bre
                   Analyze sales performance and product metrics specifically by brand or manufacturing company.
                 </p>
               </div>
-              <div className="flex items-center gap-2 flex-wrap sm:flex-nowrap overflow-x-auto shrink-0 pb-1 sm:pb-0">
+              <div className="flex flex-wrap items-center gap-2">
                 {!showFullCompanyReport && (
                   <CompanyMultiSelect companies={allSelectableCompanies} selected={selectedCompanies} onChange={setSelectedCompanies} />
                 )}
@@ -1651,7 +1651,7 @@ const VALID_TABS = ["sales", "invoices", "gst", "scheduleH", "companyWise", "bre
 
         <TabsContent value="invoices" className="mt-4">
           <Card>
-            <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between pb-2">
+            <CardHeader className="flex flex-wrap items-center justify-between gap-3 pb-2">
               <CardTitle className="text-base font-semibold">All Invoices</CardTitle>
               <Button variant="default" size="sm" onClick={handleDetailedExport} disabled={isExportingDetailed} className="h-8 gap-2 w-full sm:w-auto justify-center" loading={isExportingDetailed}>
                 <FileText className="w-3.5 h-3.5" /> {isExportingDetailed ? "Exporting..." : "Detailed Export"}
@@ -1845,7 +1845,7 @@ const VALID_TABS = ["sales", "invoices", "gst", "scheduleH", "companyWise", "bre
         {/* Credit Notes: Sale returns / Purchase returns */}
         <TabsContent value="creditNotes" className="mt-4">
           <Card>
-            <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <CardHeader className="flex flex-wrap items-center justify-between gap-3">
               <CardTitle className="text-base">Credit Notes</CardTitle>
               <Select value={creditNoteView} onValueChange={(v) => v && setCreditNoteView(v as typeof creditNoteView)}>
                 <SelectTrigger className="w-full sm:w-[14rem]">
@@ -1998,14 +1998,14 @@ const VALID_TABS = ["sales", "invoices", "gst", "scheduleH", "companyWise", "bre
             + company together), no by-medicine/by-company toggle. */}
         <TabsContent value="stockStatement" className="mt-4">
           <Card>
-            <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+            <CardHeader className="flex flex-wrap items-center justify-between gap-3">
               <div>
                 <CardTitle className="text-base">Stock Statement</CardTitle>
                 <p className="mt-1 text-xs text-muted-foreground">
                   For each medicine: stock at the start of this period, what came in, what went out, and what&apos;s left now — Opening + Receipt − Issue = Closing. Opening stock is estimated from your recorded history and floors at 0. Value columns are at cost (purchase price), not MRP, except Issue Value which is what was billed. Dump Qty is stock written off as damaged, expired, or lost.
                 </p>
               </div>
-              <div className="flex flex-col items-end gap-2 shrink-0">
+              <div className="flex flex-wrap items-center gap-3">
                 <Button variant="outline" size="sm" onClick={() => downloadCSV("stockStatement")} className="h-8 gap-2 justify-center">
                   <Download className="w-3.5 h-3.5" /> Export CSV
                 </Button>
@@ -2034,7 +2034,7 @@ const VALID_TABS = ["sales", "invoices", "gst", "scheduleH", "companyWise", "bre
 
         <TabsContent value="lowStock" className="mt-4">
           <Card>
-            <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <CardHeader className="flex flex-wrap items-center justify-between gap-3">
               <CardTitle className="text-base">{t("lowStockTitle")}</CardTitle>
               <Button variant="outline" size="sm" onClick={() => downloadCSV("lowStock")} className="h-8 gap-2 w-full sm:w-auto justify-center">
                 <Download className="w-3.5 h-3.5" /> Export CSV
@@ -2202,7 +2202,7 @@ const VALID_TABS = ["sales", "invoices", "gst", "scheduleH", "companyWise", "bre
           </div>
 
           <Card>
-            <CardHeader className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between pb-3">
+            <CardHeader className="flex flex-wrap items-center justify-between gap-3 pb-3">
               <div>
                 <div className="flex items-center gap-2">
                   <CardTitle className="text-base font-semibold">Schedule H &amp; H1 Inspection Register (औषध निरीक्षक रजिस्टर)</CardTitle>

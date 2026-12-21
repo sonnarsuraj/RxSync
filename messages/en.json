@@ -614,6 +614,11 @@
     "errorStoreCreationFailed": "Could not create the store. Please try again."
   },
   "BillingPos": {
+    "repeatLastBill": "Repeat last bill",
+    "noLastBill": "This customer has no earlier bill.",
+    "oddQty": "{qty} is much more than usual (most sold at once: {max}). Is this right?",
+    "oddQtyYes": "Yes, correct",
+    "oddQtyBlocked": "Check the quantity of {name}: {qty}",
     "rate": "Rate ₹",
     "rateWas": "was {price}",
     "rateReset": "Reset",
@@ -1025,6 +1030,9 @@
     "firstRunSkip": "Skip for now"
   },
   "Suppliers": {
+    "sortHighestBalance": "Highest balance first",
+    "onlyWithBalance": "Only with balance",
+    "nothingOwed": "Nothing to pay to any supplier.",
     "title": "Suppliers",
     "subtitle": "Who you buy stock from",
     "eyebrow": "Vendor network",
@@ -1312,6 +1320,10 @@
     "errorDeactivateHasStock": "This medicine still has stock. Sell it, or adjust the stock to zero, before removing it."
   },
   "Purchases": {
+    "draftTitle": "Continue your unfinished purchase?",
+    "draftInfo": "{count, plural, one {# item} other {# items}}, last typed {when}",
+    "draftContinue": "Continue",
+    "draftDiscard": "Start new",
     "scanToAdd": "Scan to add a line",
     "scanToAddPlaceholder": "Scan a barcode to add a line…",
     "scanAddAsNew": "Add",
@@ -1454,6 +1466,9 @@
     "paidByBank": "Bank transfer or cheque",
     "paidByOther": "Other",
     "scan": {
+      "companyTitle": "Company of the new medicines",
+      "companyHint": "The bill prints short codes. Pick the company once and it is remembered on this device. Leave it empty if you are not sure.",
+      "companyPlaceholder": "Company name",
       "button": "Scan bill",
       "title": "Scan supplier bill (Photo / PDF)",
       "subtitle": "Snap or upload the agency bill photo (.jpg, .png, .heic) or PDF to auto-fill items & supplier.",
@@ -1564,6 +1579,9 @@
     }
   },
   "Customers": {
+    "sortHighestBalance": "Highest balance first",
+    "onlyWithBalance": "Only with balance",
+    "nobodyOwes": "No customer owes money.",
     "title": "Customers",
     "subtitle": "Customer profiles and Udhaar balances",
     "eyebrow": "Customer ledger",

@@ -226,7 +226,7 @@ export function GrossProfitClient({
       </div>
 
       <Card>
-        <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <CardHeader className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <CardTitle className="text-base font-semibold">Gross Profit Breakdown</CardTitle>
             <p className="text-xs text-muted-foreground mt-0.5">

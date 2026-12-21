@@ -54,6 +54,7 @@ export default async function NewPurchasePage({
       />
       <div className="rounded-lg border border-border bg-card p-4 sm:p-6">
         <NewPurchaseForm
+          storeId={profile.store_id ?? null}
           suppliers={suppliers ?? []}
           medicines={medicinesWithCostStats}
           initialSupplierId={supplierId}

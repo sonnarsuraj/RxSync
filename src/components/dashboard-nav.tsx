@@ -289,34 +289,40 @@ export function DashboardNav({
 
   useEffect(() => {
     // Read after mount: localStorage and the screen size do not exist while the server renders.
-    // A choice the person made (the arrow button) always wins. Without one, the sidebar follows the screen: the icon rail
-    // on tablets, the full sidebar from laptops (1024px) up, and it flips live when the window is resized or rotated.
-    const hasChoice = () => {
-      try {
-        const v = localStorage.getItem("sidebar-collapsed");
-        return v === "true" || v === "false" ? v : null;
-      } catch {
-        return null;
-      }
-    };
-    const saved = hasChoice();
-    if (saved !== null) {
-      // eslint-disable-next-line react-hooks/set-state-in-effect
-      setIsCollapsed(saved === "true");
-      return;
-    }
+    // 1024px and up: the person's own choice (the arrow button), else full from 1280px and the icon rail below that
+    // (an iPad held sideways is 1024-1194px).
+    // Tablets: always start as the icon rail. The full sidebar takes a third of a tablet and squeezes every page, so
+    // there it opens only for a moment: it is not remembered and closes again when another page opens.
     const wide = window.matchMedia("(min-width: 1024px)");
-    setIsCollapsed(!wide.matches);
-    const onChange = (e: MediaQueryListEvent) => {
-      if (hasChoice() === null) setIsCollapsed(!e.matches);
+    const roomy = window.matchMedia("(min-width: 1280px)");
+    const apply = () => {
+      let saved: string | null = null;
+      try {
+        saved = localStorage.getItem("sidebar-collapsed");
+      } catch {
+        /* storage blocked: use the default */
+      }
+      setIsCollapsed(!wide.matches || (saved === null ? !roomy.matches : saved === "true"));
     };
-    wide.addEventListener("change", onChange);
-    return () => wide.removeEventListener("change", onChange);
+    apply();
+    wide.addEventListener("change", apply);
+    roomy.addEventListener("change", apply);
+    return () => {
+      wide.removeEventListener("change", apply);
+      roomy.removeEventListener("change", apply);
+    };
   }, []);
+
+  useEffect(() => {
+    // Tablets: another page opened, so close the full sidebar again. Laptops keep it as it is.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (!window.matchMedia("(min-width: 1024px)").matches) setIsCollapsed(true);
+  }, [pathname]);
 
   function toggleCollapse() {
     const nextState = !isCollapsed;
     setIsCollapsed(nextState);
+    if (!window.matchMedia("(min-width: 1024px)").matches) return; // tablets: not remembered (see above)
     try {
       localStorage.setItem("sidebar-collapsed", nextState.toString());
     } catch {

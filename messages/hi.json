@@ -614,6 +614,11 @@
     "directoryTitle": "Stores directory"
   },
   "BillingPos": {
+    "repeatLastBill": "पिछला बिल दोहराएँ",
+    "noLastBill": "इस ग्राहक का कोई पुराना बिल नहीं है।",
+    "oddQty": "{qty} आम तौर से बहुत ज़्यादा है (एक बार में सबसे ज़्यादा: {max})। क्या यह सही है?",
+    "oddQtyYes": "हाँ, सही है",
+    "oddQtyBlocked": "{name} की मात्रा जाँचें: {qty}",
     "rate": "दर ₹",
     "rateWas": "पहले {price}",
     "rateReset": "वापस करें",
@@ -1025,6 +1030,9 @@
     "firstRunSkip": "अभी छोड़ें"
   },
   "Suppliers": {
+    "sortHighestBalance": "ज़्यादा बाकी पहले",
+    "onlyWithBalance": "सिर्फ़ बाकी वाले",
+    "nothingOwed": "किसी सप्लायर का पैसा बाकी नहीं है।",
     "title": "आपूर्तिकर्ता",
     "subtitle": "आप किनसे स्टॉक खरीदते हैं",
     "newPurchase": "नई खरीद",
@@ -1312,6 +1320,10 @@
     "errorDeactivateHasStock": "इस दवा का स्टॉक अभी बाकी है। हटाने से पहले इसे बेचें, या स्टॉक को शून्य करें।"
   },
   "Purchases": {
+    "draftTitle": "अधूरी खरीद जारी रखें?",
+    "draftInfo": "{count, plural, one {# आइटम} other {# आइटम}}, आखिरी बार {when}",
+    "draftContinue": "जारी रखें",
+    "draftDiscard": "नई शुरू करें",
     "scanToAdd": "स्कैन करके लाइन जोड़ें",
     "scanToAddPlaceholder": "लाइन जोड़ने के लिए बारकोड स्कैन करें…",
     "scanAddAsNew": "जोड़ें",
@@ -1454,6 +1466,9 @@
     "paidByBank": "बैंक ट्रांसफ़र या चेक",
     "paidByOther": "अन्य",
     "scan": {
+      "companyTitle": "नई दवाओं की कंपनी",
+      "companyHint": "बिल पर छोटे कोड छपे होते हैं। कंपनी एक बार चुनें, इस डिवाइस पर याद रहेगी। पक्का न हो तो खाली छोड़ें।",
+      "companyPlaceholder": "कंपनी का नाम",
       "button": "बिल स्कैन करें",
       "title": "सप्लायर बिल स्कैन करें (फोटो / PDF)",
       "subtitle": "आइटम और सप्लायर अपने आप भरने के लिए एजेंसी बिल की फोटो (.jpg, .png, .heic) या PDF अपलोड करें।",
@@ -1564,6 +1579,9 @@
     }
   },
   "Customers": {
+    "sortHighestBalance": "ज़्यादा उधार पहले",
+    "onlyWithBalance": "सिर्फ़ उधार वाले",
+    "nobodyOwes": "किसी ग्राहक पर उधार नहीं है।",
     "title": "ग्राहक",
     "subtitle": "ग्राहक प्रोफ़ाइल और क्रेडिट बैलेंस",
     "billCustomer": "बिल बनाएं",

@@ -3,7 +3,7 @@
 import { Fragment, useEffect, useRef, useState, useSyncExternalStore, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { AlertTriangle, BookmarkPlus, ChevronDown, Keyboard, PauseCircle, Plus, ScanLine, Search, Sparkles, Zap } from "lucide-react";
+import { AlertTriangle, BookmarkPlus, ChevronDown, Keyboard, PauseCircle, Plus, RotateCcw, ScanLine, Search, Sparkles, Zap } from "lucide-react";
 import { toast } from "sonner";
 import { CustomerFormDialog } from "@/app/dashboard/customers/customer-form-dialog";
 import { SearchableCustomerSelect } from "@/components/searchable-customer-select";
@@ -27,6 +27,7 @@ import { CheckoutQrDialog, type CheckoutPaymentQr } from "./checkout-qr-dialog";
 import { createClient } from "@/lib/supabase/client";
 import { cn, formatCurrency, formatStockWithPacks, round2 } from "@/lib/utils";
 import { todayKeyIST } from "@/lib/date-utils";
+import { unusualQuantity } from "@/lib/unusual-quantity";
 import { pickLatestCustomerRates, summarizeBelowCostCart, type CustomerSaleHistoryRow, type LastCustomerRate } from "@/lib/billing-cost";
 import { CartItemRow } from "./components/cart-item-row";
 import { BatchSwitcherSheet } from "./components/batch-switcher-sheet";
@@ -1035,16 +1036,21 @@ export function BillingClient({
   // Repeat bill: runs once, after both the saved cart and held bills have
   // been restored (so an in-progress bill can be held instead of lost).
   const repeatStartedRef = useRef(false);
-  useEffect(() => {
-    if (!repeatSale || !cartHydrated || !heldHydrated || repeatStartedRef.current) return;
-    repeatStartedRef.current = true;
-    void (async () => {
+  const [repeatingLast, setRepeatingLast] = useState(false);
+
+  /** Loads an old bill's medicines at today's prices and batches; a bill in progress is held first, never lost. */
+  async function loadRepeatSale(repeatSale: RepeatSale) {
       const todayStr = todayKeyIST();
-      const { data: meds } = await supabase
+      const { data: meds, error: medsError } = await supabase
         .from("medicines")
         .select("id, name, unit_label, selling_price, gst_percent, prescription_required, rack_location, secondary_pack_size, secondary_unit_label, medicine_batches(id, batch_no, quantity_on_hand, expiry_date, mrp)")
         .in("id", repeatSale.items.map((i) => i.medicineId))
         .eq("is_active", true);
+
+      if (medsError) {
+        toast.error(t("searchFailed"));
+        return;
+      }
 
       const newCart: CartItem[] = [];
       const missing: string[] = [];
@@ -1085,7 +1091,7 @@ export function BillingClient({
       if (newCart.length === 0) {
         toast.error(tc("repeatNothingInStock"));
       } else {
-        if (cart.length > 0) {
+        if (cartRef.current.length > 0) {
           setHeldBills((prev) => [snapshotCurrentBill(), ...prev].slice(0, MAX_HELD_BILLS));
           toast.info(tc("billSwapped"));
         }
@@ -1100,6 +1106,50 @@ export function BillingClient({
       if (missing.length > 0) {
         toast.warning(tc("repeatMissing", { names: missing.join(", ") }), { duration: 8000 });
       }
+  }
+
+  /** "Repeat last bill" under a picked customer. */
+  async function repeatLastBill() {
+    if (!customerId || repeatingLast) return;
+    setRepeatingLast(true);
+    try {
+      const { data: sale, error } = await supabase
+        .from("sales")
+        .select("sale_number, customer_id, sale_items(medicine_id, quantity)")
+        .eq("store_id", storeId)
+        .eq("customer_id", Number(customerId))
+        .eq("status", "completed")
+        .order("sale_date", { ascending: false })
+        .order("id", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      if (error) {
+        toast.error(t("searchFailed"));
+        return;
+      }
+      const qtyByMedicine = new Map<number, number>();
+      for (const i of (sale?.sale_items ?? []) as { medicine_id: number; quantity: number }[]) {
+        qtyByMedicine.set(i.medicine_id, (qtyByMedicine.get(i.medicine_id) ?? 0) + i.quantity);
+      }
+      if (!sale || qtyByMedicine.size === 0) {
+        toast.info(tp("noLastBill"));
+        return;
+      }
+      await loadRepeatSale({
+        saleNumber: sale.sale_number,
+        customerId: sale.customer_id,
+        items: [...qtyByMedicine].map(([medicineId, quantity]) => ({ medicineId, quantity })),
+      });
+    } finally {
+      setRepeatingLast(false);
+    }
+  }
+
+  useEffect(() => {
+    if (!repeatSale || !cartHydrated || !heldHydrated || repeatStartedRef.current) return;
+    repeatStartedRef.current = true;
+    void (async () => {
+      await loadRepeatSale(repeatSale);
       // Drop ?repeat= so a reload doesn't load the bill again.
       router.replace("/dashboard/billing");
     })();
@@ -1157,6 +1207,13 @@ export function BillingClient({
     const expiredLine = cart.find((item) => item.expiryDate < todayCheck);
     if (expiredLine) {
       toast.error(tp("expiredInCart", { name: expiredLine.medicineName }));
+      return;
+    }
+
+    const oddLine = cart.find((item) => oddQuantity(item));
+    if (oddLine) {
+      toast.warning(tp("oddQtyBlocked", { name: oddLine.medicineName, qty: oddLine.quantity }));
+      document.getElementById(`cart-line-${oddLine.batchId}`)?.scrollIntoView({ behavior: "smooth", block: "center" });
       return;
     }
 
@@ -1310,10 +1367,36 @@ export function BillingClient({
   }, [canViewCost, cart, supabase]);
 
   // "Last time: ₹X on DD Mon" for the selected customer + medicines in cart (one batched query per customer/new med).
+  const cartMedKey = [...new Set(cart.map((i) => i.medicineId))].sort((a, b) => a - b).join(",");
+  // How much of each medicine this store usually sells at once, to question a likely slip (100 for 10).
+  const [pastQuantities, setPastQuantities] = useState<Record<number, number[]>>({});
+  const pastQtyAskedRef = useRef<Set<number>>(new Set());
+  const [confirmedQty, setConfirmedQty] = useState<Set<string>>(() => new Set());
+  const oddQuantity = (item: CartItem) =>
+    confirmedQty.has(`${item.batchId}:${item.quantity}`) ? null : unusualQuantity(item.quantity, pastQuantities[item.medicineId] ?? []);
+
+  useEffect(() => {
+    for (const id of cartMedKey ? cartMedKey.split(",").map(Number) : []) {
+      if (pastQtyAskedRef.current.has(id)) continue;
+      pastQtyAskedRef.current.add(id);
+      void supabase
+        .from("sale_items")
+        .select("quantity, sales!inner(store_id, status)")
+        .eq("medicine_id", id)
+        .eq("sales.store_id", storeId)
+        .eq("sales.status", "completed")
+        .order("id", { ascending: false })
+        .limit(60)
+        .then(({ data, error }) => {
+          if (error) pastQtyAskedRef.current.delete(id); // tried again when the cart changes
+          else setPastQuantities((prev) => ({ ...prev, [id]: (data ?? []).map((r) => Number(r.quantity)) }));
+        });
+    }
+  }, [cartMedKey, storeId, supabase]);
+
   const lastRateCacheRef = useRef<Map<string, LastCustomerRate | null>>(new Map());
   const lastRateSeqRef = useRef(0);
   const [lastRates, setLastRates] = useState<Map<number, LastCustomerRate>>(() => new Map());
-  const cartMedKey = [...new Set(cart.map((i) => i.medicineId))].sort((a, b) => a - b).join(",");
 
   useEffect(() => {
     const seq = ++lastRateSeqRef.current;
@@ -1413,7 +1496,7 @@ export function BillingClient({
 
   return (
     // pb-44 on phones: room for the checkout dock plus the bottom nav.
-    <div className="grid grid-cols-1 gap-3.5 pb-44 sm:pb-0 xl:grid-cols-[1.65fr_0.95fr]">
+    <div className="grid grid-cols-1 gap-3.5 pb-44 sm:pb-0 lg:grid-cols-[minmax(0,1.45fr)_minmax(20rem,1fr)] xl:grid-cols-[1.65fr_0.95fr]">
       {!online ? (
         <div role="status" className="col-span-full rounded-lg border border-amber-200 dark:border-amber-400/30 bg-amber-100 dark:bg-amber-400/15 px-4 py-2.5 text-sm font-medium text-warning">
           {t("connectionLostBanner")}
@@ -1754,6 +1837,12 @@ export function BillingClient({
               ) : null}
             </p>
           ) : null}
+          {selectedCustomer && cart.length === 0 ? (
+            <Button type="button" variant="outline" size="sm" className="self-start" loading={repeatingLast} disabled={repeatingLast} onClick={() => void repeatLastBill()}>
+              <RotateCcw className="size-3.5" />
+              {tp("repeatLastBill")}
+            </Button>
+          ) : null}
           {selectedCustomer && buildCustomerAlertText(selectedCustomer, { allergies: tcp("allergies"), conditions: tcp("conditions") }) ? (
             <p role="alert" className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-medium text-amber-900 dark:border-amber-400/30 dark:bg-amber-400/10 dark:text-amber-200">
               ⚠ {buildCustomerAlertText(selectedCustomer, { allergies: tcp("allergies"), conditions: tcp("conditions") })}
@@ -1782,7 +1871,7 @@ export function BillingClient({
           </div>
 
           {cart.length > 0 ? (
-            <div className="grid grid-cols-1 gap-2.5 md:grid-cols-2 xl:grid-cols-1 2xl:grid-cols-2">
+            <div className="grid grid-cols-1 gap-2.5 md:grid-cols-2 lg:grid-cols-1 2xl:grid-cols-2">
               {cart.map((item) => (
                 <CartItemRow
                   key={item.batchId}
@@ -1790,6 +1879,8 @@ export function BillingClient({
                   todayYmd={todayYmd}
                   canViewCost={canViewCost}
                   lastRate={lastRates.get(item.medicineId) ?? null}
+                  oddQuantity={oddQuantity(item)}
+                  onConfirmQuantity={() => setConfirmedQty((prev) => new Set(prev).add(`${item.batchId}:${item.quantity}`))}
                   onQuantity={(next) => updateItem(item.batchId, "quantity", next)}
                   onFree={(next) => updateItem(item.batchId, "freeQuantity", next)}
                   onDiscount={(next) => updateItem(item.batchId, "discountPercent", next)}
@@ -1872,7 +1963,7 @@ export function BillingClient({
       </div>
 
       {/* Zone 2 (cont.): payment. Sticks beside the cart on a wide screen. */}
-      <div className="flex min-w-0 flex-col gap-3.5 xl:sticky xl:top-4 xl:self-start">
+      <div className="flex min-w-0 flex-col gap-3.5 lg:sticky lg:top-4 lg:self-start">
         <section className="flex flex-col gap-4 rounded-2xl border border-border bg-card p-3.5 shadow-[0_1px_3px_rgba(15,23,42,0.05)] sm:p-4">
           <PaymentModeDeck
             mode={paymentMode}
@@ -1954,7 +2045,7 @@ export function BillingClient({
         </section>
       </div>
 
-      {/* Zone 3: the checkout dock (phones) */}
+      {/* Zone 3: the checkout dock (phones and upright tablets) */}
       {cart.length > 0 ? (
         <PosStickyDock
           itemCount={cart.length}

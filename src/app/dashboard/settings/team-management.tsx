@@ -283,7 +283,7 @@ export function TeamManagement({
           const Icon = roleConfig.icon;
 
           return (
-            <div key={member.id} className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 transition-colors hover:bg-secondary/20">
+            <div key={member.id} className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center justify-between gap-3 p-4 transition-colors hover:bg-secondary/20">
               <div className="flex items-center gap-3">
                 <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary font-bold">
                   <Icon className="h-5 w-5" />

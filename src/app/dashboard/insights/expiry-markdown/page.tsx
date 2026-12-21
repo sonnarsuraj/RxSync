@@ -140,8 +140,8 @@ export default async function ExpiryMarkdownPage() {
                 <TableRow>
                   <TableHead>{t("colMedicine")}</TableHead>
                   <TableHead className="hidden sm:table-cell">{t("colExpiry")}</TableHead>
-                  <TableHead className="hidden text-right md:table-cell">{t("colOnHand")}</TableHead>
-                  <TableHead className="hidden text-right md:table-cell">{t("colShelfPrice")}</TableHead>
+                  <TableHead className="hidden text-right @3xl/table:table-cell">{t("colOnHand")}</TableHead>
+                  <TableHead className="hidden text-right @3xl/table:table-cell">{t("colShelfPrice")}</TableHead>
                   <TableHead className="text-right">{t("colSuggested")}</TableHead>
                   <TableHead className="hidden text-right sm:table-cell">{t("colRecovery")}</TableHead>
                 </TableRow>
@@ -165,8 +165,8 @@ export default async function ExpiryMarkdownPage() {
                       <span className="tabular-nums">{formatDate(r.expiry)}</span>
                       <p className="text-xs text-muted-foreground">{t("daysLeftShort", { n: r.daysLeft })}</p>
                     </TableCell>
-                    <TableCell className="hidden text-right tabular-nums md:table-cell">{r.qty.toLocaleString("en-IN")}</TableCell>
-                    <TableCell className="hidden text-right tabular-nums md:table-cell">{formatCurrency(r.sellingPrice)}</TableCell>
+                    <TableCell className="hidden text-right tabular-nums @3xl/table:table-cell">{r.qty.toLocaleString("en-IN")}</TableCell>
+                    <TableCell className="hidden text-right tabular-nums @3xl/table:table-cell">{formatCurrency(r.sellingPrice)}</TableCell>
                     <TableCell className="text-right">
                       <p className="font-medium tabular-nums">{formatCurrency(r.suggestedPrice)}</p>
                       <div className="mt-0.5 flex flex-wrap items-center justify-end gap-1">

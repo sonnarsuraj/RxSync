@@ -192,7 +192,7 @@ export default async function InventoryPage({
       ) : null}
 
       <Card>
-        <CardHeader className="flex flex-col gap-4 border-b pb-4 sm:flex-row sm:items-center sm:justify-between">
+        <CardHeader className="flex flex-wrap items-center justify-between gap-3 border-b pb-4">
           <div className="flex items-center gap-3">
             <CardTitle className="text-base">{showInactive ? tc("inactiveMedicines") : t("title")}</CardTitle>
             <Link
@@ -202,8 +202,8 @@ export default async function InventoryPage({
               {showInactive ? tc("showActive") : tc("showInactive")}
             </Link>
           </div>
-          <div className="flex flex-col sm:flex-row gap-3">
-            <div className="sm:w-80">
+          <div className="flex w-full flex-wrap items-center gap-3 @3xl/card-header:w-auto">
+            <div className="w-full @3xl/card-header:w-80">
               <InventorySearch initialQuery={q ?? ""} />
             </div>
             <ExportInventory medicines={medicines ?? []} />
@@ -222,11 +222,11 @@ export default async function InventoryPage({
                     </TableHead>
                   ) : null}
                   <TableHead>{t("name")}</TableHead>
-                  <TableHead className="hidden sm:table-cell">{t("company")}</TableHead>
-                  <TableHead className="hidden md:table-cell">{t("rackColumn")}</TableHead>
+                  <TableHead className="hidden @3xl/table:table-cell">{t("company")}</TableHead>
+                  <TableHead className="hidden @4xl/table:table-cell">{t("rackColumn")}</TableHead>
                   <TableHead>{t("stock")}</TableHead>
-                  <TableHead className="hidden sm:table-cell">{t("sellingPrice")}</TableHead>
-                  <TableHead className="hidden sm:table-cell" />
+                  <TableHead className="hidden @3xl/table:table-cell">{t("sellingPrice")}</TableHead>
+                  <TableHead className="hidden @3xl/table:table-cell" />
                   <TableHead className="sm:sticky sm:right-0 bg-card" />
                 </TableRow>
               </TableHeader>
@@ -250,8 +250,8 @@ export default async function InventoryPage({
                         {medicine.generic_name ? (
                           <div className="text-xs text-muted-foreground">{medicine.generic_name}</div>
                         ) : null}
-                        {/* Phones: company + status badges live under the name (their columns are hidden). */}
-                        <div className="mt-1 flex flex-wrap items-center gap-1 sm:hidden">
+                        {/* Phones and tablets: company + status badges live under the name (their columns are hidden). */}
+                        <div className="mt-1 flex flex-wrap items-center gap-1 @3xl/table:hidden">
                           <span className="text-xs font-medium text-foreground">{formatCurrency(medicine.selling_price)}</span>
                           {medicine.company ? <span className="text-xs text-muted-foreground">· {medicine.company}</span> : null}
                           {medicine.rack_location ? <span className="text-xs text-muted-foreground">· {t("rackColumn")} {medicine.rack_location}</span> : null}
@@ -260,13 +260,13 @@ export default async function InventoryPage({
                           {medicine.drug_schedule ? <Badge variant="warning">{medicine.drug_schedule === "NDPS" ? "NDPS" : `Sch ${medicine.drug_schedule}`}</Badge> : null}
                         </div>
                       </TableCell>
-                      <TableCell className="hidden sm:table-cell">{formatOptionalText(medicine.company)}</TableCell>
-                      <TableCell className="hidden md:table-cell">{formatOptionalText(medicine.rack_location)}</TableCell>
+                      <TableCell className="hidden @3xl/table:table-cell">{formatOptionalText(medicine.company)}</TableCell>
+                      <TableCell className="hidden @4xl/table:table-cell">{formatOptionalText(medicine.rack_location)}</TableCell>
                       <TableCell>
                         {totalStock} {medicine.unit_label}
                       </TableCell>
-                      <TableCell className="hidden sm:table-cell">{formatCurrency(medicine.selling_price)}</TableCell>
-                      <TableCell className="hidden gap-1 sm:flex">
+                      <TableCell className="hidden @3xl/table:table-cell">{formatCurrency(medicine.selling_price)}</TableCell>
+                      <TableCell className="hidden gap-1 @3xl/table:flex">
                         {isLowStock ? <Badge variant="warning">{t("lowStock")}</Badge> : null}
                         {medicine.prescription_required ? (
                           <Badge variant="secondary">{t("rxRequired")}</Badge>

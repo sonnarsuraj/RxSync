@@ -287,15 +287,15 @@ export function DailyCollectionClient({
 
         <TabsContent value="customers" className="mt-4">
           <Card>
-            <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <CardHeader className="flex flex-wrap items-center justify-between gap-3">
               <div>
                 <CardTitle className="text-base font-semibold">Customer Collections</CardTitle>
                 <p className="text-xs text-muted-foreground mt-0.5">
                   Every sale and credit repayment for the selected period, newest first.
                 </p>
               </div>
-              <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-                <div className="relative sm:w-56">
+              <div className="flex w-full flex-wrap items-center gap-2 lg:w-auto">
+                <div className="relative min-w-0 flex-[1_1_14rem] lg:w-56 lg:flex-none">
                   <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
                   <Input
                     value={customerSearch}
@@ -338,10 +338,10 @@ export function DailyCollectionClient({
                   <Table>
                   <TableHeader>
                     <TableRow>
-                      <TableHead className="hidden sm:table-cell">Date &amp; Time</TableHead>
+                      <TableHead className="hidden @3xl/table:table-cell">Date &amp; Time</TableHead>
                       <TableHead>Customer</TableHead>
-                      <TableHead className="hidden sm:table-cell">Type</TableHead>
-                      <TableHead className="hidden sm:table-cell">Mode / Reference</TableHead>
+                      <TableHead className="hidden @3xl/table:table-cell">Type</TableHead>
+                      <TableHead className="hidden @3xl/table:table-cell">Mode / Reference</TableHead>
                       <TableHead className="text-right">Amount</TableHead>
                       <TableHead className="text-right">Share</TableHead>
                     </TableRow>
@@ -349,18 +349,18 @@ export function DailyCollectionClient({
                   <TableBody>
                     {filteredCustomerActivity.map((row) => (
                       <TableRow key={row.id}>
-                        <TableCell className="hidden whitespace-nowrap text-muted-foreground sm:table-cell">{formatDateTime(row.time)}</TableCell>
+                        <TableCell className="hidden whitespace-nowrap text-muted-foreground @3xl/table:table-cell">{formatDateTime(row.time)}</TableCell>
                         <TableCell className="font-medium">
                           {row.customerId ? (
                             <Link href={`/dashboard/customers/${row.customerId}`} className="hover:underline">{row.customerName}</Link>
                           ) : (
                             row.customerName
                           )}
-                          <span className="block text-[0.6875rem] font-normal capitalize text-muted-foreground sm:hidden">
+                          <span className="block text-[0.6875rem] font-normal capitalize text-muted-foreground @3xl/table:hidden">
                             {formatDateTime(row.time)} · {row.kind === "sale" ? row.mode ?? "sale" : "payment"}
                           </span>
                         </TableCell>
-                        <TableCell className="hidden sm:table-cell">
+                        <TableCell className="hidden @3xl/table:table-cell">
                           {row.kind === "sale" ? (
                             <Badge variant="outline" className={row.mode === "credit" ? "text-warning border-amber-200 dark:border-amber-400/30" : "text-success border-success/30"}>
                               Sale
@@ -369,7 +369,7 @@ export function DailyCollectionClient({
                             <Badge variant="secondary">Credit Payment</Badge>
                           )}
                         </TableCell>
-                        <TableCell className="hidden capitalize text-muted-foreground sm:table-cell">
+                        <TableCell className="hidden capitalize text-muted-foreground @3xl/table:table-cell">
                           {row.kind === "sale" && row.saleId ? (
                             <Link href={`/dashboard/sales/${row.saleId}/invoice`} target="_blank" className="hover:underline">
                               {row.mode} · {row.reference}
@@ -423,8 +423,8 @@ export function DailyCollectionClient({
                   </TableBody>
                   <TableFooter>
                     <TableRow className="font-semibold bg-muted/50 border-t-2 border-border">
-                      <TableCell colSpan={1} className="font-bold sm:hidden">Total</TableCell>
-                      <TableCell colSpan={4} className="hidden font-bold sm:table-cell">Total</TableCell>
+                      <TableCell colSpan={1} className="font-bold @3xl/table:hidden">Total</TableCell>
+                      <TableCell colSpan={4} className="hidden font-bold @3xl/table:table-cell">Total</TableCell>
                       <TableCell className="text-right font-bold">{formatCurrency(filteredCustomerActivity.reduce((s, r) => s + r.amount, 0))}</TableCell>
                       <TableCell />
                     </TableRow>
@@ -442,13 +442,13 @@ export function DailyCollectionClient({
 
         <TabsContent value="suppliers" className="mt-4">
           <Card>
-            <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <CardHeader className="flex flex-wrap items-center justify-between gap-3">
               <div>
                 <CardTitle className="text-base font-semibold">Supplier Payments</CardTitle>
                 <p className="text-xs text-muted-foreground mt-0.5">Everything paid out to stockists/suppliers for the selected period.</p>
               </div>
-              <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-                <div className="relative sm:w-56">
+              <div className="flex w-full flex-wrap items-center gap-2 lg:w-auto">
+                <div className="relative min-w-0 flex-[1_1_14rem] lg:w-56 lg:flex-none">
                   <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
                   <Input
                     value={supplierSearch}
@@ -533,15 +533,15 @@ export function DailyCollectionClient({
 
         <TabsContent value="expenses" className="mt-4">
           <Card>
-            <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <CardHeader className="flex flex-wrap items-center justify-between gap-3">
               <div>
                 <CardTitle className="text-base font-semibold">Store Expenses Paid Out (दुकान खर्च)</CardTitle>
                 <p className="text-xs text-muted-foreground mt-0.5">
                   Operating expenses paid out of counter cash or bank during this period.
                 </p>
               </div>
-              <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-                <div className="relative sm:w-56">
+              <div className="flex w-full flex-wrap items-center gap-2 lg:w-auto">
+                <div className="relative min-w-0 flex-[1_1_14rem] lg:w-56 lg:flex-none">
                   <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
                   <Input
                     value={expenseSearch}

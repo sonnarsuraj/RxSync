@@ -614,6 +614,11 @@
     "directoryTitle": "Stores directory"
   },
   "BillingPos": {
+    "repeatLastBill": "मागचे बिल पुन्हा करा",
+    "noLastBill": "या ग्राहकाचे आधीचे बिल नाही.",
+    "oddQty": "{qty} हे नेहमीपेक्षा खूप जास्त आहे (एकावेळी सर्वात जास्त: {max}). हे बरोबर आहे का?",
+    "oddQtyYes": "हो, बरोबर",
+    "oddQtyBlocked": "{name} ची संख्या तपासा: {qty}",
     "rate": "दर ₹",
     "rateWas": "आधी {price}",
     "rateReset": "पूर्ववत",
@@ -1025,6 +1030,9 @@
     "firstRunSkip": "आत्ता वगळा"
   },
   "Suppliers": {
+    "sortHighestBalance": "जास्त बाकी आधी",
+    "onlyWithBalance": "फक्त बाकी असलेले",
+    "nothingOwed": "कोणत्याही सप्लायरचे पैसे बाकी नाहीत.",
     "title": "पुरवठादार",
     "subtitle": "तुम्ही कोणाकडून स्टॉक खरेदी करता",
     "newPurchase": "नवीन खरेदी",
@@ -1312,6 +1320,10 @@
     "errorDeactivateHasStock": "या औषधाचा साठा अजून शिल्लक आहे. काढण्यापूर्वी तो विका, किंवा साठा शून्य करा."
   },
   "Purchases": {
+    "draftTitle": "अपूर्ण खरेदी पुढे सुरू ठेवायची?",
+    "draftInfo": "{count, plural, one {# आयटम} other {# आयटम}}, शेवटचे {when}",
+    "draftContinue": "पुढे सुरू ठेवा",
+    "draftDiscard": "नवीन सुरू करा",
     "scanToAdd": "स्कॅन करून ओळ जोडा",
     "scanToAddPlaceholder": "ओळ जोडण्यासाठी बारकोड स्कॅन करा…",
     "scanAddAsNew": "जोडा",
@@ -1454,6 +1466,9 @@
     "paidByBank": "बँक ट्रान्सफर किंवा धनादेश",
     "paidByOther": "इतर",
     "scan": {
+      "companyTitle": "नवीन औषधांची कंपनी",
+      "companyHint": "बिलावर छोटे कोड छापलेले असतात. कंपनी एकदा निवडा, या डिव्हाइसवर लक्षात राहील. खात्री नसेल तर रिकामे ठेवा.",
+      "companyPlaceholder": "कंपनीचे नाव",
       "button": "बिल स्कॅन करा",
       "title": "सप्लायर बिल स्कॅन करा (फोटो / PDF)",
       "subtitle": "आयटम आणि सप्लायर आपोआप भरण्यासाठी एजन्सी बिलाचा फोटो (.jpg, .png, .heic) किंवा PDF अपलोड करा.",
@@ -1564,6 +1579,9 @@
     }
   },
   "Customers": {
+    "sortHighestBalance": "जास्त उधारी आधी",
+    "onlyWithBalance": "फक्त उधारी असलेले",
+    "nobodyOwes": "कोणत्याही ग्राहकाकडे उधारी नाही.",
     "title": "ग्राहक",
     "subtitle": "ग्राहक प्रोफाइल आणि क्रेडिट शिल्लक",
     "billCustomer": "बिल करा",

@@ -165,7 +165,7 @@ export function SupplierReturnForm({
         </div>
       </div>
 
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap gap-2" role="tablist" aria-label={t("show")}>
           {FILTERS.map((f) => (
             <button
@@ -183,7 +183,7 @@ export function SupplierReturnForm({
             </button>
           ))}
         </div>
-        <div className="relative sm:w-72">
+        <div className="relative w-full sm:w-72">
           <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
           <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t("search")} className="pl-9" />
         </div>

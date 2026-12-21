@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useState, useTransition } from "react";
+import { useEffect, useId, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { Plus, Trash2, Package } from "lucide-react";
@@ -32,9 +32,10 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { createPurchase, prepareScannedPurchaseEntities, updatePurchase } from "@/lib/actions/purchases";
+import { checkDuplicatePurchaseInvoice, createPurchase, prepareScannedPurchaseEntities, updatePurchase } from "@/lib/actions/purchases";
 import { updateMedicineGstRates } from "@/lib/actions/medicines";
 import { ScanBillPanel, type AppliedScannedBill, type PendingNewSupplier } from "./scan-bill-panel";
+import { clearPurchaseDraft, readPurchaseDraft, writePurchaseDraft, type StoredDraft } from "./purchase-draft";
 import { cn, formatCurrency } from "@/lib/utils";
 
 const NEW_MEDICINE_VALUE = "__new__";
@@ -257,6 +258,21 @@ function getCostOutlierWarning(
   };
 }
 
+type PurchaseDraft = {
+  supplierId: string;
+  invoiceNumber: string;
+  purchaseDate: string;
+  items: LineItem[];
+  isGstInclusive: boolean;
+  amountPaid: string;
+  amountPaidTouched: boolean;
+  paymentMode: "cash" | "upi" | "bank" | "other";
+  pendingNewSupplier: PendingNewSupplier | null;
+  saveGstinToExisting: string | null;
+};
+
+const lineHasContent = (i: LineItem) => Boolean(i.medicineId || i.pendingNewMedicine || i.batchNo || i.quantity || i.unitCost);
+
 export type EditingPurchase = {
   id: number;
   supplierId: string;
@@ -276,6 +292,7 @@ const getLocalToday = () => {
 };
 
 export function NewPurchaseForm({
+  storeId = null,
   suppliers,
   medicines,
   editingPurchase,
@@ -285,6 +302,8 @@ export function NewPurchaseForm({
   storeName = null,
   storeGstin = null,
 }: {
+  /** Set on the new-purchase page: keeps an unfinished purchase on this device. */
+  storeId?: number | null;
   suppliers: Supplier[];
   medicines: Medicine[];
   editingPurchase?: EditingPurchase;
@@ -336,6 +355,84 @@ export function NewPurchaseForm({
   const [addSupplierOpen, setAddSupplierOpen] = useState(false);
   const [pendingNewSupplier, setPendingNewSupplier] = useState<PendingNewSupplier | null>(null);
   const [saveGstinToExisting, setSaveGstinToExisting] = useState<string | null>(null);
+
+  // --- Unfinished purchase kept on this device ---
+  // "checking" until the stored draft was looked for; "offer" while the owner decides (nothing is overwritten then).
+  const [draftState, setDraftState] = useState<"checking" | "offer" | "active">("checking");
+  const [offeredDraft, setOfferedDraft] = useState<StoredDraft<PurchaseDraft> | null>(null);
+  const savedRef = useRef(false);
+  const draftStoreId = editingPurchase ? null : storeId;
+
+  useEffect(() => {
+    if (draftStoreId === null) return;
+    queueMicrotask(() => {
+      const draft = readPurchaseDraft<PurchaseDraft>(draftStoreId);
+      const usable = draft && Array.isArray(draft.data.items) && draft.data.items.some(lineHasContent);
+      setOfferedDraft(usable ? draft : null);
+      setDraftState(usable ? "offer" : "active");
+    });
+  }, [draftStoreId]);
+
+  useEffect(() => {
+    if (draftStoreId === null || draftState !== "active") return;
+    const timer = setTimeout(() => {
+      if (savedRef.current) return;
+      if (items.some(lineHasContent)) {
+        writePurchaseDraft<PurchaseDraft>(draftStoreId, {
+          supplierId, invoiceNumber, purchaseDate, items, isGstInclusive, amountPaid, amountPaidTouched, paymentMode, pendingNewSupplier, saveGstinToExisting,
+        });
+      } else {
+        clearPurchaseDraft(draftStoreId);
+      }
+    }, 400);
+    return () => clearTimeout(timer);
+  }, [draftStoreId, draftState, supplierId, invoiceNumber, purchaseDate, items, isGstInclusive, amountPaid, amountPaidTouched, paymentMode, pendingNewSupplier, saveGstinToExisting]);
+
+  function continueDraft() {
+    const d = offeredDraft?.data;
+    if (d) {
+      // A supplier or medicine deleted since then is left empty to be picked again.
+      setSupplierId(supplierList.some((s) => String(s.id) === d.supplierId) ? d.supplierId : "");
+      setInvoiceNumber(d.invoiceNumber);
+      setPurchaseDate(d.purchaseDate);
+      setItems(d.items.map((i) => (i.medicineId && !medicineList.some((m) => String(m.id) === i.medicineId) ? { ...i, medicineId: "" } : i)));
+      setIsGstInclusive(d.isGstInclusive);
+      setAmountPaid(d.amountPaid);
+      setAmountPaidTouched(d.amountPaidTouched);
+      setPaymentMode(d.paymentMode);
+      setPendingNewSupplier(d.pendingNewSupplier);
+      setSaveGstinToExisting(d.saveGstinToExisting);
+    }
+    setOfferedDraft(null);
+    setDraftState("active");
+  }
+
+  function discardDraft() {
+    if (draftStoreId !== null) clearPurchaseDraft(draftStoreId);
+    setOfferedDraft(null);
+    setDraftState("active");
+  }
+
+  // --- Same supplier bill entered twice: said while the number is typed, before the lines are filled in ---
+  const [duplicateBill, setDuplicateBill] = useState<{ key: string; date: string; total: number } | null>(null);
+  const duplicateKey = supplierId && invoiceNumber.trim() ? `${supplierId}|${invoiceNumber.trim()}` : "";
+  const editingId = editingPurchase?.id;
+  useEffect(() => {
+    if (!duplicateKey) return;
+    let stale = false;
+    const timer = setTimeout(() => {
+      void checkDuplicatePurchaseInvoice(Number(supplierId), invoiceNumber)
+        .then(({ duplicate }) => {
+          if (stale) return;
+          setDuplicateBill(duplicate && duplicate.id !== editingId ? { key: duplicateKey, date: duplicate.purchaseDate, total: duplicate.total } : null);
+        })
+        .catch(() => {}); // only a hint: a dropped connection says nothing
+    }, 500);
+    return () => {
+      stale = true;
+      clearTimeout(timer);
+    };
+  }, [duplicateKey, supplierId, invoiceNumber, editingId]);
 
   function handleApplyScannedBill(data: AppliedScannedBill) {
     if (data.matchedSupplierId) {
@@ -684,6 +781,9 @@ export function NewPurchaseForm({
         return;
       }
 
+      savedRef.current = true;
+      if (draftStoreId !== null) clearPurchaseDraft(draftStoreId);
+
       // Ticked lines: also save the new rate on the medicine so future sales bills use it. Best effort,
       // the purchase itself is already saved.
       const gstByRate = new Map<number, number[]>();
@@ -705,6 +805,23 @@ export function NewPurchaseForm({
   return (
     <>
       <form onSubmit={handleSubmit} className="flex flex-col gap-6">
+        {offeredDraft ? (
+          <div role="status" className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-primary/40 bg-primary/5 p-4">
+            <div className="min-w-0">
+              <p className="text-sm font-semibold">{t("draftTitle")}</p>
+              <p className="text-xs text-muted-foreground">
+                {t("draftInfo", {
+                  count: offeredDraft.data.items.filter(lineHasContent).length,
+                  when: new Date(offeredDraft.savedAt).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }),
+                })}
+              </p>
+            </div>
+            <div className="flex gap-2">
+              <Button type="button" onClick={continueDraft}>{t("draftContinue")}</Button>
+              <Button type="button" variant="outline" onClick={discardDraft}>{t("draftDiscard")}</Button>
+            </div>
+          </div>
+        ) : null}
         {!editingPurchase ? (
           <ScanBillPanel
             suppliers={supplierList.map((s) => ({
@@ -782,6 +899,11 @@ export function NewPurchaseForm({
               value={invoiceNumber}
               onChange={(event) => setInvoiceNumber(event.target.value)}
             />
+            {duplicateBill && duplicateBill.key === duplicateKey ? (
+              <p role="alert" className="text-xs font-medium text-warning">
+                {t("scan.duplicateInvoiceWarning", { invoice: invoiceNumber.trim(), date: duplicateBill.date, amount: formatCurrency(duplicateBill.total) })}
+              </p>
+            ) : null}
           </div>
 
           <div className="flex flex-col gap-2">
@@ -811,11 +933,11 @@ export function NewPurchaseForm({
             onUnknown={(barcode) => openAddMedicineForScan(barcode)}
           />
 
-          {/* Desktop (lg and up; tablets get the card layout below, the table was clipped there): dense invoice-style table, one row per line —
+          {/* Desktop with a mouse (lg and up; tablets, also sideways, get the cards below: this table is 1500px wide): dense invoice-style table, one row per line —
               matches the layout distributors' own paper invoices already use
               (a real store owner asked for this explicitly), so a pharmacist
               transcribing from a paper bill can scan column-for-column. */}
-          <div className="hidden overflow-hidden rounded-lg border border-border lg:block">
+          <div className="hidden overflow-hidden rounded-lg border border-border lg:pointer-fine:block">
             {/* Live-verified bug (reported as "MRP is missing / field too
                 small"): with this table's default table-layout (`auto`), and
                 even under `table-layout: fixed` alone, this many narrow
@@ -1111,11 +1233,11 @@ export function NewPurchaseForm({
 
           {/* Mobile: the table above gets cramped below md, so line items
               fall back to one stacked card per item instead. */}
-          <div className="flex flex-col gap-3 lg:hidden">
+          <div className="flex flex-col gap-3 lg:pointer-fine:hidden">
           {items.map((item, index) => (
             <div
               key={item.key}
-              className="grid grid-cols-1 items-end gap-3 rounded-lg border border-border bg-muted/40 p-3 sm:grid-cols-2"
+              className="grid grid-cols-1 items-end gap-3 rounded-lg border border-border bg-muted/40 p-3 sm:grid-cols-2 md:grid-cols-4"
             >
               <div className="flex flex-col gap-1 sm:col-span-2">
                 <Label htmlFor={`${formId}-${index}-medicine`} className="text-xs">{t("medicine")}</Label>
@@ -1377,8 +1499,9 @@ export function NewPurchaseForm({
           </p>
         ) : null}
 
-        <div className="flex flex-col gap-4 border-t border-border pt-4 sm:flex-row sm:items-end sm:justify-between">
-          <div className="flex flex-col gap-1 text-sm">
+        <div className="flex flex-col gap-4 border-t border-border pt-4 sm:flex-row sm:flex-wrap sm:items-end sm:justify-between">
+          {/* Money boxes never shrink: on a narrow page they wrap to the next row with the full amount readable. */}
+          <div className="flex flex-col gap-1 text-sm sm:max-lg:w-full">
             <div className="flex justify-between gap-6 text-muted-foreground">
               <span>{t("subtotal")}</span>
               <span>{formatCurrency(subtotal)}</span>
@@ -1392,7 +1515,7 @@ export function NewPurchaseForm({
             </div>
           </div>
 
-          <div className="flex flex-col gap-2 sm:w-56">
+          <div className="flex flex-col gap-2 sm:min-w-40 sm:flex-1 lg:max-w-56">
             <Label htmlFor="amountPaid" className="text-xs">
               {t("amountPaid")}
             </Label>
@@ -1415,7 +1538,7 @@ export function NewPurchaseForm({
             ) : null}
           </div>
 
-          <div className="flex flex-col gap-2 sm:w-44">
+          <div className="flex flex-col gap-2 sm:min-w-36 sm:flex-1 lg:max-w-44">
             <Label htmlFor="purchasePaymentMode" className="text-xs">
               {t("paidBy")}
             </Label>

@@ -138,11 +138,11 @@ export function OutstandingClient({
         </section>
       ) : null}
       <Card>
-        <CardHeader className="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
+        <CardHeader className="flex flex-wrap items-center justify-between gap-3">
           <CardTitle className="text-base">Outstanding Report</CardTitle>
-          <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+          <div className="flex w-full flex-wrap items-center gap-2 xl:w-auto">
             {outstandingView === "party" ? <ReminderQueue customers={filteredCustomers} /> : null}
-            <div className="relative sm:w-56">
+            <div className="relative min-w-0 flex-[1_1_14rem] xl:w-56 xl:flex-none">
               <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
               <Input
                 value={search}
@@ -153,7 +153,7 @@ export function OutstandingClient({
             </div>
             {outstandingView === "party" ? (
               <Select value={sort} onValueChange={(v) => v && setSort(v as SortKey)}>
-                <SelectTrigger className="w-full sm:w-[11rem]" aria-label={t("sortBy")}>
+                <SelectTrigger className="min-w-36 flex-1 xl:w-[11rem] xl:flex-none" aria-label={t("sortBy")}>
                   <SelectValue>{(v: string | null) => (v === "oldest" ? t("sortOldest") : v === "defaulters" ? t("sortDefaulters") : t("sortBalance"))}</SelectValue>
                 </SelectTrigger>
                 <SelectContent>
@@ -164,7 +164,7 @@ export function OutstandingClient({
               </Select>
             ) : null}
             <Select value={outstandingView} onValueChange={(v) => v && setOutstandingView(v as typeof outstandingView)}>
-              <SelectTrigger className="w-[10rem]">
+              <SelectTrigger className="min-w-32 flex-1 xl:w-[10rem] xl:flex-none">
                 <SelectValue>{(v: string | null) => (v === "stockist" ? "Stockist-wise" : "Party-wise")}</SelectValue>
               </SelectTrigger>
               <SelectContent>

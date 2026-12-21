@@ -25,7 +25,8 @@ eq("same key is 'certain', not 'likely'", c.isLikelySameCompany("AYULAB", "Ayula
 // ---- what a save stores
 const store = [{ name: "AYULAB", count: 12 }, { name: "AYULAB.PVT.LTD", count: 3 }, { name: "Himalaya Nutravedics", count: 9 }];
 eq("new spelling of an existing company -> the most used spelling", c.canonicalCompany("ayulab pvt ltd", store), "AYULAB");
-eq("exact existing name kept as is", c.canonicalCompany("AYULAB.PVT.LTD", store), "AYULAB.PVT.LTD");
+eq("an existing duplicate spelling also goes to the most used one", c.canonicalCompany("AYULAB.PVT.LTD", store), "AYULAB");
+eq("the most used spelling stays", c.canonicalCompany("AYULAB", store), "AYULAB");
 eq("a typo is NOT auto-changed (the form asks instead)", c.canonicalCompany("Himalaya Nutaravedics", store), "Himalaya Nutaravedics");
 eq("a new company keeps what was typed, tidied", c.canonicalCompany("  Kottakkal   Ayurveda ", store), "Kottakkal Ayurveda");
 eq("blank -> null", c.canonicalCompany("   ", store), null);
@@ -56,6 +57,18 @@ eq("a Devanagari name gets no false 'did you mean'", c.suggestCompanies("सि�
 const stored = [{ name: "Himalaya Nutravedics", count: 32, stored: "Himalaya Nutravedics " }];
 eq("a save reuses the EXACT stored text (stray space kept), so reports group it with the old medicines", c.storedSpelling(c.canonicalCompany("himalaya nutravedics", stored), stored), "Himalaya Nutravedics ");
 eq("a new company is saved as typed", c.storedSpelling(c.canonicalCompany("Zydus", stored), stored), "Zydus");
+const co = [{ name: "SKM SIDDHA AND AYURVEDA", count: 7 }, { name: "Himalaya Nutravedics", count: 6 }, { name: "Sun Pharma", count: 5 }, { name: "Sunways", count: 1 }, { name: "Dhoot Papeshwar", count: 2 }];
+eq("bill code: start of one company", c.resolveBillCompany("SKM", co), "SKM SIDDHA AND AYURVEDA");
+eq("bill code: initials of one company", c.resolveBillCompany("DP", co), "Dhoot Papeshwar");
+eq("bill code: two companies fit -> ask", c.resolveBillCompany("SUN", co), null);
+eq("bill code: unknown -> ask, never saved as a company", c.resolveBillCompany("ZYD", co), null);
+eq("bill name: a full name is kept", c.resolveBillCompany("Zydus Healthcare", co), "Zydus Healthcare");
+eq("bill name: a short name the store already has", c.resolveBillCompany("cipla", [{ name: "CIPLA", count: 2 }]), "CIPLA");
+const uq = load("src/lib/unusual-quantity.ts").unusualQuantity;
+eq("quantity: 100 when 10 is usual", uq(100, [10, 5, 10, 8, 10]), { usualMax: 10 });
+eq("quantity: 30 when 10 is usual is fine", uq(30, [10, 5, 10, 8, 10]), null);
+eq("quantity: small numbers never warn", uq(15, [1, 1, 1, 1, 1]), null);
+eq("quantity: new medicine says nothing", uq(500, [2, 2]), null);
 eq("edit distance with a swap counts 1", c.editDistance("abcd", "abdc"), 1);
 
 done();

@@ -37,7 +37,6 @@ export function CustomerSearch({ initialQuery }: { initialQuery: string }) {
       value={value}
       onChange={(e) => setValue(e.target.value)}
       placeholder={t("searchPlaceholder") || "Search customers..."}
-      className="max-w-sm"
     />
   );
 }
