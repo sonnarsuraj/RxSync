@@ -22,6 +22,22 @@ type PlanCard = {
   cta: string;
 };
 
+export type HeroSlideIcon = "pos" | "scan" | "expiry" | "udhaar" | "insights";
+
+export type HeroSlide = {
+  id: string;
+  icon: HeroSlideIcon;
+  src: string;
+  tabletSrc: string;
+  mobileSrc: string;
+  alt: string;
+  tabLabel: string;
+  badge: string;
+  cardTitle: string;
+  cardSub: string;
+  cardTone: "success" | "warning" | "primary";
+};
+
 export type LandingCopy = {
   extra: {
     liveCounter: string;
@@ -69,11 +85,15 @@ export type LandingCopy = {
     cta: string;
     demo: string;
     ticks: [string, string, string];
-    photoAlt: string;
-    billLine: string;
-    paid: string;
-    expiring: string;
-    expiringSub: string;
+    slides: HeroSlide[];
+    carouselControls: {
+      regionLabel: string;
+      previous: string;
+      next: string;
+      pause: string;
+      play: string;
+      slideOf: string;
+    };
   };
   stats: { eyebrow: string; items: [string, string][] };
   problems: { eyebrow: string; title: string; items: Pair[] };
@@ -255,11 +275,81 @@ const en: LandingCopy = {
     cta: "Start your 14-day free trial →",
     demo: "See how billing works",
     ticks: ["Website + Windows app", "Setup in minutes", "Your data stays private"],
-    photoAlt: "Pharmacist scanning a medicine box at the counter, with a billing screen open on a laptop",
-    billLine: "Bill #INV-0142 · ₹1,240",
-    paid: "Paid via UPI",
-    expiring: "3 medicines expiring",
-    expiringSub: "Return to distributor this month",
+    slides: [
+      {
+        id: "pos-billing",
+        icon: "pos",
+        src: "/landing/scenarios/pos-billing.jpg",
+        tabletSrc: "/landing/scenarios/pos-billing-tablet.jpg",
+        mobileSrc: "/landing/scenarios/pos-billing-mobile.jpg",
+        alt: "Woman pharmacist scanning a medicine blister strip at a modern Indian medical store counter with RxSync POS open on a laptop",
+        tabLabel: "Counter billing",
+        badge: "Live POS Counter",
+        cardTitle: "Bill #INV-0142 · ₹1,240",
+        cardSub: "Paid via UPI · GST invoice ready",
+        cardTone: "success",
+      },
+      {
+        id: "bill-scan",
+        icon: "scan",
+        src: "/landing/scenarios/bill-scan.jpg",
+        tabletSrc: "/landing/scenarios/bill-scan-tablet.jpg",
+        mobileSrc: "/landing/scenarios/bill-scan-mobile.jpg",
+        alt: "Sikh pharmacy manager photographing a supplier purchase invoice with his smartphone beside medicine cartons and an RxSync inventory screen",
+        tabLabel: "Bill scan & stock",
+        badge: "Purchase Bill Scan",
+        cardTitle: "Supplier bill · 42 lines read",
+        cardSub: "Batches, MRP & stock updated",
+        cardTone: "primary",
+      },
+      {
+        id: "expiry-fefo",
+        icon: "expiry",
+        src: "/landing/scenarios/expiry-fefo.jpg",
+        tabletSrc: "/landing/scenarios/expiry-fefo-tablet.jpg",
+        mobileSrc: "/landing/scenarios/expiry-fefo-mobile.jpg",
+        alt: "Woman pharmacist in a cotton saree and white lab coat inspecting medicine boxes on illuminated shelves while checking expiry alerts on an RxSync tablet",
+        tabLabel: "Expiry & FEFO",
+        badge: "Shelf Expiry Radar",
+        cardTitle: "3 medicines expiring",
+        cardSub: "Return to distributor this month",
+        cardTone: "warning",
+      },
+      {
+        id: "udhaar-whatsapp",
+        icon: "udhaar",
+        src: "/landing/scenarios/udhaar-whatsapp.jpg",
+        tabletSrc: "/landing/scenarios/udhaar-whatsapp-tablet.jpg",
+        mobileSrc: "/landing/scenarios/udhaar-whatsapp-mobile.jpg",
+        alt: "Neighborhood medical store owner handing medicines to a smiling customer at the counter while sending a WhatsApp receipt from RxSync",
+        tabLabel: "Udhaar & WhatsApp",
+        badge: "Udhaar & Customer Care",
+        cardTitle: "Ramesh Patil · ₹4,260 due",
+        cardSub: "WhatsApp receipt & UPI link sent",
+        cardTone: "success",
+      },
+      {
+        id: "owner-insights",
+        icon: "insights",
+        src: "/landing/scenarios/owner-insights.jpg",
+        tabletSrc: "/landing/scenarios/owner-insights-tablet.jpg",
+        mobileSrc: "/landing/scenarios/owner-insights-mobile.jpg",
+        alt: "Woman medical store owner reviewing daily sales and GST reports on her laptop over evening tea at the pharmacy counter",
+        tabLabel: "Owner & GST",
+        badge: "Daily Summary & GST",
+        cardTitle: "Today's collection · ₹38,450",
+        cardSub: "GSTR-1 export & Windows app synced",
+        cardTone: "primary",
+      },
+    ],
+    carouselControls: {
+      regionLabel: "RxSync pharmacy scenarios",
+      previous: "Previous scenario",
+      next: "Next scenario",
+      pause: "Pause slideshow",
+      play: "Play slideshow",
+      slideOf: "Scenario {n} of {total}",
+    },
   },
   stats: {
     eyebrow: "Built for Indian medical stores",
@@ -718,11 +808,81 @@ const hi: LandingCopy = {
     cta: "14 दिन का मुफ़्त ट्रायल शुरू करें →",
     demo: "देखें बिलिंग कैसे काम करती है",
     ticks: ["वेबसाइट + Windows ऐप", "मिनटों में सेटअप", "आपका डेटा निजी रहता है"],
-    photoAlt: "काउंटर पर दवा का डिब्बा स्कैन करती फ़ार्मासिस्ट, लैपटॉप पर बिलिंग स्क्रीन खुली हुई",
-    billLine: "बिल #INV-0142 · ₹1,240",
-    paid: "UPI से भुगतान हुआ",
-    expiring: "3 दवाइयाँ एक्सपायर होने वाली हैं",
-    expiringSub: "इसी महीने डिस्ट्रीब्यूटर को लौटाएँ",
+    slides: [
+      {
+        id: "pos-billing",
+        icon: "pos",
+        src: "/landing/scenarios/pos-billing.jpg",
+        tabletSrc: "/landing/scenarios/pos-billing-tablet.jpg",
+        mobileSrc: "/landing/scenarios/pos-billing-mobile.jpg",
+        alt: "मेडिकल स्टोर काउंटर पर दवा की स्ट्रिप स्कैन करती महिला फ़ार्मासिस्ट, लैपटॉप पर RxSync बिलिंग स्क्रीन खुली हुई",
+        tabLabel: "काउंटर बिलिंग",
+        badge: "लाइव POS काउंटर",
+        cardTitle: "बिल #INV-0142 · ₹1,240",
+        cardSub: "UPI से भुगतान · GST इनवॉइस तैयार",
+        cardTone: "success",
+      },
+      {
+        id: "bill-scan",
+        icon: "scan",
+        src: "/landing/scenarios/bill-scan.jpg",
+        tabletSrc: "/landing/scenarios/bill-scan-tablet.jpg",
+        mobileSrc: "/landing/scenarios/bill-scan-mobile.jpg",
+        alt: "सप्लायर का खरीद बिल स्मार्टफोन से स्कैन करते फ़ार्मेसी मैनेजर, पास में दवा के डिब्बे और RxSync स्टॉक स्क्रीन",
+        tabLabel: "बिल स्कैन और स्टॉक",
+        badge: "परचेज़ बिल स्कैन",
+        cardTitle: "सप्लायर बिल · 42 आइटम पढ़े",
+        cardSub: "बैच, MRP और स्टॉक अपडेट",
+        cardTone: "primary",
+      },
+      {
+        id: "expiry-fefo",
+        icon: "expiry",
+        src: "/landing/scenarios/expiry-fefo.jpg",
+        tabletSrc: "/landing/scenarios/expiry-fefo-tablet.jpg",
+        mobileSrc: "/landing/scenarios/expiry-fefo-mobile.jpg",
+        alt: "सफ़ेद कोट और कॉटन साड़ी में शेल्फ़ पर दवाइयों की एक्सपायरी जाँचती महिला फ़ार्मासिस्ट, हाथ में टैबलेट पर RxSync एक्सपायरी अलर्ट",
+        tabLabel: "एक्सपायरी और FEFO",
+        badge: "शेल्फ़ एक्सपायरी अलर्ट",
+        cardTitle: "3 दवाइयाँ एक्सपायर होने वाली हैं",
+        cardSub: "इसी महीने डिस्ट्रीब्यूटर को लौटाएँ",
+        cardTone: "warning",
+      },
+      {
+        id: "udhaar-whatsapp",
+        icon: "udhaar",
+        src: "/landing/scenarios/udhaar-whatsapp.jpg",
+        tabletSrc: "/landing/scenarios/udhaar-whatsapp-tablet.jpg",
+        mobileSrc: "/landing/scenarios/udhaar-whatsapp-mobile.jpg",
+        alt: "काउंटर पर ग्राहक को दवा देते मुस्कुराते मेडिकल स्टोर मालिक और फ़ोन पर WhatsApp रसीद",
+        tabLabel: "उधार और WhatsApp",
+        badge: "उधार और ग्राहक सेवा",
+        cardTitle: "रमेश पाटिल · ₹4,260 बाकी",
+        cardSub: "WhatsApp रसीद और UPI लिंक भेजा",
+        cardTone: "success",
+      },
+      {
+        id: "owner-insights",
+        icon: "insights",
+        src: "/landing/scenarios/owner-insights.jpg",
+        tabletSrc: "/landing/scenarios/owner-insights-tablet.jpg",
+        mobileSrc: "/landing/scenarios/owner-insights-mobile.jpg",
+        alt: "शाम की चाय के साथ लैपटॉप पर RxSync की दैनिक बिक्री और GST रिपोर्ट देखती महिला मेडिकल स्टोर मालिक",
+        tabLabel: "मालिक रिपोर्ट और GST",
+        badge: "दैनिक सार और GST",
+        cardTitle: "आज की कुल बिक्री · ₹38,450",
+        cardSub: "GSTR-1 रिपोर्ट और Windows ऐप सिंक",
+        cardTone: "primary",
+      },
+    ],
+    carouselControls: {
+      regionLabel: "RxSync फ़ार्मेसी दृश्य",
+      previous: "पिछला दृश्य",
+      next: "अगला दृश्य",
+      pause: "स्लाइडशो रोकें",
+      play: "स्लाइडशो चलाएँ",
+      slideOf: "दृश्य {n} / {total}",
+    },
   },
   stats: {
     eyebrow: "भारतीय मेडिकल स्टोर के लिए बना",
@@ -1181,11 +1341,81 @@ const mr: LandingCopy = {
     cta: "14 दिवसांचा मोफत ट्रायल सुरू करा →",
     demo: "बिलिंग कसे चालते ते पहा",
     ticks: ["वेबसाइट + Windows ॲप", "काही मिनिटांत सेटअप", "तुमचा डेटा खाजगी राहतो"],
-    photoAlt: "काउंटरवर औषधाचा बॉक्स स्कॅन करणारी फार्मासिस्ट, लॅपटॉपवर बिलिंग स्क्रीन उघडलेली",
-    billLine: "बिल #INV-0142 · ₹1,240",
-    paid: "UPI ने भरले",
-    expiring: "3 औषधे एक्स्पायर होणार",
-    expiringSub: "याच महिन्यात डिस्ट्रिब्युटरला परत करा",
+    slides: [
+      {
+        id: "pos-billing",
+        icon: "pos",
+        src: "/landing/scenarios/pos-billing.jpg",
+        tabletSrc: "/landing/scenarios/pos-billing-tablet.jpg",
+        mobileSrc: "/landing/scenarios/pos-billing-mobile.jpg",
+        alt: "मेडिकल स्टोअर काउंटरवर औषधाची स्ट्रिप स्कॅन करणारी महिला फार्मासिस्ट, लॅपटॉपवर RxSync बिलिंग स्क्रीन उघडलेली",
+        tabLabel: "काउंटर बिलिंग",
+        badge: "लाइव्ह POS काउंटर",
+        cardTitle: "बिल #INV-0142 · ₹1,240",
+        cardSub: "UPI ने भरले · GST इन्व्हॉइस तयार",
+        cardTone: "success",
+      },
+      {
+        id: "bill-scan",
+        icon: "scan",
+        src: "/landing/scenarios/bill-scan.jpg",
+        tabletSrc: "/landing/scenarios/bill-scan-tablet.jpg",
+        mobileSrc: "/landing/scenarios/bill-scan-mobile.jpg",
+        alt: "सप्लायरचे खरेदी बिल स्मार्टफोनने स्कॅन करणारे फार्मसी मॅनेजर, जवळ औषधांचे बॉक्स आणि RxSync स्टॉक स्क्रीन",
+        tabLabel: "बिल स्कॅन व स्टॉक",
+        badge: "परचेस बिल स्कॅन",
+        cardTitle: "सप्लायर बिल · 42 आयटम वाचले",
+        cardSub: "बॅच, MRP आणि स्टॉक अपडेट",
+        cardTone: "primary",
+      },
+      {
+        id: "expiry-fefo",
+        icon: "expiry",
+        src: "/landing/scenarios/expiry-fefo.jpg",
+        tabletSrc: "/landing/scenarios/expiry-fefo-tablet.jpg",
+        mobileSrc: "/landing/scenarios/expiry-fefo-mobile.jpg",
+        alt: "कॉटन साडी व पांढऱ्या कोटमध्ये शेल्फवर औषधांची एक्स्पायरी तपासणारी महिला फार्मासिस्ट, हातातील टॅबलेटवर RxSync एक्स्पायरी अलर्ट",
+        tabLabel: "एक्स्पायरी व FEFO",
+        badge: "शेल्फ एक्स्पायरी अलर्ट",
+        cardTitle: "3 औषधे एक्स्पायर होणार",
+        cardSub: "याच महिन्यात डिस्ट्रिब्युटरला परत करा",
+        cardTone: "warning",
+      },
+      {
+        id: "udhaar-whatsapp",
+        icon: "udhaar",
+        src: "/landing/scenarios/udhaar-whatsapp.jpg",
+        tabletSrc: "/landing/scenarios/udhaar-whatsapp-tablet.jpg",
+        mobileSrc: "/landing/scenarios/udhaar-whatsapp-mobile.jpg",
+        alt: "काउंटरवर ग्राहकास औषध देणारे हसतमुख मेडिकल स्टोअर मालक आणि फोनवर WhatsApp पावती",
+        tabLabel: "उधारी व WhatsApp",
+        badge: "उधारी आणि ग्राहक सेवा",
+        cardTitle: "रमेश पाटील · ₹4,260 बाकी",
+        cardSub: "WhatsApp पावती व UPI लिंक पाठवली",
+        cardTone: "success",
+      },
+      {
+        id: "owner-insights",
+        icon: "insights",
+        src: "/landing/scenarios/owner-insights.jpg",
+        tabletSrc: "/landing/scenarios/owner-insights-tablet.jpg",
+        mobileSrc: "/landing/scenarios/owner-insights-mobile.jpg",
+        alt: "संध्याकाळी चहासोबत लॅपटॉपवर RxSync चा दैनिक विक्री व GST सारांश पाहणारी महिला मेडिकल स्टोअर मालक",
+        tabLabel: "मालक रिपोर्ट व GST",
+        badge: "दैनिक सारांश व GST",
+        cardTitle: "आजची विक्री · ₹38,450",
+        cardSub: "GSTR-1 रिपोर्ट व Windows ॲप सिंक",
+        cardTone: "primary",
+      },
+    ],
+    carouselControls: {
+      regionLabel: "RxSync फार्मसी प्रसंग",
+      previous: "मागील प्रसंग",
+      next: "पुढील प्रसंग",
+      pause: "स्लाइडशो थांबवा",
+      play: "स्लाइडशो सुरू करा",
+      slideOf: "प्रसंग {n} / {total}",
+    },
   },
   stats: {
     eyebrow: "भारतीय मेडिकल स्टोअरसाठी बनवलेले",

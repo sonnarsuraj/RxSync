@@ -4,7 +4,6 @@ import { WhatsAppIcon } from "@/components/support-whatsapp";
 import Link from "next/link";
 import localFont from "next/font/local";
 import {
-  AlertTriangle,
   ArrowDown,
   BadgeCheck,
   BarChart3,
@@ -42,6 +41,7 @@ import {
 import { getLocale, getTranslations } from "next-intl/server";
 import { DesktopSmartScreenHelp } from "@/components/desktop-smartscreen-help";
 import { getLandingCopy } from "@/components/landing/landing-copy";
+import { HeroCarousel } from "@/components/landing/hero-carousel";
 import { InteractiveShowcase } from "@/components/landing/interactive-showcase";
 import { LandingJsonLd } from "@/components/landing/landing-jsonld";
 import { LandingHeader } from "@/components/landing/landing-header";
@@ -75,7 +75,7 @@ const waLink = (message: string) => buildWhatsAppShareUrl(SUPPORT_WHATSAPP_NUMBE
 // Small building blocks
 // ---------------------------------------------------------------------------
 const primaryCta =
-  "inline-flex items-center justify-center gap-2 rounded-xl bg-primary px-6 py-3 text-sm font-medium text-primary-foreground shadow-[0_2px_0_var(--primary-shadow)] sm:px-7 sm:py-4 sm:font-semibold transition-all hover:brightness-105 active:translate-y-px active:shadow-[0_1px_0_var(--primary-shadow)]";
+  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-primary px-6 py-3 text-sm font-medium text-primary-foreground shadow-[0_2px_0_var(--primary-shadow)] sm:px-6 sm:py-3.5 sm:font-semibold transition-all hover:brightness-105 active:translate-y-px active:shadow-[0_1px_0_var(--primary-shadow)]";
 
 function Eyebrow({ children, className }: { children: React.ReactNode; className?: string }) {
   return (
@@ -180,110 +180,62 @@ export async function LandingPage() {
         }}
       />
 
-      <main className="pt-16 pb-24 sm:pt-20 lg:pb-0">
-        {/* 1. Hero */}
-        <section className="relative overflow-hidden py-8 sm:py-16 lg:py-24">
-          <div
-            aria-hidden
-            className="pointer-events-none absolute inset-0 opacity-40 [background-image:radial-gradient(var(--border)_1px,transparent_1px)] [background-size:24px_24px]"
-          />
-          <div className="relative mx-auto grid max-w-[1200px] grid-cols-1 items-center gap-10 px-4 sm:px-8 lg:grid-cols-12 lg:gap-6">
-            <div className="flex flex-col items-start gap-5 lg:col-span-7">
-              <span className="inline-flex items-center gap-2 rounded-full bg-success/10 px-3.5 py-1.5 text-[13px] font-semibold text-success shadow-sm">
-                <BadgeCheck className="size-4" aria-hidden />
-                {c.hero.chip}
-              </span>
-              <h1 className={cn(serif.className, "max-w-xl text-[28px] font-medium leading-[1.15] tracking-tight text-foreground sm:text-[44px] lg:text-[56px]")}>
-                {c.hero.title}
-              </h1>
-              <p className="max-w-lg text-[15px] leading-relaxed text-muted-foreground sm:text-lg">
-                {c.hero.sub}
-              </p>
-              <div className="flex w-full flex-col gap-3 pt-1 sm:w-auto sm:flex-row sm:items-center">
-                <Link href="/signup" className={primaryCta}>
-                  {c.hero.cta}
-                </Link>
-                <a
-                  href="#billing-demo"
-                  className="inline-flex items-center justify-center gap-2 rounded-xl border border-border bg-card px-6 py-3 text-sm font-medium text-foreground shadow-sm transition-colors hover:bg-muted sm:py-4 sm:font-semibold"
-                >
-                  <PlayCircle className="size-[18px]" aria-hidden />
-                  {c.hero.demo}
-                </a>
-              </div>
-              <p className="max-w-lg text-sm text-muted-foreground">{c.hero.priceLine}</p>
-              {installer ? (
-                <a
-                  href="#windows-app"
-                  className="inline-flex items-center gap-1.5 text-sm font-medium text-primary underline-offset-2 hover:underline"
-                >
-                  <MonitorDown className="size-4 shrink-0" aria-hidden />
-                  {c.desktop.heroLink}
-                </a>
-              ) : null}
-              <ul className="flex flex-wrap gap-x-5 gap-y-2 pt-1 text-sm text-muted-foreground">
-                {c.hero.ticks.map((t) => (
-                  <li key={t} className="flex items-center gap-1.5">
-                    <Check className="size-4 text-primary" aria-hidden /> {t}
-                  </li>
-                ))}
-              </ul>
-              {WHATSAPP_NUMBER ? (
-                <a
-                  href={waLink(c.wa.msgDemo)}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1.5 text-sm font-medium text-[#128C7E] underline-offset-2 hover:underline"
-                >
-                  <WhatsAppIcon className="size-4 shrink-0" />
-                  <span>{c.wa.talk}</span>
-                </a>
-              ) : null}
+      <main className="pt-16 pb-24 lg:pb-0">
+        {/* 1. Full-width Hero Carousel */}
+        <HeroCarousel hero={c.hero}>
+          <div className="flex flex-col items-start gap-3.5 xl:gap-4">
+            <span className="inline-flex items-center gap-2 rounded-full bg-success/10 px-3.5 py-1.5 text-[13px] font-semibold text-success shadow-sm lg:bg-emerald-400/15 lg:text-emerald-200 lg:ring-1 lg:ring-emerald-300/25">
+              <BadgeCheck className="size-4" aria-hidden />
+              {c.hero.chip}
+            </span>
+            <h1 className={cn(serif.className, "max-w-xl text-[28px] font-medium leading-[1.1] tracking-tight text-foreground sm:text-[40px] lg:text-[46px] xl:text-[52px] lg:text-white")}>
+              {c.hero.title}
+            </h1>
+            <p className="max-w-lg text-[15px] leading-relaxed text-muted-foreground sm:text-base xl:text-lg lg:text-slate-200">
+              {c.hero.sub}
+            </p>
+            <div className="flex w-full flex-col gap-3 pt-0.5 sm:w-auto sm:flex-row sm:items-center">
+              <Link href="/signup" className={primaryCta}>
+                {c.hero.cta}
+              </Link>
+              <a
+                href="#billing-demo"
+                className="inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-xl border border-border bg-card px-5 py-3 text-sm font-medium text-foreground shadow-sm transition-colors hover:bg-muted sm:py-3.5 sm:font-semibold lg:border-white/25 lg:bg-white/10 lg:text-white lg:backdrop-blur-md lg:hover:bg-white/20"
+              >
+                <PlayCircle className="size-[18px]" aria-hidden />
+                {c.hero.demo}
+              </a>
             </div>
-
-            <div className="relative lg:col-span-5">
-              <div className="relative overflow-hidden rounded-2xl bg-card shadow-xl ring-1 ring-border/80">
-                <Image
-                  src="/landing/hero.jpg"
-                  alt={c.hero.photoAlt}
-                  width={512}
-                  height={382}
-                  sizes="(min-width: 1024px) 480px, 100vw"
-                  className="h-[280px] w-full object-cover sm:h-[460px]"
-                  fetchPriority="high"
-                  loading="eager"
-                />
-                <div className="absolute inset-0 bg-gradient-to-t from-foreground/35 via-transparent to-transparent" />
-                
-                {/* Live counter status badge */}
-                <div className="absolute top-3 right-3 flex items-center gap-1.5 rounded-full bg-card/90 px-3 py-1 text-[11px] font-semibold text-foreground shadow-sm backdrop-blur-md">
-                  <span className="size-2 rounded-full bg-success animate-pulse" />
-                  <span>{c.extra.liveCounter}</span>
-                </div>
-              </div>
-              <div className="absolute top-3 left-3 sm:-top-4 sm:-left-6 flex max-w-[calc(100%-24px)] sm:max-w-[270px] items-center gap-2.5 sm:gap-3 rounded-xl bg-card/95 p-2.5 sm:p-3.5 shadow-xl backdrop-blur-md border border-border/70">
-                <span className="flex size-7 sm:size-8 shrink-0 items-center justify-center rounded-full bg-success/10">
-                  <Receipt className="size-4 sm:size-[18px] text-success" aria-hidden />
-                </span>
-                <div className="min-w-0">
-                  <p className="truncate text-xs sm:text-[13px] font-semibold text-foreground">{c.hero.billLine}</p>
-                  <p className="flex items-center gap-1 text-[11px] sm:text-xs font-semibold text-success">
-                    <Check className="size-3 sm:size-3.5" aria-hidden /> {c.hero.paid}
-                  </p>
-                </div>
-              </div>
-              <div className="absolute right-3 bottom-3 sm:-right-4 sm:-bottom-5 flex max-w-[calc(100%-24px)] sm:max-w-none items-center gap-2.5 sm:gap-3 rounded-xl bg-card/95 p-2.5 sm:p-3.5 shadow-xl backdrop-blur-md border border-border/70">
-                <span className="flex size-7 sm:size-8 shrink-0 items-center justify-center rounded-full bg-amber-100 dark:bg-amber-400/15">
-                  <AlertTriangle className="size-4 sm:size-[18px] text-warning" aria-hidden />
-                </span>
-                <div className="min-w-0">
-                  <p className="truncate text-xs sm:text-[13px] font-semibold text-foreground">{c.hero.expiring}</p>
-                  <p className="text-[11px] sm:text-xs font-semibold text-warning">{c.hero.expiringSub}</p>
-                </div>
-              </div>
-            </div>
+            <p className="max-w-lg text-sm text-muted-foreground lg:text-slate-300">{c.hero.priceLine}</p>
+            {installer ? (
+              <a
+                href="#windows-app"
+                className="inline-flex items-center gap-1.5 text-sm font-medium text-primary underline-offset-2 hover:underline lg:text-emerald-300"
+              >
+                <MonitorDown className="size-4 shrink-0" aria-hidden />
+                {c.desktop.heroLink}
+              </a>
+            ) : null}
+            <ul className="flex flex-wrap gap-x-5 gap-y-2 pt-1 text-sm text-muted-foreground lg:text-slate-200">
+              {c.hero.ticks.map((t) => (
+                <li key={t} className="flex items-center gap-1.5">
+                  <Check className="size-4 text-primary lg:text-emerald-400" aria-hidden /> {t}
+                </li>
+              ))}
+            </ul>
+            {WHATSAPP_NUMBER ? (
+              <a
+                href={waLink(c.wa.msgDemo)}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 text-sm font-medium text-[#128C7E] underline-offset-2 hover:underline lg:text-emerald-300"
+              >
+                <WhatsAppIcon className="size-4 shrink-0" />
+                <span>{c.wa.talk}</span>
+              </a>
+            ) : null}
           </div>
-        </section>
+        </HeroCarousel>
 
         {/* 2. Stats strip */}
         <section className="bg-muted/60 py-10">
