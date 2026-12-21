@@ -38,6 +38,8 @@ export const CATEGORY_LABELS: Record<ExpenseCategory, { en: string; mr: string }
   other: { en: "Other Miscellaneous", mr: "इतर किरकोळ खर्च" },
 };
 
+const EXPENSE_CATEGORY_ITEMS = Object.fromEntries(EXPENSE_CATEGORIES.map((c) => [c, `${CATEGORY_LABELS[c].en} (${CATEGORY_LABELS[c].mr})`]));
+
 export type ExpenseRecord = {
   id: number;
   title: string;
@@ -132,7 +134,7 @@ export function ExpenseFormDialog({
           <div className="grid grid-cols-2 gap-3">
             <div className="flex flex-col gap-2">
               <Label htmlFor="category">Category *</Label>
-              <Select value={category} onValueChange={(v) => v && setCategory(v as ExpenseCategory)}>
+              <Select items={EXPENSE_CATEGORY_ITEMS} value={category} onValueChange={(v) => v && setCategory(v as ExpenseCategory)}>
                 <SelectTrigger id="category" className="w-full">
                   <SelectValue />
                 </SelectTrigger>
@@ -166,7 +168,7 @@ export function ExpenseFormDialog({
           <div className="grid grid-cols-2 gap-3">
             <div className="flex flex-col gap-2">
               <Label htmlFor="paymentMode">Paid Via *</Label>
-              <Select value={paymentMode} onValueChange={(val) => val && setPaymentMode(val as typeof paymentMode)}>
+              <Select items={{ "cash": "Cash (गल्ला / काउंटर रोख)", "upi": "UPI (GPay / PhonePe / QR)", "card": "Bank / Card", "credit": "Credit / Payable (बाकी)" }} value={paymentMode} onValueChange={(val) => val && setPaymentMode(val as typeof paymentMode)}>
                 <SelectTrigger id="paymentMode" className="w-full">
                   <SelectValue />
                 </SelectTrigger>

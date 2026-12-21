@@ -34,8 +34,8 @@ const cardClass =
   "flex min-w-0 flex-col gap-1 rounded-2xl border border-border bg-card p-3 text-left shadow-[0_1px_3px_rgba(15,23,42,0.05)] transition-colors hover:border-primary/40 active:scale-[0.98]";
 
 /**
- * Low stock, near expiry, udhaar (owed to the store) and supplier payables (owed by it): four numbers, 2×2 on a phone
- * and one row from 640px. The first two open a quick list.
+ * Low stock, near expiry, udhaar (owed to the store) and supplier payables (owed by it): four numbers, 2×2 on a phone or upright tablet
+ * and one row from 1024px (narrower columns cut lakh amounts). The first two open a quick list.
  */
 export function DashboardKpiDeck({ lowStockCount, lowItems, expiring30, nearExpiry, expiringItems, udhaarTotal, udhaarAccounts, payableTotal, payableSuppliers, expiredCount = 0 }: Props) {
   const t = useTranslations("DashboardHome");
@@ -43,7 +43,7 @@ export function DashboardKpiDeck({ lowStockCount, lowItems, expiring30, nearExpi
   const [expiryOpen, setExpiryOpen] = useState(false);
 
   return (
-    <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+    <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-4">
       <button type="button" onClick={() => setLowOpen(true)} className={cn(cardClass, lowStockCount > 0 && "border-amber-200 dark:border-amber-400/30")}>
         <span className="text-[0.6875rem] text-muted-foreground">{t("lowStock")}</span>
         <span className="text-xl font-semibold tabular-nums">{lowStockCount}</span>
@@ -62,13 +62,13 @@ export function DashboardKpiDeck({ lowStockCount, lowItems, expiring30, nearExpi
 
       <Link href="/dashboard/outstanding" className={cardClass}>
         <span className="truncate text-[0.6875rem] text-muted-foreground">{t("udhaarCard")}</span>
-        <span className="truncate text-xl font-semibold tabular-nums">{rupees(udhaarTotal)}</span>
+        <span className="truncate text-xl lg:max-xl:text-lg font-semibold tabular-nums">{rupees(udhaarTotal)}</span>
         <span className="truncate text-[0.6875rem] text-muted-foreground">{t("accounts", { count: udhaarAccounts })}</span>
       </Link>
 
       <Link href="/dashboard/accounts/payables" className={cardClass}>
         <span className="truncate text-[0.6875rem] text-muted-foreground">{t("payablesCard")}</span>
-        <span className="truncate text-xl font-semibold tabular-nums">{rupees(payableTotal)}</span>
+        <span className="truncate text-xl lg:max-xl:text-lg font-semibold tabular-nums">{rupees(payableTotal)}</span>
         <span className={cn("truncate text-[0.6875rem]", payableSuppliers > 0 ? "text-muted-foreground" : "font-medium text-primary")}>
           {payableSuppliers > 0 ? t("payablesSuppliers", { count: payableSuppliers }) : t("payablesNone")}
         </span>

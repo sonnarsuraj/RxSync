@@ -119,7 +119,7 @@ export default async function InventoryPage({
         action={
           canEdit ? (
             // Phones: a tidy 2x2 grid (primary action first, labels truncate instead of wrapping); sm+: one row as before.
-            <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:flex-wrap sm:items-center sm:justify-end [&>*]:min-w-0 max-sm:[&>*]:w-full">
+            <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:flex-wrap sm:items-center xl:justify-end [&>*]:min-w-0 max-sm:[&>*]:w-full">
               <Button variant="outline" render={<Link href="/dashboard/inventory/stock-count" />} nativeButton={false} className="gap-1.5 max-sm:order-3">
                 <ClipboardCheck className="h-4 w-4 shrink-0" />
                 <span className="truncate">{tCount("title")}</span>

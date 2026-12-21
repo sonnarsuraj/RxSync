@@ -89,7 +89,7 @@ shared Postgres schema, `store_id` + RLS isolation. Scope source of truth: `AppP
 - **Never `git push`** — Suraj pushes manually.
 
 ## UI conventions
-- Base UI: `DropdownMenuItem` → `onClick` (never `onSelect`); compose with `render={<X/>}` (no `asChild`); `Select.Value` needs an explicit `(value) => label`.
+- Base UI: `DropdownMenuItem` → `onClick` (never `onSelect`); compose with `render={<X/>}` (no `asChild`); `Select.Value` needs an explicit `(value) => label`, or give `<Select items={{value: label}}>` (else the raw value shows). Search boxes that write `?q=` must read `window.location.search` when they fire and skip if unchanged (a stale replace on load undoes taps).
 - `"use server"` files export only async functions (types are fine). Shared zod schemas live in `lib/validators.ts`.
 - `PaginationBar` is a client component: from a Server Component pass `prevHref`/`nextHref` strings, never a function.
 - Dialogs: `w-[95vw] sm:max-w-xl md:max-w-2xl` (up to `lg:max-w-5xl`), `max-h-[88dvh]`, pinned header, scrolling body, sticky footer. Tables inside dialogs get a phone card list (`block sm:hidden`). Numeric inputs set `inputMode`.

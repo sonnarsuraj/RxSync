@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { Input } from "@/components/ui/input";
 
@@ -9,14 +9,16 @@ export function CustomerSearch({ initialQuery }: { initialQuery: string }) {
   const t = useTranslations("Customers");
   const router = useRouter();
   const pathname = usePathname();
-  const searchParams = useSearchParams();
   const [value, setValue] = useState(initialQuery);
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
     if (debounceRef.current) clearTimeout(debounceRef.current);
     debounceRef.current = setTimeout(() => {
-      const params = new URLSearchParams(searchParams);
+      // Read the address now, and do nothing when the search is already in it: re-sending the old address (on page
+      // load, for one) would undo a sort or page the person tapped in the meantime.
+      const params = new URLSearchParams(window.location.search);
+      if ((params.get("q") ?? "") === value) return;
       if (value) {
         params.set("q", value);
       } else {

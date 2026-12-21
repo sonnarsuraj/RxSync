@@ -100,7 +100,7 @@ export function LedgerClient({
         <h2 className="text-xl font-semibold tracking-tight">Ledger & Payments</h2>
         <div className="flex items-center gap-3 flex-wrap">
           <span className="text-sm text-muted-foreground font-medium">Date Range:</span>
-          <Select
+          <Select items={{ "7": "Last 7 Days", "15": "Last 15 Days", "30": "Last 30 Days", "90": "Last 3 Months", "180": "Last 6 Months", "365": "Last Year", "3650": "All Time", "custom": "Custom Date Range" }}
             value={fromParam && toParam ? "custom" : days.toString()}
             onValueChange={handleRangeChange}
           >
@@ -164,7 +164,7 @@ export function LedgerClient({
           <Card>
             <CardHeader className="flex flex-row items-center justify-between">
               <CardTitle className="text-base">Ledger Activity</CardTitle>
-              <Select value={ledgerView} onValueChange={(v) => v && setLedgerView(v as typeof ledgerView)}>
+              <Select items={{ "party": "Party-wise", "stockist": "Stockist-wise" }} value={ledgerView} onValueChange={(v) => v && setLedgerView(v as typeof ledgerView)}>
                 <SelectTrigger className="w-[10rem]"><SelectValue /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value="party">Party-wise</SelectItem>
@@ -233,7 +233,7 @@ export function LedgerClient({
           <Card>
             <CardHeader className="flex flex-row items-center justify-between">
               <CardTitle className="text-base">Payments</CardTitle>
-              <Select value={paymentsView} onValueChange={(v) => v && setPaymentsView(v as typeof paymentsView)}>
+              <Select items={{ "party": "Party payments received", "stockist": "Stockist payments made" }} value={paymentsView} onValueChange={(v) => v && setPaymentsView(v as typeof paymentsView)}>
                 <SelectTrigger className="w-[12.5rem]"><SelectValue /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value="party">Party payments received</SelectItem>

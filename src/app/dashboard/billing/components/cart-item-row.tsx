@@ -71,6 +71,9 @@ export function CartItemRow({
     ? new Date(lastRate.saleDate).toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata", day: "2-digit", month: "short" })
     : null;
 
+  // A rate can never go above the batch MRP, so never offer an old price that would not be accepted.
+  const lastRateOffer = lastRate ? (item.mrp > 0 ? Math.min(lastRate.unitPrice, item.mrp) : lastRate.unitPrice) : 0;
+
   return (
     <div id={`cart-line-${item.batchId}`} className={cn("rounded-2xl border bg-card p-3 shadow-[0_1px_3px_rgba(15,23,42,0.04)]", state === "expired" ? "border-destructive/50" : "border-border")}>
       <div className="flex items-start justify-between gap-2">
@@ -207,13 +210,13 @@ export function CartItemRow({
       {lastRate && lastDateLabel ? (
         <p className="mt-0.5 flex flex-wrap items-center gap-x-2 text-[0.6875rem] text-muted-foreground tabular-nums">
           <span>{t("lastRateHint", { price: formatCurrency(lastRate.unitPrice), date: lastDateLabel })}</span>
-          {onRate && Math.abs(lastRate.unitPrice - item.unitPrice) >= 0.01 ? (
+          {onRate && Math.abs(lastRateOffer - item.unitPrice) >= 0.01 ? (
             <button
               type="button"
-              onClick={() => onRate(lastRate.unitPrice)}
+              onClick={() => onRate(lastRateOffer)}
               className="font-medium text-primary hover:underline"
             >
-              {t("useLastRate", { price: formatCurrency(lastRate.unitPrice) })}
+              {t("useLastRate", { price: formatCurrency(lastRateOffer) })}
             </button>
           ) : null}
         </p>

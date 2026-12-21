@@ -149,7 +149,7 @@ export function GrossProfitClient({
         <h2 className="text-xl font-semibold tracking-tight">{t("tabGrossProfit")}</h2>
         <div className="flex items-center gap-3 flex-wrap">
           <span className="text-sm text-muted-foreground font-medium">Date Range:</span>
-          <Select
+          <Select items={{ "7": "Last 7 Days", "15": "Last 15 Days", "30": "Last 30 Days", "90": "Last 90 Days", "365": "Last Year", "3650": "All Time", "custom": "Custom Date Range" }}
             value={fromParam && toParam ? "custom" : days.toString()}
             onValueChange={handleRangeChange}
           >
@@ -234,7 +234,7 @@ export function GrossProfitClient({
             </p>
           </div>
           <div className="flex items-center gap-2 flex-wrap">
-            <Select value={profitView} onValueChange={(v) => v && setProfitView(v as typeof profitView)}>
+            <Select items={{ "daily": "Daily", "monthly": "Monthly", "yearly": "Yearly" }} value={profitView} onValueChange={(v) => v && setProfitView(v as typeof profitView)}>
               <SelectTrigger className="w-full sm:w-[8.75rem]"><SelectValue /></SelectTrigger>
               <SelectContent>
                 <SelectItem value="daily">Daily</SelectItem>
@@ -349,7 +349,7 @@ export function GrossProfitClient({
         <CardHeader className="flex flex-row items-center justify-between flex-wrap gap-3">
           <CardTitle className="text-base">Sale Breakdown</CardTitle>
           <div className="flex items-center gap-2 flex-wrap">
-            <Select value={breakdownView} onValueChange={(v) => v && setBreakdownView(v as typeof breakdownView)}>
+            <Select items={{ "product": "Product-wise", "company": "Company-wise", "area": "Area-wise (Route)" }} value={breakdownView} onValueChange={(v) => v && setBreakdownView(v as typeof breakdownView)}>
               <SelectTrigger className="w-[11.25rem]"><SelectValue /></SelectTrigger>
               <SelectContent>
                 <SelectItem value="product">Product-wise</SelectItem>

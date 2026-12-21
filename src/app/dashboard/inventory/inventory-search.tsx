@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { ScanLine } from "lucide-react";
 import { BarcodeScannerDialog } from "@/components/barcode-scanner-dialog";
@@ -14,7 +14,6 @@ export function InventorySearch({ initialQuery }: { initialQuery: string }) {
   const t = useTranslations("Inventory");
   const router = useRouter();
   const pathname = usePathname();
-  const searchParams = useSearchParams();
   const isMobile = useIsMobileDevice();
   const [value, setValue] = useState(initialQuery);
   const [scannerOpen, setScannerOpen] = useState(false);
@@ -23,10 +22,13 @@ export function InventorySearch({ initialQuery }: { initialQuery: string }) {
   useEffect(() => {
     if (debounceRef.current) clearTimeout(debounceRef.current);
     debounceRef.current = setTimeout(() => {
-      const params = new URLSearchParams(searchParams);
+      // Read the address now, and do nothing when the search is already in it: re-sending the old address (on page
+      // load, for one) would undo a sort or page the person tapped in the meantime.
+      const params = new URLSearchParams(window.location.search);
       // A GS1 DataMatrix scan is a long element string; search by its GTIN, which is
       // what the medicine's barcode field holds.
       const q = looksLikeBarcode(value) ? canonicalBarcode(value) : value;
+      if ((params.get("q") ?? "") === q) return;
       if (q) {
         params.set("q", q);
       } else {
@@ -41,7 +43,7 @@ export function InventorySearch({ initialQuery }: { initialQuery: string }) {
   }, [value]);
 
   return (
-    <div className="flex max-w-sm items-center gap-2">
+    <div className="flex w-full items-center lg:max-w-sm gap-2">
       <Input
         type="search"
         value={value}
