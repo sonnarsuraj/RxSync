@@ -23,6 +23,7 @@ import { normalizeGstin, placeOfSupply } from "@/lib/gst-states";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { InvoiceNotices } from "./invoice-notices";
+import { FitSheet } from "./fit-sheet";
 import { isSplitPayment, paymentModeLabel } from "@/lib/payment-split";
 
 type Customer = {
@@ -856,10 +857,9 @@ export default async function InvoicePage(props: {
 
         {/* Top Control Bar (Desktop) */}
         <div
-          style={{ width: "794px", minWidth: "794px" }}
-          className="mx-auto mb-3 rounded-xl border border-border bg-card px-4 py-3 text-card-foreground shadow-xs print:hidden print:w-full print:min-w-0"
+          className="mx-auto mb-3 w-full max-w-[794px] rounded-xl border border-border bg-card px-4 py-3 text-card-foreground shadow-xs print:hidden print:w-full print:min-w-0"
         >
-          <div className="flex items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="min-w-0 flex items-center gap-3">
               <div className="min-w-0">
                 <h1 className="font-heading text-lg font-bold leading-tight text-foreground">#{sale.sale_number}</h1>
@@ -942,7 +942,7 @@ export default async function InvoicePage(props: {
 
         {/* Returns + edit history, one compact card (never printed) */}
         {hasReturns || editCount > 0 ? (
-          <div style={{ width: "794px", minWidth: "794px" }} className="mx-auto mb-3 print:hidden">
+          <div className="mx-auto mb-3 w-full max-w-[794px] print:hidden">
             {invoiceNotices}
           </div>
         ) : null}
@@ -950,6 +950,7 @@ export default async function InvoicePage(props: {
         {/* A4 Container — fixed 794px A4 width. id is the capture target for
             client-side PDF generation (invoice-share-dialog.tsx snapshots
             exactly this element out of an off-screen iframe). */}
+        <FitSheet>
         <div id="invoice-print-sheet" style={{ width: "794px", minWidth: "794px" }} className={`${paper === "a5" ? "a5-print-sheet" : paper === "a5p" ? "a5p-print-sheet" : "a4-print-sheet invoice-a4-fill"}${printFlow ? " invoice-flow" : ""} mx-auto bg-white border border-gray-300 print:border-none shadow-xl print:shadow-none relative flex flex-col text-[12px] leading-snug`}>
 
         {/* Invoice Border Wrapper */}
@@ -1405,6 +1406,7 @@ export default async function InvoicePage(props: {
         </div>
 
       </div>
+        </FitSheet>
     </div>
     </>
   );
